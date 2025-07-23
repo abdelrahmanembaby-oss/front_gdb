@@ -1,0 +1,274 @@
+import React, { useState } from 'react';
+import axios from 'axios';
+
+interface UploadModalProps {
+  sessionId: string;
+  onFilesUploaded: () => void;
+  onClose: () => void;
+}
+
+const SUPPORTED_FORMATS: Record<
+  string,
+  { primaryExt: string; required: string[]; optional?: string[] }
+> = {
+  Shapefile: {
+    primaryExt: '.shp',
+    required: ['.shx', '.dbf', '.prj'],
+    optional: [
+      '.sbn', '.sbx', '.fbn', '.fbx',
+      '.ain', '.aih', '.atx', '.ixs', '.mxs',
+      '.xml', '.cpg'
+    ],
+  },
+  GeoJSON: {
+    primaryExt: '.geojson',
+    required: [],
+  },
+  KML: {
+    primaryExt: '.kml',
+    required: [],
+  },
+  GPKG: {
+    primaryExt: '.gpkg',
+    required: [],
+  },
+  'Raster (GeoTIFF)': {
+    primaryExt: '.tif',
+    required: ['.tfw'],
+  },
+  NetCDF: {
+    primaryExt: '.nc',
+    required: [],
+  },
+  ZARR: {
+    primaryExt: '.zarr',
+    required: [],
+  },
+  Parquet: {
+    primaryExt: '.parquet',
+    required: [],
+  },
+  CSV: {
+    primaryExt: '.csv',
+    required: [],
+  },
+  XYZ: {
+    primaryExt: '.xyz',
+    required: [],
+  },
+};
+
+const UploadModal: React.FC<UploadModalProps> = ({
+  sessionId,
+  onFilesUploaded,
+  onClose,
+}) => {
+  const [selectedFormat, setSelectedFormat] = useState('');
+  const [primaryExt, setPrimaryExt] = useState('');
+  const [requiredFiles, setRequiredFiles] = useState<string[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [completeGroups, setCompleteGroups] = useState<string[]>([]);
+  const [incompleteGroups, setIncompleteGroups] = useState<string[]>([]);
+  const [missingExts, setMissingExts] = useState<string[]>([]);
+  const [uploading, setUploading] = useState<boolean>(false);
+   const [duplicatePopup, setDuplicatePopup] = useState<string | null>(null);
+
+  const handleFormatSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const format = e.target.value;
+    setSelectedFormat(format);
+    const config = SUPPORTED_FORMATS[format];
+    if (config) {
+      setPrimaryExt(config.primaryExt);
+      setRequiredFiles([config.primaryExt, ...config.required]);
+    }
+    setFiles([]);
+    setCompleteGroups([]);
+    setIncompleteGroups([]);
+    setMissingExts([]);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files || []);
+    const duplicates = selected.filter(file =>
+      files.some(existing => existing.name === file.name)
+    );
+
+    if (duplicates.length > 0) {
+      setDuplicatePopup(
+        `The following files already exist: ${duplicates.map(f => f.name).join(', ')}`
+      );
+      return;
+    }
+    setFiles(selected);
+    setCompleteGroups([]);
+    setIncompleteGroups([]);
+    setMissingExts([]);
+  };
+
+  const handleUpload = async () => {
+    if (!selectedFormat || files.length === 0) {
+      setIncompleteGroups(['⚠️ Please select files to upload.']);
+      return;
+    }
+
+    
+    const fileGroups: Record<string, string[]> = {};
+    files.forEach(file => {
+      const baseName = file.name.replace(/\.[^.]+$/, '').toLowerCase();
+      const ext = '.' + file.name.split('.').pop()?.toLowerCase();
+      if (!fileGroups[baseName]) fileGroups[baseName] = [];
+      fileGroups[baseName].push(ext);
+    });
+
+    const completed: string[] = [];
+    const failed: string[] = [];
+
+    Object.entries(fileGroups).forEach(([baseName, exts]) => {
+      const missing = requiredFiles.filter(ext => !exts.includes(ext));
+      if (missing.length === 0) {
+        completed.push(baseName);
+      } else {
+        failed.push(`${baseName} (missing: ${missing.join(', ')})`);
+      }
+    });
+
+    if (completed.length === 0) {
+      setCompleteGroups([]);
+      setIncompleteGroups(failed);
+      return;
+    }
+
+    setCompleteGroups(completed);
+    setIncompleteGroups(failed);
+
+    const filesToUpload = files.filter(file => {
+      const baseName = file.name.replace(/\.[^.]+$/, '').toLowerCase();
+      return completed.includes(baseName);
+    });
+
+    const formData = new FormData();
+    formData.append('session_id', sessionId);
+    formData.append('primary_ext', primaryExt);
+    filesToUpload.forEach(file => formData.append('files', file));
+
+    try {
+      setUploading(true);
+      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+      const res = await axios.post(`${API_BASE_URL}/upload/`, formData);
+
+      if (res.status === 200) {
+        onFilesUploaded();
+        setFiles([]);
+      } else {
+        setIncompleteGroups(['❌ Upload failed: unexpected server response.']);
+      }
+    } catch (err) {
+      console.error(err);
+      setIncompleteGroups(['❌ Upload failed.']);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="absolute right-0 top-0 bottom-0 w-[22rem] bg-white border-l border-gray-200 shadow-lg z-40 flex flex-col transition-all duration-300">
+      <div className="flex justify-between items-center p-4 border-b">
+        <h2 className="text-lg font-semibold">📁 Upload Geospatial File</h2>
+        <button
+          onClick={onClose}
+          className="text-pink-600 text-xl hover:text-pink-800"
+        >
+          ❌
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4">
+        <label className="block text-sm font-medium mb-1">Select Primary Format</label>
+        <select
+          value={selectedFormat}
+          onChange={handleFormatSelect}
+          className="w-full mb-4 border px-3 py-2 rounded"
+        >
+          <option value="" disabled>Select a format</option>
+          {Object.keys(SUPPORTED_FORMATS).map(format => (
+            <option key={format} value={format}>{format}</option>
+          ))}
+        </select>
+
+        {selectedFormat && (
+          <>
+            <p className="text-sm text-gray-700 mb-2">
+              Required files: <strong>{requiredFiles.join(', ')}</strong>
+            </p>
+
+            <input
+              type="file"
+              multiple
+              onChange={handleFileChange}
+              accept={selectedFormat
+                ? [
+                  SUPPORTED_FORMATS[selectedFormat].primaryExt,
+                  ...(SUPPORTED_FORMATS[selectedFormat].required || []),
+                  ...(SUPPORTED_FORMATS[selectedFormat].optional || []),
+                ].join(',')
+                : undefined}
+              className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4
+                file:rounded-full file:border-0 file:text-sm file:font-semibold
+                file:bg-black file:text-white hover:file:bg-gray-800"
+            />
+
+            {files.length > 0 && (
+              <ul className="text-sm list-disc pl-5 mt-2 text-gray-800">
+                {files.map((file, idx) => (
+                  <li key={idx}>📄 {file.name}</li>
+                ))}
+              </ul>
+            )}
+
+            {missingExts.length > 0 && (
+              <p className="mt-2 text-sm text-red-600">
+                ⚠️ Missing: {missingExts.join(', ')}
+              </p>
+            )}
+
+            <button
+              onClick={handleUpload}
+              disabled={uploading}
+              className="mt-4 bg-black text-white px-4 py-2 rounded hover:bg-gray-800 w-full"
+            >
+              {uploading ? 'Uploading…' : 'Upload'}
+            </button>
+          </>
+        )}
+
+        {(completeGroups.length > 0 || incompleteGroups.length > 0) && (
+          <div className="mt-3 text-sm">
+            {completeGroups.length > 0 && (
+              <div className="mb-2">
+                <p className="font-medium text-green-700">✅ Upload complete:</p>
+                <ul className="list-disc list-inside text-green-700">
+                  {completeGroups.map((group, idx) => (
+                    <li key={idx}>{group}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {incompleteGroups.length > 0 && (
+              <div>
+                <p className="font-medium text-red-700">❌ Upload failed:</p>
+                <ul className="list-disc list-inside text-red-700">
+                  {incompleteGroups.map((group, idx) => (
+                    <li key={idx}>{group}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default UploadModal;
