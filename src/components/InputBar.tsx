@@ -9,6 +9,7 @@ interface InputBarProps {
   onFilesUploaded: () => void;
   uploadedFiles: UploadedFile[];
   onOpenUploadModal: () => void;
+  onSendQuery: () => void; // New prop to trigger file panel refresh
 }
 
 const InputBar: React.FC<InputBarProps> = ({
@@ -16,6 +17,7 @@ const InputBar: React.FC<InputBarProps> = ({
   sessionId,
   uploadedFiles,
   onOpenUploadModal,
+  onSendQuery,
 }) => {
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
@@ -41,10 +43,12 @@ const InputBar: React.FC<InputBarProps> = ({
   };
 
   const handleSuggestionClick = (filename: string) => {
-    const newText = text.replace(/\b(file):\s*\S*$/i, `file:${filename} `);
+    const baseName = filename.split('/').pop() || filename;
+    const newText = text.replace(/\b(file):\s*\S*$/i, `file:${baseName} `);
     setText(newText);
     setShowSuggestions(false);
   };
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,18 +59,15 @@ const InputBar: React.FC<InputBarProps> = ({
 
     try {
       setLoading(true);
-
       const promptForm = new FormData();
       promptForm.append('session_id', sessionId);
       promptForm.append('query', text);
 
       const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-
       const runRes = await fetch(`${API_BASE_URL}/run/`, {
         method: 'POST',
         body: promptForm,
       });
-
 
       const data = await runRes.json();
 
@@ -97,6 +98,9 @@ const InputBar: React.FC<InputBarProps> = ({
           raw: data.response,
         },
       ]);
+
+      // Trigger FilePanel refresh
+      onSendQuery();
     } catch (err) {
       console.error('Error:', err);
       setMessages(prev => [
@@ -145,8 +149,10 @@ const InputBar: React.FC<InputBarProps> = ({
               onClick={() => handleSuggestionClick(sugg)}
               className="px-4 py-2 cursor-pointer hover:bg-gray-100"
             >
-              {sugg}
+              {sugg.split('/').pop()}
             </li>
+
+
           ))}
         </ul>
       )}

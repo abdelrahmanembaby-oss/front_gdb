@@ -40,7 +40,6 @@ function App() {
   const [showUploadModal, setShowUploadModal] = useState<boolean>(false);
   const [uploadPanelCollapsed, setUploadPanelCollapsed] = useState<boolean>(true);
 
-
   useEffect(() => {
     const id = uuidv4();
     localStorage.setItem('griidai-session', id);
@@ -53,15 +52,17 @@ function App() {
     setFileRefreshTrigger(prev => prev + 1);
   };
 
+  const handleQuerySent = () => {
+    setFileRefreshTrigger(prev => prev + 1);
+  };
+
   return (
     <div className="app-container flex h-screen overflow-hidden">
       <Sidebar />
 
       <div
-        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? '' : 'pr-72'
-          } ${uploadPanelCollapsed ? '' : 'pr-[22rem]'}`}
+        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? '' : 'pr-72'} ${uploadPanelCollapsed ? '' : 'pr-[22rem]'}`}
       >
-
         <div className="sticky top-0 z-20 bg-white shadow-sm">
           <TopBar />
         </div>
@@ -82,6 +83,7 @@ function App() {
             onFilesUploaded={handleFilesUploaded}
             uploadedFiles={uploadedFiles}
             onOpenUploadModal={() => setUploadPanelCollapsed(false)}
+            onSendQuery={handleQuerySent}
           />
         </div>
       </div>
@@ -122,9 +124,7 @@ function App() {
       {isTablePanelVisible && <TablePanel sessionId={sessionId} />}
 
       {showUploadModal && (
-        <div className="absolute top-0 right-0 h-full w-80 z-40 shadow-lg border-l bg-white">
-        </div>
-
+        <div className="absolute top-0 right-0 h-full w-80 z-40 shadow-lg border-l bg-white"></div>
       )}
       {uploadPanelCollapsed && (
         <div className="absolute right-4 top-56 w-10 flex justify-center z-30">
@@ -141,9 +141,9 @@ function App() {
         <UploadModal
           sessionId={sessionId}
           onFilesUploaded={handleFilesUploaded}
-          onClose={() => setUploadPanelCollapsed(true)}        />
+          onClose={() => setUploadPanelCollapsed(true)}
+        />
       )}
-
     </div>
   );
 }

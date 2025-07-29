@@ -1,14 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { API_ENDPOINTS } from '../config/apiConfig';
 
+interface MapFile {
+  fullPath: string;
+  displayName: string;
+}
+
 interface MapPanelProps {
   sessionId: string;
 }
 
 const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   const [showPanel, setShowPanel] = useState(true);
-  const [mapFiles, setMapFiles] = useState<string[]>([]);
-  const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  const [mapFiles, setMapFiles] = useState<MapFile[]>([]);
+  const [selectedFile, setSelectedFile] = useState<MapFile | null>(null);
   const [htmlContent, setHtmlContent] = useState<string | null>(null);
 
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -21,7 +26,13 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
         if (Array.isArray(data.files)) {
           const geojsonFiles = data.files
             .map((f: any) => (typeof f === 'string' ? f : f.name))
-            .filter((name: string) => name.toLowerCase().endsWith('.geojson') || name.toLowerCase().endsWith('.shp'));
+            .filter((name: string) =>
+              name.toLowerCase().endsWith('.geojson') || name.toLowerCase().endsWith('.shp')
+            )
+            .map((name: string) => ({
+              fullPath: name,
+              displayName: name.split('/').pop() || name,
+            }));
           setMapFiles(geojsonFiles);
         } else {
           setMapFiles([]);
@@ -30,9 +41,13 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
       .catch(() => setMapFiles([]));
   }, [sessionId, showPanel]);
 
-  const handleFileClick = (filename: string) => {
-    setSelectedFile(filename);
-    fetch(`${API_BASE_URL}/map-view/?session_id=${sessionId}&filename=${filename}`)
+  const handleFileClick = (file: MapFile) => {
+    setSelectedFile(file);
+    fetch(
+      `${API_BASE_URL}/map-view/?session_id=${sessionId}&filename=${encodeURIComponent(
+        file.fullPath
+      )}`
+    )
       .then(res => res.json())
       .then(data => setHtmlContent(data.html || '<p>No map found.</p>'))
       .catch(() => setHtmlContent('<p>⚠️ Failed to load map view.</p>'));
@@ -67,7 +82,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
                       className="text-blue-600 text-sm break-all hover:underline"
                       onClick={() => handleFileClick(file)}
                     >
-                      {file}
+                      {file.displayName}
                     </button>
                   </li>
                 ))}
@@ -90,7 +105,9 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
             >
               ❌
             </button>
-            <h3 className="text-md font-semibold mb-4">Map View: {selectedFile}</h3>
+            <h3 className="text-md font-semibold mb-4">
+              Map View: {selectedFile.displayName}
+            </h3>
             <div
               className="border rounded p-4 overflow-x-auto max-h-[70vh] overflow-y-auto"
               dangerouslySetInnerHTML={{ __html: htmlContent }}

@@ -25,16 +25,8 @@ const triggerDownload = (sessionId: string, filename: string) => {
 };
 
 const PRIMARY_EXT_PRIORITY = [
-  '.shp',
-  '.geojson',
-  '.tif',
-  '.kml',
-  '.gpkg',
-  '.nc',
-  '.zarr',
-  '.parquet',
-  '.csv',
-  '.xyz',
+  '.shp', '.geojson', '.tif', '.kml', '.gpkg',
+  '.nc', '.zarr', '.parquet', '.csv', '.xyz',
 ];
 
 const groupPrimaryFiles = (fileList: UploadedFile[]): UploadedFile[] => {
@@ -43,15 +35,12 @@ const groupPrimaryFiles = (fileList: UploadedFile[]): UploadedFile[] => {
   fileList.forEach(file => {
     const parts = file.name.split('.');
     if (parts.length < 2) return;
-
     const base = parts.slice(0, -1).join('.');
     if (!grouped[base]) grouped[base] = [];
-
     grouped[base].push(file);
   });
 
   const result: UploadedFile[] = [];
-
   for (const base in grouped) {
     const candidates = grouped[base];
     const primary = PRIMARY_EXT_PRIORITY
@@ -59,7 +48,6 @@ const groupPrimaryFiles = (fileList: UploadedFile[]): UploadedFile[] => {
       .find(f => f !== undefined);
     result.push(primary || candidates[0]);
   }
-
   return result;
 };
 
@@ -119,21 +107,15 @@ const FilePanel: React.FC<FilePanelProps> = ({
     }
   }, [sessionId, onFileListUpdate]);
 
-  useEffect(() => {
-    fetchFiles();
-  }, [fetchFiles, refreshTrigger]);
+  useEffect(() => { fetchFiles(); }, [fetchFiles, refreshTrigger]);
+  useEffect(() => { if (!collapsed) fetchFiles(); }, [collapsed, fetchFiles]);
 
   const handleDelete = async (filename: string) => {
     try {
       const res = await fetch(
-        `${API_BASE_URL}/delete-file/?session_id=${encodeURIComponent(
-          sessionId
-        )}&filename=${encodeURIComponent(filename)}`,
-        {
-          method: 'DELETE',
-        }
+        `${API_BASE_URL}/delete-file/?session_id=${encodeURIComponent(sessionId)}&filename=${encodeURIComponent(filename)}`,
+        { method: 'DELETE' }
       );
-
       if (res.ok) {
         const updatedFiles = files.filter(file => file.name !== filename);
         setFiles(updatedFiles);
@@ -191,21 +173,13 @@ const FilePanel: React.FC<FilePanelProps> = ({
                   onClick={() => triggerDownload(sessionId, file.name)}
                   title={`Download ${file.name}`}
                 >
-                  {file.name}
+                  {file.name.split('/').pop()}
                 </span>
                 <div className="flex items-center gap-2 text-xs text-gray-500">
-                  <button
-                    onClick={() => triggerDownload(sessionId, file.name)}
-                    title="Download"
-                    className="hover:text-gray-700"
-                  >
+                  <button onClick={() => triggerDownload(sessionId, file.name)} title="Download" className="hover:text-gray-700">
                     ⬇
                   </button>
-                  <button
-                    onClick={() => handleDelete(file.name)}
-                    title="Delete"
-                    className="hover:text-red-600"
-                  >
+                  <button onClick={() => handleDelete(file.name)} title="Delete" className="hover:text-red-600">
                     ❌
                   </button>
                 </div>

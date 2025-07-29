@@ -1,18 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import { API_ENDPOINTS } from '../config/apiConfig';
 
+interface TableFile {
+  fullPath: string;
+  displayName: string;
+}
+
 interface TablePanelProps {
   sessionId: string;
 }
 
 const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
   const [showPanel, setShowPanel] = useState(true);
-  const [tableFiles, setTableFiles] = useState<string[]>([]);
-  const [selectedFile, setSelectedFile] = useState<string | null>(null);
+  const [tableFiles, setTableFiles] = useState<TableFile[]>([]);
+  const [selectedFile, setSelectedFile] = useState<TableFile | null>(null);
   const [rows, setRows] = useState<any[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
   useEffect(() => {
     if (!showPanel) return;
 
@@ -24,7 +30,11 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
             .map((f: any) => (typeof f === 'string' ? f : f.name))
             .filter((name: string) =>
               name.endsWith('.csv') || name.endsWith('.geojson') || name.endsWith('.shp')
-            );
+            )
+            .map((name: string) => ({
+              fullPath: name,
+              displayName: name.split('/').pop() || name,
+            }));
           setTableFiles(filtered);
         } else {
           setTableFiles([]);
@@ -33,10 +43,14 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
       .catch(() => setTableFiles([]));
   }, [sessionId, showPanel]);
 
-  const handleFileClick = (filename: string) => {
-    setSelectedFile(filename);
+  const handleFileClick = (file: TableFile) => {
+    setSelectedFile(file);
     setError(null);
-    fetch(`${API_BASE_URL}/file-rows/?session_id=${encodeURIComponent(sessionId)}&filename=${encodeURIComponent(filename)}`)
+    fetch(
+      `${API_BASE_URL}/file-rows/?session_id=${encodeURIComponent(
+        sessionId
+      )}&filename=${encodeURIComponent(file.fullPath)}`
+    )
       .then(res => res.json())
       .then(data => {
         if (!Array.isArray(data.rows)) {
@@ -81,7 +95,7 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
                       className="text-blue-600 text-sm break-all hover:underline"
                       onClick={() => handleFileClick(file)}
                     >
-                      {file}
+                      {file.displayName}
                     </button>
                   </li>
                 ))}
@@ -105,11 +119,11 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
             >
               ❌
             </button>
-            <h3 className="text-md font-semibold mb-4">Table View: {selectedFile}</h3>
+            <h3 className="text-md font-semibold mb-4">
+              Table View: {selectedFile.displayName}
+            </h3>
 
-            {error && (
-              <p className="text-red-500 text-sm mb-2">{error}</p>
-            )}
+            {error && <p className="text-red-500 text-sm mb-2">{error}</p>}
 
             {rows && rows.length > 0 && (
               <div className="border rounded overflow-x-auto max-h-[65vh] overflow-y-auto">
@@ -117,7 +131,9 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
                   <thead className="bg-gray-100">
                     <tr>
                       {Object.keys(rows[0] || {}).map((key) => (
-                        <th key={key} className="border px-3 py-1 text-left">{key}</th>
+                        <th key={key} className="border px-3 py-1 text-left">
+                          {key}
+                        </th>
                       ))}
                     </tr>
                   </thead>
@@ -126,17 +142,26 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
                       <tr key={i}>
                         {Object.entries(row).map(([key, val], j) => {
                           if (key === 'geometry') {
-                            const geomTypeMatch = typeof val === 'string' ? val.match(/^\s*(\w+)/) : null;
+                            const geomTypeMatch =
+                              typeof val === 'string' ? val.match(/^\s*(\w+)/) : null;
                             const geomType = geomTypeMatch ? geomTypeMatch[1] : 'Unknown';
                             return (
-                              <td key={j} className="border px-3 py-1 text-xs max-w-[300px] whitespace-pre-wrap break-words">
+                              <td
+                                key={j}
+                                className="border px-3 py-1 text-xs max-w-[300px] whitespace-pre-wrap break-words"
+                              >
                                 {geomType}
                               </td>
                             );
                           }
                           return (
-                            <td key={j} className="border px-3 py-1 text-xs max-w-[300px] whitespace-pre-wrap break-words">
-                              {typeof val === 'string' && val.length > 300 ? val.slice(0, 300) + '...' : String(val)}
+                            <td
+                              key={j}
+                              className="border px-3 py-1 text-xs max-w-[300px] whitespace-pre-wrap break-words"
+                            >
+                              {typeof val === 'string' && val.length > 300
+                                ? val.slice(0, 300) + '...'
+                                : String(val)}
                             </td>
                           );
                         })}
