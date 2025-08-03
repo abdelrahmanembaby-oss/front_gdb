@@ -44,14 +44,18 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   const handleFileClick = (file: MapFile) => {
     setSelectedFile(file);
     fetch(
-      `${API_BASE_URL}/map-view/?session_id=${sessionId}&filename=${encodeURIComponent(
+      `${API_BASE_URL}/maps/rendered/?session_id=${sessionId}&filename=${encodeURIComponent(
         file.fullPath
       )}`
     )
       .then(res => res.json())
       .then(data => setHtmlContent(data.html || '<p>No map found.</p>'))
       .catch(() => setHtmlContent('<p>⚠️ Failed to load map view.</p>'));
+
+    console.log('Loading file:', file.fullPath);
+
   };
+
 
   return (
     <>

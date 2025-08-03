@@ -34,7 +34,8 @@ const SUPPORTED_FORMATS: Record<
   },
   'Raster (GeoTIFF)': {
     primaryExt: '.tif',
-    required: ['.tfw'],
+    required: [],
+    optional: ['.tfw'],
   },
   NetCDF: {
     primaryExt: '.nc',
@@ -58,11 +59,7 @@ const SUPPORTED_FORMATS: Record<
   },
 };
 
-const UploadModal: React.FC<UploadModalProps> = ({
-  sessionId,
-  onFilesUploaded,
-  onClose,
-}) => {
+const UploadModal: React.FC<UploadModalProps> = ({ sessionId, onFilesUploaded, onClose }) => {
   const [selectedFormat, setSelectedFormat] = useState('');
   const [primaryExt, setPrimaryExt] = useState('');
   const [requiredFiles, setRequiredFiles] = useState<string[]>([]);
@@ -71,7 +68,8 @@ const UploadModal: React.FC<UploadModalProps> = ({
   const [incompleteGroups, setIncompleteGroups] = useState<string[]>([]);
   const [missingExts, setMissingExts] = useState<string[]>([]);
   const [uploading, setUploading] = useState<boolean>(false);
-   const [duplicatePopup, setDuplicatePopup] = useState<string | null>(null);
+  const [uploadSuccess, setUploadSuccess] = useState<boolean>(false);
+  const [duplicatePopup, setDuplicatePopup] = useState<string | null>(null);
 
   const handleFormatSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const format = e.target.value;
@@ -85,6 +83,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
     setCompleteGroups([]);
     setIncompleteGroups([]);
     setMissingExts([]);
+    setUploadSuccess(false);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -99,10 +98,12 @@ const UploadModal: React.FC<UploadModalProps> = ({
       );
       return;
     }
-    setFiles(selected);
+
+    setFiles([...files, ...selected]);
     setCompleteGroups([]);
     setIncompleteGroups([]);
     setMissingExts([]);
+    setUploadSuccess(false);
   };
 
   const handleUpload = async () => {
@@ -111,7 +112,6 @@ const UploadModal: React.FC<UploadModalProps> = ({
       return;
     }
 
-    
     const fileGroups: Record<string, string[]> = {};
     files.forEach(file => {
       const baseName = file.name.replace(/\.[^.]+$/, '').toLowerCase();
@@ -135,11 +135,14 @@ const UploadModal: React.FC<UploadModalProps> = ({
     if (completed.length === 0) {
       setCompleteGroups([]);
       setIncompleteGroups(failed);
+      setUploadSuccess(false);
       return;
     }
 
     setCompleteGroups(completed);
     setIncompleteGroups(failed);
+    setUploadSuccess(false);
+    setUploading(true);
 
     const filesToUpload = files.filter(file => {
       const baseName = file.name.replace(/\.[^.]+$/, '').toLowerCase();
@@ -152,11 +155,11 @@ const UploadModal: React.FC<UploadModalProps> = ({
     filesToUpload.forEach(file => formData.append('files', file));
 
     try {
-      setUploading(true);
       const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
       const res = await axios.post(`${API_BASE_URL}/upload/`, formData);
 
       if (res.status === 200) {
+        setUploadSuccess(true);
         onFilesUploaded();
         setFiles([]);
       } else {
@@ -174,10 +177,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
     <div className="absolute right-0 top-0 bottom-0 w-[22rem] bg-white border-l border-gray-200 shadow-lg z-40 flex flex-col transition-all duration-300">
       <div className="flex justify-between items-center p-4 border-b">
         <h2 className="text-lg font-semibold">📁 Upload Geospatial File</h2>
-        <button
-          onClick={onClose}
-          className="text-pink-600 text-xl hover:text-pink-800"
-        >
+        <button onClick={onClose} className="text-pink-600 text-xl hover:text-pink-800">
           ❌
         </button>
       </div>
@@ -241,9 +241,9 @@ const UploadModal: React.FC<UploadModalProps> = ({
           </>
         )}
 
-        {(completeGroups.length > 0 || incompleteGroups.length > 0) && (
+        {(uploadSuccess || incompleteGroups.length > 0) && !uploading && (
           <div className="mt-3 text-sm">
-            {completeGroups.length > 0 && (
+            {uploadSuccess && completeGroups.length > 0 && (
               <div className="mb-2">
                 <p className="font-medium text-green-700">✅ Upload complete:</p>
                 <ul className="list-disc list-inside text-green-700">

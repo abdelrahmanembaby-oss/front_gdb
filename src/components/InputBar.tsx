@@ -9,7 +9,7 @@ interface InputBarProps {
   onFilesUploaded: () => void;
   uploadedFiles: UploadedFile[];
   onOpenUploadModal: () => void;
-  onSendQuery: () => void; // New prop to trigger file panel refresh
+  onSendQuery: () => void;
 }
 
 const InputBar: React.FC<InputBarProps> = ({
@@ -49,7 +49,6 @@ const InputBar: React.FC<InputBarProps> = ({
     setShowSuggestions(false);
   };
 
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
@@ -71,35 +70,21 @@ const InputBar: React.FC<InputBarProps> = ({
 
       const data = await runRes.json();
 
-      let readableMessage = '⚠️ No assistant message found.';
-      try {
-        const aiMessages = data.response
-          .filter((tupleList: any) => {
-            const entry = Object.fromEntries(tupleList);
-            return entry.type === 'ai' && entry.content;
-          })
-          .map((tupleList: any) => {
-            const entry = Object.fromEntries(tupleList);
-            return entry.content;
-          });
+      const aiEntries = data.response
+        .map((tupleList: any) => Object.fromEntries(tupleList))
+        .filter((entry: any) => entry.type === 'ai' && entry.content);
 
-        if (aiMessages.length > 0) {
-          readableMessage = aiMessages[aiMessages.length - 1].trim();
-        }
-      } catch (err) {
-        console.error('Failed to extract AI message:', err);
-      }
+      const finalAi = aiEntries[aiEntries.length - 1];
 
       setMessages(prev => [
         ...prev,
         {
           sender: 'ai',
-          content: readableMessage,
-          raw: data.response,
+          content: finalAi?.content || '⚠️ No assistant message found.',
+          raw: finalAi,
         },
       ]);
 
-      // Trigger FilePanel refresh
       onSendQuery();
     } catch (err) {
       console.error('Error:', err);
@@ -151,8 +136,6 @@ const InputBar: React.FC<InputBarProps> = ({
             >
               {sugg.split('/').pop()}
             </li>
-
-
           ))}
         </ul>
       )}

@@ -56,10 +56,31 @@ const MainContent: React.FC<MainContentProps> = ({ messages, isFilePanelCollapse
                   : 'bg-gray-100 text-gray-900 rounded-bl-none'
                   }`}
               >
-                <ReactMarkdown>{msg.content}</ReactMarkdown>
+                {msg.sender === 'ai' && msg.raw?.additional_kwargs?.type === 'plan' ? (
+                  <div className="space-y-2">
+                    <ol className="list-decimal pl-5 space-y-1">
+                      {msg.content
+                        .split('\n')
+                        .map(line => line.trim())
+                        .filter(line => line.length > 0)
+                        .map((step, idx) =>
+                          /^\d+\.\s/.test(step) ? (
+                            <li key={idx}>{step.replace(/^\d+\.\s/, '')}</li>
+                          ) : (
+                            <li key={idx}>{step}</li>
+                          )
+                        )}
+                    </ol>
+                    <p className="font-semibold mt-2">Would you like to proceed?</p>
+                  </div>
+                ) : (
+                  <ReactMarkdown>{msg.content}</ReactMarkdown>
+                )}
+
               </div>
             </div>
           ))}
+
           <div ref={bottomRef} className="h-4" />
         </div>
       )}
