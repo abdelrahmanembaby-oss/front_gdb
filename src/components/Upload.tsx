@@ -5,6 +5,8 @@ interface UploadModalProps {
   sessionId: string;
   onFilesUploaded: () => void;
   onClose: () => void;
+  existingFilenames: string[];
+  onDuplicateDetected: (message: string, onContinue: () => void) => void;
 }
 
 const SUPPORTED_FORMATS: Record<
@@ -59,7 +61,13 @@ const SUPPORTED_FORMATS: Record<
   },
 };
 
-const UploadModal: React.FC<UploadModalProps> = ({ sessionId, onFilesUploaded, onClose }) => {
+const UploadModal: React.FC<UploadModalProps> = ({
+  sessionId,
+  onFilesUploaded,
+  onClose,
+  existingFilenames,
+  onDuplicateDetected,
+}) => {
   const [selectedFormat, setSelectedFormat] = useState('');
   const [primaryExt, setPrimaryExt] = useState('');
   const [requiredFiles, setRequiredFiles] = useState<string[]>([]);
@@ -67,9 +75,8 @@ const UploadModal: React.FC<UploadModalProps> = ({ sessionId, onFilesUploaded, o
   const [completeGroups, setCompleteGroups] = useState<string[]>([]);
   const [incompleteGroups, setIncompleteGroups] = useState<string[]>([]);
   const [missingExts, setMissingExts] = useState<string[]>([]);
-  const [uploading, setUploading] = useState<boolean>(false);
-  const [uploadSuccess, setUploadSuccess] = useState<boolean>(false);
-  const [duplicatePopup, setDuplicatePopup] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadSuccess, setUploadSuccess] = useState(false);
 
   const handleFormatSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const format = e.target.value;
@@ -88,32 +95,79 @@ const UploadModal: React.FC<UploadModalProps> = ({ sessionId, onFilesUploaded, o
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(e.target.files || []);
-    const duplicates = selected.filter(file =>
-      files.some(existing => existing.name === file.name)
-    );
-
-    if (duplicates.length > 0) {
-      setDuplicatePopup(
-        `The following files already exist: ${duplicates.map(f => f.name).join(', ')}`
-      );
-      return;
-    }
-
-    setFiles([...files, ...selected]);
+    setFiles(selected);
     setCompleteGroups([]);
     setIncompleteGroups([]);
     setMissingExts([]);
     setUploadSuccess(false);
   };
 
-  const handleUpload = async () => {
-    if (!selectedFormat || files.length === 0) {
+  const handleUpload = () => {
+  const existingBaseNames = new Set(
+    existingFilenames.map(name =>
+      name.split('/').pop()?.split('.')[0].toLowerCase()
+    )
+  );
+
+  const fileGroups: Record<string, File[]> = {};
+  files.forEach(file => {
+    const parts = file.name.split('.');
+    const ext = parts.pop()!;
+    const base = parts.join('.');
+    if (!fileGroups[base]) fileGroups[base] = [];
+    fileGroups[base].push(file);
+  });
+
+  const renamedFiles: File[] = [];
+  const nameMap: Record<string, string> = {};
+  const renameMessages: string[] = [];
+
+  Object.entries(fileGroups).forEach(([base, fileList]) => {
+    let newBase = base;
+    let count = 1;
+    if (existingBaseNames.has(base.toLowerCase())) {
+      do {
+        newBase = `${base} (${count++})`;
+      } while (existingBaseNames.has(newBase.toLowerCase()));
+
+      renameMessages.push(
+        ...fileList.map(file => `${file.name} ➜ ${newBase}.${file.name.split('.').pop()}`)
+      );
+
+      fileList.forEach(file => {
+        const ext = file.name.split('.').pop();
+        const newName = `${newBase}.${ext}`;
+        renamedFiles.push(new File([file], newName, { type: file.type }));
+      });
+
+      existingBaseNames.add(newBase.toLowerCase());
+    } else {
+      renamedFiles.push(...fileList);
+    }
+  });
+
+  if (renameMessages.length > 0) {
+    const message = `⚠️ The following files already exist:\n${renameMessages.join(
+      '\n'
+    )}\n\nThey will be saved with these new names. Do you want to continue?`;
+
+    const proceed = () => uploadFiles(renamedFiles);
+    onDuplicateDetected(message, proceed);
+  } else {
+    uploadFiles(renamedFiles);
+  }
+};
+
+
+
+  const uploadFiles = async (filesToUpload: File[]) => {
+    if (!selectedFormat || filesToUpload.length === 0) {
       setIncompleteGroups(['⚠️ Please select files to upload.']);
       return;
     }
 
     const fileGroups: Record<string, string[]> = {};
-    files.forEach(file => {
+    filesToUpload.forEach(file => {
       const baseName = file.name.replace(/\.[^.]+$/, '').toLowerCase();
       const ext = '.' + file.name.split('.').pop()?.toLowerCase();
       if (!fileGroups[baseName]) fileGroups[baseName] = [];
@@ -144,7 +198,7 @@ const UploadModal: React.FC<UploadModalProps> = ({ sessionId, onFilesUploaded, o
     setUploadSuccess(false);
     setUploading(true);
 
-    const filesToUpload = files.filter(file => {
+    const validFiles = filesToUpload.filter(file => {
       const baseName = file.name.replace(/\.[^.]+$/, '').toLowerCase();
       return completed.includes(baseName);
     });
@@ -152,12 +206,11 @@ const UploadModal: React.FC<UploadModalProps> = ({ sessionId, onFilesUploaded, o
     const formData = new FormData();
     formData.append('session_id', sessionId);
     formData.append('primary_ext', primaryExt);
-    filesToUpload.forEach(file => formData.append('files', file));
+    validFiles.forEach(file => formData.append('files', file));
 
     try {
       const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
       const res = await axios.post(`${API_BASE_URL}/upload/`, formData);
-
       if (res.status === 200) {
         setUploadSuccess(true);
         onFilesUploaded();
@@ -177,9 +230,7 @@ const UploadModal: React.FC<UploadModalProps> = ({ sessionId, onFilesUploaded, o
     <div className="absolute right-0 top-0 bottom-0 w-[22rem] bg-white border-l border-gray-200 shadow-lg z-40 flex flex-col transition-all duration-300">
       <div className="flex justify-between items-center p-4 border-b">
         <h2 className="text-lg font-semibold">📁 Upload Geospatial File</h2>
-        <button onClick={onClose} className="text-pink-600 text-xl hover:text-pink-800">
-          ❌
-        </button>
+        <button onClick={onClose} className="text-pink-600 text-xl hover:text-pink-800">❌</button>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4">
@@ -208,7 +259,7 @@ const UploadModal: React.FC<UploadModalProps> = ({ sessionId, onFilesUploaded, o
               accept={selectedFormat
                 ? [
                   SUPPORTED_FORMATS[selectedFormat].primaryExt,
-                  ...(SUPPORTED_FORMATS[selectedFormat].required || []),
+                  ...SUPPORTED_FORMATS[selectedFormat].required,
                   ...(SUPPORTED_FORMATS[selectedFormat].optional || []),
                 ].join(',')
                 : undefined}

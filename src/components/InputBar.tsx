@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import type { Message, UploadedFile } from '../App';
-import Popup from './Popup';
 
 interface InputBarProps {
   messages: Message[];
@@ -23,7 +22,7 @@ const InputBar: React.FC<InputBarProps> = ({
   const [loading, setLoading] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [duplicatePopup, setDuplicatePopup] = useState<string | null>(null);
+  
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -138,10 +137,6 @@ const InputBar: React.FC<InputBarProps> = ({
             </li>
           ))}
         </ul>
-      )}
-
-      {duplicatePopup && (
-        <Popup message={duplicatePopup} onClose={() => setDuplicatePopup(null)} />
       )}
     </div>
   );

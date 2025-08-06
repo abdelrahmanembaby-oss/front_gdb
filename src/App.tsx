@@ -7,6 +7,7 @@ import FilePanel from './components/FilePanel';
 import MapPanel from './components/MapPanel';
 import TablePanel from './components/TablePanel';
 import UploadModal from './components/Upload';
+import Popup from './components/Popup';
 import { v4 as uuidv4 } from 'uuid';
 import './index.css';
 
@@ -39,6 +40,8 @@ function App() {
   const [isTablePanelVisible, setTablePanelVisible] = useState<boolean>(false);
   const [showUploadModal, setShowUploadModal] = useState<boolean>(false);
   const [uploadPanelCollapsed, setUploadPanelCollapsed] = useState<boolean>(true);
+  const [duplicatePopup, setDuplicatePopup] = useState<string | null>(null);
+  const [onContinueDuplicate, setOnContinueDuplicate] = useState<(() => void) | null>(null);
 
   useEffect(() => {
     const id = uuidv4();
@@ -56,13 +59,22 @@ function App() {
     setFileRefreshTrigger(prev => prev + 1);
   };
 
+  const handleDuplicateConfirm = (message: string, onContinue: () => void) => {
+    setDuplicatePopup(message);
+    setOnContinueDuplicate(() => onContinue);
+  };
+
+  const handleContinueUpload = () => {
+    if (onContinueDuplicate) onContinueDuplicate();
+    setDuplicatePopup(null);
+    setOnContinueDuplicate(null);
+  };
+
   return (
     <div className="app-container flex h-screen overflow-hidden">
       <Sidebar />
 
-      <div
-        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? '' : 'pr-72'} ${uploadPanelCollapsed ? '' : 'pr-[22rem]'}`}
-      >
+      <div className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? '' : 'pr-72'} ${uploadPanelCollapsed ? '' : 'pr-[22rem]'}`}>
         <div className="sticky top-0 z-20 bg-white shadow-sm">
           <TopBar />
         </div>
@@ -142,6 +154,16 @@ function App() {
           sessionId={sessionId}
           onFilesUploaded={handleFilesUploaded}
           onClose={() => setUploadPanelCollapsed(true)}
+          existingFilenames={uploadedFiles.map(file => file.name)}
+          onDuplicateDetected={handleDuplicateConfirm}
+        />
+      )}
+
+      {duplicatePopup && (
+        <Popup
+          message={duplicatePopup}
+          onConfirm={handleContinueUpload}
+          onCancel={() => setDuplicatePopup(null)}
         />
       )}
     </div>
