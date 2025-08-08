@@ -18,6 +18,7 @@ export interface Message {
   filename?: string;
   htmlContent?: string;
   tableData?: any[];
+  timestamp?: string;
 }
 
 export interface UploadedFile {
@@ -42,6 +43,8 @@ function App() {
   const [uploadPanelCollapsed, setUploadPanelCollapsed] = useState<boolean>(true);
   const [duplicatePopup, setDuplicatePopup] = useState<string | null>(null);
   const [onContinueDuplicate, setOnContinueDuplicate] = useState<(() => void) | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+
 
   useEffect(() => {
     const id = uuidv4();
@@ -96,6 +99,7 @@ function App() {
             uploadedFiles={uploadedFiles}
             onOpenUploadModal={() => setUploadPanelCollapsed(false)}
             onSendQuery={handleQuerySent}
+            isUploading={isUploading}
           />
         </div>
       </div>
@@ -156,6 +160,7 @@ function App() {
           onClose={() => setUploadPanelCollapsed(true)}
           existingFilenames={uploadedFiles.map(file => file.name)}
           onDuplicateDetected={handleDuplicateConfirm}
+          setIsUploading={setIsUploading}
         />
       )}
 

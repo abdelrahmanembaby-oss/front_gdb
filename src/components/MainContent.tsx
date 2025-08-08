@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import HtmlMapPopup from './HtmlMapPopup'; // Make sure this import path is correct
+import HtmlMapPopup from './HtmlMapPopup';
 import type { Message } from '../App';
 
 interface MainContentProps {
@@ -12,16 +12,26 @@ interface MainContentProps {
 const MainContent: React.FC<MainContentProps> = ({ messages, sessionId, isFilePanelCollapsed }) => {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const [htmlMapFilename, setHtmlMapFilename] = useState<string | null>(null);
-
+  const [openedHtmlFiles, setOpenedHtmlFiles] = useState<Set<string>>(new Set());
 
   const formatHtmlFileName = (filePath: string): string => {
     const fileName = filePath.split('/').pop()?.replace('.html', '') || '';
     return fileName.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   };
 
-
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  useEffect(() => {
+    const latest = messages[messages.length - 1];
+    if (latest && latest.sender === 'ai' && latest.content.includes('.html')) {
+      const match = latest.content.match(/(\S+\.html)/);
+      const file = match?.[1];
+      if (file) {
+        setHtmlMapFilename(file);
+      }
+    }
   }, [messages]);
 
   const renderMessageContent = (msg: Message) => {
@@ -51,14 +61,9 @@ const MainContent: React.FC<MainContentProps> = ({ messages, sessionId, isFilePa
       <div className="markdown-body">
         {parts.map((part, idx) =>
           /\.html$/.test(part) ? (
-            <button
-              key={idx}
-              className="text-blue-600 underline"
-              onClick={() => setHtmlMapFilename(part)}
-            >
+            <span key={idx} className="font-medium text-gray-800">
               {formatHtmlFileName(part)}
-            </button>
-
+            </span>
           ) : (
             <ReactMarkdown key={idx}>{part}</ReactMarkdown>
           )
@@ -102,18 +107,27 @@ const MainContent: React.FC<MainContentProps> = ({ messages, sessionId, isFilePa
             >
               {msg.sender === 'ai' && <div className="w-8 h-8 mr-2 flex-shrink-0" />}
               <div
-                className={`p-4 rounded-2xl text-sm shadow leading-snug max-w-full sm:max-w-[70%] ${msg.sender === 'user'
+                className={`relative p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
+              max-w-full sm:max-w-[85%] min-w-[9rem]
+              ${msg.sender === 'user'
                     ? 'bg-blue-50 text-gray-900 rounded-br-none'
                     : 'bg-gray-100 text-gray-900 rounded-bl-none'
                   }`}
               >
                 {renderMessageContent(msg)}
+                {msg.timestamp && (
+                  <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">
+                    {msg.timestamp}
+                  </span>
+                )}
               </div>
+
             </div>
           ))}
           <div ref={bottomRef} className="h-4" />
         </div>
       )}
+
       {htmlMapFilename && (
         <HtmlMapPopup
           sessionId={sessionId}

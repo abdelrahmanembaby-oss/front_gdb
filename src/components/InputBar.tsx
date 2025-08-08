@@ -9,6 +9,7 @@ interface InputBarProps {
   uploadedFiles: UploadedFile[];
   onOpenUploadModal: () => void;
   onSendQuery: () => void;
+  isUploading: boolean;
 }
 
 const InputBar: React.FC<InputBarProps> = ({
@@ -17,12 +18,24 @@ const InputBar: React.FC<InputBarProps> = ({
   uploadedFiles,
   onOpenUploadModal,
   onSendQuery,
+  isUploading,
 }) => {
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  
+
+  const getCurrentTime = () => {
+    const now = new Date();
+    return now.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true
+    });
+  };
+
+
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -52,7 +65,10 @@ const InputBar: React.FC<InputBarProps> = ({
     e.preventDefault();
     if (!text.trim()) return;
 
-    setMessages(prev => [...prev, { sender: 'user', content: text }]);
+    setMessages(prev => [
+      ...prev,
+      { sender: 'user', content: text, timestamp: getCurrentTime() },
+    ]);
     setText('');
 
     try {
@@ -81,6 +97,7 @@ const InputBar: React.FC<InputBarProps> = ({
           sender: 'ai',
           content: finalAi?.content || '⚠️ No assistant message found.',
           raw: finalAi,
+          timestamp: getCurrentTime(),
         },
       ]);
 
@@ -89,7 +106,7 @@ const InputBar: React.FC<InputBarProps> = ({
       console.error('Error:', err);
       setMessages(prev => [
         ...prev,
-        { sender: 'ai', content: '❌ Failed to process your request.' },
+        { sender: 'ai', content: '❌ Failed to process your request.', timestamp: getCurrentTime() },
       ]);
     } finally {
       setLoading(false);
@@ -118,8 +135,9 @@ const InputBar: React.FC<InputBarProps> = ({
 
         <button
           type="submit"
-          disabled={loading}
-          className="bg-black text-white w-10 h-10 rounded-full text-lg flex items-center justify-center z-50"
+          disabled={loading || isUploading}
+          className={`w-10 h-10 rounded-full text-lg flex items-center justify-center z-50 
+            ${loading || isUploading ? 'bg-gray-400 cursor-not-allowed' : 'bg-black hover:bg-gray-800 text-white'}`}
         >
           {loading ? '⏳' : '➤'}
         </button>

@@ -7,6 +7,7 @@ interface UploadModalProps {
   onClose: () => void;
   existingFilenames: string[];
   onDuplicateDetected: (message: string, onContinue: () => void) => void;
+  setIsUploading: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 const SUPPORTED_FORMATS: Record<
@@ -67,6 +68,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
   onClose,
   existingFilenames,
   onDuplicateDetected,
+  setIsUploading,
 }) => {
   const [selectedFormat, setSelectedFormat] = useState('');
   const [primaryExt, setPrimaryExt] = useState('');
@@ -197,6 +199,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
     setIncompleteGroups(failed);
     setUploadSuccess(false);
     setUploading(true);
+    setIsUploading(true);
 
     const validFiles = filesToUpload.filter(file => {
       const baseName = file.name.replace(/\.[^.]+$/, '').toLowerCase();
@@ -223,6 +226,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
       setIncompleteGroups(['❌ Upload failed.']);
     } finally {
       setUploading(false);
+      setIsUploading(false);
     }
   };
 
