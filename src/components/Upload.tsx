@@ -79,6 +79,12 @@ const UploadModal: React.FC<UploadModalProps> = ({
   const [missingExts, setMissingExts] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadSuccess, setUploadSuccess] = useState(false);
+  const [uploadDurationMs, setUploadDurationMs] = useState<number | null>(null);
+
+  const formatMs = (ms: number) => {
+    const s = ms / 1000;
+    return s < 60 ? `${s.toFixed(2)} s` : `${Math.floor(s / 60)}m ${(s % 60).toFixed(0)}s`;
+  };
 
   const handleFormatSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const format = e.target.value;
@@ -93,6 +99,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
     setIncompleteGroups([]);
     setMissingExts([]);
     setUploadSuccess(false);
+    setUploadDurationMs(null);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -102,65 +109,64 @@ const UploadModal: React.FC<UploadModalProps> = ({
     setIncompleteGroups([]);
     setMissingExts([]);
     setUploadSuccess(false);
+    setUploadDurationMs(null);
   };
 
   const handleUpload = () => {
-  const existingBaseNames = new Set(
-    existingFilenames.map(name =>
-      name.split('/').pop()?.split('.')[0].toLowerCase()
-    )
-  );
+    const existingBaseNames = new Set(
+      existingFilenames.map(name =>
+        name.split('/').pop()?.split('.')[0].toLowerCase()
+      )
+    );
 
-  const fileGroups: Record<string, File[]> = {};
-  files.forEach(file => {
-    const parts = file.name.split('.');
-    const ext = parts.pop()!;
-    const base = parts.join('.');
-    if (!fileGroups[base]) fileGroups[base] = [];
-    fileGroups[base].push(file);
-  });
+    const fileGroups: Record<string, File[]> = {};
+    files.forEach(file => {
+      const parts = file.name.split('.');
+      parts.pop();
+      const base = parts.join('.');
+      if (!fileGroups[base]) fileGroups[base] = [];
+      fileGroups[base].push(file);
+    });
 
-  const renamedFiles: File[] = [];
-  const nameMap: Record<string, string> = {};
-  const renameMessages: string[] = [];
+    const renamedFiles: File[] = [];
+    const renameMessages: string[] = [];
 
-  Object.entries(fileGroups).forEach(([base, fileList]) => {
-    let newBase = base;
-    let count = 1;
-    if (existingBaseNames.has(base.toLowerCase())) {
-      do {
-        newBase = `${base} (${count++})`;
-      } while (existingBaseNames.has(newBase.toLowerCase()));
+    Object.entries(fileGroups).forEach(([base, fileList]) => {
+      let newBase = base;
+      let count = 1;
+      if (existingBaseNames.has(base.toLowerCase())) {
+        do {
+          newBase = `${base} (${count++})`;
+        } while (existingBaseNames.has(newBase.toLowerCase()));
 
-      renameMessages.push(
-        ...fileList.map(file => `${file.name} ➜ ${newBase}.${file.name.split('.').pop()}`)
-      );
+        renameMessages.push(
+          ...fileList.map(file => `${file.name} ➜ ${newBase}.${file.name.split('.').pop()}`)
+        );
 
-      fileList.forEach(file => {
-        const ext = file.name.split('.').pop();
-        const newName = `${newBase}.${ext}`;
-        renamedFiles.push(new File([file], newName, { type: file.type }));
-      });
+        fileList.forEach(file => {
+          const ext = file.name.split('.').pop();
+          const newName = `${newBase}.${ext}`;
+          renamedFiles.push(new File([file], newName, { type: file.type }));
+        });
 
-      existingBaseNames.add(newBase.toLowerCase());
+        existingBaseNames.add(newBase.toLowerCase());
+      } else {
+        renamedFiles.push(...fileList);
+      }
+    });
+
+    if (renameMessages.length > 0) {
+      const message =
+        `⚠️ The following files already exist:\n` +
+        `${renameMessages.join('\n')}\n\n` +
+        `They will be saved with these new names. Do you want to continue?`;
+
+      const proceed = () => uploadFiles(renamedFiles);
+      onDuplicateDetected(message, proceed);
     } else {
-      renamedFiles.push(...fileList);
+      uploadFiles(renamedFiles);
     }
-  });
-
-  if (renameMessages.length > 0) {
-    const message = `⚠️ The following files already exist:\n${renameMessages.join(
-      '\n'
-    )}\n\nThey will be saved with these new names. Do you want to continue?`;
-
-    const proceed = () => uploadFiles(renamedFiles);
-    onDuplicateDetected(message, proceed);
-  } else {
-    uploadFiles(renamedFiles);
-  }
-};
-
-
+  };
 
   const uploadFiles = async (filesToUpload: File[]) => {
     if (!selectedFormat || filesToUpload.length === 0) {
@@ -168,24 +174,22 @@ const UploadModal: React.FC<UploadModalProps> = ({
       return;
     }
 
-    const fileGroups: Record<string, string[]> = {};
+    
+    const groupedExts: Record<string, string[]> = {};
     filesToUpload.forEach(file => {
       const baseName = file.name.replace(/\.[^.]+$/, '').toLowerCase();
-      const ext = '.' + file.name.split('.').pop()?.toLowerCase();
-      if (!fileGroups[baseName]) fileGroups[baseName] = [];
-      fileGroups[baseName].push(ext);
+      const ext = '.' + (file.name.split('.').pop() || '').toLowerCase();
+      if (!groupedExts[baseName]) groupedExts[baseName] = [];
+      groupedExts[baseName].push(ext);
     });
 
     const completed: string[] = [];
     const failed: string[] = [];
 
-    Object.entries(fileGroups).forEach(([baseName, exts]) => {
+    Object.entries(groupedExts).forEach(([baseName, exts]) => {
       const missing = requiredFiles.filter(ext => !exts.includes(ext));
-      if (missing.length === 0) {
-        completed.push(baseName);
-      } else {
-        failed.push(`${baseName} (missing: ${missing.join(', ')})`);
-      }
+      if (missing.length === 0) completed.push(baseName);
+      else failed.push(`${baseName} (missing: ${missing.join(', ')})`);
     });
 
     if (completed.length === 0) {
@@ -211,8 +215,10 @@ const UploadModal: React.FC<UploadModalProps> = ({
     formData.append('primary_ext', primaryExt);
     validFiles.forEach(file => formData.append('files', file));
 
+    const start = performance.now();
+
     try {
-      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string;
       const res = await axios.post(`${API_BASE_URL}/upload/`, formData);
       if (res.status === 200) {
         setUploadSuccess(true);
@@ -225,6 +231,9 @@ const UploadModal: React.FC<UploadModalProps> = ({
       console.error(err);
       setIncompleteGroups(['❌ Upload failed.']);
     } finally {
+      const end = performance.now();
+      setUploadDurationMs(end - start);
+
       setUploading(false);
       setIsUploading(false);
     }
@@ -262,10 +271,10 @@ const UploadModal: React.FC<UploadModalProps> = ({
               onChange={handleFileChange}
               accept={selectedFormat
                 ? [
-                  SUPPORTED_FORMATS[selectedFormat].primaryExt,
-                  ...SUPPORTED_FORMATS[selectedFormat].required,
-                  ...(SUPPORTED_FORMATS[selectedFormat].optional || []),
-                ].join(',')
+                    SUPPORTED_FORMATS[selectedFormat].primaryExt,
+                    ...SUPPORTED_FORMATS[selectedFormat].required,
+                    ...(SUPPORTED_FORMATS[selectedFormat].optional || []),
+                  ].join(',')
                 : undefined}
               className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4
                 file:rounded-full file:border-0 file:text-sm file:font-semibold
@@ -289,7 +298,9 @@ const UploadModal: React.FC<UploadModalProps> = ({
             <button
               onClick={handleUpload}
               disabled={uploading}
-              className="mt-4 bg-black text-white px-4 py-2 rounded hover:bg-gray-800 w-full"
+              className={`mt-4 w-full px-4 py-2 rounded text-white ${
+                uploading ? 'bg-gray-400 cursor-not-allowed' : 'bg-black hover:bg-gray-800'
+              }`}
             >
               {uploading ? 'Uploading…' : 'Upload'}
             </button>
@@ -306,6 +317,13 @@ const UploadModal: React.FC<UploadModalProps> = ({
                     <li key={idx}>{group}</li>
                   ))}
                 </ul>
+
+                {uploadDurationMs !== null && (
+                  <p className="mt-2 text-gray-600">
+                    ⏱️ Upload time:{' '}
+                    <span className="font-medium">{formatMs(uploadDurationMs)}</span>
+                  </p>
+                )}
               </div>
             )}
 
@@ -317,6 +335,13 @@ const UploadModal: React.FC<UploadModalProps> = ({
                     <li key={idx}>{group}</li>
                   ))}
                 </ul>
+
+                {uploadDurationMs !== null && (
+                  <p className="mt-2 text-gray-600">
+                    ⏱️ Upload time:{' '}
+                    <span className="font-medium">{formatMs(uploadDurationMs)}</span>
+                  </p>
+                )}
               </div>
             )}
           </div>

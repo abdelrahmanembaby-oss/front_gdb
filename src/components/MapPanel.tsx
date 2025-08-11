@@ -1,76 +1,117 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { API_ENDPOINTS } from '../config/apiConfig';
+import HtmlMapPopup from './HtmlMapPopup';
 
 interface MapFile {
   fullPath: string;
   displayName: string;
+  modified?: string;
 }
 
 interface MapPanelProps {
   sessionId: string;
 }
 
+type FilesPayloadItem = string | { name: string; modified?: string; [k: string]: any };
+type FilesApiShape = { files: FilesPayloadItem[] } | FilesPayloadItem[];
+
 const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   const [showPanel, setShowPanel] = useState(true);
   const [mapFiles, setMapFiles] = useState<MapFile[]>([]);
   const [htmlFiles, setHtmlFiles] = useState<MapFile[]>([]);
-  const [selectedFile, setSelectedFile] = useState<MapFile | null>(null);
+  const [errorTemp, setErrorTemp] = useState<string | null>(null);
+  const [selectedHtmlFile, setSelectedHtmlFile] = useState<MapFile | null>(null);
+  const [selectedSpatialFile, setSelectedSpatialFile] = useState<MapFile | null>(null);
   const [htmlContent, setHtmlContent] = useState<string | null>(null);
 
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string;
+
+  const toArray = (payload: FilesApiShape | any): FilesPayloadItem[] => {
+    if (!payload) return [];
+    if (Array.isArray(payload)) return payload as FilesPayloadItem[];
+    if (Array.isArray(payload.files)) return payload.files as FilesPayloadItem[];
+    return [];
+  };
+
+  const toName = (item: FilesPayloadItem): string =>
+    typeof item === 'string' ? item : item?.name;
+
+  const toModified = (item: FilesPayloadItem): string | undefined =>
+    typeof item === 'string' ? undefined : item?.modified;
 
   useEffect(() => {
-    if (!showPanel) return;
-
-    fetch(`${API_ENDPOINTS.LIST_FILES}?session_id=${sessionId}`)
+    if (!showPanel || !sessionId) return;
+    fetch(`${API_ENDPOINTS.LIST_FILES}?session_id=${encodeURIComponent(sessionId)}`)
       .then(res => res.json())
-      .then(data => {
-        if (Array.isArray(data.files)) {
-          const rawNames: string[] = data.files.map((f: any) =>
-            typeof f === 'string' ? f : f.name
-          );
+      .then((data: FilesApiShape | any) => {
+        const files = toArray(data)
+          .map(it => toName(it))
+          .filter((n): n is string => !!n && typeof n === 'string')
+          .filter(n => n.toLowerCase().endsWith('.geojson') || n.toLowerCase().endsWith('.shp'))
+          .map((name): MapFile => ({
+            fullPath: name,
+            displayName: name.split('/').pop() || name,
+          }));
+        setMapFiles(files);
+      })
+      .catch(() => setMapFiles([]));
+  }, [showPanel, sessionId]);
 
-          const geoFiles: MapFile[] = rawNames
-            .filter((name: string) =>
-              name.toLowerCase().endsWith('.geojson') || name.toLowerCase().endsWith('.shp')
-            )
-            .map((name: string) => ({
-              fullPath: name,
-              displayName: name.split('/').pop() || name,
-            }));
-
-          const htmlMapFiles: MapFile[] = rawNames
-            .filter((name: string) => name.toLowerCase().endsWith('.html'))
-            .map((name: string) => ({
+  useEffect(() => {
+    if (!showPanel || !sessionId) return;
+    fetch(`${API_BASE_URL}/maps/files/?session_id=${encodeURIComponent(sessionId)}`)
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data: FilesApiShape | any) => {
+        const html = toArray(data)
+          .map((it): MapFile | null => {
+            const name = toName(it);
+            if (!name || !name.toLowerCase().endsWith('.html')) return null;
+            return {
               fullPath: name,
               displayName:
-                name.split('/').pop()?.replace('.html', '').replace(/_/g, ' ') || name,
-            }));
-
-          setMapFiles(geoFiles);
-          setHtmlFiles(htmlMapFiles);
-        } else {
-          setMapFiles([]);
-          setHtmlFiles([]);
-        }
+                (name.split('/').pop() || name).replace(/\.html$/i, '').replace(/_/g, ' '),
+              modified: toModified(it),
+            };
+          })
+          .filter((x): x is MapFile => !!x)
+          .sort((a, b) => {
+            if (a.modified && b.modified) {
+              return new Date(b.modified).getTime() - new Date(a.modified).getTime();
+            }
+            return a.displayName.localeCompare(b.displayName);
+          });
+        setHtmlFiles(html);
       })
-      .catch(() => {
-        setMapFiles([]);
-        setHtmlFiles([]);
-      });
-  }, [sessionId, showPanel]);
+      .catch(e => setErrorTemp(`Failed to load temporary files: ${
+        e instanceof Error ? e.message : 'Unknown error'
+      }`));
+  }, [showPanel, sessionId, API_BASE_URL]);
 
-  const handleFileClick = (file: MapFile) => {
-    setSelectedFile(file);
+  const openSpatial = (file: MapFile) => {
+    setSelectedSpatialFile(file);
+    setHtmlContent(null);
     fetch(
-      `${API_BASE_URL}/maps/rendered/?session_id=${sessionId}&filename=${encodeURIComponent(
-        file.fullPath
-      )}`
+      `${API_BASE_URL}/maps/rendered/?session_id=${encodeURIComponent(
+        sessionId
+      )}&filename=${encodeURIComponent(file.fullPath)}`
     )
       .then(res => res.json())
-      .then(data => setHtmlContent(data.html || '<p>No map found.</p>'))
+      .then(data => setHtmlContent(data?.html || '<p>No map found.</p>'))
       .catch(() => setHtmlContent('<p>⚠️ Failed to load map view.</p>'));
   };
+
+  const liClass =
+    'flex justify-between items-center bg-gray-50 p-2 rounded-md border border-gray-200 hover:bg-gray-100';
+  const linkClass =
+    'text-blue-600 text-sm break-all hover:underline text-left';
+
+  const hasAnything = useMemo(
+    () => mapFiles.length > 0 || htmlFiles.length > 0,
+    [mapFiles.length, htmlFiles.length]
+  );
 
   return (
     <>
@@ -95,14 +136,8 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
               ) : (
                 <ul className="space-y-2">
                   {mapFiles.map((file, index) => (
-                    <li
-                      key={index}
-                      className="flex justify-between items-center bg-gray-50 p-2 rounded-md border border-gray-200 hover:bg-gray-100"
-                    >
-                      <button
-                        className="text-blue-600 text-sm break-all hover:underline"
-                        onClick={() => handleFileClick(file)}
-                      >
+                    <li key={`uploaded-${index}`} className={liClass}>
+                      <button className={linkClass} onClick={() => openSpatial(file)}>
                         {file.displayName}
                       </button>
                     </li>
@@ -110,21 +145,19 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
                 </ul>
               )}
             </div>
-
             <div>
               <h3 className="text-sm font-semibold text-gray-700 mb-2">Temporary files</h3>
+              {errorTemp && <p className="text-xs text-red-500 mb-2">{errorTemp}</p>}
               {htmlFiles.length === 0 ? (
                 <p className="text-gray-400 text-sm">No temporary files generated yet.</p>
               ) : (
                 <ul className="space-y-2">
                   {htmlFiles.map((file, index) => (
-                    <li
-                      key={`html-${index}`}
-                      className="flex justify-between items-center bg-gray-50 p-2 rounded-md border border-gray-200 hover:bg-gray-100"
-                    >
+                    <li key={`html-${index}`} className={liClass}>
                       <button
-                        className="text-gray-800 text-sm break-all hover:underline"
-                        onClick={() => handleFileClick(file)}
+                        className={linkClass}
+                        onClick={() => setSelectedHtmlFile(file)}
+                        title={file.modified ? `Last modified: ${file.modified}` : file.displayName}
                       >
                         {file.displayName}
                       </button>
@@ -137,12 +170,20 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
         </div>
       )}
 
-      {selectedFile && htmlContent && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+      {selectedHtmlFile && (
+        <HtmlMapPopup
+          sessionId={sessionId}
+          filename={selectedHtmlFile.fullPath}
+          onClose={() => setSelectedHtmlFile(null)}
+        />
+      )}
+
+      {selectedSpatialFile && htmlContent && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white max-w-4xl w-full p-6 rounded-md shadow-lg relative">
             <button
               onClick={() => {
-                setSelectedFile(null);
+                setSelectedSpatialFile(null);
                 setHtmlContent(null);
               }}
               className="absolute top-2 right-2 text-gray-500 hover:text-black text-xl"
@@ -151,7 +192,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
               ❌
             </button>
             <h3 className="text-md font-semibold mb-4">
-              Map View: {selectedFile.displayName}
+              Map View: {selectedSpatialFile.displayName}
             </h3>
             <div
               className="border rounded p-4 overflow-x-auto max-h-[70vh] overflow-y-auto"
