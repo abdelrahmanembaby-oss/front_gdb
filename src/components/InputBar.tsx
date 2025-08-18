@@ -85,21 +85,20 @@ const InputBar: React.FC<InputBarProps> = ({
 
       const data = await runRes.json();
 
-      const aiEntries = data.response
-        .map((tupleList: any) => Object.fromEntries(tupleList))
-        .filter((entry: any) => entry.type === 'ai' && entry.content);
+      // data.messages is already in the right format
+      const lastMessage = data.messages[data.messages.length - 1];
 
-      const finalAi = aiEntries[aiEntries.length - 1];
-
-      setMessages(prev => [
-        ...prev,
-        {
-          sender: 'ai',
-          content: finalAi?.content || '⚠️ No assistant message found.',
-          raw: finalAi,
-          timestamp: getCurrentTime(),
-        },
-      ]);
+      if (lastMessage?.role === 'assistant') {
+        setMessages(prev => [
+          ...prev,
+          {
+            sender: 'ai',
+            content: lastMessage.content,
+            raw: lastMessage,
+            timestamp: getCurrentTime(),
+          },
+        ]);
+      }
 
       onSendQuery();
     } catch (err) {
@@ -112,6 +111,7 @@ const InputBar: React.FC<InputBarProps> = ({
       setLoading(false);
     }
   };
+
 
   return (
     <div className="w-full p-4 border-gray-300 bg-white relative">
