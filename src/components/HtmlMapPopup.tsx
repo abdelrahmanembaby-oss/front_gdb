@@ -13,7 +13,7 @@ const HtmlMapPopup: React.FC<HtmlMapPopupProps> = ({ sessionId, filename, onClos
     const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 
-fetch(`${API_BASE_URL}/maps/html/?session_id=${sessionId}&filename=${encodeURIComponent(filename)}`)
+fetch(`${API_BASE_URL}/maps/html?session_id=${sessionId}&filename=${encodeURIComponent(filename)}`)
 
       .then(res => res.json())
       .then(data => setHtml(data.html || '<p>No map found.</p>'))

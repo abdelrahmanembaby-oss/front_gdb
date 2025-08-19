@@ -47,7 +47,7 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
     setSelectedFile(file);
     setError(null);
     fetch(
-      `${API_BASE_URL}/file-rows/?session_id=${encodeURIComponent(
+      `${API_BASE_URL}/file-rows?session_id=${encodeURIComponent(
         sessionId
       )}&filename=${encodeURIComponent(file.fullPath)}`
     )

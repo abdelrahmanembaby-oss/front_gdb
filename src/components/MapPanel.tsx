@@ -59,7 +59,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
 
   useEffect(() => {
     if (!showPanel || !sessionId) return;
-    fetch(`${API_BASE_URL}/maps/files/?session_id=${encodeURIComponent(sessionId)}`)
+    fetch(`${API_BASE_URL}/maps/files?session_id=${encodeURIComponent(sessionId)}`)
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
@@ -94,7 +94,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
     setSelectedSpatialFile(file);
     setHtmlContent(null);
     fetch(
-      `${API_BASE_URL}/maps/rendered/?session_id=${encodeURIComponent(
+      `${API_BASE_URL}/maps/rendered?session_id=${encodeURIComponent(
         sessionId
       )}&filename=${encodeURIComponent(file.fullPath)}`
     )

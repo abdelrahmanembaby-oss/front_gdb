@@ -13,7 +13,7 @@ interface FilePanelProps {
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string;
 
 const triggerDownload = (sessionId: string, filename: string) => {
-  const url = `${API_BASE_URL}/download/?session_id=${encodeURIComponent(
+  const url = `${API_BASE_URL}/download?session_id=${encodeURIComponent(
     sessionId
   )}&filename=${encodeURIComponent(filename)}`;
   const anchor = document.createElement('a');
@@ -113,7 +113,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
   const handleDelete = async (filename: string) => {
     try {
       const res = await fetch(
-        `${API_BASE_URL}/delete-file/?session_id=${encodeURIComponent(sessionId)}&filename=${encodeURIComponent(filename)}`,
+        `${API_BASE_URL}/delete-file?session_id=${encodeURIComponent(sessionId)}&filename=${encodeURIComponent(filename)}`,
         { method: 'DELETE' }
       );
       if (res.ok) {
