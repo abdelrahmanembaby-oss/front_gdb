@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 
 interface UploadModalProps {
@@ -123,7 +123,7 @@ class UploadTaskManager {
     formData.append('session_id', sessionId);
     formData.append('primary_ext', primaryExt);
     files.forEach(f => formData.append('files', f));
-    const p = axios.post(`${this.API_BASE_URL}/upload/`, formData, {
+    const p = axios.post(`${this.API_BASE_URL}/upload`, formData, {
       onUploadProgress: (e) => {
         if (!e.total) return;
         const pct = Math.round((e.loaded / e.total) * 100);
@@ -137,17 +137,17 @@ class UploadTaskManager {
       },
       headers: { Accept: 'application/json' },
     })
-    .then(() => {
-      this.setState(sessionId, { phase: 'done' });
-      onFilesUploaded();
-    })
-    .catch(() => {
-      this.setState(sessionId, { phase: 'failed' });
-    })
-    .finally(() => {
-      this.inFlight.delete(sessionId);
-      this.startedAt.delete(sessionId);
-    });
+      .then(() => {
+        this.setState(sessionId, { phase: 'done' });
+        onFilesUploaded();
+      })
+      .catch(() => {
+        this.setState(sessionId, { phase: 'failed' });
+      })
+      .finally(() => {
+        this.inFlight.delete(sessionId);
+        this.startedAt.delete(sessionId);
+      });
     this.inFlight.set(sessionId, p);
     return p;
   }
@@ -354,10 +354,10 @@ const UploadModal: React.FC<UploadModalProps> = ({
               accept={
                 selectedFormat
                   ? [
-                      SUPPORTED_FORMATS[selectedFormat].primaryExt,
-                      ...SUPPORTED_FORMATS[selectedFormat].required,
-                      ...(SUPPORTED_FORMATS[selectedFormat].optional || []),
-                    ].join(',')
+                    SUPPORTED_FORMATS[selectedFormat].primaryExt,
+                    ...SUPPORTED_FORMATS[selectedFormat].required,
+                    ...(SUPPORTED_FORMATS[selectedFormat].optional || []),
+                  ].join(',')
                   : undefined
               }
               className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-black file:text-white hover:file:bg-gray-800"
