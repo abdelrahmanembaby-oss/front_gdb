@@ -78,7 +78,7 @@ const InputBar: React.FC<InputBarProps> = ({
       promptForm.append('query', text);
 
       const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-      const runRes = await fetch(`${API_BASE_URL}/run/`, {
+      const runRes = await fetch(`${API_BASE_URL}/run`, {
         method: 'POST',
         body: promptForm,
       });
