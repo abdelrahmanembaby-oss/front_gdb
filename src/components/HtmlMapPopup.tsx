@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import api from '../axios/Axios';
+import React, { useEffect, useState } from "react";
+import api from "../api/Axios";
 
 interface HtmlMapPopupProps {
   sessionId: string;
@@ -7,8 +7,12 @@ interface HtmlMapPopupProps {
   onClose: () => void;
 }
 
-const HtmlMapPopup: React.FC<HtmlMapPopupProps> = ({ sessionId, filename, onClose }) => {
-  const [html, setHtml] = useState<string>('Loading map...');
+const HtmlMapPopup: React.FC<HtmlMapPopupProps> = ({
+  sessionId,
+  filename,
+  onClose,
+}) => {
+  const [html, setHtml] = useState<string>("Loading map...");
 
   useEffect(() => {
     if (!sessionId || !filename) return;
@@ -37,7 +41,9 @@ const HtmlMapPopup: React.FC<HtmlMapPopupProps> = ({ sessionId, filename, onClos
         >
           ❌
         </button>
-        <h3 className="text-md font-semibold mb-4">Map: {filename.split('/').pop()}</h3>
+        <h3 className="text-md font-semibold mb-4">
+          Map: {filename.split("/").pop()}
+        </h3>
         <div
           className="border rounded p-4 overflow-x-auto max-h-[70vh] overflow-y-auto"
           dangerouslySetInnerHTML={{ __html: html }}

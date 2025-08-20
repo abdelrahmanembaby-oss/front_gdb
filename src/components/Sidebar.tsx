@@ -1,4 +1,93 @@
-const Sidebar = () => {
+import { useEffect, useState } from "react";
+import { FaCheck, FaPen, FaPlus, FaTimes, FaTrash } from "react-icons/fa";
+import { useNavigate, useParams } from "react-router-dom";
+import api from "../api/Axios";
+
+interface SessionItem {
+  session_id: string;
+  name: string;
+}
+
+const Sidebar = ({ setSessionId }) => {
+  const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [newName, setNewName] = useState<string>("");
+  const navigate = useNavigate();
+  const { id: currentSessionId } = useParams<{ id: string }>();
+
+  useEffect(() => {
+    const fetchSessions = async () => {
+      try {
+        const res = await api.get<SessionItem[]>("/session");
+        setSessions(res.data);
+      } catch (err) {
+        console.error("Failed to fetch sessions:", err);
+      }
+    };
+    fetchSessions();
+  }, [currentSessionId]);
+
+  const handleSessionClick = (id: string) => {
+    navigate(`/session/${id}`);
+  };
+
+  const handleNewChat = async () => {
+    try {
+      const res = await api.post("/session"); // create new session
+      const newSessionId = res.data.session_id;
+      setSessionId(newSessionId);
+      navigate(`/session/${newSessionId}`);
+    } catch (err) {
+      console.error("Failed to create new session:", err);
+    }
+  };
+
+  const handleEditClick = (session: SessionItem) => {
+    setEditingId(session.session_id);
+    setNewName(session.name);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setNewName("");
+  };
+
+  const handleSaveEdit = async (session_id: string) => {
+    try {
+      const formData = new FormData();
+      formData.append("name", newName);
+
+      const res = await api.patch(`/session/${session_id}/name`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.session_id === session_id ? { ...s, name: res.data.name } : s
+        )
+      );
+
+      setEditingId(null);
+      setNewName("");
+    } catch (err) {
+      console.error("Failed to update session name:", err);
+    }
+  };
+
+  const handleDeleteSession = async (session_id: string) => {
+    try {
+      await api.delete(`/session/${session_id}`);
+      setSessions((prev) => prev.filter((s) => s.session_id !== session_id));
+
+      if (currentSessionId === session_id) {
+        setSessionId(null);
+        navigate("/", { replace: true });
+      }
+    } catch (err) {
+      console.error("Failed to delete session:", err);
+    }
+  };
+
   return (
     <div className="w-64 h-screen overflow-y-auto bg-white p-5 border-r border-gray-200 space-y-6">
       <div className="flex justify-center">
@@ -10,22 +99,81 @@ const Sidebar = () => {
       </div>
 
       <hr className="my-5" />
-
+      <div
+        className="flex items-center justify-start gap-2 mb-2 cursor-pointer  py-2 rounded hover:bg-gray-100"
+        onClick={handleNewChat}
+        title="Start a new chat"
+      >
+        <FaPlus className="text-sm text-gray-600" />
+        <span className="text-sm text-gray-700 font-medium">New Chat</span>
+      </div>
       <p className="text-sm text-gray-600 font-semibold">History</p>
       <div className="space-y-2">
-        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">
-          📎 Intersect the attached Raster Files
-        </div>
-        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">
-          🌥️ Process Cloud Masking
-        </div>
-        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">
-          🗺️ Map Matching
-        </div>
+        {sessions.length > 0 ? (
+          sessions.map((s) => (
+            <div
+              key={s.session_id}
+              className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words flex justify-between items-center hover:bg-gray-100"
+            >
+              {editingId === s.session_id ? (
+                <div className="flex flex-1 items-center gap-2">
+                  <input
+                    type="text"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    className="outline-none flex-1 px-2 py-1 border rounded"
+                  />
+                  <button
+                    onClick={() => handleSaveEdit(s.session_id)}
+                    className="text-green-600 hover:text-green-800"
+                    title="Save"
+                  >
+                    <FaCheck />
+                  </button>
+                  <button
+                    onClick={handleCancelEdit}
+                    className="text-red-600 hover:text-red-800"
+                    title="Cancel"
+                  >
+                    <FaTimes />
+                  </button>
+                </div>
+              ) : (
+                <div
+                  className="flex-1 cursor-pointer"
+                  onClick={() => handleSessionClick(s.session_id)}
+                >
+                  {s.name || `${s.session_id.substring(0, 8)}...`}
+                </div>
+              )}
+
+              <div className="flex items-center gap-2">
+                {editingId !== s.session_id && (
+                  <button
+                    onClick={() => handleEditClick(s)}
+                    className="text-gray-500 hover:text-gray-800"
+                    title="Rename Session"
+                  >
+                    <FaPen />
+                  </button>
+                )}
+                <button
+                  onClick={() => handleDeleteSession(s.session_id)}
+                  className="text-red-500 hover:text-red-700"
+                  title="Delete Session"
+                >
+                  <FaTrash />
+                </button>
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="text-gray-400 text-sm">No sessions yet</p>
+        )}
       </div>
 
+      {/* Research Tools Section */}
       <hr className="my-5" />
-
       <p className="text-sm text-gray-600 font-semibold">🔧 Research Tools</p>
       <div className="space-y-2">
         <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">
@@ -39,7 +187,9 @@ const Sidebar = () => {
         </div>
         <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full flex items-center justify-between">
           <span className="break-words">🌐 Map Generator</span>
-          <span className="text-xs bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">BETA</span>
+          <span className="text-xs bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">
+            BETA
+          </span>
         </div>
         <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">
           🧪 More Beta Tools

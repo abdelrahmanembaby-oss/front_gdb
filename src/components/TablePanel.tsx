@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import api from "../axios/Axios";
+import api from "../api/Axios";
 
 interface TableFile {
   fullPath: string;

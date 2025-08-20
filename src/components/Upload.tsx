@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import api from "../axios/Axios";
+import api from "../api/Axios";
 
 interface UploadModalProps {
   sessionId: string;
@@ -483,8 +483,8 @@ const UploadModal: React.FC<UploadModalProps> = ({
               onClick={handleUpload}
               disabled={busy}
               className={`mt-4 w-full px-4 py-2 rounded text-white ${busy
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-black hover:bg-gray-800"
+                  ? "bg-gray-400 cursor-not-allowed"
+                  : "bg-black hover:bg-gray-800"
                 }`}
             >
               {busy ? "Uploading…" : "Upload"}

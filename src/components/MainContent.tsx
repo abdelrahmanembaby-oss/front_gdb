@@ -1,9 +1,9 @@
 import React, { useEffect, useRef } from "react";
 import ReactMarkdown from "react-markdown";
-import type { Message } from "../App";
+import type { LangChainMessage } from "../types/LangchainMessage";
 
 interface MainContentProps {
-  messages: Message[];
+  messages: LangChainMessage[];
   isFilePanelCollapsed: boolean;
 }
 
@@ -17,14 +17,29 @@ const MainContent: React.FC<MainContentProps> = ({
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const renderMessageContent = (msg: Message) => {
+  const renderMessageContent = (msg: LangChainMessage) => {
     return <ReactMarkdown>{msg.content}</ReactMarkdown>;
+  };
+
+  const getTimestamp = (msg: LangChainMessage) => {
+    if (msg.additional_kwargs?.created_at) {
+      const date = new Date(msg.additional_kwargs.created_at);
+      return date.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    }
+    return new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   };
 
   return (
     <div
-      className={`flex-1 overflow-y-auto px-4 sm:px-10 py-6 bg-white transition-all duration-300 ${isFilePanelCollapsed ? "pr-4" : "pr-80"
-        }`}
+      className={`flex-1 overflow-y-auto px-4 sm:px-10 py-6 bg-white transition-all duration-300 ${
+        isFilePanelCollapsed ? "pr-4" : "pr-80"
+      }`}
     >
       {messages.length === 0 ? (
         <div className="text-center">
@@ -68,32 +83,31 @@ const MainContent: React.FC<MainContentProps> = ({
         </div>
       ) : (
         <div className="w-full max-w-6xl mx-auto space-y-5">
-          {messages.map((msg, idx) => (
-            <div
-              key={idx}
-              className={`flex items-end ${msg.sender === "user" ? "justify-end pr-6" : "justify-start"
-                }`}
-            >
-              {msg.sender === "ai" && (
-                <div className="w-8 h-8 mr-2 flex-shrink-0" />
-              )}
+          {messages
+            .filter((msg) => msg.type === "human" || msg.type === "ai")
+            .map((msg, idx) => (
               <div
-                className={`relative p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
-              max-w-full sm:max-w-[85%] min-w-[9rem]
-              ${msg.sender === "user"
-                    ? "bg-blue-50 text-gray-900 rounded-br-none"
-                    : "bg-gray-100 text-gray-900 rounded-bl-none"
-                  }`}
+                key={msg.id || idx}
+                className={`flex items-end ${
+                  msg.type === "human" ? "justify-end pr-6" : "justify-start"
+                }`}
               >
-                {renderMessageContent(msg)}
-                {msg.timestamp && (
+                <div
+                  className={`relative p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
+              max-w-full sm:max-w-[85%] min-w-[9rem]
+              ${
+                msg.type === "human"
+                  ? "bg-blue-50 text-gray-900 rounded-br-none"
+                  : "bg-gray-100 text-gray-900 rounded-bl-none"
+              }`}
+                >
+                  {renderMessageContent(msg)}
                   <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">
-                    {msg.timestamp}
+                    {getTimestamp(msg)}
                   </span>
-                )}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
           <div ref={bottomRef} className="h-4" />
         </div>
       )}

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { UploadedFile } from "../App";
-import api from "../axios/Axios";
+import api from "../api/Axios";
 
 interface FilePanelProps {
   sessionId: string;
@@ -32,7 +32,6 @@ const triggerDownload = async (sessionId: string, filename: string) => {
     console.error("Download error:", err);
   }
 };
-
 
 const PRIMARY_EXT_PRIORITY = [
   ".shp",

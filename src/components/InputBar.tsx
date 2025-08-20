@@ -1,14 +1,19 @@
-import React, { useState } from "react";
-import type { Message, UploadedFile } from "../App";
-import api from "../axios/Axios";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import api from "../api/Axios";
+import type { LangChainMessage } from "../types/LangchainMessage";
+
+export interface UploadedFile {
+  name: string;
+  url: string;
+}
 
 interface InputBarProps {
-  messages: Message[];
-  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
-  sessionId: string;
-  onFilesUploaded: () => void;
+  setMessages: React.Dispatch<React.SetStateAction<LangChainMessage[]>>;
+  sessionId: string | null;
+  setSessionId: React.Dispatch<React.SetStateAction<string | null>>;
   uploadedFiles: UploadedFile[];
-  onOpenUploadModal: () => void;
+  onFilesUploaded: () => void;
   onSendQuery: () => void;
   isUploading: boolean;
 }
@@ -16,8 +21,9 @@ interface InputBarProps {
 const InputBar: React.FC<InputBarProps> = ({
   setMessages,
   sessionId,
+  setSessionId,
   uploadedFiles,
-  onOpenUploadModal,
+  onFilesUploaded,
   onSendQuery,
   isUploading,
 }) => {
@@ -25,16 +31,7 @@ const InputBar: React.FC<InputBarProps> = ({
   const [loading, setLoading] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-
-  const getCurrentTime = () => {
-    const now = new Date();
-    return now.toLocaleTimeString("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: true,
-    });
-  };
+  const navigate = useNavigate();
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -64,37 +61,51 @@ const InputBar: React.FC<InputBarProps> = ({
     e.preventDefault();
     if (!text.trim()) return;
 
+    let currentSessionId = sessionId;
+
+    if (!currentSessionId) {
+      try {
+        const res = await api.post("/session");
+        currentSessionId = res.data.session_id;
+        setSessionId(currentSessionId);
+        navigate(`/session/${currentSessionId}`);
+      } catch (err) {
+        console.error("Failed to create session:", err);
+        return;
+      }
+    }
+
     setMessages((prev) => [
       ...prev,
-      { sender: "user", content: text, timestamp: getCurrentTime() },
+      {
+        id: crypto.randomUUID(),
+        content: text,
+        additional_kwargs: {
+          created_at: new Date().toISOString(),
+        },
+        response_metadata: {},
+        type: "human",
+        name: null,
+        example: false,
+      },
     ]);
+
     setText("");
 
     try {
       setLoading(true);
 
-      const chatRequest = {
-        messages: [{ role: "user", content: text }],
-      };
-
-      const runRes = await api.post("/agent/run", chatRequest, {
-        params: { session_id: sessionId },
-      });
+      const runRes = await api.post(
+        "/agent/run",
+        { query: text },
+        { params: { session_id: currentSessionId } }
+      );
 
       const data = await runRes.data;
-
       const lastMessage = data.messages[data.messages.length - 1];
 
-      if (lastMessage?.role === "assistant") {
-        setMessages((prev) => [
-          ...prev,
-          {
-            sender: "ai",
-            content: lastMessage.content,
-            raw: lastMessage,
-            timestamp: getCurrentTime(),
-          },
-        ]);
+      if (lastMessage?.type === "ai") {
+        setMessages((prev) => [...prev, lastMessage]);
       }
 
       onSendQuery();
@@ -103,9 +114,15 @@ const InputBar: React.FC<InputBarProps> = ({
       setMessages((prev) => [
         ...prev,
         {
-          sender: "ai",
-          content: "❌ Failed to process your request.",
-          timestamp: getCurrentTime(),
+          id: crypto.randomUUID(),
+          content: "❌ Failed to create a new session.",
+          additional_kwargs: {
+            created_at: new Date().toISOString(),
+          },
+          response_metadata: {},
+          type: "ai",
+          name: null,
+          example: false,
         },
       ]);
     } finally {
@@ -122,7 +139,7 @@ const InputBar: React.FC<InputBarProps> = ({
         <button
           type="button"
           className="text-xl cursor-pointer"
-          onClick={onOpenUploadModal}
+          onClick={onFilesUploaded}
           title="Upload files"
         >
           📎
@@ -140,9 +157,10 @@ const InputBar: React.FC<InputBarProps> = ({
           type="submit"
           disabled={loading || isUploading}
           className={`w-10 h-10 rounded-full text-lg flex items-center justify-center z-50 
-            ${loading || isUploading
-              ? "bg-gray-400 cursor-not-allowed"
-              : "bg-black hover:bg-gray-800 text-white"
+            ${
+              loading || isUploading
+                ? "bg-gray-400 cursor-not-allowed"
+                : "bg-black hover:bg-gray-800 text-white"
             }`}
         >
           {loading ? "⏳" : "➤"}
