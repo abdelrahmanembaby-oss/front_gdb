@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { API_ENDPOINTS } from '../config/apiConfig';
+import api from '../axios/Axios';
 import HtmlMapPopup from './HtmlMapPopup';
 
 interface MapFile {
@@ -12,7 +12,7 @@ interface MapPanelProps {
   sessionId: string;
 }
 
-type FilesPayloadItem = string | { name: string; modified?: string; [k: string]: any };
+type FilesPayloadItem = string | { name: string; modified?: string;[k: string]: any };
 type FilesApiShape = { files: FilesPayloadItem[] } | FilesPayloadItem[];
 
 const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
@@ -41,38 +41,58 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
 
   useEffect(() => {
     if (!showPanel || !sessionId) return;
-    fetch(`${API_ENDPOINTS.LIST_FILES}?session_id=${encodeURIComponent(sessionId)}`)
-      .then(res => res.json())
-      .then((data: FilesApiShape | any) => {
+
+    const fetchMapFiles = async () => {
+      try {
+        const response = await api.get("/files", {
+          params: { session_id: sessionId },
+        });
+
+        const data = response.data;
+
         const files = toArray(data)
           .map(it => toName(it))
-          .filter((n): n is string => !!n && typeof n === 'string')
-          .filter(n => n.toLowerCase().endsWith('.geojson') || n.toLowerCase().endsWith('.shp'))
+          .filter((n): n is string => !!n && typeof n === "string")
+          .filter(
+            n =>
+              n.toLowerCase().endsWith(".geojson") ||
+              n.toLowerCase().endsWith(".shp")
+          )
           .map((name): MapFile => ({
             fullPath: name,
-            displayName: name.split('/').pop() || name,
+            displayName: name.split("/").pop() || name,
           }));
+
         setMapFiles(files);
-      })
-      .catch(() => setMapFiles([]));
+      } catch {
+        setMapFiles([]);
+      }
+    };
+
+    fetchMapFiles();
   }, [showPanel, sessionId]);
 
   useEffect(() => {
     if (!showPanel || !sessionId) return;
-    fetch(`${API_BASE_URL}/maps/files?session_id=${encodeURIComponent(sessionId)}`)
-      .then(res => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data: FilesApiShape | any) => {
+
+    const fetchHtmlFiles = async () => {
+      try {
+        const response = await api.get("/maps/files", {
+          params: { session_id: sessionId },
+        });
+
+        const data = response.data;
+
         const html = toArray(data)
           .map((it): MapFile | null => {
             const name = toName(it);
-            if (!name || !name.toLowerCase().endsWith('.html')) return null;
+            if (!name || !name.toLowerCase().endsWith(".html")) return null;
+
             return {
               fullPath: name,
-              displayName:
-                (name.split('/').pop() || name).replace(/\.html$/i, '').replace(/_/g, ' '),
+              displayName: (name.split("/").pop() || name)
+                .replace(/\.html$/i, "")
+                .replace(/_/g, " "),
               modified: toModified(it),
             };
           })
@@ -83,24 +103,36 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
             }
             return a.displayName.localeCompare(b.displayName);
           });
-        setHtmlFiles(html);
-      })
-      .catch(e => setErrorTemp(`Failed to load temporary files: ${
-        e instanceof Error ? e.message : 'Unknown error'
-      }`));
-  }, [showPanel, sessionId, API_BASE_URL]);
 
-  const openSpatial = (file: MapFile) => {
+        setHtmlFiles(html);
+      } catch (e) {
+        setErrorTemp(
+          `Failed to load temporary files: ${e instanceof Error ? e.message : "Unknown error"
+          }`
+        );
+      }
+    };
+
+    fetchHtmlFiles();
+  }, [showPanel, sessionId]);
+
+
+  const openSpatial = async (file: MapFile) => {
     setSelectedSpatialFile(file);
     setHtmlContent(null);
-    fetch(
-      `${API_BASE_URL}/maps/rendered?session_id=${encodeURIComponent(
-        sessionId
-      )}&filename=${encodeURIComponent(file.fullPath)}`
-    )
-      .then(res => res.json())
-      .then(data => setHtmlContent(data?.html || '<p>No map found.</p>'))
-      .catch(() => setHtmlContent('<p>⚠️ Failed to load map view.</p>'));
+
+    try {
+      const response = await api.get("/maps/rendered", {
+        params: {
+          session_id: sessionId,
+          filename: file.fullPath,
+        },
+      });
+
+      setHtmlContent(response.data?.html || "<p>No map found.</p>");
+    } catch {
+      setHtmlContent("<p>⚠️ Failed to load map view.</p>");
+    }
   };
 
   const liClass =

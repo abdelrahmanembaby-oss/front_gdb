@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import api from '../axios/Axios';
 
 interface HtmlMapPopupProps {
   sessionId: string;
@@ -10,14 +11,21 @@ const HtmlMapPopup: React.FC<HtmlMapPopupProps> = ({ sessionId, filename, onClos
   const [html, setHtml] = useState<string>('Loading map...');
 
   useEffect(() => {
-    const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+    if (!sessionId || !filename) return;
 
+    const fetchHtml = async () => {
+      try {
+        const response = await api.get("/maps/html", {
+          params: { session_id: sessionId, filename },
+        });
 
-fetch(`${API_BASE_URL}/maps/html?session_id=${sessionId}&filename=${encodeURIComponent(filename)}`)
+        setHtml(response.data.html || "<p>No map found.</p>");
+      } catch {
+        setHtml('<p class="text-red-500">⚠️ Failed to load map.</p>');
+      }
+    };
 
-      .then(res => res.json())
-      .then(data => setHtml(data.html || '<p>No map found.</p>'))
-      .catch(() => setHtml('<p class="text-red-500">⚠️ Failed to load map.</p>'));
+    fetchHtml();
   }, [sessionId, filename]);
 
   return (

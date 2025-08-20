@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import type { Message, UploadedFile } from '../App';
+import React, { useState } from "react";
+import type { Message, UploadedFile } from "../App";
+import api from "../axios/Axios";
 
 interface InputBarProps {
   messages: Message[];
@@ -20,22 +21,20 @@ const InputBar: React.FC<InputBarProps> = ({
   onSendQuery,
   isUploading,
 }) => {
-  const [text, setText] = useState('');
+  const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
   const getCurrentTime = () => {
     const now = new Date();
-    return now.toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: true
+    return now.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true,
     });
   };
-
-
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -45,8 +44,8 @@ const InputBar: React.FC<InputBarProps> = ({
     if (match) {
       const query = match[2].toLowerCase();
       const filtered = uploadedFiles
-        .map(f => f.name)
-        .filter(name => name.toLowerCase().includes(query));
+        .map((f) => f.name)
+        .filter((name) => name.toLowerCase().includes(query));
       setSuggestions(filtered);
       setShowSuggestions(true);
     } else {
@@ -55,7 +54,7 @@ const InputBar: React.FC<InputBarProps> = ({
   };
 
   const handleSuggestionClick = (filename: string) => {
-    const baseName = filename.split('/').pop() || filename;
+    const baseName = filename.split("/").pop() || filename;
     const newText = text.replace(/\b(file):\s*\S*$/i, `file:${baseName} `);
     setText(newText);
     setShowSuggestions(false);
@@ -65,34 +64,32 @@ const InputBar: React.FC<InputBarProps> = ({
     e.preventDefault();
     if (!text.trim()) return;
 
-    setMessages(prev => [
+    setMessages((prev) => [
       ...prev,
-      { sender: 'user', content: text, timestamp: getCurrentTime() },
+      { sender: "user", content: text, timestamp: getCurrentTime() },
     ]);
-    setText('');
+    setText("");
 
     try {
       setLoading(true);
-      const promptForm = new FormData();
-      promptForm.append('session_id', sessionId);
-      promptForm.append('query', text);
 
-      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-      const runRes = await fetch(`${API_BASE_URL}/run`, {
-        method: 'POST',
-        body: promptForm,
+      const chatRequest = {
+        messages: [{ role: "user", content: text }],
+      };
+
+      const runRes = await api.post("/agent/run", chatRequest, {
+        params: { session_id: sessionId },
       });
 
-      const data = await runRes.json();
+      const data = await runRes.data;
 
-      // data.messages is already in the right format
       const lastMessage = data.messages[data.messages.length - 1];
 
-      if (lastMessage?.role === 'assistant') {
-        setMessages(prev => [
+      if (lastMessage?.role === "assistant") {
+        setMessages((prev) => [
           ...prev,
           {
-            sender: 'ai',
+            sender: "ai",
             content: lastMessage.content,
             raw: lastMessage,
             timestamp: getCurrentTime(),
@@ -102,20 +99,26 @@ const InputBar: React.FC<InputBarProps> = ({
 
       onSendQuery();
     } catch (err) {
-      console.error('Error:', err);
-      setMessages(prev => [
+      console.error("Error:", err);
+      setMessages((prev) => [
         ...prev,
-        { sender: 'ai', content: '❌ Failed to process your request.', timestamp: getCurrentTime() },
+        {
+          sender: "ai",
+          content: "❌ Failed to process your request.",
+          timestamp: getCurrentTime(),
+        },
       ]);
     } finally {
       setLoading(false);
     }
   };
 
-
   return (
     <div className="w-full p-4 border-gray-300 bg-white relative">
-      <form onSubmit={handleSubmit} className="flex flex-wrap items-center gap-3">
+      <form
+        onSubmit={handleSubmit}
+        className="flex flex-wrap items-center gap-3"
+      >
         <button
           type="button"
           className="text-xl cursor-pointer"
@@ -137,9 +140,12 @@ const InputBar: React.FC<InputBarProps> = ({
           type="submit"
           disabled={loading || isUploading}
           className={`w-10 h-10 rounded-full text-lg flex items-center justify-center z-50 
-            ${loading || isUploading ? 'bg-gray-400 cursor-not-allowed' : 'bg-black hover:bg-gray-800 text-white'}`}
+            ${loading || isUploading
+              ? "bg-gray-400 cursor-not-allowed"
+              : "bg-black hover:bg-gray-800 text-white"
+            }`}
         >
-          {loading ? '⏳' : '➤'}
+          {loading ? "⏳" : "➤"}
         </button>
       </form>
 
@@ -151,7 +157,7 @@ const InputBar: React.FC<InputBarProps> = ({
               onClick={() => handleSuggestionClick(sugg)}
               className="px-4 py-2 cursor-pointer hover:bg-gray-100"
             >
-              {sugg.split('/').pop()}
+              {sugg.split("/").pop()}
             </li>
           ))}
         </ul>

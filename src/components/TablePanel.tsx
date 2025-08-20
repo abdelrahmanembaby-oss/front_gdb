@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { API_ENDPOINTS } from '../config/apiConfig';
+import React, { useEffect, useState } from "react";
+import api from "../axios/Axios";
 
 interface TableFile {
   fullPath: string;
@@ -17,53 +17,67 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
   const [rows, setRows] = useState<any[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
-
   useEffect(() => {
     if (!showPanel) return;
 
-    fetch(`${API_ENDPOINTS.LIST_FILES}?session_id=${sessionId}`)
-      .then(res => res.json())
-      .then(data => {
+    const fetchFiles = async () => {
+      try {
+        const response = await api.get("/files", {
+          params: { session_id: sessionId },
+        });
+
+        const data = response.data;
+
         if (Array.isArray(data.files)) {
           const filtered = data.files
-            .map((f: any) => (typeof f === 'string' ? f : f.name))
-            .filter((name: string) =>
-              name.endsWith('.csv') || name.endsWith('.geojson') || name.endsWith('.shp')
+            .map((f: any) => (typeof f === "string" ? f : f.name))
+            .filter(
+              (name: string) =>
+                name.endsWith(".csv") ||
+                name.endsWith(".geojson") ||
+                name.endsWith(".shp")
             )
             .map((name: string) => ({
               fullPath: name,
-              displayName: name.split('/').pop() || name,
+              displayName: name.split("/").pop() || name,
             }));
+
           setTableFiles(filtered);
         } else {
           setTableFiles([]);
         }
-      })
-      .catch(() => setTableFiles([]));
+      } catch {
+        setTableFiles([]);
+      }
+    };
+
+    fetchFiles();
   }, [sessionId, showPanel]);
 
-  const handleFileClick = (file: TableFile) => {
+  const handleFileClick = async (file: TableFile) => {
     setSelectedFile(file);
     setError(null);
-    fetch(
-      `${API_BASE_URL}/file-rows?session_id=${encodeURIComponent(
-        sessionId
-      )}&filename=${encodeURIComponent(file.fullPath)}`
-    )
-      .then(res => res.json())
-      .then(data => {
-        if (!Array.isArray(data.rows)) {
-          setError('⚠️ No table data available.');
-          setRows([]);
-        } else {
-          setRows(data.rows);
-        }
-      })
-      .catch(() => {
-        setError('⚠️ Failed to load attribute table.');
-        setRows([]);
+
+    try {
+      const response = await api.get("/files/rows", {
+        params: {
+          session_id: sessionId,
+          filename: file.fullPath,
+        },
       });
+
+      const data = response.data;
+
+      if (!Array.isArray(data.rows)) {
+        setError("⚠️ No table data available.");
+        setRows([]);
+      } else {
+        setRows(data.rows);
+      }
+    } catch {
+      setError("⚠️ Failed to load attribute table.");
+      setRows([]);
+    }
   };
 
   return (
@@ -141,10 +155,14 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
                     {rows.map((row, i) => (
                       <tr key={i}>
                         {Object.entries(row).map(([key, val], j) => {
-                          if (key === 'geometry') {
+                          if (key === "geometry") {
                             const geomTypeMatch =
-                              typeof val === 'string' ? val.match(/^\s*(\w+)/) : null;
-                            const geomType = geomTypeMatch ? geomTypeMatch[1] : 'Unknown';
+                              typeof val === "string"
+                                ? val.match(/^\s*(\w+)/)
+                                : null;
+                            const geomType = geomTypeMatch
+                              ? geomTypeMatch[1]
+                              : "Unknown";
                             return (
                               <td
                                 key={j}
@@ -159,8 +177,8 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
                               key={j}
                               className="border px-3 py-1 text-xs max-w-[300px] whitespace-pre-wrap break-words"
                             >
-                              {typeof val === 'string' && val.length > 300
-                                ? val.slice(0, 300) + '...'
+                              {typeof val === "string" && val.length > 300
+                                ? val.slice(0, 300) + "..."
                                 : String(val)}
                             </td>
                           );

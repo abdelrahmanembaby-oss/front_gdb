@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
-import type { UploadedFile } from '../App';
-import { API_ENDPOINTS } from '../config/apiConfig';
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import type { UploadedFile } from "../App";
+import api from "../axios/Axios";
 
 interface FilePanelProps {
   sessionId: string;
@@ -10,32 +10,50 @@ interface FilePanelProps {
   setCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string;
+const triggerDownload = async (sessionId: string, filename: string) => {
+  const url = `/files/download`;
 
-const triggerDownload = (sessionId: string, filename: string) => {
-  const url = `${API_BASE_URL}/download?session_id=${encodeURIComponent(
-    sessionId
-  )}&filename=${encodeURIComponent(filename)}`;
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
+  try {
+    const response = await api.get(url, {
+      params: { session_id: sessionId, filename },
+      responseType: "blob",
+    });
+
+    const blobUrl = URL.createObjectURL(response.data);
+    const anchor = document.createElement("a");
+    anchor.href = blobUrl;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+
+    URL.revokeObjectURL(blobUrl);
+  } catch (err) {
+    console.error("Download error:", err);
+  }
 };
 
+
 const PRIMARY_EXT_PRIORITY = [
-  '.shp', '.geojson', '.tif', '.kml', '.gpkg',
-  '.nc', '.zarr', '.parquet', '.csv', '.xyz',
+  ".shp",
+  ".geojson",
+  ".tif",
+  ".kml",
+  ".gpkg",
+  ".nc",
+  ".zarr",
+  ".parquet",
+  ".csv",
+  ".xyz",
 ];
 
 const groupPrimaryFiles = (fileList: UploadedFile[]): UploadedFile[] => {
   const grouped: Record<string, UploadedFile[]> = {};
 
-  fileList.forEach(file => {
-    const parts = file.name.split('.');
+  fileList.forEach((file) => {
+    const parts = file.name.split(".");
     if (parts.length < 2) return;
-    const base = parts.slice(0, -1).join('.');
+    const base = parts.slice(0, -1).join(".");
     if (!grouped[base]) grouped[base] = [];
     grouped[base].push(file);
   });
@@ -43,9 +61,9 @@ const groupPrimaryFiles = (fileList: UploadedFile[]): UploadedFile[] => {
   const result: UploadedFile[] = [];
   for (const base in grouped) {
     const candidates = grouped[base];
-    const primary = PRIMARY_EXT_PRIORITY
-      .map(ext => candidates.find(f => f.name.endsWith(ext)))
-      .find(f => f !== undefined);
+    const primary = PRIMARY_EXT_PRIORITY.map((ext) =>
+      candidates.find((f) => f.name.endsWith(ext))
+    ).find((f) => f !== undefined);
     result.push(primary || candidates[0]);
   }
   return result;
@@ -66,18 +84,13 @@ const FilePanel: React.FC<FilePanelProps> = ({
     if (!sessionId) return;
     try {
       setLoading(true);
-      const response = await fetch(
-        `${API_ENDPOINTS.LIST_FILES}?session_id=${sessionId}`,
-        { method: 'GET' }
-      );
 
-      if (!response.ok) {
-        console.error('Error fetching files:', response.status);
-        setLoading(false);
-        return;
-      }
+      const response = await api.get("/files", {
+        params: { session_id: sessionId },
+      });
 
-      const data = await response.json();
+      const data = response.data;
+
       if (Array.isArray(data.files)) {
         const prevMap = previousFilesRef.current;
         const updatedNow: UploadedFile[] = [];
@@ -101,31 +114,34 @@ const FilePanel: React.FC<FilePanelProps> = ({
         onFileListUpdate(grouped);
       }
     } catch (error) {
-      console.error('Error fetching files:', error);
+      console.error("Error fetching files:", error);
     } finally {
       setLoading(false);
     }
   }, [sessionId, onFileListUpdate]);
 
-  useEffect(() => { fetchFiles(); }, [fetchFiles, refreshTrigger]);
-  useEffect(() => { if (!collapsed) fetchFiles(); }, [collapsed, fetchFiles]);
+  useEffect(() => {
+    fetchFiles();
+  }, [fetchFiles, refreshTrigger]);
+  useEffect(() => {
+    if (!collapsed) fetchFiles();
+  }, [collapsed, fetchFiles]);
 
   const handleDelete = async (filename: string) => {
     try {
-      const res = await fetch(
-        `${API_BASE_URL}/delete-file?session_id=${encodeURIComponent(sessionId)}&filename=${encodeURIComponent(filename)}`,
-        { method: 'DELETE' }
-      );
-      if (res.ok) {
-        const updatedFiles = files.filter(file => file.name !== filename);
-        setFiles(updatedFiles);
-        onFileListUpdate(updatedFiles);
-        previousFilesRef.current.delete(filename);
-      } else {
-        console.error('Failed to delete file');
-      }
+      await api.delete("/files", {
+        params: {
+          session_id: sessionId,
+          filename,
+        },
+      });
+
+      const updatedFiles = files.filter((file) => file.name !== filename);
+      setFiles(updatedFiles);
+      onFileListUpdate(updatedFiles);
+      previousFilesRef.current.delete(filename);
     } catch (error) {
-      console.error('Error deleting file:', error);
+      console.error("Error deleting file:", error);
     }
   };
 
@@ -173,13 +189,21 @@ const FilePanel: React.FC<FilePanelProps> = ({
                   onClick={() => triggerDownload(sessionId, file.name)}
                   title={`Download ${file.name}`}
                 >
-                  {file.name.split('/').pop()}
+                  {file.name.split("/").pop()}
                 </span>
                 <div className="flex items-center gap-2 text-xs text-gray-500">
-                  <button onClick={() => triggerDownload(sessionId, file.name)} title="Download" className="hover:text-gray-700">
+                  <button
+                    onClick={() => triggerDownload(sessionId, file.name)}
+                    title="Download"
+                    className="hover:text-gray-700"
+                  >
                     ⬇
                   </button>
-                  <button onClick={() => handleDelete(file.name)} title="Delete" className="hover:text-red-600">
+                  <button
+                    onClick={() => handleDelete(file.name)}
+                    title="Delete"
+                    className="hover:text-red-600"
+                  >
                     ❌
                   </button>
                 </div>

@@ -1,18 +1,17 @@
-import React, { useState, useEffect } from 'react';
-import Sidebar from './components/Sidebar';
-import TopBar from './components/TopBar';
-import MainContent from './components/MainContent';
-import InputBar from './components/InputBar';
-import FilePanel from './components/FilePanel';
-import MapPanel from './components/MapPanel';
-import TablePanel from './components/TablePanel';
-import UploadModal from './components/Upload';
-import Popup from './components/Popup';
-import { v4 as uuidv4 } from 'uuid';
-import './index.css';
+import { useEffect, useState } from "react";
+import FilePanel from "./components/FilePanel";
+import InputBar from "./components/InputBar";
+import MainContent from "./components/MainContent";
+import MapPanel from "./components/MapPanel";
+import Popup from "./components/Popup";
+import Sidebar from "./components/Sidebar";
+import TablePanel from "./components/TablePanel";
+import TopBar from "./components/TopBar";
+import UploadModal from "./components/Upload";
+import "./index.css";
 
 export interface Message {
-  sender: 'user' | 'ai' | 'map' | 'table';
+  sender: "user" | "ai" | "map" | "table";
   content: string;
   raw?: any;
   filename?: string;
@@ -28,38 +27,42 @@ export interface UploadedFile {
 
 export interface ViewFile {
   filename: string;
-  type: 'map' | 'table';
+  type: "map" | "table";
 }
 
 function App() {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [sessionId, setSessionId] = useState<string>('');
+  const [sessionId, setSessionId] = useState<string>(
+    "61ea9073-0038-4741-af33-0d3ac8f1a458"
+  );
   const [fileRefreshTrigger, setFileRefreshTrigger] = useState<number>(0);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [filePanelCollapsed, setFilePanelCollapsed] = useState<boolean>(true);
   const [isMapPanelVisible, setMapPanelVisible] = useState<boolean>(false);
   const [isTablePanelVisible, setTablePanelVisible] = useState<boolean>(false);
   const [showUploadModal, setShowUploadModal] = useState<boolean>(false);
-  const [uploadPanelCollapsed, setUploadPanelCollapsed] = useState<boolean>(true);
+  const [uploadPanelCollapsed, setUploadPanelCollapsed] =
+    useState<boolean>(true);
   const [duplicatePopup, setDuplicatePopup] = useState<string | null>(null);
-  const [onContinueDuplicate, setOnContinueDuplicate] = useState<(() => void) | null>(null);
+  const [onContinueDuplicate, setOnContinueDuplicate] = useState<
+    (() => void) | null
+  >(null);
   const [isUploading, setIsUploading] = useState(false);
 
-
   useEffect(() => {
-    const id = uuidv4();
-    localStorage.setItem('griidai-session', id);
-    setSessionId(id);
+    // const id = uuidv4();
+    // localStorage.setItem('griidai-session', id);
+    // setSessionId(id);
     setMessages([]);
-    setFileRefreshTrigger(prev => prev + 1);
+    setFileRefreshTrigger((prev) => prev + 1);
   }, []);
 
   const handleFilesUploaded = () => {
-    setFileRefreshTrigger(prev => prev + 1);
+    setFileRefreshTrigger((prev) => prev + 1);
   };
 
   const handleQuerySent = () => {
-    setFileRefreshTrigger(prev => prev + 1);
+    setFileRefreshTrigger((prev) => prev + 1);
   };
 
   const handleDuplicateConfirm = (message: string, onContinue: () => void) => {
@@ -77,7 +80,11 @@ function App() {
     <div className="app-container flex h-screen overflow-hidden">
       <Sidebar />
 
-      <div className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? '' : 'pr-72'} ${uploadPanelCollapsed ? '' : 'pr-[22rem]'}`}>
+      <div
+        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${
+          filePanelCollapsed ? "" : "pr-72"
+        } ${uploadPanelCollapsed ? "" : "pr-[22rem]"}`}
+      >
         <div className="sticky top-0 z-20 bg-white shadow-sm">
           <TopBar />
         </div>
@@ -115,7 +122,7 @@ function App() {
       {filePanelCollapsed && (
         <div className="absolute right-4 top-32 w-10 flex justify-center z-30">
           <button
-            onClick={() => setMapPanelVisible(prev => !prev)}
+            onClick={() => setMapPanelVisible((prev) => !prev)}
             className="w-10 h-10 bg-slate-600 border rounded-full shadow hover:bg-gray-100 flex items-center justify-center"
             title="Toggle Map Panel"
           >
@@ -127,7 +134,7 @@ function App() {
       {filePanelCollapsed && (
         <div className="absolute right-4 top-44 w-10 flex justify-center z-30">
           <button
-            onClick={() => setTablePanelVisible(prev => !prev)}
+            onClick={() => setTablePanelVisible((prev) => !prev)}
             className="w-10 h-10 bg-slate-600 text-white rounded-full shadow hover:bg-gray-100 flex items-center justify-center"
             title="Toggle Table Panel"
           >
@@ -158,7 +165,7 @@ function App() {
           sessionId={sessionId}
           onFilesUploaded={handleFilesUploaded}
           onClose={() => setUploadPanelCollapsed(true)}
-          existingFilenames={uploadedFiles.map(file => file.name)}
+          existingFilenames={uploadedFiles.map((file) => file.name)}
           onDuplicateDetected={handleDuplicateConfirm}
           setIsUploading={setIsUploading}
         />

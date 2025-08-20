@@ -1,10 +1,9 @@
-import React from 'react';
+import React from "react";
 
 const TopBar: React.FC = () => {
   return (
     <div className="flex justify-between items-center px-5 py-3 border-b border-gray-200 bg-white">
       <div className="flex items-center space-x-[0px]">
-
         <img
           src="/GriidAiLogo.png"
           alt="GriidAi Logo"
