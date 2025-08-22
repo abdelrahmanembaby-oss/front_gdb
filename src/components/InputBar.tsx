@@ -68,7 +68,10 @@ const InputBar: React.FC<InputBarProps> = ({
         const res = await api.post("/session");
         currentSessionId = res.data.session_id;
         setSessionId(currentSessionId);
-        navigate(`/session/${currentSessionId}`);
+        navigate(`/session/${currentSessionId}`, {
+          state: { initialMessage: text },
+        });
+
       } catch (err) {
         console.error("Failed to create session:", err);
         return;

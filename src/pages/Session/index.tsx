@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import api from "../../api/Axios";
 import InputBar from "../../components/InputBar";
 import MainContent from "../../components/MainContent";
@@ -30,7 +30,9 @@ export interface UploadedFile {
 export default function Session() {
   const { id } = useParams<{ id: string }>();
   const { isAuthenticated } = useAuth();
-
+  const location = useLocation();
+  const initialMessage: string | undefined = (location.state as any)
+    ?.initialMessage;
   const [sessionId, setSessionId] = useState<string>(id ?? "");
   const [messages, setMessages] = useState<LangChainMessage[]>([]);
   const [fileRefreshTrigger, setFileRefreshTrigger] = useState<number>(0);
@@ -45,6 +47,25 @@ export default function Session() {
     (() => void) | null
   >(null);
   const [isUploading, setIsUploading] = useState(false);
+
+  useEffect(() => {
+    if (initialMessage) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: crypto.randomUUID(),
+          content: initialMessage,
+          additional_kwargs: { created_at: new Date().toISOString() },
+          response_metadata: {},
+          type: "human",
+          name: null,
+          example: false,
+        },
+      ]);
+
+      window.history.replaceState({}, document.title);
+    }
+  }, [initialMessage]);
 
   useEffect(() => {
     if (!isAuthenticated) {
