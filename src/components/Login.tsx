@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { AiOutlineEye, AiOutlineEyeInvisible } from "react-icons/ai";
 import { useAuth } from "../context/AuthContext";
 
 const LoginModal: React.FC = () => {
@@ -6,6 +7,7 @@ const LoginModal: React.FC = () => {
   const [tab, setTab] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false); // <-- toggle
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,7 +21,8 @@ const LoginModal: React.FC = () => {
       if (tab === "login") await login(email, password);
       else await register(email, password);
     } catch (err: any) {
-      setError(err?.message ?? "Something went wrong");
+      console.log(err);
+      setError(err?.response.data.detail ?? "Something went wrong");
     } finally {
       setBusy(false);
     }
@@ -29,19 +32,31 @@ const LoginModal: React.FC = () => {
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40">
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xl font-semibold">{tab === "login" ? "Login" : "Create account"}</h2>
-          <button onClick={closeLogin} className="rounded-full p-2 hover:bg-gray-100" aria-label="Close">✕</button>
+          <h2 className="text-xl font-semibold">
+            {tab === "login" ? "Login" : "Create account"}
+          </h2>
+          <button
+            onClick={closeLogin}
+            className="rounded-full p-2 hover:bg-gray-100"
+            aria-label="Close"
+          >
+            ✕
+          </button>
         </div>
         <div className="mb-4 flex gap-2">
           <button
-            className={`flex-1 rounded-lg px-3 py-2 text-sm ${tab === "login" ? "bg-gray-900 text-white" : "bg-gray-100"}`}
+            className={`flex-1 rounded-lg px-3 py-2 text-sm ${
+              tab === "login" ? "bg-gray-900 text-white" : "bg-gray-100"
+            }`}
             onClick={() => setTab("login")}
             disabled={busy}
           >
             Login
           </button>
           <button
-            className={`flex-1 rounded-lg px-3 py-2 text-sm ${tab === "register" ? "bg-gray-900 text-white" : "bg-gray-100"}`}
+            className={`flex-1 rounded-lg px-3 py-2 text-sm ${
+              tab === "register" ? "bg-gray-900 text-white" : "bg-gray-100"
+            }`}
             onClick={() => setTab("register")}
             disabled={busy}
           >
@@ -60,24 +75,48 @@ const LoginModal: React.FC = () => {
               autoComplete="username"
             />
           </label>
-          <label className="block">
+
+          <label className="relative block">
             <span className="mb-1 block text-sm text-gray-700">Password</span>
             <input
-              type="password"
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:ring-2 focus:ring-gray-900"
+              type={showPassword ? "text" : "password"} // <-- toggle type
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 pr-10 outline-none focus:ring-2 focus:ring-gray-900"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              autoComplete={tab === "login" ? "current-password" : "new-password"}
+              autoComplete={
+                tab === "login" ? "current-password" : "new-password"
+              }
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute right-3 top-[35px] text-gray-500"
+            >
+              {showPassword ? (
+                <AiOutlineEyeInvisible size={20} />
+              ) : (
+                <AiOutlineEye size={20} />
+              )}
+            </button>
           </label>
-          {error && <p className="rounded-md bg-red-50 p-2 text-sm text-red-600">{error}</p>}
+
+          {error && (
+            <p className="rounded-md bg-red-50 p-2 text-sm text-red-600">
+              {error}
+            </p>
+          )}
+
           <button
             type="submit"
             disabled={busy}
             className="flex w-full items-center justify-center rounded-xl bg-black px-4 py-2 font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400"
           >
-            {busy ? "Please wait…" : tab === "login" ? "Sign in" : "Create account"}
+            {busy
+              ? "Please wait…"
+              : tab === "login"
+              ? "Sign in"
+              : "Create account"}
           </button>
         </form>
       </div>

@@ -1,14 +1,13 @@
-import React from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
-import Session from "./pages/Session";
+import { Navigate, Route, Routes } from "react-router-dom";
 import LoginModal from "./components/Login";
+import Session from "./pages/Session";
 
-const App: React.FC = () => {
+const App = () => {
   return (
     <>
       <Routes>
-        <Route path="/" element={<Navigate to="/session" replace />} />
-        <Route path="/session" element={<Session />} />
+        <Route path="/" element={<Session />} />
+        <Route path="/session" element={<Navigate to="/" replace />} />
         <Route path="/session/:id" element={<Session />} />
       </Routes>
       <LoginModal />

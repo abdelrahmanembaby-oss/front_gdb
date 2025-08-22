@@ -97,7 +97,7 @@ const InputBar: React.FC<InputBarProps> = ({
 
       const runRes = await api.post(
         "/agent/run",
-        { query: text },
+        { query: text, model: "google" },
         { params: { session_id: currentSessionId } }
       );
 
@@ -157,10 +157,9 @@ const InputBar: React.FC<InputBarProps> = ({
           type="submit"
           disabled={loading || isUploading}
           className={`w-10 h-10 rounded-full text-lg flex items-center justify-center z-50 
-            ${
-              loading || isUploading
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-black hover:bg-gray-800 text-white"
+            ${loading || isUploading
+              ? "bg-gray-400 cursor-not-allowed"
+              : "bg-black hover:bg-gray-800 text-white"
             }`}
         >
           {loading ? "⏳" : "➤"}

@@ -1,17 +1,16 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import api from "../../api/Axios";
-import FilePanel from "../../components/FilePanel";
 import InputBar from "../../components/InputBar";
 import MainContent from "../../components/MainContent";
 import MapPanel from "../../components/MapPanel";
 import Popup from "../../components/Popup";
 import Sidebar from "../../components/Sidebar";
-import TablePanel from "../../components/TablePanel";
 import TopBar from "../../components/TopBar";
 import UploadModal from "../../components/Upload";
-import type { LangChainMessage } from "../../types/LangchainMessage";
 import { useAuth } from "../../context/AuthContext";
+import type { LangChainMessage } from "../../types/LangchainMessage";
+import Rightbar from "./Rightbar";
 
 export interface Message {
   sender: "user" | "ai" | "map" | "table";
@@ -39,9 +38,12 @@ export default function Session() {
   const [filePanelCollapsed, setFilePanelCollapsed] = useState<boolean>(true);
   const [isMapPanelVisible, setMapPanelVisible] = useState<boolean>(false);
   const [isTablePanelVisible, setTablePanelVisible] = useState<boolean>(false);
-  const [uploadPanelCollapsed, setUploadPanelCollapsed] = useState<boolean>(true);
+  const [uploadPanelCollapsed, setUploadPanelCollapsed] =
+    useState<boolean>(true);
   const [duplicatePopup, setDuplicatePopup] = useState<string | null>(null);
-  const [onContinueDuplicate, setOnContinueDuplicate] = useState<(() => void) | null>(null);
+  const [onContinueDuplicate, setOnContinueDuplicate] = useState<
+    (() => void) | null
+  >(null);
   const [isUploading, setIsUploading] = useState(false);
 
   useEffect(() => {
@@ -69,9 +71,12 @@ export default function Session() {
     setFileRefreshTrigger((prev) => prev + 1);
     const fetchMessages = async () => {
       try {
-        const res = await api.get<{ messages: LangChainMessage[] }>("/agent/messages", {
-          params: { session_id: sessionId },
-        });
+        const res = await api.get<{ messages: LangChainMessage[] }>(
+          "/agent/messages",
+          {
+            params: { session_id: sessionId },
+          }
+        );
         setMessages(res.data.messages || []);
       } catch (err) {
         console.error("Failed to fetch messages:", err);
@@ -113,7 +118,6 @@ export default function Session() {
         <div className="flex-1 overflow-y-auto">
           <MainContent
             messages={messages}
-            sessionId={sessionId}
             isFilePanelCollapsed={filePanelCollapsed}
           />
         </div>
@@ -135,40 +139,22 @@ export default function Session() {
         </div>
       </div>
 
-      <FilePanel
-        sessionId={sessionId}
-        refreshTrigger={fileRefreshTrigger}
-        onFileListUpdate={setUploadedFiles}
-        collapsed={filePanelCollapsed}
-        setCollapsed={setFilePanelCollapsed}
-      />
-
-      {filePanelCollapsed && (
-        <div className="absolute right-4 top-32 w-10 flex justify-center z-30">
-          <button
-            onClick={() => setMapPanelVisible((prev) => !prev)}
-            className="w-10 h-10 bg-slate-600 border rounded-full shadow text-white hover:bg-gray-700 flex items-center justify-center"
-            title="Toggle Map Panel"
-          >
-            🗺️
-          </button>
-        </div>
-      )}
-
-      {filePanelCollapsed && (
-        <div className="absolute right-4 top-44 w-10 flex justify-center z-30">
-          <button
-            onClick={() => setTablePanelVisible((prev) => !prev)}
-            className="w-10 h-10 bg-slate-600 text-white rounded-full shadow hover:bg-gray-700 flex items-center justify-center"
-            title="Toggle Table Panel"
-          >
-            📋
-          </button>
-        </div>
+      {isAuthenticated && sessionId && (
+        <Rightbar
+          sessionId={sessionId}
+          fileRefreshTrigger={fileRefreshTrigger}
+          filePanelCollapsed={filePanelCollapsed}
+          setFilePanelCollapsed={setFilePanelCollapsed}
+          setUploadedFiles={setUploadedFiles}
+          setMapPanelVisible={setMapPanelVisible}
+          setTablePanelVisible={setTablePanelVisible}
+          isTablePanelVisible={isTablePanelVisible}
+          uploadPanelCollapsed={uploadPanelCollapsed}
+          setUploadPanelCollapsed={setUploadPanelCollapsed}
+        />
       )}
 
       {isMapPanelVisible && <MapPanel sessionId={sessionId} />}
-      {isTablePanelVisible && <TablePanel sessionId={sessionId} />}
 
       {!uploadPanelCollapsed && (
         <UploadModal
@@ -179,18 +165,6 @@ export default function Session() {
           onDuplicateDetected={handleDuplicateConfirm}
           setIsUploading={setIsUploading}
         />
-      )}
-
-      {uploadPanelCollapsed && (
-        <div className="absolute right-4 top-56 w-10 flex justify-center z-30">
-          <button
-            onClick={() => setUploadPanelCollapsed(false)}
-            className="w-10 h-10 bg-slate-600 text-white rounded-full shadow hover:bg-gray-700 flex items-center justify-center"
-            title="Open Upload Panel"
-          >
-            📎
-          </button>
-        </div>
       )}
 
       {duplicatePopup && (

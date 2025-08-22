@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import type { UploadedFile } from "../App";
 import api from "../api/Axios";
+import type { UploadedFile } from "../types/File";
 
 interface FilePanelProps {
   sessionId: string;

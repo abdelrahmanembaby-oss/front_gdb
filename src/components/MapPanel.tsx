@@ -14,7 +14,7 @@ interface MapPanelProps {
 
 type FilesPayloadItem =
   | string
-  | { name: string; modified?: string; [k: string]: any };
+  | { name: string; modified?: string;[k: string]: any };
 type FilesApiShape = { files: FilesPayloadItem[] } | FilesPayloadItem[];
 
 const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
@@ -28,8 +28,6 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   const [selectedSpatialFile, setSelectedSpatialFile] =
     useState<MapFile | null>(null);
   const [htmlContent, setHtmlContent] = useState<string | null>(null);
-
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string;
 
   const toArray = (payload: FilesApiShape | any): FilesPayloadItem[] => {
     if (!payload) return [];
@@ -117,8 +115,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
         setHtmlFiles(html);
       } catch (e) {
         setErrorTemp(
-          `Failed to load temporary files: ${
-            e instanceof Error ? e.message : "Unknown error"
+          `Failed to load temporary files: ${e instanceof Error ? e.message : "Unknown error"
           }`
         );
       }

@@ -1,4 +1,11 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { useNavigate } from "react-router-dom";
 import api from "../api/Axios";
 
 type Token = { access_token: string; token_type: string; expires_at?: string };
@@ -19,10 +26,13 @@ const AuthContext = createContext<AuthContextShape | undefined>(undefined);
 
 const STORAGE_KEY = "griidai.auth";
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
   const [token, setToken] = useState<Token | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -31,7 +41,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const parsed = JSON.parse(raw);
         setToken(parsed.token ?? null);
         setEmail(parsed.email ?? null);
-      } catch {}
+      } catch (err) {
+        console.error("Failed to parse auth from localStorage", err);
+      }
     }
   }, []);
 
@@ -48,7 +60,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const login = async (username: string, password: string) => {
-    const body = new URLSearchParams({ username, password, grant_type: "password" });
+    const body = new URLSearchParams({
+      username,
+      password,
+      grant_type: "password",
+    });
     const { data } = await api.post<Token>("/auth/login", body, {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
     });
@@ -69,7 +85,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const logout = () => persist(null, null);
+  const logout = () => {
+    persist(null, null);
+    navigate("/", { replace: true });
+  };
 
   const value = useMemo(
     () => ({

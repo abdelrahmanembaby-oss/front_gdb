@@ -84,7 +84,10 @@ const MainContent: React.FC<MainContentProps> = ({
       ) : (
         <div className="w-full max-w-6xl mx-auto space-y-5">
           {messages
-            .filter((msg) => msg.type === "human" || msg.type === "ai")
+            .filter(
+              (msg) =>
+                msg.type === "human" || (msg.type === "ai" && msg.content)
+            )
             .map((msg, idx) => (
               <div
                 key={msg.id || idx}

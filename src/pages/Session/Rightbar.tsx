@@ -1,0 +1,81 @@
+import React, { type Dispatch } from "react";
+import FilePanel from "../../components/FilePanel";
+import TablePanel from "../../components/TablePanel";
+
+interface RightbarProps {
+  sessionId: string;
+  fileRefreshTrigger: any;
+  filePanelCollapsed: boolean;
+  setFilePanelCollapsed: Dispatch<React.SetStateAction<boolean>>;
+  setUploadedFiles: (files: any[]) => void;
+  setMapPanelVisible: Dispatch<React.SetStateAction<boolean>>;
+  setTablePanelVisible: Dispatch<React.SetStateAction<boolean>>;
+  isTablePanelVisible: boolean;
+  uploadPanelCollapsed: boolean;
+  setUploadPanelCollapsed: (collapsed: boolean) => void;
+}
+
+const Rightbar: React.FC<RightbarProps> = ({
+  sessionId,
+  fileRefreshTrigger,
+  filePanelCollapsed,
+  setFilePanelCollapsed,
+  setUploadedFiles,
+  setMapPanelVisible,
+  setTablePanelVisible,
+  isTablePanelVisible,
+  uploadPanelCollapsed,
+  setUploadPanelCollapsed,
+}) => {
+  return (
+    <>
+      <FilePanel
+        sessionId={sessionId}
+        refreshTrigger={fileRefreshTrigger}
+        onFileListUpdate={setUploadedFiles}
+        collapsed={filePanelCollapsed}
+        setCollapsed={setFilePanelCollapsed}
+      />
+
+      {filePanelCollapsed && (
+        <div className="absolute right-4 top-32 w-10 flex justify-center z-30">
+          <button
+            onClick={() => setMapPanelVisible((prev) => !prev)}
+            className="w-10 h-10 bg-slate-600 border rounded-full shadow text-white hover:bg-gray-700 flex items-center justify-center"
+            title="Toggle Map Panel"
+          >
+            🗺️
+          </button>
+        </div>
+      )}
+
+      {filePanelCollapsed && (
+        <div className="absolute right-4 top-44 w-10 flex justify-center z-30">
+          <button
+            onClick={() => setTablePanelVisible((prev) => !prev)}
+            className="w-10 h-10 bg-slate-600 text-white rounded-full shadow hover:bg-gray-700 flex items-center justify-center"
+            title="Toggle Table Panel"
+          >
+            📋
+          </button>
+        </div>
+      )}
+
+      {isTablePanelVisible && <TablePanel sessionId={sessionId} />}
+
+      {uploadPanelCollapsed && (
+        <div className="absolute right-4 top-56 w-10 flex justify-center z-30">
+          <button
+            onClick={() => setUploadPanelCollapsed(false)}
+            className="w-10 h-10 bg-slate-600 text-white rounded-full shadow hover:bg-gray-700 flex items-center justify-center"
+            title="Open Upload Panel"
+          >
+            📎
+          </button>
+        </div>
+      )}
+    </>
+  );
+};
+
+export default Rightbar;
