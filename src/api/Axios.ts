@@ -9,10 +9,25 @@ const api = axios.create({
 api.interceptors.request.use((request) => {
   const token = localStorage.getItem("access_token");
 
+  const headers = request.headers as any;
+
   if (token) {
-    request.headers.Authorization = `Bearer ${token}`;
+    if (headers?.set) {
+      headers.set("Authorization", `Bearer ${token}`);
+    } else {
+      request.headers = {
+        ...(request.headers || {}),
+        Authorization: `Bearer ${token}`,
+      } as any;
+    }
   } else {
-    delete request.headers.Authorization;
+    if (headers?.set) {
+      if (headers.delete) headers.delete("Authorization");
+    } else if (request.headers && (request.headers as any).Authorization) {
+      const h: any = { ...(request.headers as any) };
+      delete h.Authorization;
+      request.headers = h;
+    }
   }
 
   return request;

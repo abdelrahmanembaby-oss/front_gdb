@@ -2,22 +2,32 @@ import { useEffect, useState } from "react";
 import { FaCheck, FaPen, FaPlus, FaTimes, FaTrash } from "react-icons/fa";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "../api/Axios";
+import { useAuth } from "../context/AuthContext";
 
 interface SessionItem {
   session_id: string;
   name: string;
 }
 
-const Sidebar = ({ setSessionId }) => {
+interface SidebarProps {
+  setSessionId: React.Dispatch<React.SetStateAction<string>>;
+}
+
+const Sidebar: React.FC<SidebarProps> = ({ setSessionId }) => {
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newName, setNewName] = useState<string>("");
   const navigate = useNavigate();
   const { id: currentSessionId } = useParams<{ id: string }>();
+  const { isAuthenticated, openLogin } = useAuth();
 
   useEffect(() => {
     const fetchSessions = async () => {
       try {
+        if (!isAuthenticated) {
+          setSessions([]);
+          return;
+        }
         const res = await api.get<SessionItem[]>("/session");
         setSessions(res.data);
       } catch (err) {
@@ -25,17 +35,21 @@ const Sidebar = ({ setSessionId }) => {
       }
     };
     fetchSessions();
-  }, [currentSessionId]);
+  }, [currentSessionId, isAuthenticated]);
 
   const handleSessionClick = (id: string) => {
     navigate(`/session/${id}`);
   };
 
   const handleNewChat = async () => {
+    if (!isAuthenticated) {
+      openLogin();
+      return;
+    }
     try {
-      const res = await api.post("/session"); // create new session
+      const res = await api.post("/session");
       const newSessionId = res.data.session_id;
-      setSessionId(newSessionId);
+      setSessionId(newSessionId || "");
       navigate(`/session/${newSessionId}`);
     } catch (err) {
       console.error("Failed to create new session:", err);
@@ -56,17 +70,14 @@ const Sidebar = ({ setSessionId }) => {
     try {
       const formData = new FormData();
       formData.append("name", newName);
-
       const res = await api.patch(`/session/${session_id}/name`, formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-
       setSessions((prev) =>
         prev.map((s) =>
           s.session_id === session_id ? { ...s, name: res.data.name } : s
         )
       );
-
       setEditingId(null);
       setNewName("");
     } catch (err) {
@@ -78,9 +89,8 @@ const Sidebar = ({ setSessionId }) => {
     try {
       await api.delete(`/session/${session_id}`);
       setSessions((prev) => prev.filter((s) => s.session_id !== session_id));
-
       if (currentSessionId === session_id) {
-        setSessionId(null);
+        setSessionId("");
         navigate("/", { replace: true });
       }
     } catch (err) {
@@ -91,16 +101,11 @@ const Sidebar = ({ setSessionId }) => {
   return (
     <div className="w-64 h-screen overflow-y-auto bg-white p-5 border-r border-gray-200 space-y-6">
       <div className="flex justify-center">
-        <img
-          src="/BrainGlobe.png"
-          alt="Brain globe"
-          className="h-9 w-9 object-contain"
-        />
+        <img src="/BrainGlobe.png" alt="Brain globe" className="h-9 w-9 object-contain" />
       </div>
-
       <hr className="my-5" />
       <div
-        className="flex items-center justify-start gap-2 mb-2 cursor-pointer  py-2 rounded hover:bg-gray-100"
+        className="flex items-center justify-start gap-2 mb-2 cursor-pointer py-2 rounded hover:bg-gray-100"
         onClick={handleNewChat}
         title="Start a new chat"
       >
@@ -146,7 +151,6 @@ const Sidebar = ({ setSessionId }) => {
                   {s.name || `${s.session_id.substring(0, 8)}...`}
                 </div>
               )}
-
               <div className="flex items-center gap-2">
                 {editingId !== s.session_id && (
                   <button
@@ -171,29 +175,17 @@ const Sidebar = ({ setSessionId }) => {
           <p className="text-gray-400 text-sm">No sessions yet</p>
         )}
       </div>
-
-      {/* Research Tools Section */}
       <hr className="my-5" />
       <p className="text-sm text-gray-600 font-semibold">🔧 Research Tools</p>
       <div className="space-y-2">
-        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">
-          📄 Extractor
-        </div>
-        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">
-          📘 Reader
-        </div>
-        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">
-          🖼️ Map Chat
-        </div>
+        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">📄 Extractor</div>
+        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">📘 Reader</div>
+        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">🖼️ Map Chat</div>
         <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full flex items-center justify-between">
           <span className="break-words">🌐 Map Generator</span>
-          <span className="text-xs bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">
-            BETA
-          </span>
+          <span className="text-xs bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">BETA</span>
         </div>
-        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">
-          🧪 More Beta Tools
-        </div>
+        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">🧪 More Beta Tools</div>
       </div>
     </div>
   );

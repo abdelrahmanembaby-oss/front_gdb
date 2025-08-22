@@ -1,0 +1,88 @@
+import React, { useState } from "react";
+import { useAuth } from "../context/AuthContext";
+
+const LoginModal: React.FC = () => {
+  const { isLoginOpen, closeLogin, login, register } = useAuth();
+  const [tab, setTab] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isLoginOpen) return null;
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      if (tab === "login") await login(email, password);
+      else await register(email, password);
+    } catch (err: any) {
+      setError(err?.message ?? "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40">
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-xl font-semibold">{tab === "login" ? "Login" : "Create account"}</h2>
+          <button onClick={closeLogin} className="rounded-full p-2 hover:bg-gray-100" aria-label="Close">✕</button>
+        </div>
+        <div className="mb-4 flex gap-2">
+          <button
+            className={`flex-1 rounded-lg px-3 py-2 text-sm ${tab === "login" ? "bg-gray-900 text-white" : "bg-gray-100"}`}
+            onClick={() => setTab("login")}
+            disabled={busy}
+          >
+            Login
+          </button>
+          <button
+            className={`flex-1 rounded-lg px-3 py-2 text-sm ${tab === "register" ? "bg-gray-900 text-white" : "bg-gray-100"}`}
+            onClick={() => setTab("register")}
+            disabled={busy}
+          >
+            Register
+          </button>
+        </div>
+        <form onSubmit={onSubmit} className="space-y-3">
+          <label className="block">
+            <span className="mb-1 block text-sm text-gray-700">Email</span>
+            <input
+              type="email"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:ring-2 focus:ring-gray-900"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoComplete="username"
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm text-gray-700">Password</span>
+            <input
+              type="password"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:ring-2 focus:ring-gray-900"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete={tab === "login" ? "current-password" : "new-password"}
+            />
+          </label>
+          {error && <p className="rounded-md bg-red-50 p-2 text-sm text-red-600">{error}</p>}
+          <button
+            type="submit"
+            disabled={busy}
+            className="flex w-full items-center justify-center rounded-xl bg-black px-4 py-2 font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400"
+          >
+            {busy ? "Please wait…" : tab === "login" ? "Sign in" : "Create account"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default LoginModal;
