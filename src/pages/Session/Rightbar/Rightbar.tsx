@@ -1,6 +1,6 @@
 import React, { type Dispatch } from "react";
-import FilePanel from "../../components/FilePanel";
-import TablePanel from "../../components/TablePanel";
+import FilePanel from "../../../components/FilePanel";
+import TablePanel from "./TablePanel";
 
 interface RightbarProps {
   sessionId: string;

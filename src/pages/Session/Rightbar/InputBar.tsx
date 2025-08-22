@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../../api/Axios";
-import type { LangChainMessage } from "../../types/LangchainMessage";
+import api from "../../../api/Axios";
+import type { LangChainMessage } from "../../../types/LangchainMessage";
 
 export interface UploadedFile {
   name: string;
@@ -11,7 +11,6 @@ export interface UploadedFile {
 interface InputBarProps {
   setMessages: React.Dispatch<React.SetStateAction<LangChainMessage[]>>;
   sessionId: string | null;
-  setSessionId: React.Dispatch<React.SetStateAction<string | null>>;
   uploadedFiles: UploadedFile[];
   onFilesUploaded: () => void;
   onSendQuery: () => void;
@@ -21,7 +20,6 @@ interface InputBarProps {
 const InputBar: React.FC<InputBarProps> = ({
   setMessages,
   sessionId,
-  setSessionId,
   uploadedFiles,
   onFilesUploaded,
   onSendQuery,
@@ -67,7 +65,6 @@ const InputBar: React.FC<InputBarProps> = ({
       try {
         const res = await api.post("/session");
         currentSessionId = res.data.session_id;
-        setSessionId(currentSessionId);
         navigate(`/session/${currentSessionId}`, {
           state: { initialMessage: text },
         });
@@ -97,9 +94,11 @@ const InputBar: React.FC<InputBarProps> = ({
     try {
       setLoading(true);
 
+      const selectedModel = localStorage.getItem("llm_model") || "openai";
+
       const runRes = await api.post(
         "/agent/run",
-        { query: text },
+        { query: text, llm_provider: selectedModel },
         { params: { session_id: currentSessionId } }
       );
 
@@ -117,7 +116,7 @@ const InputBar: React.FC<InputBarProps> = ({
         ...prev,
         {
           id: crypto.randomUUID(),
-          content: "❌ Failed to create a new session.",
+          content: "❌ Failed to process request.",
           additional_kwargs: {
             created_at: new Date().toISOString(),
           },
@@ -131,6 +130,8 @@ const InputBar: React.FC<InputBarProps> = ({
       setLoading(false);
     }
   };
+
+  const disableSendButton = loading || isUploading;
 
   return (
     <div className="w-full p-4 border-gray-300 bg-white relative">
@@ -157,15 +158,14 @@ const InputBar: React.FC<InputBarProps> = ({
 
         <button
           type="submit"
-          disabled={loading || isUploading}
+          disabled={disableSendButton}
           className={`w-10 h-10 rounded-full text-lg flex items-center justify-center z-50 
-            ${
-              loading || isUploading
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-black hover:bg-gray-800 text-white"
+            ${disableSendButton
+              ? "bg-gray-400 cursor-not-allowed"
+              : "bg-black hover:bg-gray-800 text-white"
             }`}
         >
-          {loading ? "⏳" : "➤"}
+          {sessionId && loading ? "⏳" : "➤"}
         </button>
       </form>
 

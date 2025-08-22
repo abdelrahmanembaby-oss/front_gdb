@@ -1,19 +1,15 @@
 import { useEffect, useState } from "react";
 import { FaCheck, FaPen, FaPlus, FaTimes, FaTrash } from "react-icons/fa";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import api from "../api/Axios";
-import { useAuth } from "../context/AuthContext";
+import api from "../../../api/Axios";
+import { useAuth } from "../../../context/AuthContext";
 
 interface SessionItem {
   session_id: string;
   name: string;
 }
 
-interface SidebarProps {
-  setSessionId: React.Dispatch<React.SetStateAction<string>>;
-}
-
-const Sidebar: React.FC<SidebarProps> = ({ setSessionId }) => {
+const Leftbar = () => {
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newName, setNewName] = useState<string>("");
@@ -49,7 +45,6 @@ const Sidebar: React.FC<SidebarProps> = ({ setSessionId }) => {
     try {
       const res = await api.post("/session");
       const newSessionId = res.data.session_id;
-      setSessionId(newSessionId || "");
       navigate(`/session/${newSessionId}`);
     } catch (err) {
       console.error("Failed to create new session:", err);
@@ -90,7 +85,6 @@ const Sidebar: React.FC<SidebarProps> = ({ setSessionId }) => {
       await api.delete(`/session/${session_id}`);
       setSessions((prev) => prev.filter((s) => s.session_id !== session_id));
       if (currentSessionId === session_id) {
-        setSessionId("");
         navigate("/", { replace: true });
       }
     } catch (err) {
@@ -204,4 +198,4 @@ const Sidebar: React.FC<SidebarProps> = ({ setSessionId }) => {
   );
 };
 
-export default Sidebar;
+export default Leftbar ;

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import api from "../api/Axios";
-import HtmlMapPopup from "./HtmlMapPopup";
+import api from "../../../api/Axios";
+import HtmlMapPopup from "../../../components/HtmlMapPopup";
 
 interface MapFile {
   fullPath: string;

@@ -2,12 +2,14 @@ import React, { useEffect, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import type { LangChainMessage } from "../../types/LangchainMessage";
 
-interface MainContentProps {
+interface ChatAreaProps {
+  sessionId: string | null;
   messages: LangChainMessage[];
   isFilePanelCollapsed: boolean;
 }
 
-const MainContent: React.FC<MainContentProps> = ({
+const ChatArea: React.FC<ChatAreaProps> = ({
+  sessionId,
   messages,
   isFilePanelCollapsed,
 }) => {
@@ -40,7 +42,7 @@ const MainContent: React.FC<MainContentProps> = ({
       className={`flex-1 overflow-y-auto px-4 sm:px-10 py-6 bg-white transition-all duration-300 ${isFilePanelCollapsed ? "pr-4" : "pr-80"
         }`}
     >
-      {messages.length === 0 ? (
+      {messages.length === 0 || !sessionId ? (
         <div className="text-center">
           <div className="flex flex-col items-center justify-center">
             <img
@@ -115,4 +117,4 @@ const MainContent: React.FC<MainContentProps> = ({
   );
 };
 
-export default MainContent;
+export default ChatArea;

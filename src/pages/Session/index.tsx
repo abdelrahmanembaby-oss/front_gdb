@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import api from "../../api/Axios";
-import MapPanel from "../../components/MapPanel";
 import Popup from "../../components/Popup";
-import Sidebar from "../../components/Sidebar";
 import TopBar from "../../components/TopBar";
-import UploadModal from "../../components/Upload";
 import { useAuth } from "../../context/AuthContext";
 import type { LangChainMessage } from "../../types/LangchainMessage";
-import InputBar from "./InputBar";
-import MainContent from "./MainContent";
-import Rightbar from "./Rightbar";
+import ChatArea from "./ChatArea";
+import InputBar from "./Rightbar/InputBar";
+import Leftbar from "./Rightbar/Leftbar";
+import MapPanel from "./Rightbar/MapPanel";
+import Rightbar from "./Rightbar/Rightbar";
+import UploadModal from "./Rightbar/Upload";
 
 export interface Message {
   sender: "user" | "ai" | "map" | "table";
@@ -28,12 +28,11 @@ export interface UploadedFile {
 }
 
 export default function Session() {
-  const { id } = useParams<{ id: string }>();
+  const { id: sessionId } = useParams<{ id: string }>();
   const { isAuthenticated } = useAuth();
   const location = useLocation();
   const initialMessage: string | undefined = (location.state as any)
     ?.initialMessage;
-  const [sessionId, setSessionId] = useState<string>(id ?? "");
   const [messages, setMessages] = useState<LangChainMessage[]>([]);
   const [fileRefreshTrigger, setFileRefreshTrigger] = useState<number>(0);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
@@ -106,10 +105,6 @@ export default function Session() {
     fetchMessages();
   }, [sessionId, isAuthenticated]);
 
-  useEffect(() => {
-    setSessionId(id ?? "");
-  }, [id]);
-
   const handleFilesUploaded = () => setFileRefreshTrigger((prev) => prev + 1);
 
   const handleDuplicateConfirm = (message: string, onContinue: () => void) => {
@@ -125,8 +120,7 @@ export default function Session() {
 
   return (
     <div className="app-container flex h-screen overflow-hidden relative">
-      <Sidebar setSessionId={setSessionId} />
-
+      <Leftbar />
       <div
         className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? "" : "pr-72"
           } ${uploadPanelCollapsed ? "" : "pr-[22rem]"}`}
@@ -136,7 +130,8 @@ export default function Session() {
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          <MainContent
+          <ChatArea
+            sessionId={sessionId}
             messages={messages}
             isFilePanelCollapsed={filePanelCollapsed}
           />
@@ -149,7 +144,6 @@ export default function Session() {
           <InputBar
             setMessages={setMessages}
             sessionId={sessionId}
-            setSessionId={setSessionId}
             uploadedFiles={uploadedFiles}
             onFilesUploaded={handleFilesUploaded}
             onSendQuery={() => setFileRefreshTrigger((prev) => prev + 1)}
