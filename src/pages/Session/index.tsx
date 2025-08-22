@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import api from "../../api/Axios";
-import InputBar from "../../components/InputBar";
-import MainContent from "../../components/MainContent";
 import MapPanel from "../../components/MapPanel";
 import Popup from "../../components/Popup";
 import Sidebar from "../../components/Sidebar";
@@ -10,6 +8,8 @@ import TopBar from "../../components/TopBar";
 import UploadModal from "../../components/Upload";
 import { useAuth } from "../../context/AuthContext";
 import type { LangChainMessage } from "../../types/LangchainMessage";
+import InputBar from "./InputBar";
+import MainContent from "./MainContent";
 import Rightbar from "./Rightbar";
 
 export interface Message {
@@ -128,9 +128,8 @@ export default function Session() {
       <Sidebar setSessionId={setSessionId} />
 
       <div
-        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${
-          filePanelCollapsed ? "" : "pr-72"
-        } ${uploadPanelCollapsed ? "" : "pr-[22rem]"}`}
+        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? "" : "pr-72"
+          } ${uploadPanelCollapsed ? "" : "pr-[22rem]"}`}
       >
         <div className="sticky top-0 z-20 bg-white shadow-sm">
           <TopBar />
@@ -144,9 +143,8 @@ export default function Session() {
         </div>
 
         <div
-          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
-            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-          }`}
+          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+            }`}
         >
           <InputBar
             setMessages={setMessages}

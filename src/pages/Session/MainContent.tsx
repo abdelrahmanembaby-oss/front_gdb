@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import ReactMarkdown from "react-markdown";
-import type { LangChainMessage } from "../types/LangchainMessage";
+import type { LangChainMessage } from "../../types/LangchainMessage";
 
 interface MainContentProps {
   messages: LangChainMessage[];
@@ -37,9 +37,8 @@ const MainContent: React.FC<MainContentProps> = ({
 
   return (
     <div
-      className={`flex-1 overflow-y-auto px-4 sm:px-10 py-6 bg-white transition-all duration-300 ${
-        isFilePanelCollapsed ? "pr-4" : "pr-80"
-      }`}
+      className={`flex-1 overflow-y-auto px-4 sm:px-10 py-6 bg-white transition-all duration-300 ${isFilePanelCollapsed ? "pr-4" : "pr-80"
+        }`}
     >
       {messages.length === 0 ? (
         <div className="text-center">
@@ -91,18 +90,16 @@ const MainContent: React.FC<MainContentProps> = ({
             .map((msg, idx) => (
               <div
                 key={msg.id || idx}
-                className={`flex items-end ${
-                  msg.type === "human" ? "justify-end pr-6" : "justify-start"
-                }`}
+                className={`flex items-end ${msg.type === "human" ? "justify-end pr-6" : "justify-start"
+                  }`}
               >
                 <div
                   className={`relative p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
               max-w-full sm:max-w-[85%] min-w-[9rem]
-              ${
-                msg.type === "human"
-                  ? "bg-blue-50 text-gray-900 rounded-br-none"
-                  : "bg-gray-100 text-gray-900 rounded-bl-none"
-              }`}
+              ${msg.type === "human"
+                      ? "bg-blue-50 text-gray-900 rounded-br-none"
+                      : "bg-gray-100 text-gray-900 rounded-bl-none"
+                    }`}
                 >
                   {renderMessageContent(msg)}
                   <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">

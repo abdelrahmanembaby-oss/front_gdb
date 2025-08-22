@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../api/Axios";
-import type { LangChainMessage } from "../types/LangchainMessage";
+import api from "../../api/Axios";
+import type { LangChainMessage } from "../../types/LangchainMessage";
 
 export interface UploadedFile {
   name: string;
@@ -71,7 +71,6 @@ const InputBar: React.FC<InputBarProps> = ({
         navigate(`/session/${currentSessionId}`, {
           state: { initialMessage: text },
         });
-
       } catch (err) {
         console.error("Failed to create session:", err);
         return;
@@ -100,7 +99,7 @@ const InputBar: React.FC<InputBarProps> = ({
 
       const runRes = await api.post(
         "/agent/run",
-        { query: text, model: "google" },
+        { query: text },
         { params: { session_id: currentSessionId } }
       );
 
@@ -160,9 +159,10 @@ const InputBar: React.FC<InputBarProps> = ({
           type="submit"
           disabled={loading || isUploading}
           className={`w-10 h-10 rounded-full text-lg flex items-center justify-center z-50 
-            ${loading || isUploading
-              ? "bg-gray-400 cursor-not-allowed"
-              : "bg-black hover:bg-gray-800 text-white"
+            ${
+              loading || isUploading
+                ? "bg-gray-400 cursor-not-allowed"
+                : "bg-black hover:bg-gray-800 text-white"
             }`}
         >
           {loading ? "⏳" : "➤"}
