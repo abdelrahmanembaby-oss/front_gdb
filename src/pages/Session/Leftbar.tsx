@@ -1,3 +1,4 @@
+import { Checkbox } from "@heroui/react";
 import { useEffect, useState } from "react";
 import { FaCheck, FaPen, FaPlus, FaTimes, FaTrash } from "react-icons/fa";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -123,7 +124,7 @@ const Leftbar = () => {
             <div
               key={s.session_id}
               onClick={() => handleSessionClick(s.session_id)}
-              className=" cursor-pointer bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words flex justify-between items-center hover:bg-gray-100"
+              className="cursor-pointer bg-white px-4 py-2 rounded-md  border border-gray-200 text-sm w-full break-words flex justify-between items-center hover:bg-gray-100"
             >
               {editingId === s.session_id ? (
                 <div className="flex flex-1 items-center gap-2">
@@ -189,22 +190,23 @@ const Leftbar = () => {
       <hr className="my-5" />
       <p className="text-sm text-gray-600 font-semibold">🔧 Research Tools</p>
       <div className="space-y-2">
-        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">
+        <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words">
           📄 Extractor
         </div>
-        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">
+        <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words">
           📘 Reader
         </div>
-        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">
+        <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words">
           🖼️ Map Chat
         </div>
-        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full flex items-center justify-between">
+        <Checkbox defaultSelected>Option</Checkbox>
+        <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full flex items-center justify-between">
           <span className="break-words">🌐 Map Generator</span>
           <span className="text-xs bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">
             BETA
           </span>
         </div>
-        <div className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words">
+        <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words">
           🧪 More Beta Tools
         </div>
       </div>
