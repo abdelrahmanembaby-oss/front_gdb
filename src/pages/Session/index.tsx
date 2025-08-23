@@ -6,21 +6,11 @@ import TopBar from "../../components/TopBar";
 import { useAuth } from "../../context/AuthContext";
 import type { LangChainMessage } from "../../types/LangchainMessage";
 import ChatArea from "./ChatArea";
-import InputBar from "./Rightbar/InputBar";
-import Leftbar from "./Rightbar/Leftbar";
+import InputBar from "./InputBar";
+import Leftbar from "./Leftbar";
 import MapPanel from "./Rightbar/MapPanel";
 import Rightbar from "./Rightbar/Rightbar";
 import UploadModal from "./Rightbar/Upload";
-
-export interface Message {
-  sender: "user" | "ai" | "map" | "table";
-  content: string;
-  raw?: any;
-  filename?: string;
-  htmlContent?: string;
-  tableData?: any[];
-  timestamp?: string;
-}
 
 export interface UploadedFile {
   name: string;

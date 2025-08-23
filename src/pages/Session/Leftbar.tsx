@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { FaCheck, FaPen, FaPlus, FaTimes, FaTrash } from "react-icons/fa";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import api from "../../../api/Axios";
-import { useAuth } from "../../../context/AuthContext";
+import api from "../../api/Axios";
+import { useAuth } from "../../context/AuthContext";
 
 interface SessionItem {
   session_id: string;
@@ -56,7 +56,10 @@ const Leftbar = () => {
     setNewName(session.name);
   };
 
-  const handleCancelEdit = () => {
+  const handleCancelEdit = (
+    e: React.MouseEvent<HTMLButtonElement, MouseEvent>
+  ) => {
+    e.stopPropagation();
     setEditingId(null);
     setNewName("");
   };
@@ -93,14 +96,18 @@ const Leftbar = () => {
   };
 
   return (
-    <div className="w-64 h-screen overflow-y-auto bg-white p-5 border-r border-gray-200 space-y-6">
-      <Link to={"/"} className="cursor-pointer flex ">
+    <div className="h-screen overflow-y-auto bg-white px-5 py-3 border-r border-gray-200 space-y-5">
+      <Link
+        to="/"
+        className="cursor-pointer flex items-center p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200 w-fit"
+      >
         <img
-          src="/BrainGlobe.png"
-          alt="Brain globe"
-          className="h-9 w-9 object-contain"
+          src="/logo.png"
+          alt="GriidAI Logo"
+          className="h-8 w-8 object-contain"
         />
       </Link>
+
       <div
         className="flex items-center justify-start gap-2 mb-2 cursor-pointer py-2 rounded hover:bg-gray-100"
         onClick={handleNewChat}
@@ -115,7 +122,8 @@ const Leftbar = () => {
           sessions.map((s) => (
             <div
               key={s.session_id}
-              className="bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words flex justify-between items-center hover:bg-gray-100"
+              onClick={() => handleSessionClick(s.session_id)}
+              className=" cursor-pointer bg-white px-4 py-2 rounded-md shadow-sm border text-sm w-full break-words flex justify-between items-center hover:bg-gray-100"
             >
               {editingId === s.session_id ? (
                 <div className="flex flex-1 items-center gap-2">
@@ -126,7 +134,10 @@ const Leftbar = () => {
                     className="outline-none flex-1 px-2 py-1 border rounded"
                   />
                   <button
-                    onClick={() => handleSaveEdit(s.session_id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleSaveEdit(s.session_id);
+                    }}
                     className="text-green-600 hover:text-green-800"
                     title="Save"
                   >
@@ -141,17 +152,17 @@ const Leftbar = () => {
                   </button>
                 </div>
               ) : (
-                <div
-                  className="flex-1 cursor-pointer"
-                  onClick={() => handleSessionClick(s.session_id)}
-                >
+                <div className="flex-1">
                   {s.name || `${s.session_id.substring(0, 8)}...`}
                 </div>
               )}
               <div className="flex items-center gap-2">
                 {editingId !== s.session_id && (
                   <button
-                    onClick={() => handleEditClick(s)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleEditClick(s);
+                    }}
                     className="text-gray-500 hover:text-gray-800"
                     title="Rename Session"
                   >
@@ -159,7 +170,10 @@ const Leftbar = () => {
                   </button>
                 )}
                 <button
-                  onClick={() => handleDeleteSession(s.session_id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteSession(s.session_id);
+                  }}
                   className="text-red-500 hover:text-red-700"
                   title="Delete Session"
                 >
@@ -198,4 +212,4 @@ const Leftbar = () => {
   );
 };
 
-export default Leftbar ;
+export default Leftbar;

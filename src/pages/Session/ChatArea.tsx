@@ -20,6 +20,52 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   }, [messages]);
 
   const renderMessageContent = (msg: LangChainMessage) => {
+    // Handle streaming analysis state OR analyst thinking
+    if (msg.type === "ai" && (msg.isAnalyzing || (msg.isStreaming && !msg.content))) {
+      return (
+        <div className="flex items-center gap-2">
+          <div className="flex space-x-1">
+            <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+            <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+            <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+          </div>
+          <span className="italic text-gray-500">
+            {msg.isAnalyzing ? "Performing analysis..." : "Thinking..."}
+          </span>
+        </div>
+      );
+    }
+
+    // Handle streaming content with dots animation
+    if (msg.type === "ai" && msg.isStreaming && msg.content) {
+      return (
+        <div className="relative">
+          <ReactMarkdown>{msg.content}</ReactMarkdown>
+          <div className="inline-flex items-center ml-1">
+            <div className="flex space-x-1">
+              <div className="w-1 h-1 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+              <div className="w-1 h-1 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+              <div className="w-1 h-1 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Handle legacy tool calls (fallback)
+    if (msg.type === "ai" && msg.tool_calls && msg.tool_calls.length > 0) {
+      return (
+        <div className="flex items-center gap-2">
+          <div className="flex space-x-1">
+            <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+            <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+            <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+          </div>
+          <span className="italic text-gray-500">Performing analysis...</span>
+        </div>
+      );
+    }
+
     return <ReactMarkdown>{msg.content}</ReactMarkdown>;
   };
 
@@ -39,8 +85,9 @@ const ChatArea: React.FC<ChatAreaProps> = ({
 
   return (
     <div
-      className={`flex-1 overflow-y-auto px-4 sm:px-10 py-6 bg-white transition-all duration-300 ${isFilePanelCollapsed ? "pr-4" : "pr-80"
-        }`}
+      className={`flex-1 overflow-y-auto px-4 sm:px-10 py-6 bg-white transition-all duration-300 ${
+        isFilePanelCollapsed ? "pr-4" : "pr-80"
+      }`}
     >
       {messages.length === 0 || !sessionId ? (
         <div className="text-center">
@@ -87,21 +134,23 @@ const ChatArea: React.FC<ChatAreaProps> = ({
           {messages
             .filter(
               (msg) =>
-                msg.type === "human" || (msg.type === "ai" && msg.content)
+                msg.type === "human" || (msg.type === "ai")
             )
             .map((msg, idx) => (
               <div
                 key={msg.id || idx}
-                className={`flex items-end ${msg.type === "human" ? "justify-end pr-6" : "justify-start"
-                  }`}
+                className={`flex items-end ${
+                  msg.type === "human" ? "justify-end pr-6" : "justify-start"
+                }`}
               >
                 <div
                   className={`relative p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
               max-w-full sm:max-w-[85%] min-w-[9rem]
-              ${msg.type === "human"
-                      ? "bg-blue-50 text-gray-900 rounded-br-none"
-                      : "bg-gray-100 text-gray-900 rounded-bl-none"
-                    }`}
+              ${
+                msg.type === "human"
+                  ? "bg-blue-50 text-gray-900 rounded-br-none"
+                  : "bg-gray-100 text-gray-900 rounded-bl-none"
+              }`}
                 >
                   {renderMessageContent(msg)}
                   <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">
