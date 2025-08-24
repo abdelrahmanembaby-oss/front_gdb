@@ -419,7 +419,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
   const showUploadBar =
     phase === "uploading" && uploadPct > 0 && uploadPct < 100;
   return (
-    <div className="absolute right-0 top-0 bottom-0 w-[22rem] bg-white border-l border-gray-200 shadow-lg z-40 flex flex-col transition-all duration-300">
+    <div className="absolute right-0 top-0 bottom-0 w-88 bg-white border-l border-gray-200 shadow-lg z-40 flex flex-col transition-all duration-300">
       <div className="flex justify-between items-center p-4 border-b">
         <h2 className="text-lg font-semibold">📁 Upload Geospatial File</h2>
         <button

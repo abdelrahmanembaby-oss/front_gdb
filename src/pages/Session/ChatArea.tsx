@@ -1,10 +1,11 @@
 import React, { useEffect, useRef } from "react";
-import ReactMarkdown from "react-markdown";
-import type { LangChainMessage } from "../../types/LangchainMessage";
+import { MarkdownRenderer } from "../../components/MarkdownRenderer";
+import type { Message } from "../../types/Message";
+import ThreeDotsLoading from "../../components/ThreeDotsLoading";
 
 interface ChatAreaProps {
   sessionId: string | null;
-  messages: LangChainMessage[];
+  messages: Message[];
   isFilePanelCollapsed: boolean;
 }
 
@@ -19,57 +20,46 @@ const ChatArea: React.FC<ChatAreaProps> = ({
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const renderMessageContent = (msg: LangChainMessage) => {
-    // Handle streaming analysis state OR analyst thinking
-    if (msg.type === "ai" && (msg.isAnalyzing || (msg.isStreaming && !msg.content))) {
+  const renderMessageContent = (msg: Message) => {
+    // Initial thinking phase (empty content, just thinking)
+    if (msg.type === "ai" && msg.isStreaming && !msg.content) {
       return (
         <div className="flex items-center gap-2">
-          <div className="flex space-x-1">
-            <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-            <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-            <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-          </div>
-          <span className="italic text-gray-500">
-            {msg.isAnalyzing ? "Performing analysis..." : "Thinking..."}
-          </span>
+          <ThreeDotsLoading />
+          <span className="italic text-gray-500">Thinking...</span>
         </div>
       );
     }
 
-    // Handle streaming content with dots animation
+    // Tool call analyzing phase (shows dots + "Performing analysis...")
+    if (msg.type === "ai" && msg.isAnalyzing) {
+      return (
+        <div>
+          <div className="flex items-center gap-2">
+            <ThreeDotsLoading />
+            <span className="italic text-gray-500">Performing analysis...</span>
+          </div>
+        </div>
+      );
+    }
+
+    // Streaming content phase (shows content + dots)
     if (msg.type === "ai" && msg.isStreaming && msg.content) {
       return (
         <div className="relative">
-          <ReactMarkdown>{msg.content}</ReactMarkdown>
+          <MarkdownRenderer>{msg.content}</MarkdownRenderer>
           <div className="inline-flex items-center ml-1">
-            <div className="flex space-x-1">
-              <div className="w-1 h-1 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-              <div className="w-1 h-1 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-              <div className="w-1 h-1 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-            </div>
+            <ThreeDotsLoading />
           </div>
         </div>
       );
     }
 
-    // Handle legacy tool calls (fallback)
-    if (msg.type === "ai" && msg.tool_calls && msg.tool_calls.length > 0) {
-      return (
-        <div className="flex items-center gap-2">
-          <div className="flex space-x-1">
-            <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-            <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-            <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-          </div>
-          <span className="italic text-gray-500">Performing analysis...</span>
-        </div>
-      );
-    }
-
-    return <ReactMarkdown>{msg.content}</ReactMarkdown>;
+    // Normal completed message
+    return <MarkdownRenderer>{msg.content}</MarkdownRenderer>;
   };
 
-  const getTimestamp = (msg: LangChainMessage) => {
+  const getTimestamp = (msg: Message) => {
     if (msg.additional_kwargs?.created_at) {
       const date = new Date(msg.additional_kwargs.created_at);
       return date.toLocaleTimeString([], {
@@ -85,15 +75,16 @@ const ChatArea: React.FC<ChatAreaProps> = ({
 
   return (
     <div
+      id="chat-container"
       className={`flex-1 overflow-y-auto px-4 sm:px-10 py-6 bg-white transition-all duration-300 ${
         isFilePanelCollapsed ? "pr-4" : "pr-80"
       }`}
     >
       {messages.length === 0 || !sessionId ? (
         <div className="text-center">
-          <div className="flex flex-col items-center justify-center">
+          <div className="flex flex-col items-center justify-center gap-4">
             <img
-              src="/GriidAiLogo.png"
+              src="/logo.png"
               alt="GriidAi Logo"
               className="h-12 object-contain"
             />
@@ -134,7 +125,9 @@ const ChatArea: React.FC<ChatAreaProps> = ({
           {messages
             .filter(
               (msg) =>
-                msg.type === "human" || (msg.type === "ai")
+                msg.type === "human" ||
+                (msg.type === "ai" &&
+                  (msg.content || msg.isStreaming || msg.isAnalyzing))
             )
             .map((msg, idx) => (
               <div

@@ -7,7 +7,7 @@ interface PopupProps {
 }
 
 const Popup: React.FC<PopupProps> = ({ message, onConfirm, onCancel }) => (
-  <div className="fixed inset-0 flex items-center justify-center z-50 bg-black bg-opacity-40">
+  <div className="fixed inset-0 flex items-center justify-center z-50 bg-black/40">
     <div className="bg-white rounded-md p-6 shadow-lg w-full max-w-sm text-center border border-gray-300">
       <p className="text-gray-800 text-sm mb-6 whitespace-pre-line">
         {message}

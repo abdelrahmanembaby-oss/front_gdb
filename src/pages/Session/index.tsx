@@ -4,7 +4,7 @@ import api from "../../api/Axios";
 import Popup from "../../components/Popup";
 import TopBar from "../../components/TopBar";
 import { useAuth } from "../../context/AuthContext";
-import type { LangChainMessage } from "../../types/LangchainMessage";
+import type { Message } from "../../types/Message";
 import ChatArea from "./ChatArea";
 import InputBar from "./InputBar";
 import Leftbar from "./Leftbar";
@@ -23,7 +23,7 @@ export default function Session() {
   const location = useLocation();
   const initialMessage: string | undefined = (location.state as any)
     ?.initialMessage;
-  const [messages, setMessages] = useState<LangChainMessage[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [fileRefreshTrigger, setFileRefreshTrigger] = useState<number>(0);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [filePanelCollapsed, setFilePanelCollapsed] = useState<boolean>(true);
@@ -45,10 +45,8 @@ export default function Session() {
           id: crypto.randomUUID(),
           content: initialMessage,
           additional_kwargs: { created_at: new Date().toISOString() },
-          response_metadata: {},
           type: "human",
           name: null,
-          example: false,
         },
       ]);
 
@@ -81,12 +79,9 @@ export default function Session() {
     setFileRefreshTrigger((prev) => prev + 1);
     const fetchMessages = async () => {
       try {
-        const res = await api.get<{ messages: LangChainMessage[] }>(
-          "/agent/messages",
-          {
-            params: { session_id: sessionId },
-          }
-        );
+        const res = await api.get<{ messages: Message[] }>("/agent/messages", {
+          params: { session_id: sessionId },
+        });
         setMessages(res.data.messages || []);
       } catch (err) {
         console.error("Failed to fetch messages:", err);
@@ -112,8 +107,9 @@ export default function Session() {
     <div className="app-container flex h-screen overflow-hidden relative">
       <Leftbar />
       <div
-        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? "" : "pr-72"
-          } ${uploadPanelCollapsed ? "" : "pr-[22rem]"}`}
+        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${
+          filePanelCollapsed ? "" : "pr-72"
+        } ${uploadPanelCollapsed ? "" : "pr-88"}`}
       >
         <div className="sticky top-0 z-20 bg-white shadow-sm">
           <TopBar />
@@ -128,8 +124,9 @@ export default function Session() {
         </div>
 
         <div
-          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-            }`}
+          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
+            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+          }`}
         >
           <InputBar
             setMessages={setMessages}

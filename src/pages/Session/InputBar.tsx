@@ -1,7 +1,8 @@
+import { Button, Textarea } from "@heroui/react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../api/Axios";
-import type { LangChainMessage } from "../../types/LangchainMessage";
+import type { Message } from "../../types/Message";
 
 export interface UploadedFile {
   name: string;
@@ -9,7 +10,7 @@ export interface UploadedFile {
 }
 
 interface InputBarProps {
-  setMessages: React.Dispatch<React.SetStateAction<LangChainMessage[]>>;
+  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   sessionId: string | null;
   uploadedFiles: UploadedFile[];
   onFilesUploaded: () => void;
@@ -61,16 +62,15 @@ const InputBar: React.FC<InputBarProps> = ({
     setText(newText);
     setShowSuggestions(false);
   };
-
   const handleStreamingResponse = async (
     currentSessionId: string,
     query: string
   ) => {
     try {
-      const selectedModel =
-        localStorage.getItem(`llm_model_${currentSessionId}`) || "openai";
-      const provider = selectedModel.split("/")[0];
       const token = localStorage.getItem("access_token");
+      const provider = (
+        localStorage.getItem(`llm_model_${currentSessionId}`) || "openai"
+      ).split("/")[0];
 
       const response = await fetch(
         `${api.defaults.baseURL}/agent/stream?session_id=${currentSessionId}`,
@@ -81,185 +81,142 @@ const InputBar: React.FC<InputBarProps> = ({
             Accept: "text/event-stream",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({
-            query: query,
-            llm_provider: provider,
-          }),
+          body: JSON.stringify({ query, llm_provider: provider }),
         }
       );
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`HTTP error! status: ${response.status}, message: ${errorText}`);
-      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
       const reader = response.body?.getReader();
+      if (!reader) throw new Error("No readable stream available");
+
       const decoder = new TextDecoder();
-
-      if (!reader) {
-        throw new Error("No readable stream available");
-      }
-
       let buffer = "";
-      let hasStartedStreaming = false;
-      let isToolPhase = false;
-      let analysisMessageId: string | null = null;
-      let aiMessageId: string | null = null;
+      let currentMessageId: string | null = null;
+      let hasSeenToolCall = false;
+      let hasSeenAnalyst = false; // Track if we've seen analyst content
+
+      // Create initial thinking message
+      const initialMessageId = crypto.randomUUID();
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: initialMessageId,
+          content: "",
+          type: "ai",
+          isStreaming: true,
+          additional_kwargs: { created_at: new Date().toISOString() },
+        },
+      ]);
+      currentMessageId = initialMessageId;
 
       while (true) {
         const { done, value } = await reader.read();
-
         if (done) break;
 
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split("\n");
-        buffer = lines.pop() || ""; // Keep incomplete line in buffer
+        buffer = lines.pop() || "";
 
         for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            try {
-              const dataStr = line.slice(6).trim();
-              if (!dataStr) continue;
-              
-              const data: StreamResponse = JSON.parse(dataStr);
+          if (!line.startsWith("data: ")) continue;
+          const dataStr = line.slice(6).trim();
+          if (!dataStr) continue;
 
-              if (data.done) {
-                // Mark final AI message as complete
-                if (aiMessageId) {
-                  setMessages((prev) =>
-                    prev.map((msg) =>
-                      msg.id === aiMessageId
-                        ? { ...msg, isStreaming: false }
-                        : msg
-                    )
-                  );
-                }
-                return;
-              }
+          const data: StreamResponse = JSON.parse(dataStr);
 
-              // Handle the workflow: tool_call -> analyst
-              if (data.langgraph_node === "tool_call") {
-                // Tool is being executed
-                if (!isToolPhase) {
-                  isToolPhase = true;
-                  // Add analysis message
-                  analysisMessageId = crypto.randomUUID();
-                  setMessages((prev) => [
-                    ...prev,
-                    {
-                      id: analysisMessageId!,
-                      content: "",
-                      additional_kwargs: {
-                        created_at: new Date().toISOString(),
-                      },
-                      response_metadata: {},
-                      type: "ai",
-                      name: null,
-                      example: false,
-                      isAnalyzing: true,
+          if (data.done) {
+            setMessages((prev) =>
+              prev.map((msg) => ({
+                ...msg,
+                isStreaming: false,
+                isAnalyzing: false,
+              }))
+            );
+            return;
+          }
+
+          if (data.langgraph_node === "analyst") {
+            hasSeenAnalyst = true;
+            hasSeenToolCall = false; // Reset tool call flag when analyst starts
+
+            // Append to current message
+            if (currentMessageId) {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === currentMessageId
+                    ? {
+                      ...msg,
+                      content: msg.content + (data.content || ""),
+                      isAnalyzing: false,
                       isStreaming: true,
-                    },
-                  ]);
-                }
-                // Tool calls with content are usually tool outputs - we don't display them
-                if (data.content) {
-                  console.log("Tool output:", data.content);
-                }
-              } else if (data.langgraph_node === "analyst") {
-                // Analyst is generating the response
-                if (data.content) {
-                  // We have actual content to stream
-                  if (!hasStartedStreaming) {
-                    hasStartedStreaming = true;
-                    
-                    // Remove analysis message if it exists
-                    if (analysisMessageId) {
-                      setMessages((prev) =>
-                        prev.filter((msg) => msg.id !== analysisMessageId)
-                      );
                     }
+                    : msg
+                )
+              );
+            }
+          } else if (data.langgraph_node === "tool_call" && !hasSeenToolCall) {
+            hasSeenToolCall = true;
 
-                    // Create new AI message for streaming content
-                    aiMessageId = crypto.randomUUID();
-                    setMessages((prev) => [
-                      ...prev,
-                      {
-                        id: aiMessageId!,
-                        content: data.content,
-                        additional_kwargs: {
-                          created_at: new Date().toISOString(),
-                        },
-                        response_metadata: {},
-                        type: "ai",
-                        name: null,
-                        example: false,
-                        isStreaming: true,
-                      },
-                    ]);
-                  } else if (aiMessageId) {
-                    // Continue streaming content to existing AI message
-                    setMessages((prev) =>
-                      prev.map((msg) =>
-                        msg.id === aiMessageId
-                          ? {
-                              ...msg,
-                              content: msg.content + data.content,
-                            }
-                          : msg
-                      )
-                    );
-                  }
-                } else if (!hasStartedStreaming && !isToolPhase) {
-                  // Analyst node with empty content - show thinking state
-                  if (!aiMessageId) {
-                    aiMessageId = crypto.randomUUID();
-                    setMessages((prev) => [
-                      ...prev,
-                      {
-                        id: aiMessageId!,
-                        content: "",
-                        additional_kwargs: {
-                          created_at: new Date().toISOString(),
-                        },
-                        response_metadata: {},
-                        type: "ai",
-                        name: null,
-                        example: false,
-                        isAnalyzing: true,
-                        isStreaming: true,
-                      },
-                    ]);
-                  }
-                }
+            // If we haven't seen analyst content yet, update the thinking message to tool call
+            if (!hasSeenAnalyst && currentMessageId) {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === currentMessageId
+                    ? {
+                      ...msg,
+                      isAnalyzing: true,
+                      isStreaming: false,
+                    }
+                    : msg
+                )
+              );
+            } else {
+              // First, stop loading animation on current message
+              if (currentMessageId) {
+                setMessages((prev) =>
+                  prev.map((msg) =>
+                    msg.id === currentMessageId
+                      ? { ...msg, isStreaming: false }
+                      : msg
+                  )
+                );
               }
-            } catch (e) {
-              console.error("Error parsing SSE data:", e, "Line:", line);
+
+              // Then create new tool call message
+              const toolCallMessageId = crypto.randomUUID();
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: toolCallMessageId,
+                  content: "",
+                  type: "ai",
+                  isAnalyzing: true,
+                  isStreaming: false,
+                  additional_kwargs: { created_at: new Date().toISOString() },
+                },
+              ]);
+              currentMessageId = toolCallMessageId;
             }
           }
         }
       }
     } catch (error) {
       console.error("Streaming error:", error);
-      // Add error message
       setMessages((prev) => [
         ...prev,
         {
           id: crypto.randomUUID(),
-          content: `❌ Failed to process request: ${error instanceof Error ? error.message : 'Unknown error'}`,
-          additional_kwargs: {
-            created_at: new Date().toISOString(),
-          },
-          response_metadata: {},
+          content: `❌ Failed: ${error instanceof Error ? error.message : "Unknown"
+            }`,
           type: "ai",
-          name: null,
-          example: false,
+          additional_kwargs: { created_at: new Date().toISOString() },
         },
       ]);
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSend = async () => {
     if (!text.trim()) return;
 
     let currentSessionId = sessionId;
@@ -278,27 +235,23 @@ const InputBar: React.FC<InputBarProps> = ({
     }
 
     // Add human message
+    const humanMessageId = crypto.randomUUID();
     setMessages((prev) => [
       ...prev,
       {
-        id: crypto.randomUUID(),
+        id: humanMessageId,
         content: text,
-        additional_kwargs: {
-          created_at: new Date().toISOString(),
-        },
-        response_metadata: {},
+        additional_kwargs: { created_at: new Date().toISOString() },
         type: "human",
         name: null,
-        example: false,
       },
     ]);
 
-    const queryText = text;
     setText("");
     setLoading(true);
 
     try {
-      await handleStreamingResponse(currentSessionId, queryText);
+      await handleStreamingResponse(currentSessionId, text);
       onSendQuery();
     } catch (error) {
       console.error("Error:", error);
@@ -311,40 +264,42 @@ const InputBar: React.FC<InputBarProps> = ({
 
   return (
     <div className="w-full p-4 border-gray-300 bg-white relative">
-      <form
-        onSubmit={handleSubmit}
-        className="flex flex-wrap items-center gap-3"
-      >
-        <button
-          type="button"
-          className="text-xl cursor-pointer"
-          onClick={onFilesUploaded}
-          title="Upload files"
+      <div className="flex justify-between items-center gap-3">
+        <Button
+          isDisabled={disableSendButton}
+          disabled={disableSendButton}
+          onPress={onFilesUploaded}
+          isIconOnly
+          aria-label="Upload files"
+          variant="bordered"
         >
           📎
-        </button>
+        </Button>
 
-        <input
-          type="text"
+        <Textarea
           value={text}
           onChange={handleInputChange}
-          placeholder="Enter Prompt"
-          className="flex-1 px-4 py-2 border border-gray-300 rounded-md"
+          minRows={1}
+          placeholder="Enter your prompt"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              handleSend();
+            }
+          }}
         />
 
-        <button
-          type="submit"
+        <Button
+          isDisabled={disableSendButton}
           disabled={disableSendButton}
-          className={`w-10 h-10 rounded-full text-lg flex items-center justify-center z-50 
-            ${
-              disableSendButton
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-black hover:bg-gray-800 text-white"
-            }`}
+          onPress={handleSend}
+          isIconOnly
+          aria-label="Send"
+          color="default"
         >
           {loading ? "⏳" : "➤"}
-        </button>
-      </form>
+        </Button>
+      </div>
 
       {showSuggestions && suggestions.length > 0 && (
         <ul className="absolute left-14 bottom-16 w-[calc(100%-4rem)] bg-white border border-gray-300 max-h-40 overflow-y-auto rounded shadow z-50">

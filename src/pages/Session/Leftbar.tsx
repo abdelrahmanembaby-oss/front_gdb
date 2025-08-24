@@ -1,4 +1,4 @@
-import { Checkbox } from "@heroui/react";
+import { Button, Divider } from "@heroui/react";
 import { useEffect, useState } from "react";
 import { FaCheck, FaPen, FaPlus, FaTimes, FaTrash } from "react-icons/fa";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -97,7 +97,7 @@ const Leftbar = () => {
   };
 
   return (
-    <div className="h-screen overflow-y-auto bg-white px-5 py-3 border-r border-gray-200 space-y-5">
+    <div className="w-64 h-screen overflow-y-auto bg-white px-5 py-3 border-r border-gray-200 space-y-5">
       <Link
         to="/"
         className="cursor-pointer flex items-center p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200 w-fit"
@@ -109,14 +109,14 @@ const Leftbar = () => {
         />
       </Link>
 
-      <div
-        className="flex items-center justify-start gap-2 mb-2 cursor-pointer py-2 rounded hover:bg-gray-100"
-        onClick={handleNewChat}
-        title="Start a new chat"
+      <Button
+        onPress={handleNewChat}
+        startContent={<FaPlus className="text-sm text-gray-600" />}
+        variant="ghost"
       >
-        <FaPlus className="text-sm text-gray-600" />
-        <span className="text-sm text-gray-700 font-medium">New Chat</span>
-      </div>
+        New Chat{" "}
+      </Button>
+
       <p className="text-sm text-gray-600 font-semibold">History</p>
       <div className="space-y-2">
         {sessions.length > 0 ? (
@@ -187,7 +187,7 @@ const Leftbar = () => {
           <p className="text-gray-400 text-sm">No sessions yet</p>
         )}
       </div>
-      <hr className="my-5" />
+      <Divider className="my-5" />
       <p className="text-sm text-gray-600 font-semibold">🔧 Research Tools</p>
       <div className="space-y-2">
         <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words">
@@ -199,7 +199,6 @@ const Leftbar = () => {
         <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words">
           🖼️ Map Chat
         </div>
-        <Checkbox defaultSelected>Option</Checkbox>
         <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full flex items-center justify-between">
           <span className="break-words">🌐 Map Generator</span>
           <span className="text-xs bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">

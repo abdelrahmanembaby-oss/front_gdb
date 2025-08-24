@@ -14,7 +14,7 @@ interface MapPanelProps {
 
 type FilesPayloadItem =
   | string
-  | { name: string; modified?: string;[k: string]: any };
+  | { name: string; modified?: string; [k: string]: any };
 type FilesApiShape = { files: FilesPayloadItem[] } | FilesPayloadItem[];
 
 const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
@@ -115,7 +115,8 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
         setHtmlFiles(html);
       } catch (e) {
         setErrorTemp(
-          `Failed to load temporary files: ${e instanceof Error ? e.message : "Unknown error"
+          `Failed to load temporary files: ${
+            e instanceof Error ? e.message : "Unknown error"
           }`
         );
       }

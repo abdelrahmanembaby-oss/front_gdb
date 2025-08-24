@@ -2,19 +2,17 @@ import React from "react";
 import { useAuth } from "../context/AuthContext";
 import LLMSelect from "./LLMSelect";
 
-
 const TopBar: React.FC = () => {
   const { isAuthenticated, email, openLogin, logout } = useAuth();
 
   return (
-    <div className="flex justify-between items-center px-5 py-3 border-b border-gray-200 bg-white">
+    <div className="flex justify-between items-center px-5 py-3  border-gray-200 bg-white">
       <div className="flex items-center space-x-3">
         <img
-          src="/GriidAiLogo.png"
+          src="/logo-text.png"
           alt="GriidAi Logo"
           className="h-11 object-contain"
         />
-
         <LLMSelect />
       </div>
 

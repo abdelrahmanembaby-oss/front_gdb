@@ -29,7 +29,7 @@ const LoginModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40">
+    <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/40">
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-semibold">
@@ -45,18 +45,16 @@ const LoginModal: React.FC = () => {
         </div>
         <div className="mb-4 flex gap-2">
           <button
-            className={`flex-1 rounded-lg px-3 py-2 text-sm ${
-              tab === "login" ? "bg-gray-900 text-white" : "bg-gray-100"
-            }`}
+            className={`flex-1 rounded-lg px-3 py-2 text-sm ${tab === "login" ? "bg-gray-900 text-white" : "bg-gray-100"
+              }`}
             onClick={() => setTab("login")}
             disabled={busy}
           >
             Login
           </button>
           <button
-            className={`flex-1 rounded-lg px-3 py-2 text-sm ${
-              tab === "register" ? "bg-gray-900 text-white" : "bg-gray-100"
-            }`}
+            className={`flex-1 rounded-lg px-3 py-2 text-sm ${tab === "register" ? "bg-gray-900 text-white" : "bg-gray-100"
+              }`}
             onClick={() => setTab("register")}
             disabled={busy}
           >
@@ -115,8 +113,8 @@ const LoginModal: React.FC = () => {
             {busy
               ? "Please wait…"
               : tab === "login"
-              ? "Sign in"
-              : "Create account"}
+                ? "Sign in"
+                : "Create account"}
           </button>
         </form>
       </div>
