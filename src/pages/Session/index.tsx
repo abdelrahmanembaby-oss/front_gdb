@@ -5,8 +5,8 @@ import Popup from "../../components/Popup";
 import TopBar from "../../components/TopBar";
 import { useAuth } from "../../context/AuthContext";
 import type { Message } from "../../types/Message";
-import ChatArea from "./ChatArea";
-import InputBar from "./InputBar";
+import ChatArea from "./ChatArea/ChatArea";
+import InputBar from "./ChatArea/InputBar";
 import Leftbar from "./Leftbar";
 import MapPanel from "./Rightbar/MapPanel";
 import Rightbar from "./Rightbar/Rightbar";
@@ -107,9 +107,8 @@ export default function Session() {
     <div className="app-container flex h-screen overflow-hidden relative">
       <Leftbar />
       <div
-        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${
-          filePanelCollapsed ? "" : "pr-72"
-        } ${uploadPanelCollapsed ? "" : "pr-88"}`}
+        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? "" : "pr-72"
+          } ${uploadPanelCollapsed ? "" : "pr-88"}`}
       >
         <div className="sticky top-0 z-20 bg-white shadow-sm">
           <TopBar />
@@ -124,9 +123,8 @@ export default function Session() {
         </div>
 
         <div
-          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
-            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-          }`}
+          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+            }`}
         >
           <InputBar
             setMessages={setMessages}
