@@ -46,7 +46,6 @@ const LLMSelect: React.FC<LLMSelectProps> = ({
       selectedKeys={[selectedModel]}
       onChange={handleSelectionChange}
       label="Select LLM"
-      isRequired
       size="sm"
       fullWidth={false}
       variant="bordered"
@@ -55,7 +54,7 @@ const LLMSelect: React.FC<LLMSelectProps> = ({
         <SelectSection key={provider.provider} title={provider.provider}>
           {provider.models.map((model) => (
             <SelectItem key={`${provider.provider}/${model}`}>
-              {`${provider.provider} - ${model}`}
+              {`${model}`}
             </SelectItem>
           ))}
         </SelectSection>

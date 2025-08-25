@@ -45,16 +45,18 @@ const LoginModal: React.FC = () => {
         </div>
         <div className="mb-4 flex gap-2">
           <button
-            className={`flex-1 rounded-lg px-3 py-2 text-sm ${tab === "login" ? "bg-gray-900 text-white" : "bg-gray-100"
-              }`}
+            className={`flex-1 rounded-lg px-3 py-2 text-sm ${
+              tab === "login" ? "bg-gray-900 text-white" : "bg-gray-100"
+            }`}
             onClick={() => setTab("login")}
             disabled={busy}
           >
             Login
           </button>
           <button
-            className={`flex-1 rounded-lg px-3 py-2 text-sm ${tab === "register" ? "bg-gray-900 text-white" : "bg-gray-100"
-              }`}
+            className={`flex-1 rounded-lg px-3 py-2 text-sm ${
+              tab === "register" ? "bg-gray-900 text-white" : "bg-gray-100"
+            }`}
             onClick={() => setTab("register")}
             disabled={busy}
           >
@@ -113,8 +115,8 @@ const LoginModal: React.FC = () => {
             {busy
               ? "Please wait…"
               : tab === "login"
-                ? "Sign in"
-                : "Create account"}
+              ? "Sign in"
+              : "Create account"}
           </button>
         </form>
       </div>

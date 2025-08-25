@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import api from "../../../api/Axios";
+import api from "../../../axios/Axios";
 import HtmlMapPopup from "../../../components/HtmlMapPopup";
 
 interface MapFile {
@@ -14,7 +14,7 @@ interface MapPanelProps {
 
 type FilesPayloadItem =
   | string
-  | { name: string; modified?: string; [k: string]: any };
+  | { name: string; modified?: string;[k: string]: any };
 type FilesApiShape = { files: FilesPayloadItem[] } | FilesPayloadItem[];
 
 const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
@@ -83,7 +83,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
 
     const fetchHtmlFiles = async () => {
       try {
-        const response = await api.get("/maps/files", {
+        const response = await api.get("/visualizations/files", {
           params: { session_id: sessionId },
         });
 
@@ -115,8 +115,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
         setHtmlFiles(html);
       } catch (e) {
         setErrorTemp(
-          `Failed to load temporary files: ${
-            e instanceof Error ? e.message : "Unknown error"
+          `Failed to load temporary files: ${e instanceof Error ? e.message : "Unknown error"
           }`
         );
       }
@@ -130,7 +129,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
     setHtmlContent(null);
 
     try {
-      const response = await api.get("/maps/rendered", {
+      const response = await api.get("/visualizations/rendered", {
         params: {
           session_id: sessionId,
           filename: file.fullPath,

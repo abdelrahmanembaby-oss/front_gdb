@@ -1,11 +1,14 @@
+import type { ToolCall } from "./ToolCall";
+
 export type Message = {
-  content: string;
-  additional_kwargs: any;
-  type: "human" | "ai";
-  name: string | null;
   id: string;
-  tool_calls?: any[];
-  // New fields for streaming support
-  isStreaming?: boolean; // Indicates if message is currently being streamed
-  isAnalyzing?: boolean; // Indicates if showing "Performing analysis..." state
+  type: "human" | "ai" | "tool";
+  content: string | Array<{ type: string; text: string }>;
+  additional_kwargs?: Record<string, any>;
+  tool_calls?: ToolCall[];
+  tool_call_id?: string;
+  name?: string;
+  isStreaming?: boolean;
+  isAnalyzing?: boolean;
+  isError?: boolean;
 };

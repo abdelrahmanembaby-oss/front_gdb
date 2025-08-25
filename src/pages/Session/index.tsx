@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
-import api from "../../api/Axios";
+import api from "../../axios/Axios";
 import Popup from "../../components/Popup";
 import TopBar from "../../components/TopBar";
 import { useAuth } from "../../context/AuthContext";
@@ -36,6 +36,8 @@ export default function Session() {
     (() => void) | null
   >(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [hideToolCalls, setHideToolCalls] = useState(false);
+
 
   useEffect(() => {
     if (initialMessage) {
@@ -116,6 +118,7 @@ export default function Session() {
 
         <div className="flex-1 overflow-y-auto">
           <ChatArea
+          hideToolCalls={hideToolCalls}
             sessionId={sessionId}
             messages={messages}
             isFilePanelCollapsed={filePanelCollapsed}
@@ -127,6 +130,7 @@ export default function Session() {
             }`}
         >
           <InputBar
+            setHideToolCalls={setHideToolCalls}
             setMessages={setMessages}
             sessionId={sessionId}
             uploadedFiles={uploadedFiles}

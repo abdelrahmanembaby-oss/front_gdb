@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import api from "../../../api/Axios";
+import api from "../../../axios/Axios";
 
 interface UploadModalProps {
   sessionId: string;

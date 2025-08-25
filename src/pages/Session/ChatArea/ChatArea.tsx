@@ -1,18 +1,21 @@
 import React, { useEffect, useRef } from "react";
 import type { Message } from "../../../types/Message";
 import Disclaimer from "./Disclaimer";
-import ChatMessage from "./Message";
+import MessageWithTools from "./MessageWithTools";
+import MessageWithoutTools from "./MessageWithoutTools";
 
 interface ChatAreaProps {
   sessionId: string | undefined;
   messages: Message[];
   isFilePanelCollapsed: boolean;
+  hideToolCalls: boolean;
 }
 
 const ChatArea: React.FC<ChatAreaProps> = ({
   sessionId,
   messages,
   isFilePanelCollapsed,
+  hideToolCalls,
 }) => {
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -26,32 +29,16 @@ const ChatArea: React.FC<ChatAreaProps> = ({
         }`}
     >
       {messages.length === 0 || !sessionId ? (
-        <div className="text-center">
-          <div className="flex flex-col items-center justify-center gap-4">
-            <img
-              src="/logo.png"
-              alt="GriidAi Logo"
-              className="h-12 object-contain"
-            />
-            <p className="text-gray-500 text-base">
-              Simplify Spatial Engineering
-            </p>
-          </div>
-
-          <Disclaimer />
-        </div>
+        <Disclaimer />
       ) : (
         <div className="w-full max-w-6xl mx-auto space-y-5">
-          {messages
-            .filter(
-              (msg) =>
-                msg.type === "human" ||
-                (msg.type === "ai" &&
-                  (msg.content || msg.isStreaming || msg.isAnalyzing))
+          {messages.map((msg) =>
+            hideToolCalls ? (
+              <MessageWithoutTools msg={msg} />
+            ) : (
+              <MessageWithTools msg={msg} />
             )
-            .map((msg) => (
-              <ChatMessage msg={msg} />
-            ))}
+          )}
           <div ref={bottomRef} className="h-4" />
         </div>
       )}

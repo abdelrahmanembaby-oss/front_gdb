@@ -8,9 +8,7 @@ type MarkdownRendererProps = {
   children: string;
 };
 
-export function MarkdownRenderer({
-  children: markdown,
-}: MarkdownRendererProps) {
+export function MarkdownRenderer({ children }: MarkdownRendererProps) {
   return (
     <Markdown
       remarkPlugins={[remarkGfm]}
@@ -36,7 +34,7 @@ export function MarkdownRenderer({
         },
       }}
     >
-      {markdown}
+      {children || ""}
     </Markdown>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import api from "../api/Axios";
+import api from "../axios/Axios";
 
 interface HtmlMapPopupProps {
   sessionId: string;
@@ -19,7 +19,7 @@ const HtmlMapPopup: React.FC<HtmlMapPopupProps> = ({
 
     const fetchHtml = async () => {
       try {
-        const response = await api.get("/maps/html", {
+        const response = await api.get("/visualizations/html", {
           params: { session_id: sessionId, filename },
         });
 

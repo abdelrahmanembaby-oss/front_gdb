@@ -1,7 +1,8 @@
-import { Button, Textarea } from "@heroui/react";
+import { Button, Switch, Textarea } from "@heroui/react";
 import { useState } from "react";
+import { MdOutlineFileUpload } from "react-icons/md";
 import { useNavigate } from "react-router-dom";
-import api from "../../../api/Axios";
+import api from "../../../axios/Axios";
 import { useStreaming } from "../../../hooks/useStreaming";
 import type { Message } from "../../../types/Message";
 
@@ -11,6 +12,8 @@ export interface UploadedFile {
 }
 
 interface InputBarProps {
+  hideToolCalls: boolean;
+  setHideToolCalls: React.Dispatch<React.SetStateAction<boolean>>;
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   sessionId: string | null;
   uploadedFiles: UploadedFile[];
@@ -26,6 +29,8 @@ const InputBar: React.FC<InputBarProps> = ({
   onFilesUploaded,
   onSendQuery,
   isUploading,
+  hideToolCalls,
+  setHideToolCalls,
 }) => {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
@@ -33,7 +38,6 @@ const InputBar: React.FC<InputBarProps> = ({
   const [showSuggestions, setShowSuggestions] = useState(false);
   const navigate = useNavigate();
 
-  // Use the streaming hook
   const { streamResponse, isStreaming } = useStreaming({
     setMessages,
     onComplete: () => {
@@ -45,7 +49,6 @@ const InputBar: React.FC<InputBarProps> = ({
     const value = e.target.value;
     setText(value);
 
-    // Handle file suggestions
     const match = value.match(/\b(file):\s*(\S*)$/i);
     if (match) {
       const query = match[2].toLowerCase();
@@ -71,7 +74,6 @@ const InputBar: React.FC<InputBarProps> = ({
 
     let currentSessionId = sessionId;
 
-    // Create session if needed
     if (!currentSessionId) {
       try {
         setLoading(true);
@@ -89,7 +91,6 @@ const InputBar: React.FC<InputBarProps> = ({
       }
     }
 
-    // Add human message
     const humanMessageId = crypto.randomUUID();
     setMessages((prev) => [
       ...prev,
@@ -105,7 +106,6 @@ const InputBar: React.FC<InputBarProps> = ({
     const currentText = text;
     setText("");
 
-    // Start streaming
     try {
       await streamResponse(currentSessionId, currentText);
     } catch (error) {
@@ -113,21 +113,33 @@ const InputBar: React.FC<InputBarProps> = ({
     }
   };
 
-  const disableSendButton = loading || isUploading || isStreaming;
+  const disableSendButton = loading || isUploading || isStreaming || !text;
+  const disableUploadButton =
+    loading || isUploading || isStreaming || !sessionId;
 
   return (
     <div className="w-full p-4 border-gray-300 bg-white relative">
       <div className="flex justify-between items-center gap-3">
+        {/* Upload button */}
         <Button
-          isDisabled={disableSendButton}
-          disabled={disableSendButton}
+          isDisabled={disableUploadButton}
           onPress={onFilesUploaded}
           isIconOnly
           aria-label="Upload files"
           variant="bordered"
         >
-          📎
+          <MdOutlineFileUpload size={18} />
         </Button>
+
+        {/* Hide ToolCalls switch */}
+        <Switch
+          isSelected={hideToolCalls}
+          onValueChange={setHideToolCalls}
+          size="sm"
+          color="primary"
+        >
+          <p className="text-xs">Hide&nbsp;Tools</p>
+        </Switch>
 
         <Textarea
           value={text}
@@ -144,7 +156,6 @@ const InputBar: React.FC<InputBarProps> = ({
 
         <Button
           isDisabled={disableSendButton}
-          disabled={disableSendButton}
           onPress={handleSend}
           isIconOnly
           aria-label="Send"

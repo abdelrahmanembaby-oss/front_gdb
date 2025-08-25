@@ -6,7 +6,7 @@ import React, {
   useState,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../api/Axios";
+import api from "../axios/Axios";
 
 type Token = { access_token: string; token_type: string; expires_at?: string };
 

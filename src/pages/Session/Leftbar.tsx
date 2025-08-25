@@ -1,17 +1,12 @@
-import { Button, Divider } from "@heroui/react";
+import { addToast, Button, Divider } from "@heroui/react";
 import { useEffect, useState } from "react";
 import { FaCheck, FaPen, FaPlus, FaTimes, FaTrash } from "react-icons/fa";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import api from "../../api/Axios";
+import api from "../../axios/Axios";
 import { useAuth } from "../../context/AuthContext";
-
-interface SessionItem {
-  session_id: string;
-  name: string;
-}
-
+import type { SessionInfo } from "../../types/SessionInfo";
 const Leftbar = () => {
-  const [sessions, setSessions] = useState<SessionItem[]>([]);
+  const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newName, setNewName] = useState<string>("");
   const navigate = useNavigate();
@@ -25,7 +20,7 @@ const Leftbar = () => {
           setSessions([]);
           return;
         }
-        const res = await api.get<SessionItem[]>("/session");
+        const res = await api.get<SessionInfo[]>("/session");
         setSessions(res.data);
       } catch (err) {
         console.error("Failed to fetch sessions:", err);
@@ -52,7 +47,7 @@ const Leftbar = () => {
     }
   };
 
-  const handleEditClick = (session: SessionItem) => {
+  const handleEditClick = (session: SessionInfo) => {
     setEditingId(session.session_id);
     setNewName(session.name);
   };
@@ -77,6 +72,11 @@ const Leftbar = () => {
           s.session_id === session_id ? { ...s, name: res.data.name } : s
         )
       );
+      addToast({
+        title: "Session Edited",
+        description: "Session edited successfully",
+        color: "success",
+      });
       setEditingId(null);
       setNewName("");
     } catch (err) {
@@ -91,6 +91,11 @@ const Leftbar = () => {
       if (currentSessionId === session_id) {
         navigate("/", { replace: true });
       }
+      addToast({
+        title: "Session Deleted",
+        description: "Session deleted successfully",
+        color: "success",
+      });
     } catch (err) {
       console.error("Failed to delete session:", err);
     }

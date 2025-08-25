@@ -1,8 +1,8 @@
+import { addToast } from "@heroui/react";
 import { useState } from "react";
-import api from "../api/Axios";
-import type { Message } from "../types/Message";
+import api from "../axios/Axios";
+import type { Message, ToolCall } from "../types/Message";
 
-// New backend event types
 interface BaseStreamingEvent {
   event: string;
   id?: string;
@@ -43,7 +43,17 @@ interface EndEvent extends BaseStreamingEvent {
   event: "end";
 }
 
-type StreamEvent = ChatStreamEvent | ToolStartEvent | ToolEndEvent | EndEvent;
+interface ErrorEvent extends BaseStreamingEvent {
+  event: "on_error";
+  data: Record<string, any>;
+}
+
+type StreamEvent =
+  | ChatStreamEvent
+  | ToolStartEvent
+  | ToolEndEvent
+  | EndEvent
+  | ErrorEvent;
 
 interface UseStreamingProps {
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
@@ -62,8 +72,7 @@ export const useStreaming = ({
   const [isStreaming, setIsStreaming] = useState(false);
 
   const streamResponse = async (sessionId: string, query: string) => {
-    if (isStreaming) return; // Prevent multiple concurrent streams
-
+    if (isStreaming) return;
     setIsStreaming(true);
 
     try {
@@ -90,32 +99,29 @@ export const useStreaming = ({
       }
 
       const reader = response.body?.getReader();
-      if (!reader) {
-        throw new Error("No readable stream available");
-      }
+      if (!reader) throw new Error("No readable stream available");
 
       const decoder = new TextDecoder();
       let buffer = "";
       let currentMessageId: string | null = null;
       let isToolPhase = false;
-      let hasSeenContent = false;
-      let hasEverSeenTool = false; // Track if we've ever seen tools in this session
 
-      // Create initial thinking message
+      // Initial thinking message
       const initialMessageId = crypto.randomUUID();
       setMessages((prev) => [
         ...prev,
         {
           id: initialMessageId,
-          content: "",
           type: "ai",
+          content: "",
           isStreaming: true,
+          isAnalyzing: false,
+          tool_calls: [],
           additional_kwargs: { created_at: new Date().toISOString() },
         },
       ]);
       currentMessageId = initialMessageId;
 
-      // Process stream
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -126,14 +132,13 @@ export const useStreaming = ({
 
         for (const line of lines) {
           if (!line.startsWith("data: ")) continue;
-
           const dataStr = line.slice(6).trim();
           if (!dataStr) continue;
 
           try {
             const event: StreamEvent = JSON.parse(dataStr);
 
-            // Handle end of stream
+            // End of stream
             if (event.event === "end") {
               setMessages((prev) =>
                 prev.map((msg) => ({
@@ -146,66 +151,69 @@ export const useStreaming = ({
               return;
             }
 
-            // Handle tool start - switch to analyzing mode
+            if (event.event === "on_error") {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.type === "ai"
+                    ? { ...msg, isStreaming: false, isAnalyzing: false }
+                    : msg
+                )
+              );
+
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === currentMessageId && msg.content === ""
+                    ? {
+                      ...msg,
+                      content: `⚠️ Error: ${event.data.message}`,
+                      isStreaming: false,
+                      isAnalyzing: false,
+                      isError: true,
+                    }
+                    : msg
+                )
+              );
+              addToast({
+                title: "Streaming Error",
+                color: "danger",
+              });
+
+              setIsStreaming(false);
+              return;
+            }
+
+            // Tool start
             if (event.event === "on_tool_start") {
               isToolPhase = true;
-              hasEverSeenTool = true;
 
-              if (!hasSeenContent && currentMessageId) {
-                // Convert thinking to analyzing (first time)
-                setMessages((prev) =>
-                  prev.map((msg) =>
-                    msg.id === currentMessageId
-                      ? {
-                        ...msg,
-                        isAnalyzing: true,
-                        isStreaming: false,
-                      }
-                      : msg
-                  )
-                );
-              } else if (hasSeenContent) {
-                // Create new analyzing message only if we had content
+              if (event.name && event.data?.input && event.run_id) {
+                const toolCall: ToolCall = {
+                  id: event.run_id,
+                  name: event.name,
+                  args: event.data.input,
+                };
                 if (currentMessageId) {
                   setMessages((prev) =>
                     prev.map((msg) =>
                       msg.id === currentMessageId
-                        ? { ...msg, isStreaming: false }
+                        ? {
+                          ...msg,
+                          tool_calls: [...(msg.tool_calls || []), toolCall],
+                          isAnalyzing: true,
+                          isStreaming: false,
+                        }
                         : msg
                     )
                   );
                 }
-
-                const analyzeMessageId = crypto.randomUUID();
-                setMessages((prev) => [
-                  ...prev,
-                  {
-                    id: analyzeMessageId,
-                    content: "",
-                    type: "ai",
-                    isAnalyzing: true,
-                    isStreaming: false,
-                    additional_kwargs: { created_at: new Date().toISOString() },
-                  },
-                ]);
-                currentMessageId = analyzeMessageId;
               }
-              // If we haven't seen content but have seen tools before,
-              // just stay in current analyzing state
-              continue;
-            }
 
-            // Handle tool end - prepare for content streaming
-            if (event.event === "on_tool_end") {
-              isToolPhase = false;
-
-              // Don't stop analyzing yet - might have more tools coming
-              // Just mark that we're ready for content
+              // Ensure current message is analyzing
               if (currentMessageId) {
                 setMessages((prev) =>
                   prev.map((msg) =>
                     msg.id === currentMessageId
-                      ? { ...msg, isAnalyzing: true } // Keep analyzing state
+                      ? { ...msg, isAnalyzing: true, isStreaming: false }
                       : msg
                   )
                 );
@@ -213,32 +221,58 @@ export const useStreaming = ({
               continue;
             }
 
-            // Handle chat model stream events
+            // Tool end
+            if (event.event === "on_tool_end") {
+              isToolPhase = false;
+
+              // Tool response message
+              if (event.run_id && event.data?.output && event.name) {
+                const toolMessage: Message = {
+                  id: crypto.randomUUID(),
+                  type: "tool",
+                  content: JSON.stringify(event.data.output),
+                  tool_call_id: event.run_id,
+                  name: event.name,
+                  additional_kwargs: { created_at: new Date().toISOString() },
+                };
+                setMessages((prev) => [...prev, toolMessage]);
+              }
+
+              // Stop analyzing on the message that has this specific tool call
+              setMessages((prev) =>
+                prev.map((msg) => {
+                  if (msg.tool_calls?.some((tc) => tc.id === event.run_id)) {
+                    return { ...msg, isAnalyzing: false };
+                  }
+                  return msg;
+                })
+              );
+
+              // New AI message for continuation
+              const newAIMessageId = crypto.randomUUID();
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: newAIMessageId,
+                  type: "ai",
+                  content: "",
+                  isStreaming: true,
+                  isAnalyzing: false,
+                  tool_calls: [],
+                  additional_kwargs: { created_at: new Date().toISOString() },
+                },
+              ]);
+              currentMessageId = newAIMessageId;
+
+              continue;
+            }
+
+            // Chat model stream content
             if (event.event === "on_chat_model_stream") {
               const content = event.data?.chunk?.content || "";
-
-              // Skip if no content or we're in tool phase
               if (!content || isToolPhase) continue;
 
-              hasSeenContent = true;
-
-              // If we've seen tools before and this is real content,
-              // transform analyzing message to streaming content
-              if (hasEverSeenTool && currentMessageId) {
-                setMessages((prev) =>
-                  prev.map((msg) =>
-                    msg.id === currentMessageId
-                      ? {
-                        ...msg,
-                        content: msg.content + content,
-                        isStreaming: true,
-                        isAnalyzing: false, // Stop analyzing, start streaming
-                      }
-                      : msg
-                  )
-                );
-              } else if (currentMessageId) {
-                // Normal content streaming (no tools seen yet)
+              if (currentMessageId) {
                 setMessages((prev) =>
                   prev.map((msg) =>
                     msg.id === currentMessageId
@@ -260,8 +294,6 @@ export const useStreaming = ({
       }
     } catch (error) {
       console.error("Streaming error:", error);
-
-      // Add error message
       setMessages((prev) => [
         ...prev,
         {
@@ -269,6 +301,7 @@ export const useStreaming = ({
           content: `❌ Failed: ${error instanceof Error ? error.message : "Unknown error"
             }`,
           type: "ai",
+          tool_calls: [],
           additional_kwargs: { created_at: new Date().toISOString() },
         },
       ]);
@@ -277,8 +310,5 @@ export const useStreaming = ({
     }
   };
 
-  return {
-    streamResponse,
-    isStreaming,
-  };
+  return { streamResponse, isStreaming };
 };

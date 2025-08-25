@@ -13,7 +13,7 @@
     "@heroui/react": "^2.8.2",
     "@tailwindcss/vite": "^4.1.12",
     "@types/react-syntax-highlighter": "^15.5.13",
-    "axios": "^1.10.0",
+    "axios": "^1.11.0",
     "framer-motion": "^12.23.12",
     "leaflet": "^1.9.4",
     "react": "^19.1.1",

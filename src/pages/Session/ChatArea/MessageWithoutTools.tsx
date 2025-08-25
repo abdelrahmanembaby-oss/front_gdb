@@ -1,0 +1,107 @@
+import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
+import ThreeDotsLoading from "../../../components/ThreeDotsLoading";
+import type { Message } from "../../../types/Message";
+
+type MessageWithoutToolsProps = {
+  msg: Message;
+};
+
+const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
+  const renderMessageContent = (msg: Message) => {
+    // Case 1: AI is thinking (streaming, no content yet, not analyzing, no tool calls)
+    if (
+      msg.type === "ai" &&
+      msg.isStreaming &&
+      !msg.content &&
+      !msg.isAnalyzing &&
+      (!msg.tool_calls || msg.tool_calls.length === 0)
+    ) {
+      return <ThreeDotsLoading />;
+    }
+
+    // Case 2: AI is analyzing
+    if (msg.type === "ai" && msg.isAnalyzing) {
+      return (
+        <div className="space-y-3">
+          {msg.content && (
+            <div className="relative">
+              <MarkdownRenderer>{msg.content}</MarkdownRenderer>
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <ThreeDotsLoading />
+            <span className="italic text-gray-500">Performing analysis...</span>
+          </div>
+        </div>
+      );
+    }
+
+    // Case 3: AI streaming content (not analyzing)
+    if (msg.type === "ai" && msg.isStreaming && msg.content) {
+      return (
+        <div className="relative">
+          <MarkdownRenderer>{msg.content}</MarkdownRenderer>
+        </div>
+      );
+    }
+
+    // Case 4: AI message with tool calls but no content - don't render anything
+    if (msg.type === "ai" && !msg.content && msg.tool_calls?.length > 0) {
+      return null;
+    }
+
+    // Default: just show the content (human or ai final message)
+    return (
+      <div className="relative">
+        <MarkdownRenderer>{msg.content}</MarkdownRenderer>
+      </div>
+    );
+  };
+
+  const getTimestamp = (msg: Message) => {
+    if (msg.additional_kwargs?.created_at) {
+      const date = new Date(msg.additional_kwargs.created_at);
+      return date.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    }
+    return new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  // Skip tool responses entirely
+  if (msg.type === "tool") return null;
+
+  const messageContent = renderMessageContent(msg);
+
+  // If message content is null (like tool-only messages with no content), don't render the entire message container
+  if (messageContent === null) return null;
+
+  return (
+    <div
+      className={`flex items-end ${msg.type === "human" ? "justify-end pr-6" : "justify-start"
+        }`}
+    >
+      <div
+        className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
+              max-w-full sm:max-w-[85%] min-w-[9rem]
+              ${msg.type === "human"
+            ? "bg-blue-50 text-gray-900 rounded-br-none"
+            : msg.type === "tool"
+              ? "bg-green-50 text-gray-900 rounded-bl-none"
+              : "bg-gray-100 text-gray-900 rounded-bl-none"
+          }`}
+      >
+        {messageContent}
+        <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">
+          {getTimestamp(msg)}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+export default MessageWithoutTools;
