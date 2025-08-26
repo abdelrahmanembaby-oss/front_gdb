@@ -161,7 +161,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
   return (
     <div className="absolute right-0 top-0 bottom-0 w-72 bg-white border-l border-gray-200 shadow-md z-40 flex flex-col transition-all duration-300">
       <div className="flex justify-between items-center p-4 border-b">
-        <h2 className="text-lg font-semibold">📁 Uploaded Files</h2>
+        <h2 className="text-lg font-semibold">📁 Data Catalog</h2>
         <button
           onClick={() => setCollapsed(true)}
           className="text-gray-500 text-xl hover:text-gray-700"
