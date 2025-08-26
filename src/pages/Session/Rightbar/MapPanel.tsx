@@ -14,26 +14,25 @@ interface MapPanelProps {
 
 type FilesPayloadItem =
   | string
-  | { name: string; modified?: string;[k: string]: any };
+  | { name: string; modified?: string; [k: string]: any };
 type FilesApiShape = { files: FilesPayloadItem[] } | FilesPayloadItem[];
 
 const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   const [showPanel, setShowPanel] = useState(true);
   const [mapFiles, setMapFiles] = useState<MapFile[]>([]);
-  const [htmlFiles, setHtmlFiles] = useState<MapFile[]>([]);
+  const [tempFiles, setTempFiles] = useState<MapFile[]>([]);
   const [errorTemp, setErrorTemp] = useState<string | null>(null);
-  const [selectedHtmlFile, setSelectedHtmlFile] = useState<MapFile | null>(
-    null
-  );
-  const [selectedSpatialFile, setSelectedSpatialFile] =
-    useState<MapFile | null>(null);
+  const [selectedHtmlFile, setSelectedHtmlFile] = useState<MapFile | null>(null);
+  const [selectedSpatialFile, setSelectedSpatialFile] = useState<MapFile | null>(null);
   const [htmlContent, setHtmlContent] = useState<string | null>(null);
+
+  const API_BASE_URL =
+    (api as any)?.defaults?.baseURL || (import.meta as any).env?.VITE_API_BASE_URL || "";
 
   const toArray = (payload: FilesApiShape | any): FilesPayloadItem[] => {
     if (!payload) return [];
     if (Array.isArray(payload)) return payload as FilesPayloadItem[];
-    if (Array.isArray(payload.files))
-      return payload.files as FilesPayloadItem[];
+    if (Array.isArray(payload.files)) return payload.files as FilesPayloadItem[];
     return [];
   };
 
@@ -48,27 +47,19 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
 
     const fetchMapFiles = async () => {
       try {
-        const response = await api.get("/files", {
-          params: { session_id: sessionId },
-        });
-
-        const data = response.data;
-
+        const { data } = await api.get("/files", { params: { session_id: sessionId } });
         const files = toArray(data)
-          .map((it) => toName(it))
-          .filter((n): n is string => !!n && typeof n === "string")
+          .map(toName)
+          .filter((n): n is string => !!n)
           .filter(
             (n) =>
               n.toLowerCase().endsWith(".geojson") ||
               n.toLowerCase().endsWith(".shp")
           )
-          .map(
-            (name): MapFile => ({
-              fullPath: name,
-              displayName: name.split("/").pop() || name,
-            })
-          );
-
+          .map((name): MapFile => ({
+            fullPath: name,
+            displayName: name.split("/").pop() || name,
+          }));
         setMapFiles(files);
       } catch {
         setMapFiles([]);
@@ -81,47 +72,39 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   useEffect(() => {
     if (!showPanel || !sessionId) return;
 
-    const fetchHtmlFiles = async () => {
+    const fetchTempFiles = async () => {
       try {
-        const response = await api.get("/maps/files", {
-          params: { session_id: sessionId },
-        });
+        const { data } = await api.get("/maps/files", { params: { session_id: sessionId } });
 
-        const data = response.data;
-
-        const html = toArray(data)
+        const files = toArray(data)
           .map((it): MapFile | null => {
             const name = toName(it);
-            if (!name || !name.toLowerCase().endsWith(".html")) return null;
-
+            if (!name) return null;
             return {
               fullPath: name,
-              displayName: (name.split("/").pop() || name)
-                .replace(/\.html$/i, "")
-                .replace(/_/g, " "),
+              displayName: name.split("/").pop() || name,
               modified: toModified(it),
             };
           })
           .filter((x): x is MapFile => !!x)
           .sort((a, b) => {
             if (a.modified && b.modified) {
-              return (
-                new Date(b.modified).getTime() - new Date(a.modified).getTime()
-              );
+              return new Date(b.modified).getTime() - new Date(a.modified).getTime();
             }
             return a.displayName.localeCompare(b.displayName);
           });
 
-        setHtmlFiles(html);
+        setTempFiles(files);
+        setErrorTemp(null);
       } catch (e) {
+        setTempFiles([]);
         setErrorTemp(
-          `Failed to load temporary files: ${e instanceof Error ? e.message : "Unknown error"
-          }`
+          `Failed to load temporary files: ${e instanceof Error ? e.message : "Unknown error"}`
         );
       }
     };
 
-    fetchHtmlFiles();
+    fetchTempFiles();
   }, [showPanel, sessionId]);
 
   const openSpatial = async (file: MapFile) => {
@@ -129,17 +112,25 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
     setHtmlContent(null);
 
     try {
-      const response = await api.get("/maps/rendered", {
-        params: {
-          session_id: sessionId,
-          filename: file.fullPath,
-        },
+      const { data } = await api.get("/maps/rendered", {
+        params: { session_id: sessionId, filename: file.fullPath },
       });
-
-      setHtmlContent(response.data?.html || "<p>No map found.</p>");
+      setHtmlContent(data?.html || "<p>No map found.</p>");
     } catch {
       setHtmlContent("<p>⚠️ Failed to load map view.</p>");
     }
+  };
+
+  const openTempFile = (file: MapFile) => {
+    if (file.fullPath.toLowerCase().endsWith(".html")) {
+      setSelectedHtmlFile(file);
+      return;
+    }
+    if (!API_BASE_URL) return;
+    const url = `${API_BASE_URL}/download/?session_id=${encodeURIComponent(
+      sessionId
+    )}&filename=${encodeURIComponent(file.fullPath)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   const liClass =
@@ -147,8 +138,8 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   const linkClass = "text-blue-600 text-sm break-all hover:underline text-left";
 
   const hasAnything = useMemo(
-    () => mapFiles.length > 0 || htmlFiles.length > 0,
-    [mapFiles.length, htmlFiles.length]
+    () => mapFiles.length > 0 || tempFiles.length > 0,
+    [mapFiles.length, tempFiles.length]
   );
 
   return (
@@ -177,10 +168,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
                 <ul className="space-y-2">
                   {mapFiles.map((file, index) => (
                     <li key={`uploaded-${index}`} className={liClass}>
-                      <button
-                        className={linkClass}
-                        onClick={() => openSpatial(file)}
-                      >
+                      <button className={linkClass} onClick={() => openSpatial(file)}>
                         {file.displayName}
                       </button>
                     </li>
@@ -188,37 +176,35 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
                 </ul>
               )}
             </div>
+
             <div>
-              <h3 className="text-sm font-semibold text-gray-700 mb-2">
-                Temporary files
-              </h3>
-              {errorTemp && (
-                <p className="text-xs text-red-500 mb-2">{errorTemp}</p>
-              )}
-              {htmlFiles.length === 0 ? (
-                <p className="text-gray-400 text-sm">
-                  No temporary files generated yet.
-                </p>
+              <h3 className="text-sm font-semibold text-gray-700 mb-2">Temporary Files</h3>
+              {errorTemp && <p className="text-xs text-red-500 mb-2">{errorTemp}</p>}
+              {tempFiles.length === 0 ? (
+                <p className="text-gray-400 text-sm">No files</p>
               ) : (
                 <ul className="space-y-2">
-                  {htmlFiles.map((file, index) => (
-                    <li key={`html-${index}`} className={liClass}>
+                  {tempFiles.map((file, index) => (
+                    <li key={`temp-${index}`} className={liClass}>
                       <button
                         className={linkClass}
-                        onClick={() => setSelectedHtmlFile(file)}
-                        title={
-                          file.modified
-                            ? `Last modified: ${file.modified}`
-                            : file.displayName
-                        }
+                        onClick={() => openTempFile(file)}
+                        title={file.modified ? `Last modified: ${file.modified}` : file.displayName}
                       >
                         {file.displayName}
                       </button>
+                      {file.modified && (
+                        <span className="text-[10px] text-gray-500 ml-2 whitespace-nowrap">
+                          {new Date(file.modified).toLocaleString()}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
               )}
             </div>
+
+            {!hasAnything && <p className="text-sm text-gray-400"></p>}
           </div>
         </div>
       )}
