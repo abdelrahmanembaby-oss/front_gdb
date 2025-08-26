@@ -1,53 +1,36 @@
 import { addToast } from "@heroui/react";
 import { useState } from "react";
 import api from "../axios/Axios";
-import type { Message, ToolCall } from "../types/Message";
+import type { Message } from "../types/Message";
+import type { ToolCall } from "../types/ToolCall";
 
 interface BaseStreamingEvent {
   event: string;
   id?: string;
   run_id?: string;
   name?: string;
-  metadata?: {
-    langgraph_node?: string;
-    [key: string]: any;
-  };
+  metadata?: { langgraph_node?: string;[key: string]: any };
 }
-
 interface ChatStreamEvent extends BaseStreamingEvent {
   event: "on_chat_model_stream";
-  data: {
-    chunk: {
-      content: string;
-      type: string;
-      [key: string]: any;
-    };
-  };
+  data: { chunk: { content: string; type: string;[key: string]: any } };
 }
-
 interface ToolStartEvent extends BaseStreamingEvent {
   event: "on_tool_start";
   input: any;
   data?: any;
 }
-
 interface ToolEndEvent extends BaseStreamingEvent {
   event: "on_tool_end";
-  data: {
-    output: string;
-    input: any;
-  };
+  data: { output: string; input: any };
 }
-
 interface EndEvent extends BaseStreamingEvent {
   event: "end";
 }
-
 interface ErrorEvent extends BaseStreamingEvent {
   event: "on_error";
   data: Record<string, any>;
 }
-
 type StreamEvent =
   | ChatStreamEvent
   | ToolStartEvent
@@ -59,7 +42,6 @@ interface UseStreamingProps {
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   onComplete?: () => void;
 }
-
 interface UseStreamingReturn {
   streamResponse: (sessionId: string, query: string) => Promise<void>;
   isStreaming: boolean;
@@ -93,20 +75,19 @@ export const useStreaming = ({
           body: JSON.stringify({ query, llm_provider: provider }),
         }
       );
-
-      if (!response.ok) {
+      if (!response.ok)
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
       const reader = response.body?.getReader();
       if (!reader) throw new Error("No readable stream available");
 
       const decoder = new TextDecoder();
       let buffer = "";
-      let currentMessageId: string | null = null;
-      let isToolPhase = false;
 
-      // Initial thinking message
+      let currentAIMessageId: string | null = null;
+      const toolMessageMap = new Map<string, string>();
+      const runningToolsPerMessage = new Map<string, Set<string>>();
+      let hasToolsCompleted = false; // Track if tools have completed
+
       const initialMessageId = crypto.randomUUID();
       setMessages((prev) => [
         ...prev,
@@ -120,12 +101,11 @@ export const useStreaming = ({
           additional_kwargs: { created_at: new Date().toISOString() },
         },
       ]);
-      currentMessageId = initialMessageId;
+      currentAIMessageId = initialMessageId;
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split("\n");
         buffer = lines.pop() || "";
@@ -138,7 +118,6 @@ export const useStreaming = ({
           try {
             const event: StreamEvent = JSON.parse(dataStr);
 
-            // End of stream
             if (event.event === "end") {
               setMessages((prev) =>
                 prev.map((msg) => ({
@@ -159,128 +138,115 @@ export const useStreaming = ({
                     : msg
                 )
               );
-
-              setMessages((prev) =>
-                prev.map((msg) =>
-                  msg.id === currentMessageId && msg.content === ""
-                    ? {
-                      ...msg,
-                      content: `⚠️ Error: ${event.data.message}`,
-                      isStreaming: false,
-                      isAnalyzing: false,
-                      isError: true,
-                    }
-                    : msg
-                )
-              );
-              addToast({
-                title: "Streaming Error",
-                color: "danger",
-              });
-
+              addToast({ title: "Streaming Error", color: "danger" });
               setIsStreaming(false);
               return;
             }
 
-            // Tool start
             if (event.event === "on_tool_start") {
-              isToolPhase = true;
+              if (!event.run_id || !currentAIMessageId) continue;
 
-              if (event.name && event.data?.input && event.run_id) {
-                const toolCall: ToolCall = {
-                  id: event.run_id,
-                  name: event.name,
-                  args: event.data.input,
-                };
-                if (currentMessageId) {
+              toolMessageMap.set(event.run_id, currentAIMessageId);
+
+              if (!runningToolsPerMessage.has(currentAIMessageId)) {
+                runningToolsPerMessage.set(currentAIMessageId, new Set());
+              }
+              runningToolsPerMessage.get(currentAIMessageId)!.add(event.run_id);
+
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === currentAIMessageId
+                    ? { ...msg, isAnalyzing: true }
+                    : msg
+                )
+              );
+
+              const toolCall: ToolCall = {
+                id: event.run_id,
+                name: event.name!,
+                args: event.data?.input || event.input,
+              };
+
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === currentAIMessageId
+                    ? {
+                      ...msg,
+                      tool_calls: [...(msg.tool_calls || []), toolCall],
+                    }
+                    : msg
+                )
+              );
+
+              continue;
+            }
+
+            if (event.event === "on_tool_end") {
+              if (!event.run_id) continue;
+              const parentMsgId = toolMessageMap.get(event.run_id);
+              if (!parentMsgId) continue;
+
+              const toolMessage: Message = {
+                id: crypto.randomUUID(),
+                type: "tool",
+                content: JSON.stringify(event.data.output),
+                tool_call_id: event.run_id,
+                name: event.name,
+                additional_kwargs: { created_at: new Date().toISOString() },
+              };
+              setMessages((prev) => [...prev, toolMessage]);
+
+              const runningTools = runningToolsPerMessage.get(parentMsgId);
+              if (runningTools) {
+                runningTools.delete(event.run_id);
+
+                if (runningTools.size === 0) {
                   setMessages((prev) =>
                     prev.map((msg) =>
-                      msg.id === currentMessageId
-                        ? {
-                          ...msg,
-                          tool_calls: [...(msg.tool_calls || []), toolCall],
-                          isAnalyzing: true,
-                          isStreaming: false,
-                        }
+                      msg.id === parentMsgId
+                        ? { ...msg, isAnalyzing: false }
                         : msg
                     )
                   );
+                  runningToolsPerMessage.delete(parentMsgId);
+                  hasToolsCompleted = true;
                 }
               }
 
-              // Ensure current message is analyzing
-              if (currentMessageId) {
-                setMessages((prev) =>
-                  prev.map((msg) =>
-                    msg.id === currentMessageId
-                      ? { ...msg, isAnalyzing: true, isStreaming: false }
-                      : msg
-                  )
-                );
-              }
+              toolMessageMap.delete(event.run_id);
               continue;
             }
 
-            // Tool end
-            if (event.event === "on_tool_end") {
-              isToolPhase = false;
-
-              // Tool response message
-              if (event.run_id && event.data?.output && event.name) {
-                const toolMessage: Message = {
-                  id: crypto.randomUUID(),
-                  type: "tool",
-                  content: JSON.stringify(event.data.output),
-                  tool_call_id: event.run_id,
-                  name: event.name,
-                  additional_kwargs: { created_at: new Date().toISOString() },
-                };
-                setMessages((prev) => [...prev, toolMessage]);
-              }
-
-              // Stop analyzing on the message that has this specific tool call
-              setMessages((prev) =>
-                prev.map((msg) => {
-                  if (msg.tool_calls?.some((tc) => tc.id === event.run_id)) {
-                    return { ...msg, isAnalyzing: false };
-                  }
-                  return msg;
-                })
-              );
-
-              // New AI message for continuation
-              const newAIMessageId = crypto.randomUUID();
-              setMessages((prev) => [
-                ...prev,
-                {
-                  id: newAIMessageId,
-                  type: "ai",
-                  content: "",
-                  isStreaming: true,
-                  isAnalyzing: false,
-                  tool_calls: [],
-                  additional_kwargs: { created_at: new Date().toISOString() },
-                },
-              ]);
-              currentMessageId = newAIMessageId;
-
-              continue;
-            }
-
-            // Chat model stream content
             if (event.event === "on_chat_model_stream") {
               const content = event.data?.chunk?.content || "";
-              if (!content || isToolPhase) continue;
+              if (!content) continue;
 
-              if (currentMessageId) {
+              // If tools have completed, create a new AI message for the final response
+              if (hasToolsCompleted) {
+                const newAIMessageId = crypto.randomUUID();
+                setMessages((prev) => [
+                  ...prev,
+                  {
+                    id: newAIMessageId,
+                    type: "ai",
+                    content: content,
+                    isStreaming: true,
+                    isAnalyzing: false,
+                    tool_calls: [],
+                    additional_kwargs: { created_at: new Date().toISOString() },
+                  },
+                ]);
+                currentAIMessageId = newAIMessageId;
+                hasToolsCompleted = false; // Reset the flag
+              } else if (currentAIMessageId) {
+                // Regular streaming to existing message
                 setMessages((prev) =>
                   prev.map((msg) =>
-                    msg.id === currentMessageId
+                    msg.id === currentAIMessageId
                       ? {
                         ...msg,
                         content: msg.content + content,
                         isStreaming: true,
-                        isAnalyzing: false,
                       }
                       : msg
                   )

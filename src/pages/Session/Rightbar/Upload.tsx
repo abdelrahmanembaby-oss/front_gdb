@@ -252,7 +252,8 @@ const UploadModal: React.FC<UploadModalProps> = ({
       setPhase(s.phase);
       setUploadPct(s.uploadPct);
 
-      if (!selectedFormat && s.selectedFormat) setSelectedFormat(s.selectedFormat);
+      if (!selectedFormat && s.selectedFormat)
+        setSelectedFormat(s.selectedFormat);
 
       if (!primaryExt && s.primaryExt) {
         setPrimaryExt(s.primaryExt);
@@ -518,7 +519,9 @@ const UploadModal: React.FC<UploadModalProps> = ({
               onClick={handleUpload}
               disabled={busy}
               className={`mt-4 w-full px-4 py-2 rounded text-white ${
-                busy ? "bg-gray-400 cursor-not-allowed" : "bg-black hover:bg-gray-800"
+                busy
+                  ? "bg-gray-400 cursor-not-allowed"
+                  : "bg-black hover:bg-gray-800"
               }`}
             >
               {busy ? "Uploading…" : "Upload"}
@@ -541,11 +544,14 @@ const UploadModal: React.FC<UploadModalProps> = ({
           </>
         )}
 
-        {(uploadSuccess || (completeGroups.length > 0 && phase !== "uploading")) && (
+        {(uploadSuccess ||
+          (completeGroups.length > 0 && phase !== "uploading")) && (
           <div className="mt-3 text-sm">
             {completeGroups.length > 0 && (
               <div className="mb-2">
-                <p className="font-medium text-green-700">✅ Upload complete:</p>
+                <p className="font-medium text-green-700">
+                  ✅ Upload complete:
+                </p>
                 <ul className="list-disc list-inside text-green-700">
                   {completeGroups.map((group, idx) => (
                     <li key={idx}>{group}</li>
@@ -555,7 +561,9 @@ const UploadModal: React.FC<UploadModalProps> = ({
                 {uploadDurationMs !== null && (
                   <p className="mt-2 text-gray-600">
                     ⏱️ <span className="font-medium">Total time:</span>{" "}
-                    <span className="font-medium">{formatMs(uploadDurationMs)}</span>
+                    <span className="font-medium">
+                      {formatMs(uploadDurationMs)}
+                    </span>
                   </p>
                 )}
               </div>

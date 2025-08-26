@@ -138,6 +138,15 @@ const Leftbar = () => {
         New Chat{" "}
       </Button>
 
+      {/* <Button
+        as={Link}
+        to={"/"}
+        startContent={<FaPlus className="text-sm text-gray-600" />}
+        variant="ghost"
+      >
+        New Chat{" "}
+      </Button> */}
+
       <p className="text-sm text-gray-600 font-semibold">History</p>
       <div className="space-y-2">
         {sessions.length > 0 ? (

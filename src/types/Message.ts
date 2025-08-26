@@ -1,4 +1,4 @@
-import type { ToolCall } from "./ToolCall";
+import type { export ToolCall } from "./ToolCall";
 
 export type Message = {
   id: string;
