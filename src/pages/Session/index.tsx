@@ -108,8 +108,9 @@ export default function Session() {
     <div className="app-container flex h-screen overflow-hidden relative">
       <Leftbar />
       <div
-        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? "" : "pr-72"
-          } ${uploadPanelCollapsed ? "" : "pr-88"}`}
+        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${
+          filePanelCollapsed ? "" : "pr-72"
+        } ${uploadPanelCollapsed ? "" : "pr-88"}`}
       >
         <div className="sticky top-0 z-20 bg-white shadow-sm">
           <TopBar />
@@ -125,11 +126,13 @@ export default function Session() {
         </div>
 
         <div
-          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-            }`}
+          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
+            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+          }`}
         >
           <InputBar
             setHideToolCalls={setHideToolCalls}
+            setUploadPanelCollapsed={setUploadPanelCollapsed}
             setMessages={setMessages}
             sessionId={sessionId}
             uploadedFiles={uploadedFiles}

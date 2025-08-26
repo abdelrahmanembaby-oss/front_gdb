@@ -14,10 +14,10 @@ export interface UploadedFile {
 interface InputBarProps {
   hideToolCalls: boolean;
   setHideToolCalls: React.Dispatch<React.SetStateAction<boolean>>;
+  setUploadPanelCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   sessionId: string | null;
   uploadedFiles: UploadedFile[];
-  onFilesUploaded: () => void;
   onSendQuery: () => void;
   isUploading: boolean;
 }
@@ -26,10 +26,10 @@ const InputBar: React.FC<InputBarProps> = ({
   setMessages,
   sessionId,
   uploadedFiles,
-  onFilesUploaded,
   onSendQuery,
   isUploading,
   hideToolCalls,
+  setUploadPanelCollapsed,
   setHideToolCalls,
 }) => {
   const [text, setText] = useState("");
@@ -77,7 +77,9 @@ const InputBar: React.FC<InputBarProps> = ({
     if (!currentSessionId) {
       try {
         setLoading(true);
-        const res = await api.post("/session");
+        const res = await api.post("/session", {
+          prompt: text,
+        });
         currentSessionId = res.data.session_id;
         navigate(`/session/${currentSessionId}`, {
           state: { initialMessage: text },
@@ -123,7 +125,7 @@ const InputBar: React.FC<InputBarProps> = ({
         {/* Upload button */}
         <Button
           isDisabled={disableUploadButton}
-          onPress={onFilesUploaded}
+          onPress={() => setUploadPanelCollapsed((prev) => !prev)}
           isIconOnly
           aria-label="Upload files"
           variant="bordered"
@@ -147,6 +149,7 @@ const InputBar: React.FC<InputBarProps> = ({
           minRows={1}
           placeholder="Enter your prompt"
           onKeyDown={(e) => {
+            if (disableSendButton) return;
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               handleSend();

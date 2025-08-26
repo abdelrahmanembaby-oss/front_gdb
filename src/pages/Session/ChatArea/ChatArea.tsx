@@ -35,9 +35,12 @@ const ChatArea: React.FC<ChatAreaProps> = ({
         <div className="w-full max-w-6xl mx-auto space-y-5">
           {messages.map((msg) =>
             hideToolCalls ? (
-              <MessageWithoutTools msg={msg} />
+              <MessageWithoutTools
+                key={msg.id || crypto.randomUUID()}
+                msg={msg}
+              />
             ) : (
-              <MessageWithTools msg={msg} />
+              <MessageWithTools key={msg.id || crypto.randomUUID()} msg={msg} />
             )
           )}
           <div ref={bottomRef} className="h-4" />

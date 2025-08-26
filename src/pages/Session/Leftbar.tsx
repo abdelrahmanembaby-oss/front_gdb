@@ -1,10 +1,26 @@
-import { addToast, Button, Divider } from "@heroui/react";
+import {
+  addToast,
+  Button,
+  Divider,
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownTrigger,
+} from "@heroui/react";
 import { useEffect, useState } from "react";
-import { FaCheck, FaPen, FaPlus, FaTimes, FaTrash } from "react-icons/fa";
+import {
+  FaCheck,
+  FaEllipsisH,
+  FaPen,
+  FaPlus,
+  FaTimes,
+  FaTrash,
+} from "react-icons/fa";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import { useAuth } from "../../context/AuthContext";
 import type { SessionInfo } from "../../types/SessionInfo";
+
 const Leftbar = () => {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -129,7 +145,7 @@ const Leftbar = () => {
             <div
               key={s.session_id}
               onClick={() => handleSessionClick(s.session_id)}
-              className="cursor-pointer bg-white px-4 py-2 rounded-md  border border-gray-200 text-sm w-full break-words flex justify-between items-center hover:bg-gray-100"
+              className="group cursor-pointer bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words flex justify-between items-center hover:bg-gray-100"
             >
               {editingId === s.session_id ? (
                 <div className="flex flex-1 items-center gap-2">
@@ -158,34 +174,42 @@ const Leftbar = () => {
                   </button>
                 </div>
               ) : (
-                <div className="flex-1">
-                  {s.name || `${s.session_id.substring(0, 8)}...`}
+                <div className="flex-1 whitespace-nowrap overflow-hidden text-ellipsis">
+                  {s.name}
                 </div>
               )}
-              <div className="flex items-center gap-2">
-                {editingId !== s.session_id && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleEditClick(s);
-                    }}
-                    className="text-gray-500 hover:text-gray-800"
-                    title="Rename Session"
-                  >
-                    <FaPen />
-                  </button>
-                )}
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleDeleteSession(s.session_id);
-                  }}
-                  className="text-red-500 hover:text-red-700"
-                  title="Delete Session"
+
+              {editingId !== s.session_id && (
+                <div
+                  className="opacity-0 group-hover:opacity-100 transition-opacity"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  <FaTrash />
-                </button>
-              </div>
+                  <Dropdown>
+                    <DropdownTrigger>
+                      <button className="cursor-pointer  p-1 text-gray-500 hover:text-gray-800">
+                        <FaEllipsisH />
+                      </button>
+                    </DropdownTrigger>
+                    <DropdownMenu aria-label="Session actions">
+                      <DropdownItem
+                        key="rename"
+                        startContent={<FaPen className="text-gray-600" />}
+                        onClick={() => handleEditClick(s)}
+                      >
+                        Rename
+                      </DropdownItem>
+                      <DropdownItem
+                        key="delete"
+                        className="text-danger"
+                        startContent={<FaTrash className="text-red-600" />}
+                        onClick={() => handleDeleteSession(s.session_id)}
+                      >
+                        Delete
+                      </DropdownItem>
+                    </DropdownMenu>
+                  </Dropdown>
+                </div>
+              )}
             </div>
           ))
         ) : (
