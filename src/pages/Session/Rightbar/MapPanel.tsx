@@ -22,17 +22,23 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   const [mapFiles, setMapFiles] = useState<MapFile[]>([]);
   const [tempFiles, setTempFiles] = useState<MapFile[]>([]);
   const [errorTemp, setErrorTemp] = useState<string | null>(null);
-  const [selectedHtmlFile, setSelectedHtmlFile] = useState<MapFile | null>(null);
-  const [selectedSpatialFile, setSelectedSpatialFile] = useState<MapFile | null>(null);
+  const [selectedHtmlFile, setSelectedHtmlFile] = useState<MapFile | null>(
+    null
+  );
+  const [selectedSpatialFile, setSelectedSpatialFile] =
+    useState<MapFile | null>(null);
   const [htmlContent, setHtmlContent] = useState<string | null>(null);
 
   const API_BASE_URL =
-    (api as any)?.defaults?.baseURL || (import.meta as any).env?.VITE_API_BASE_URL || "";
+    (api as any)?.defaults?.baseURL ||
+    (import.meta as any).env?.VITE_API_BASE_URL ||
+    "";
 
   const toArray = (payload: FilesApiShape | any): FilesPayloadItem[] => {
     if (!payload) return [];
     if (Array.isArray(payload)) return payload as FilesPayloadItem[];
-    if (Array.isArray(payload.files)) return payload.files as FilesPayloadItem[];
+    if (Array.isArray(payload.files))
+      return payload.files as FilesPayloadItem[];
     return [];
   };
 
@@ -47,7 +53,9 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
 
     const fetchMapFiles = async () => {
       try {
-        const { data } = await api.get("/files", { params: { session_id: sessionId } });
+        const { data } = await api.get("/files", {
+          params: { session_id: sessionId },
+        });
         const files = toArray(data)
           .map(toName)
           .filter((n): n is string => !!n)
@@ -56,10 +64,12 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
               n.toLowerCase().endsWith(".geojson") ||
               n.toLowerCase().endsWith(".shp")
           )
-          .map((name): MapFile => ({
-            fullPath: name,
-            displayName: name.split("/").pop() || name,
-          }));
+          .map(
+            (name): MapFile => ({
+              fullPath: name,
+              displayName: name.split("/").pop() || name,
+            })
+          );
         setMapFiles(files);
       } catch {
         setMapFiles([]);
@@ -74,10 +84,9 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
 
     const fetchTempFiles = async () => {
       try {
-        const response = await api.get("/visualizations/files", {
+        const { data } = await api.get("/visualizations/files", {
           params: { session_id: sessionId },
         });
-        const { data } = await api.get("/maps/files", { params: { session_id: sessionId } });
 
         const files = toArray(data)
           .map((it): MapFile | null => {
@@ -92,7 +101,9 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
           .filter((x): x is MapFile => !!x)
           .sort((a, b) => {
             if (a.modified && b.modified) {
-              return new Date(b.modified).getTime() - new Date(a.modified).getTime();
+              return (
+                new Date(b.modified).getTime() - new Date(a.modified).getTime()
+              );
             }
             return a.displayName.localeCompare(b.displayName);
           });
@@ -102,7 +113,9 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
       } catch (e) {
         setTempFiles([]);
         setErrorTemp(
-          `Failed to load temporary files: ${e instanceof Error ? e.message : "Unknown error"}`
+          `Failed to load temporary files: ${
+            e instanceof Error ? e.message : "Unknown error"
+          }`
         );
       }
     };
@@ -115,7 +128,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
     setHtmlContent(null);
 
     try {
-      const response = await api.get("/visualizations/rendered", {
+      const { data } = await api.get("/visualizations/rendered", {
         params: {
           session_id: sessionId,
           filename: file.fullPath,
@@ -174,7 +187,10 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
                 <ul className="space-y-2">
                   {mapFiles.map((file, index) => (
                     <li key={`uploaded-${index}`} className={liClass}>
-                      <button className={linkClass} onClick={() => openSpatial(file)}>
+                      <button
+                        className={linkClass}
+                        onClick={() => openSpatial(file)}
+                      >
                         {file.displayName}
                       </button>
                     </li>
@@ -184,8 +200,12 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold text-gray-700 mb-2">Temporary Files</h3>
-              {errorTemp && <p className="text-xs text-red-500 mb-2">{errorTemp}</p>}
+              <h3 className="text-sm font-semibold text-gray-700 mb-2">
+                Temporary Files
+              </h3>
+              {errorTemp && (
+                <p className="text-xs text-red-500 mb-2">{errorTemp}</p>
+              )}
               {tempFiles.length === 0 ? (
                 <p className="text-gray-400 text-sm">No files</p>
               ) : (
@@ -195,7 +215,11 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
                       <button
                         className={linkClass}
                         onClick={() => openTempFile(file)}
-                        title={file.modified ? `Last modified: ${file.modified}` : file.displayName}
+                        title={
+                          file.modified
+                            ? `Last modified: ${file.modified}`
+                            : file.displayName
+                        }
                       >
                         {file.displayName}
                       </button>

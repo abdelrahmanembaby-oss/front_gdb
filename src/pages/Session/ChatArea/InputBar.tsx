@@ -138,7 +138,7 @@ const InputBar: React.FC<InputBarProps> = ({
           size="sm"
           color="primary"
         >
-          <p className="text-xs">Hide&nbsp;Tools</p>
+          <p className="text-xs">Hide&nbsp;Tool &nbsp; Calls</p>
         </Switch>
 
         <Textarea

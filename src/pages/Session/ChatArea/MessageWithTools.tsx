@@ -3,6 +3,7 @@ import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
 import ThreeDotsLoading from "../../../components/ThreeDotsLoading";
 import type { Message } from "../../../types/Message";
 import type { ToolCall } from "../../../types/ToolCall";
+import { toolCallArgsToHide } from "../../../utils/data";
 
 type MessageWithToolsProps = {
   msg: Message;
@@ -30,52 +31,61 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
 
     return (
       <div className="mt-3 space-y-2">
-        {toolCalls.map((toolCall, index) => (
-          <div
-            key={toolCall.id || index}
-            className="border border-gray-200 rounded-lg overflow-hidden"
-          >
-            <button
-              onClick={() => toggleToolCall(toolCall.id)}
-              className="w-full px-3 py-2 bg-gray-50 hover:bg-gray-100 flex items-center justify-between text-left text-xs font-medium text-gray-700 transition-colors"
-            >
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                  🔧 {toolCall.name}
-                </span>
-              </div>
-              <svg
-                className={`w-4 h-4 transition-transform ${expandedToolCalls.has(toolCall.id) ? "rotate-180" : ""
-                  }`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-            </button>
+        {toolCalls.map((toolCall, index) => {
+          // Filter out keys in toolCallArgsToHide
+          const filteredArgs = Object.fromEntries(
+            Object.entries(toolCall.args || {}).filter(
+              ([key]) => !toolCallArgsToHide.includes(key)
+            )
+          );
 
-            {expandedToolCalls.has(toolCall.id) && (
-              <div className="px-3 py-2 bg-white border-t border-gray-200">
-                <div className="text-xs">
-                  <div className="mb-2">
-                    <span className="font-semibold text-gray-600">
-                      Arguments:
-                    </span>
-                    <pre className="mt-1 bg-gray-50 p-2 rounded text-xs overflow-x-auto">
-                      {JSON.stringify(toolCall.args, null, 2)}
-                    </pre>
+          return (
+            <div
+              key={toolCall.id || index}
+              className="border border-gray-200 rounded-lg overflow-hidden"
+            >
+              <button
+                onClick={() => toggleToolCall(toolCall.id)}
+                className="w-full px-3 py-2 bg-gray-50 hover:bg-gray-100 flex items-center justify-between text-left text-xs font-medium text-gray-700 transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                    🔧 {toolCall.name}
+                  </span>
+                </div>
+                <svg
+                  className={`w-4 h-4 transition-transform ${expandedToolCalls.has(toolCall.id) ? "rotate-180" : ""
+                    }`}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M19 9l-7 7-7-7"
+                  />
+                </svg>
+              </button>
+
+              {expandedToolCalls.has(toolCall.id) && (
+                <div className="px-3 py-2 bg-white border-t border-gray-200">
+                  <div className="text-xs">
+                    <div className="mb-2">
+                      <span className="font-semibold text-gray-600">
+                        Arguments:
+                      </span>
+                      <pre className="mt-1 bg-gray-50 p-2 rounded text-xs overflow-x-auto">
+                        {JSON.stringify(filteredArgs, null, 2)}
+                      </pre>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
-        ))}
+              )}
+            </div>
+          );
+        })}
       </div>
     );
   };
@@ -109,6 +119,8 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
         </div>
       );
     }
+    //use this
+    toolCallArgsToHide;
 
     // Third check - if streaming with content (but not analyzing)
     if (msg.type === "ai" && msg.isStreaming && msg.content) {

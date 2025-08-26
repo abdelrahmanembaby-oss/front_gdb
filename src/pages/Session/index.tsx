@@ -38,7 +38,6 @@ export default function Session() {
   const [isUploading, setIsUploading] = useState(false);
   const [hideToolCalls, setHideToolCalls] = useState(false);
 
-
   useEffect(() => {
     if (initialMessage) {
       setMessages((prev) => [
@@ -118,7 +117,7 @@ export default function Session() {
 
         <div className="flex-1 overflow-y-auto">
           <ChatArea
-          hideToolCalls={hideToolCalls}
+            hideToolCalls={hideToolCalls}
             sessionId={sessionId}
             messages={messages}
             isFilePanelCollapsed={filePanelCollapsed}
