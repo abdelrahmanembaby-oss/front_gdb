@@ -1,4 +1,8 @@
-import type { export ToolCall } from "./ToolCall";
+export type ToolCall = {
+  name: string;
+  args: Record<string, any>;
+  id: string;
+};
 
 export type Message = {
   id: string;

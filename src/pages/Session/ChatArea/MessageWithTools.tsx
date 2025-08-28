@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
 import ThreeDotsLoading from "../../../components/ThreeDotsLoading";
-import type { Message } from "../../../types/Message";
-import type { ToolCall } from "../../../types/ToolCall";
+import type { Message, ToolCall } from "../../../types/Message";
 import { toolCallArgsToHide } from "../../../utils/data";
 
 type MessageWithToolsProps = {
@@ -54,9 +53,8 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
                   </span>
                 </div>
                 <svg
-                  className={`w-4 h-4 transition-transform ${
-                    expandedToolCalls.has(toolCall.id) ? "rotate-180" : ""
-                  }`}
+                  className={`w-4 h-4 transition-transform ${expandedToolCalls.has(toolCall.id) ? "rotate-180" : ""
+                    }`}
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -114,14 +112,11 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
           )}
           <div className="flex items-center gap-2">
             <ThreeDotsLoading />
-            <span className="italic text-gray-500">Performing analysis...</span>
           </div>
           {renderToolCalls(msg.tool_calls || [])}
         </div>
       );
     }
-    //use this
-    toolCallArgsToHide;
 
     // Third check - if streaming with content (but not analyzing)
     if (msg.type === "ai" && msg.isStreaming && msg.content) {
@@ -147,12 +142,12 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
             <pre className="bg-white p-2 rounded border text-xs overflow-x-auto whitespace-pre-wrap">
               {typeof msg.content === "string"
                 ? (() => {
-                    try {
-                      return JSON.stringify(JSON.parse(msg.content), null, 2);
-                    } catch {
-                      return msg.content;
-                    }
-                  })()
+                  try {
+                    return JSON.stringify(JSON.parse(msg.content), null, 2);
+                  } catch {
+                    return msg.content;
+                  }
+                })()
                 : JSON.stringify(msg.content, null, 2)}
             </pre>
           </div>
@@ -184,22 +179,20 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
 
   return (
     <div
-      className={`flex items-end ${
-        msg.type === "human" ? "justify-end pr-6" : "justify-start"
-      }`}
+      className={`flex items-end ${msg.type === "human" ? "justify-end pr-6" : "justify-start"
+        }`}
     >
       <div
         className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
         max-w-full sm:max-w-[85%] min-w-[9rem]
-        ${
-          msg.isError
+        ${msg.isError
             ? "bg-red-50 text-red-800 border border-red-200"
             : msg.type === "human"
-            ? "bg-blue-50 text-gray-900 rounded-br-none"
-            : msg.type === "tool"
-            ? "bg-green-50 text-gray-900 rounded-bl-none"
-            : "bg-gray-100 text-gray-900 rounded-bl-none"
-        }`}
+              ? "bg-blue-50 text-gray-900 rounded-br-none"
+              : msg.type === "tool"
+                ? "bg-green-50 text-gray-900 rounded-bl-none"
+                : "bg-gray-100 text-gray-900 rounded-bl-none"
+          }`}
       >
         {renderMessageContent(msg)}
         <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">

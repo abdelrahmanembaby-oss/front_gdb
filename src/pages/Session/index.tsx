@@ -1,31 +1,40 @@
-import { useEffect, useState } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import Popup from "../../components/Popup";
 import TopBar from "../../components/TopBar";
 import { useAuth } from "../../context/AuthContext";
+import { useStreaming } from "../../hooks/useStreaming";
 import type { Message } from "../../types/Message";
+import type { SessionInfo } from "../../types/SessionInfo";
+import type { UploadedFile } from "../../types/UploadedFile";
 import ChatArea from "./ChatArea/ChatArea";
 import InputBar from "./ChatArea/InputBar";
-import Leftbar from "./Leftbar";
+import Leftbar from "./Leftbar/Leftbar";
 import MapPanel from "./Rightbar/MapPanel";
 import Rightbar from "./Rightbar/Rightbar";
 import UploadModal from "./Rightbar/Upload";
 
-export interface UploadedFile {
-  name: string;
-  url: string;
-}
-
 export default function Session() {
   const { id: sessionId } = useParams<{ id: string }>();
+
   const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
   const location = useLocation();
+
+  // Get initial message from navigation state
   const initialMessage: string | undefined = (location.state as any)
     ?.initialMessage;
+
+  // Core session state
   const [messages, setMessages] = useState<Message[]>([]);
-  const [fileRefreshTrigger, setFileRefreshTrigger] = useState<number>(0);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
+  const [isSessionReady, setIsSessionReady] = useState(false);
+  const [isCreatingSession, setIsCreatingSession] = useState(false);
+
+  // UI state
+  const [fileRefreshTrigger, setFileRefreshTrigger] = useState<number>(0);
   const [filePanelCollapsed, setFilePanelCollapsed] = useState<boolean>(true);
   const [isMapPanelVisible, setMapPanelVisible] = useState<boolean>(false);
   const [isTablePanelVisible, setTablePanelVisible] = useState<boolean>(false);
@@ -37,28 +46,21 @@ export default function Session() {
   >(null);
   const [isUploading, setIsUploading] = useState(false);
   const [hideToolCalls, setHideToolCalls] = useState(false);
+  const queryClient = useQueryClient();
+  const currentSessionIdRef = useRef<string | undefined>(sessionId);
 
-  useEffect(() => {
-    if (initialMessage) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: crypto.randomUUID(),
-          content: initialMessage,
-          additional_kwargs: { created_at: new Date().toISOString() },
-          type: "human",
-          name: null,
-        },
-      ]);
+  const { streamResponse, isStreaming } = useStreaming({
+    setMessages,
+    onComplete: () => setFileRefreshTrigger((prev) => prev + 1),
+  });
 
-      window.history.replaceState({}, document.title);
-    }
-  }, [initialMessage]);
-
+  // Reset everything when authentication changes
   useEffect(() => {
     if (!isAuthenticated) {
       setMessages([]);
       setUploadedFiles([]);
+      setIsSessionReady(false);
+      setIsCreatingSession(false);
       setFileRefreshTrigger(0);
       setFilePanelCollapsed(true);
       setMapPanelVisible(false);
@@ -67,50 +69,194 @@ export default function Session() {
       setDuplicatePopup(null);
       setOnContinueDuplicate(null);
       setIsUploading(false);
-      return;
+      currentSessionIdRef.current = undefined;
     }
-    if (!sessionId) {
-      setMessages([]);
-      setUploadedFiles([]);
-      setFileRefreshTrigger((p) => p + 1);
-      return;
-    }
-    setMessages([]);
-    setUploadedFiles([]);
-    setFileRefreshTrigger((prev) => prev + 1);
-    const fetchMessages = async () => {
+  }, [isAuthenticated]);
+
+  // Handle session initialization
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const initSession = async () => {
+      // Session changed - reset state
+      if (currentSessionIdRef.current !== sessionId) {
+        setMessages([]);
+        setUploadedFiles([]);
+        setIsSessionReady(false);
+        setIsCreatingSession(false);
+        currentSessionIdRef.current = sessionId;
+      }
+
+      // No session - ready for new session creation
+      if (!sessionId) {
+        setIsSessionReady(true);
+        return;
+      }
+
       try {
-        const res = await api.get<{ messages: Message[] }>("/agent/messages", {
-          params: { session_id: sessionId },
-        });
-        setMessages(res.data.messages || []);
-      } catch (err) {
-        console.error("Failed to fetch messages:", err);
+        // Handle initial message flow
+        if (initialMessage) {
+          const humanMessage: Message = {
+            id: crypto.randomUUID(),
+            content: initialMessage,
+            additional_kwargs: { created_at: new Date().toISOString() },
+            type: "human",
+            name: null,
+          };
+
+          setMessages([humanMessage]);
+          setIsSessionReady(true);
+
+          try {
+            triggerAutoName(sessionId, initialMessage);
+
+            await streamResponse(sessionId, initialMessage);
+
+            queryClient.invalidateQueries({ queryKey: ["sessions"] });
+          } catch (streamError) {
+            console.error("Stream error:", streamError);
+          }
+
+          // Clear navigation state
+          window.history.replaceState({}, document.title);
+        } else {
+          // Load existing messages
+          const res = await api.get<{ messages: Message[] }>(
+            "/agent/messages",
+            {
+              params: { session_id: sessionId },
+            }
+          );
+
+          setMessages(res.data.messages || []);
+          setIsSessionReady(true);
+        }
+      } catch (error) {
+        console.error("Session initialization error:", error);
+        setIsSessionReady(true);
       }
     };
-    fetchMessages();
-  }, [sessionId, isAuthenticated]);
 
-  const handleFilesUploaded = () => setFileRefreshTrigger((prev) => prev + 1);
+    initSession();
+  }, [sessionId, isAuthenticated, initialMessage]);
 
-  const handleDuplicateConfirm = (message: string, onContinue: () => void) => {
-    setDuplicatePopup(message);
-    setOnContinueDuplicate(() => onContinue);
-  };
+  const triggerAutoName = useCallback(
+    async (sid: string, prompt: string) => {
+      try {
+        const { data } = await api.post(`/session/${sid}/auto-name`, {
+          prompt,
+        });
 
-  const handleContinueUpload = () => {
+        queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
+          old
+            ? old.map((s) =>
+              s.session_id === sid ? { ...s, name: data.name } : s
+            )
+            : []
+        );
+      } catch (err) {
+        console.error("Auto-name failed:", err);
+      }
+    },
+    [queryClient]
+  );
+
+  // Create new session and navigate
+  const createNewSession = useCallback(
+    async (text: string) => {
+      if (isCreatingSession) return;
+
+      setIsCreatingSession(true);
+
+      try {
+        const res = await api.post("/session");
+        const newSession = res.data;
+
+        // ⬇️ Add new session into React Query cache immediately
+        queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
+          old ? [newSession, ...old] : [newSession]
+        );
+
+        navigate(`/session/${newSession.session_id}`, {
+          state: { initialMessage: text },
+          replace: true,
+        });
+      } catch (error) {
+        console.error("Failed to create session:", error);
+        setIsCreatingSession(false);
+      }
+    },
+    [navigate, isCreatingSession, queryClient]
+  );
+
+  // Send message handler
+  const handleSendMessage = useCallback(
+    async (text: string) => {
+      if (!text.trim() || isStreaming || isCreatingSession || !isSessionReady)
+        return;
+
+      try {
+        // Create new session if none exists
+        if (!sessionId) {
+          await createNewSession(text);
+          return;
+        }
+
+        // Add human message
+        const humanMessage: Message = {
+          id: crypto.randomUUID(),
+          content: text,
+          additional_kwargs: { created_at: new Date().toISOString() },
+          type: "human",
+          name: null,
+        };
+
+        setMessages((prev) => [...prev, humanMessage]);
+
+        await streamResponse(sessionId, text);
+
+        queryClient.invalidateQueries({ queryKey: ["sessions"] });
+      } catch (error) {
+        console.error("Send message error:", error);
+      }
+    },
+    [
+      sessionId,
+      isStreaming,
+      isCreatingSession,
+      isSessionReady,
+      streamResponse,
+      createNewSession,
+    ]
+  );
+
+  const handleFilesUploaded = useCallback(() => {
+    setFileRefreshTrigger((prev) => prev + 1);
+  }, []);
+
+  const handleDuplicateConfirm = useCallback(
+    (message: string, onContinue: () => void) => {
+      setDuplicatePopup(message);
+      setOnContinueDuplicate(() => onContinue);
+    },
+    []
+  );
+
+  const handleContinueUpload = useCallback(() => {
     if (onContinueDuplicate) onContinueDuplicate();
     setDuplicatePopup(null);
     setOnContinueDuplicate(null);
-  };
+  }, [onContinueDuplicate]);
+
+  const isLoading = isCreatingSession || !isSessionReady;
 
   return (
     <div className="app-container flex h-screen overflow-hidden relative">
       <Leftbar />
+
       <div
-        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${
-          filePanelCollapsed ? "" : "pr-72"
-        } ${uploadPanelCollapsed ? "" : "pr-88"}`}
+        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? "" : "pr-72"
+          } ${uploadPanelCollapsed ? "" : "pr-88"}`}
       >
         <div className="sticky top-0 z-20 bg-white shadow-sm">
           <TopBar />
@@ -126,19 +272,18 @@ export default function Session() {
         </div>
 
         <div
-          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
-            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-          }`}
+          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+            }`}
         >
           <InputBar
+            hideToolCalls={hideToolCalls}
             setHideToolCalls={setHideToolCalls}
             setUploadPanelCollapsed={setUploadPanelCollapsed}
-            setMessages={setMessages}
-            sessionId={sessionId}
             uploadedFiles={uploadedFiles}
-            onFilesUploaded={handleFilesUploaded}
-            onSendQuery={() => setFileRefreshTrigger((prev) => prev + 1)}
             isUploading={isUploading}
+            isStreaming={isStreaming}
+            isLoading={isLoading}
+            onSend={handleSendMessage}
           />
         </div>
       </div>

@@ -1,1 +1,1 @@
-export const toolCallArgsToHide = ["session_id"]
+export const toolCallArgsToHide = ["session_id"];

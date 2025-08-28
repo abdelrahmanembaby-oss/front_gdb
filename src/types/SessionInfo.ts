@@ -1,4 +1,4 @@
 export type SessionInfo = {
-    session_id: string;
-    name: string;
-}
+  session_id: string;
+  name: string;
+};

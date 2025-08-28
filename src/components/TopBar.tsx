@@ -1,3 +1,4 @@
+import { Button } from "@heroui/react";
 import React from "react";
 import { useAuth } from "../context/AuthContext";
 import LLMSelect from "./LLMSelect";
@@ -20,21 +21,15 @@ const TopBar: React.FC = () => {
         <span className="cursor-pointer">Help</span>
         <span className="cursor-pointer">API 🔗</span>
         {!isAuthenticated ? (
-          <button
-            onClick={openLogin}
-            className="rounded-full bg-black px-4 py-1.5 font-medium text-white"
-          >
+          <Button onPress={openLogin} variant="solid" color="success">
             Login
-          </button>
+          </Button>
         ) : (
           <div className="flex items-center gap-2">
             <span className="text-gray-600">{email}</span>
-            <button
-              onClick={logout}
-              className="rounded-full bg-gray-200 px-3 py-1.5"
-            >
+            <Button variant="flat" onPress={logout} color="danger">
               Logout
-            </button>
+            </Button>
           </div>
         )}
       </div>

@@ -1,11 +1,8 @@
 import { Button, Switch, Textarea } from "@heroui/react";
 import { useState } from "react";
+import { AiOutlineLoading3Quarters } from "react-icons/ai";
+import { FiSend } from "react-icons/fi";
 import { MdOutlineFileUpload } from "react-icons/md";
-import { useNavigate } from "react-router-dom";
-import api from "../../../axios/Axios";
-import { useStreaming } from "../../../hooks/useStreaming";
-import type { Message } from "../../../types/Message";
-
 export interface UploadedFile {
   name: string;
   url: string;
@@ -15,35 +12,26 @@ interface InputBarProps {
   hideToolCalls: boolean;
   setHideToolCalls: React.Dispatch<React.SetStateAction<boolean>>;
   setUploadPanelCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
-  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
-  sessionId: string | null;
   uploadedFiles: UploadedFile[];
-  onSendQuery: () => void;
   isUploading: boolean;
+  isStreaming: boolean;
+  isLoading: boolean;
+  onSend: (text: string) => void;
 }
 
 const InputBar: React.FC<InputBarProps> = ({
-  setMessages,
-  sessionId,
-  uploadedFiles,
-  onSendQuery,
-  isUploading,
   hideToolCalls,
-  setUploadPanelCollapsed,
   setHideToolCalls,
+  setUploadPanelCollapsed,
+  uploadedFiles,
+  isUploading,
+  isStreaming,
+  isLoading,
+  onSend,
 }) => {
   const [text, setText] = useState("");
-  const [loading, setLoading] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const navigate = useNavigate();
-
-  const { streamResponse, isStreaming } = useStreaming({
-    setMessages,
-    onComplete: () => {
-      onSendQuery();
-    },
-  });
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -69,55 +57,14 @@ const InputBar: React.FC<InputBarProps> = ({
     setShowSuggestions(false);
   };
 
-  const handleSend = async () => {
+  const handleSendClick = () => {
     if (!text.trim()) return;
-
-    let currentSessionId = sessionId;
-
-    if (!currentSessionId) {
-      try {
-        setLoading(true);
-        const res = await api.post("/session", {
-          prompt: text,
-        });
-        currentSessionId = res.data.session_id;
-        navigate(`/session/${currentSessionId}`, {
-          state: { initialMessage: text },
-        });
-      } catch (err) {
-        console.error("Failed to create session:", err);
-        setLoading(false);
-        return;
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    const humanMessageId = crypto.randomUUID();
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: humanMessageId,
-        content: text,
-        additional_kwargs: { created_at: new Date().toISOString() },
-        type: "human",
-        name: null,
-      },
-    ]);
-
-    const currentText = text;
+    onSend(text);
     setText("");
-
-    try {
-      await streamResponse(currentSessionId, currentText);
-    } catch (error) {
-      console.error("Stream error:", error);
-    }
   };
 
-  const disableSendButton = loading || isUploading || isStreaming || !text;
-  const disableUploadButton =
-    loading || isUploading || isStreaming || !sessionId;
+  const disableSendButton = isLoading || isUploading || isStreaming || !text;
+  const disableUploadButton = isLoading || isUploading || isStreaming;
 
   return (
     <div className="w-full p-4 border-gray-300 bg-white relative">
@@ -152,19 +99,23 @@ const InputBar: React.FC<InputBarProps> = ({
             if (disableSendButton) return;
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
-              handleSend();
+              handleSendClick();
             }
           }}
         />
 
         <Button
-          isDisabled={disableSendButton}
-          onPress={handleSend}
+          disabled={disableSendButton}
+          onPress={handleSendClick}
           isIconOnly
           aria-label="Send"
           color="default"
         >
-          {loading || isStreaming ? "⏳" : "➤"}
+          {isLoading || isStreaming ? (
+            <AiOutlineLoading3Quarters className="h-5 w-5 animate-spin" />
+          ) : (
+            <FiSend className="h-5 w-5" />
+          )}
         </Button>
       </div>
 
