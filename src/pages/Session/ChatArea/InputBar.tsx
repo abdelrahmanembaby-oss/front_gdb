@@ -17,6 +17,8 @@ interface InputBarProps {
   isStreaming: boolean;
   isLoading: boolean;
   onSend: (text: string) => void;
+  sessionId?: string;
+  createNewSession: (text: string) => Promise<void>;
 }
 
 const InputBar: React.FC<InputBarProps> = ({
@@ -28,6 +30,8 @@ const InputBar: React.FC<InputBarProps> = ({
   isStreaming,
   isLoading,
   onSend,
+  sessionId,
+  createNewSession
 }) => {
   const [text, setText] = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
@@ -72,7 +76,13 @@ const InputBar: React.FC<InputBarProps> = ({
         {/* Upload button */}
         <Button
           isDisabled={disableUploadButton}
-          onPress={() => setUploadPanelCollapsed((prev) => !prev)}
+          onPress={async () => {
+            // Ensure session exists before showing UploadModal
+            if (!sessionId) {
+              const newSession = await createNewSession(""); // create without text
+            }
+            setUploadPanelCollapsed((prev) => !prev);
+          }}
           isIconOnly
           aria-label="Upload files"
           variant="bordered"

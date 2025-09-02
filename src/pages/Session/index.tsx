@@ -49,10 +49,15 @@ export default function Session() {
   const queryClient = useQueryClient();
   const currentSessionIdRef = useRef<string | undefined>(sessionId);
 
-  const { streamResponse, isStreaming } = useStreaming({
+  const { streamResponse, isStreaming, cancelStream } = useStreaming({
     setMessages,
     onComplete: () => setFileRefreshTrigger((prev) => prev + 1),
   });
+
+  // When session changes, kill any old stream
+  useEffect(() => {
+    cancelStream();
+  }, [sessionId, cancelStream]);
 
   // Reset everything when authentication changes
   useEffect(() => {
@@ -284,6 +289,8 @@ export default function Session() {
             isStreaming={isStreaming}
             isLoading={isLoading}
             onSend={handleSendMessage}
+            sessionId={sessionId}
+            createNewSession={createNewSession}
           />
         </div>
       </div>

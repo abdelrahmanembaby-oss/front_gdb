@@ -10,29 +10,6 @@ interface FilePanelProps {
   setCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
-const triggerDownload = async (sessionId: string, filename: string) => {
-  const url = `/files/download`;
-
-  try {
-    const response = await api.get(url, {
-      params: { session_id: sessionId, filename },
-      responseType: "blob",
-    });
-
-    const blobUrl = URL.createObjectURL(response.data);
-    const anchor = document.createElement("a");
-    anchor.href = blobUrl;
-    anchor.download = filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-
-    URL.revokeObjectURL(blobUrl);
-  } catch (err) {
-    console.error("Download error:", err);
-  }
-};
-
 const PRIMARY_EXT_PRIORITY = [
   ".shp",
   ".geojson",
@@ -78,16 +55,15 @@ const FilePanel: React.FC<FilePanelProps> = ({
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [loading, setLoading] = useState(true);
   const previousFilesRef = useRef<Map<string, string>>(new Map());
+  const [downloadProgress, setDownloadProgress] = useState<
+    Record<string, number | null>
+  >({});
 
   const fetchFiles = useCallback(async () => {
     if (!sessionId) return;
     try {
       setLoading(true);
-
-      const response = await api.get("/files", {
-        params: { session_id: sessionId },
-      });
-
+      const response = await api.get("/files", { params: { session_id: sessionId } });
       const data = response.data;
 
       if (Array.isArray(data.files)) {
@@ -122,23 +98,62 @@ const FilePanel: React.FC<FilePanelProps> = ({
   useEffect(() => {
     fetchFiles();
   }, [fetchFiles, refreshTrigger]);
+
   useEffect(() => {
     if (!collapsed) fetchFiles();
   }, [collapsed, fetchFiles]);
 
-  const handleDelete = async (filename: string) => {
+  const triggerDownload = async (
+    sessionId: string,
+    filename: string
+  ) => {
+    setDownloadProgress((prev) => ({ ...prev, [filename]: 0 }));
     try {
-      await api.delete("/files", {
-        params: {
-          session_id: sessionId,
-          filename,
+      const response = await api.get("/files/download", {
+        params: { session_id: sessionId, filename },
+        responseType: "blob",
+        onDownloadProgress: (progressEvent) => {
+          if (progressEvent.total) {
+            const percent = Math.round(
+              (progressEvent.loaded * 100) / progressEvent.total
+            );
+            setDownloadProgress((prev) => ({ ...prev, [filename]: percent }));
+          }
         },
       });
 
+      const blobUrl = URL.createObjectURL(response.data);
+      const anchor = document.createElement("a");
+      anchor.href = blobUrl;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      console.error("Download error:", err);
+    } finally {
+      // Remove progress bar after completion
+      setTimeout(() => {
+        setDownloadProgress((prev) => ({ ...prev, [filename]: null }));
+      }, 500); // short delay for UX
+    }
+  };
+
+  const handleDelete = async (filename: string) => {
+    try {
+      await api.delete("/files", {
+        params: { session_id: sessionId, filename },
+      });
       const updatedFiles = files.filter((file) => file.name !== filename);
       setFiles(updatedFiles);
       onFileListUpdate(updatedFiles);
       previousFilesRef.current.delete(filename);
+      setDownloadProgress((prev) => {
+        const copy = { ...prev };
+        delete copy[filename];
+        return copy;
+      });
     } catch (error) {
       console.error("Error deleting file:", error);
     }
@@ -181,31 +196,42 @@ const FilePanel: React.FC<FilePanelProps> = ({
             {files.map((file, index) => (
               <li
                 key={index}
-                className="flex justify-between items-center bg-gray-50 p-2 rounded-md border border-gray-200 hover:bg-gray-100"
+                className="flex flex-col bg-gray-50 p-2 rounded-md border border-gray-200"
               >
-                <span
-                  className="text-blue-600 text-sm break-all cursor-pointer"
-                  onClick={() => triggerDownload(sessionId, file.name)}
-                  title={`Download ${file.name}`}
-                >
-                  {file.name.split("/").pop()}
-                </span>
-                <div className="flex items-center gap-2 text-xs text-gray-500">
-                  <button
+                <div className="flex justify-between items-center">
+                  <span
+                    className="text-blue-600 text-sm break-all cursor-pointer"
                     onClick={() => triggerDownload(sessionId, file.name)}
-                    title="Download"
-                    className="hover:text-gray-700"
+                    title={`Download ${file.name}`}
                   >
-                    ⬇
-                  </button>
-                  <button
-                    onClick={() => handleDelete(file.name)}
-                    title="Delete"
-                    className="hover:text-red-600"
-                  >
-                    ❌
-                  </button>
+                    {file.name.split("/").pop()}
+                  </span>
+                  <div className="flex items-center gap-2 text-xs text-gray-500">
+                    <button
+                      onClick={() => triggerDownload(sessionId, file.name)}
+                      title="Download"
+                      className="hover:text-gray-700"
+                    >
+                      ⬇
+                    </button>
+                    <button
+                      onClick={() => handleDelete(file.name)}
+                      title="Delete"
+                      className="hover:text-red-600"
+                    >
+                      ❌
+                    </button>
+                  </div>
                 </div>
+                {downloadProgress[file.name] !== null &&
+                  downloadProgress[file.name] !== undefined && (
+                    <div className="w-full bg-gray-200 h-2 rounded mt-2">
+                      <div
+                        className="bg-blue-500 h-2 rounded"
+                        style={{ width: `${downloadProgress[file.name]}%` }}
+                      ></div>
+                    </div>
+                  )}
               </li>
             ))}
           </ul>

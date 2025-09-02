@@ -1,5 +1,5 @@
 import { addToast } from "@heroui/react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import api from "../axios/Axios";
 import type { Message, ToolCall } from "../types/Message";
 
@@ -70,6 +70,7 @@ interface UseStreamingProps {
 interface UseStreamingReturn {
   streamResponse: (sessionId: string, query: string) => Promise<void>;
   isStreaming: boolean;
+  cancelStream: () => void;
 }
 
 export const useStreaming = ({
@@ -78,11 +79,26 @@ export const useStreaming = ({
 }: UseStreamingProps): UseStreamingReturn => {
   const [isStreaming, setIsStreaming] = useState(false);
   const pendingToolCallsRef = useRef<Set<string>>(new Set());
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Cancel any ongoing stream
+  const cancelStream = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsStreaming(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cancelStream(); // auto-abort if component using hook unmounts
+    };
+  }, [cancelStream]);
 
   // Batch tool calls to prevent race conditions
   const addToolCall = useCallback(
     (messageId: string, toolCall: ToolCall) => {
-      // Prevent duplicate additions
       if (pendingToolCallsRef.current.has(toolCall.id)) {
         return;
       }
@@ -105,8 +121,10 @@ export const useStreaming = ({
   );
 
   const streamResponse = async (sessionId: string, query: string) => {
-    if (isStreaming) return;
+    if (isStreaming) cancelStream();
+
     setIsStreaming(true);
+    abortControllerRef.current = new AbortController();
 
     try {
       const token = localStorage.getItem("access_token");
@@ -124,6 +142,7 @@ export const useStreaming = ({
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({ query, llm_provider: provider }),
+          signal: abortControllerRef.current.signal,
         }
       );
 
@@ -152,7 +171,6 @@ export const useStreaming = ({
           content: "",
           isStreaming: true,
           isAnalyzing: false,
-          tool_calls: [],
           additional_kwargs: { created_at: new Date().toISOString() },
         },
       ]);
@@ -184,7 +202,7 @@ export const useStreaming = ({
                 }))
               );
               onComplete?.();
-              return;
+              break;
             }
 
             if (event.event === "on_error") {
@@ -193,7 +211,7 @@ export const useStreaming = ({
                   if (msg.id === currentMessageId && msg.content === "") {
                     return {
                       ...msg,
-                      content: `⚠️ Error: ${event.data.message}`,
+                      content: `${event.data.message}`,
                       isStreaming: false,
                       isAnalyzing: false,
                       isError: true,
@@ -211,7 +229,7 @@ export const useStreaming = ({
               });
 
               setIsStreaming(false);
-              return;
+              break;
             }
 
             // Tool start
@@ -339,29 +357,32 @@ export const useStreaming = ({
         }
       }
     } catch (error) {
-      console.error("Streaming error:", error);
+      if ((error as any).name === "AbortError") {
+        console.log("Stream aborted");
+      } else {
+        console.error("Streaming error:", error);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            content: `${error instanceof Error ? error.message : "Unknown error"
+              }`,
+            type: "ai",
+            isError: true,
+            additional_kwargs: { created_at: new Date().toISOString() },
+          },
+        ]);
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: crypto.randomUUID(),
-          content: `Failed: ${error instanceof Error ? error.message : "Unknown error"
-            }`,
-          type: "ai",
-          isError: true,
-          tool_calls: [],
-          additional_kwargs: { created_at: new Date().toISOString() },
-        },
-      ]);
-
-      addToast({
-        title: "Streaming Error",
-        color: "danger",
-      });
+        addToast({
+          title: "Streaming Error",
+          color: "danger",
+        });
+      }
     } finally {
       setIsStreaming(false);
+      abortControllerRef.current = null;
     }
   };
 
-  return { streamResponse, isStreaming };
+  return { streamResponse, isStreaming, cancelStream };
 };

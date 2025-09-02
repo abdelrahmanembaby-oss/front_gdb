@@ -21,7 +21,7 @@ const TopBar: React.FC = () => {
         <span className="cursor-pointer">Help</span>
         <span className="cursor-pointer">API 🔗</span>
         {!isAuthenticated ? (
-          <Button onPress={openLogin} variant="solid" color="success">
+          <Button onPress={openLogin} variant="flat" color="success">
             Login
           </Button>
         ) : (
