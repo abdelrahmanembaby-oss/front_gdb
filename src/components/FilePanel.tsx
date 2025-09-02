@@ -63,7 +63,9 @@ const FilePanel: React.FC<FilePanelProps> = ({
     if (!sessionId) return;
     try {
       setLoading(true);
-      const response = await api.get("/files", { params: { session_id: sessionId } });
+      const response = await api.get("/files", {
+        params: { session_id: sessionId },
+      });
       const data = response.data;
 
       if (Array.isArray(data.files)) {
@@ -103,10 +105,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
     if (!collapsed) fetchFiles();
   }, [collapsed, fetchFiles]);
 
-  const triggerDownload = async (
-    sessionId: string,
-    filename: string
-  ) => {
+  const triggerDownload = async (sessionId: string, filename: string) => {
     setDownloadProgress((prev) => ({ ...prev, [filename]: 0 }));
     try {
       const response = await api.get("/files/download", {

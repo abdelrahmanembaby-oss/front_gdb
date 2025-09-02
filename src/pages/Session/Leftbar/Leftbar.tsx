@@ -48,10 +48,10 @@ const Leftbar = () => {
       queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
         old
           ? old.map((s) =>
-              s.session_id === variables.session_id
-                ? { ...s, name: data.name }
-                : s
-            )
+            s.session_id === variables.session_id
+              ? { ...s, name: data.name }
+              : s
+          )
           : []
       );
       addToast({

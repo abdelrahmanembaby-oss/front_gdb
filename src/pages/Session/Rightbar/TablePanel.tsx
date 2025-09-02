@@ -1,3 +1,11 @@
+import {
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  Pagination,
+} from "@heroui/react";
 import React, { useEffect, useState } from "react";
 import api from "../../../axios/Axios";
 
@@ -17,6 +25,11 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
   const [rows, setRows] = useState<any[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [totalRows, setTotalRows] = useState(0);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
   useEffect(() => {
     if (!showPanel) return;
 
@@ -25,7 +38,6 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
         const response = await api.get("/files", {
           params: { session_id: sessionId },
         });
-
         const data = response.data;
 
         if (Array.isArray(data.files)) {
@@ -41,7 +53,6 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
               fullPath: name,
               displayName: name.split("/").pop() || name,
             }));
-
           setTableFiles(filtered);
         } else {
           setTableFiles([]);
@@ -54,7 +65,7 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
     fetchFiles();
   }, [sessionId, showPanel]);
 
-  const handleFileClick = async (file: TableFile) => {
+  const fetchRows = async (file: TableFile, pageNumber = 1) => {
     setSelectedFile(file);
     setError(null);
 
@@ -63,6 +74,8 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
         params: {
           session_id: sessionId,
           filename: file.fullPath,
+          page: pageNumber,
+          page_size: pageSize,
         },
       });
 
@@ -71,17 +84,32 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
       if (!Array.isArray(data.rows)) {
         setError("⚠️ No table data available.");
         setRows([]);
+        setTotalRows(0);
       } else {
         setRows(data.rows);
+        setTotalRows(data.total || data.rows.length);
+        setPage(data.page);
+        setIsModalOpen(true);
       }
     } catch {
       setError("⚠️ Failed to load attribute table.");
       setRows([]);
+      setTotalRows(0);
     }
+  };
+
+  const closeModal = () => {
+    setSelectedFile(null);
+    setRows(null);
+    setError(null);
+    setPage(1);
+    setTotalRows(0);
+    setIsModalOpen(false);
   };
 
   return (
     <>
+      {/* Sidebar */}
       {showPanel && (
         <div className="absolute right-0 top-0 bottom-0 w-72 bg-white border-l border-gray-200 shadow-md z-40 flex flex-col transition-all duration-300">
           <div className="flex justify-between items-center p-4 border-b">
@@ -107,7 +135,7 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
                   >
                     <button
                       className="text-blue-600 text-sm break-all hover:underline"
-                      onClick={() => handleFileClick(file)}
+                      onClick={() => fetchRows(file, 1)}
                     >
                       {file.displayName}
                     </button>
@@ -119,33 +147,26 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
         </div>
       )}
 
-      {selectedFile && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white max-w-5xl w-full p-6 rounded-md shadow-lg relative overflow-auto max-h-[85vh]">
-            <button
-              onClick={() => {
-                setSelectedFile(null);
-                setRows(null);
-                setError(null);
-              }}
-              className="absolute top-2 right-2 text-gray-500 hover:text-black text-xl"
-              title="Close"
-            >
-              ❌
-            </button>
-            <h3 className="text-md font-semibold mb-4">
-              Table View: {selectedFile.displayName}
+      {/* HeroUI Modal */}
+      <Modal scrollBehavior="inside" isOpen={isModalOpen} onClose={closeModal}>
+        <ModalContent className="max-w-5xl w-full p-3">
+          <ModalHeader>
+            <h3 className="text-md font-semibold">
+              Table View: {selectedFile?.displayName}
             </h3>
-
+          </ModalHeader>
+          <ModalBody>
             {error && <p className="text-red-500 text-sm mb-2">{error}</p>}
-
             {rows && rows.length > 0 && (
-              <div className="border rounded overflow-x-auto max-h-[65vh] overflow-y-auto">
+              <div className="border rounded overflow-x-auto max-h-[65vh] overflow-y-auto shadow-sm">
                 <table className="min-w-max text-sm border-collapse w-full">
-                  <thead className="bg-gray-100">
+                  <thead className="bg-gray-200 sticky top-0">
                     <tr>
                       {Object.keys(rows[0] || {}).map((key) => (
-                        <th key={key} className="border px-3 py-1 text-left">
+                        <th
+                          key={key}
+                          className="border-b border-gray-300 px-4 py-2 text-left text-gray-700 font-medium text-sm"
+                        >
                           {key}
                         </th>
                       ))}
@@ -153,45 +174,44 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
                   </thead>
                   <tbody>
                     {rows.map((row, i) => (
-                      <tr key={i}>
-                        {Object.entries(row).map(([key, val], j) => {
-                          if (key === "geometry") {
-                            const geomTypeMatch =
-                              typeof val === "string"
-                                ? val.match(/^\s*(\w+)/)
-                                : null;
-                            const geomType = geomTypeMatch
-                              ? geomTypeMatch[1]
-                              : "Unknown";
-                            return (
-                              <td
-                                key={j}
-                                className="border px-3 py-1 text-xs max-w-[300px] whitespace-pre-wrap break-words"
-                              >
-                                {geomType}
-                              </td>
-                            );
-                          }
-                          return (
-                            <td
-                              key={j}
-                              className="border px-3 py-1 text-xs max-w-[300px] whitespace-pre-wrap break-words"
-                            >
-                              {typeof val === "string" && val.length > 300
-                                ? val.slice(0, 300) + "..."
-                                : String(val)}
-                            </td>
-                          );
-                        })}
+                      <tr
+                        key={i}
+                        className={i % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                      >
+                        {Object.entries(row).map(([key, val], j) => (
+                          <td
+                            key={j}
+                            className="border-b border-gray-200 px-4 py-2 text-xs max-w-[300px] whitespace-pre-wrap break-words text-gray-800"
+                          >
+                            {key === "geometry"
+                              ? typeof val === "string"
+                                ? val.match(/^\s*(\w+)/)?.[1] ?? "Unknown"
+                                : "Unknown"
+                              : typeof val === "string" && val.length > 300
+                              ? val.slice(0, 300) + "..."
+                              : String(val)}
+                          </td>
+                        ))}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </ModalBody>
+          <ModalFooter className="justify-center mt-4">
+            {rows && rows.length > 0 && (
+              <Pagination
+                total={Math.ceil(totalRows / pageSize)}
+                showControls
+                page={page}
+                isCompact
+                onChange={(newPage) => fetchRows(selectedFile!, newPage)}
+              />
+            )}
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </>
   );
 };

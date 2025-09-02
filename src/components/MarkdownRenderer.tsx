@@ -1,8 +1,7 @@
 import Markdown from "react-markdown";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { dracula } from "react-syntax-highlighter/dist/cjs/styles/prism";
 import rehypeRaw from "rehype-raw";
 import remarkGfm from "remark-gfm";
+import { CodeBlock } from "./CodeBlock";
 
 type MarkdownRendererProps = {
   children: string;
@@ -18,14 +17,12 @@ export function MarkdownRenderer({ children }: MarkdownRendererProps) {
           const match = /language-(\w+)/.exec(className || "");
 
           return !inline && match ? (
-            <SyntaxHighlighter
-              style={dracula}
-              PreTag="div"
+            <CodeBlock
+              code={String(children).replace(/\n$/, "")}
               language={match[1]}
+              className={className}
               {...props}
-            >
-              {String(children).replace(/\n$/, "")}
-            </SyntaxHighlighter>
+            />
           ) : (
             <code className={className} {...props}>
               {children}

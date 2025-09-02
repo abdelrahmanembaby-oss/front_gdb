@@ -31,7 +31,7 @@ const InputBar: React.FC<InputBarProps> = ({
   isLoading,
   onSend,
   sessionId,
-  createNewSession
+  createNewSession,
 }) => {
   const [text, setText] = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);

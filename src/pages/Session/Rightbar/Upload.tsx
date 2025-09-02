@@ -492,10 +492,10 @@ const UploadModal: React.FC<UploadModalProps> = ({
               accept={
                 selectedFormat
                   ? [
-                      SUPPORTED_FORMATS[selectedFormat].primaryExt,
-                      ...SUPPORTED_FORMATS[selectedFormat].required,
-                      ...(SUPPORTED_FORMATS[selectedFormat].optional || []),
-                    ].join(",")
+                    SUPPORTED_FORMATS[selectedFormat].primaryExt,
+                    ...SUPPORTED_FORMATS[selectedFormat].required,
+                    ...(SUPPORTED_FORMATS[selectedFormat].optional || []),
+                  ].join(",")
                   : undefined
               }
               className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-black file:text-white hover:file:bg-gray-800"
@@ -518,11 +518,10 @@ const UploadModal: React.FC<UploadModalProps> = ({
             <button
               onClick={handleUpload}
               disabled={busy}
-              className={`mt-4 w-full px-4 py-2 rounded text-white ${
-                busy
-                  ? "bg-gray-400 cursor-not-allowed"
-                  : "bg-black hover:bg-gray-800"
-              }`}
+              className={`cursor-pointer mt-4 w-full px-4 py-2 rounded text-white ${busy
+                ? "bg-gray-400 cursor-not-allowed"
+                : "bg-black hover:bg-gray-800"
+                }`}
             >
               {busy ? "Uploading…" : "Upload"}
             </button>
@@ -546,41 +545,41 @@ const UploadModal: React.FC<UploadModalProps> = ({
 
         {(uploadSuccess ||
           (completeGroups.length > 0 && phase !== "uploading")) && (
-          <div className="mt-3 text-sm">
-            {completeGroups.length > 0 && (
-              <div className="mb-2">
-                <p className="font-medium text-green-700">
-                  ✅ Upload complete:
-                </p>
-                <ul className="list-disc list-inside text-green-700">
-                  {completeGroups.map((group, idx) => (
-                    <li key={idx}>{group}</li>
-                  ))}
-                </ul>
-
-                {uploadDurationMs !== null && (
-                  <p className="mt-2 text-gray-600">
-                    ⏱️ <span className="font-medium">Total time:</span>{" "}
-                    <span className="font-medium">
-                      {formatMs(uploadDurationMs)}
-                    </span>
+            <div className="mt-3 text-sm">
+              {completeGroups.length > 0 && (
+                <div className="mb-2">
+                  <p className="font-medium text-green-700">
+                    ✅ Upload complete:
                   </p>
-                )}
-              </div>
-            )}
+                  <ul className="list-disc list-inside text-green-700">
+                    {completeGroups.map((group, idx) => (
+                      <li key={idx}>{group}</li>
+                    ))}
+                  </ul>
 
-            {incompleteGroups.length > 0 && (
-              <div>
-                <p className="font-medium text-red-700">❌ Upload failed:</p>
-                <ul className="list-disc list-inside text-red-700">
-                  {incompleteGroups.map((group, idx) => (
-                    <li key={idx}>{group}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        )}
+                  {uploadDurationMs !== null && (
+                    <p className="mt-2 text-gray-600">
+                      ⏱️ <span className="font-medium">Total time:</span>{" "}
+                      <span className="font-medium">
+                        {formatMs(uploadDurationMs)}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {incompleteGroups.length > 0 && (
+                <div>
+                  <p className="font-medium text-red-700">❌ Upload failed:</p>
+                  <ul className="list-disc list-inside text-red-700">
+                    {incompleteGroups.map((group, idx) => (
+                      <li key={idx}>{group}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
       </div>
     </div>
   );
