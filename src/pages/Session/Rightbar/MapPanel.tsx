@@ -62,7 +62,13 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
           .filter(
             (n) =>
               n.toLowerCase().endsWith(".geojson") ||
-              n.toLowerCase().endsWith(".shp")
+              n.toLowerCase().endsWith(".shp") ||
+              n.toLowerCase().endsWith(".gpkg") ||
+              n.toLowerCase().endsWith(".zarr") ||
+              n.toLowerCase().endsWith(".gpkg") ||
+              n.toLowerCase().endsWith(".xyz") ||
+              n.toLowerCase().endsWith(".nc") ||
+              n.toLowerCase().endsWith(".tif")
           )
           .map(
             (name): MapFile => ({

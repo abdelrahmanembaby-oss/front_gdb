@@ -47,7 +47,13 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
               (name: string) =>
                 name.endsWith(".csv") ||
                 name.endsWith(".geojson") ||
-                name.endsWith(".shp")
+                name.endsWith(".shp") ||
+                name.endsWith(".gpkg") ||
+                name.endsWith(".kml") ||
+                name.endsWith(".xyz") ||
+                name.endsWith(".parquet") ||
+                name.endsWith(".nc") ||
+                name.endsWith(".zarr")
             )
             .map((name: string) => ({
               fullPath: name,
