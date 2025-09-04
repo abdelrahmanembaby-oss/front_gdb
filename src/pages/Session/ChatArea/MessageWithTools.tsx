@@ -3,14 +3,17 @@ import { CodeBlock } from "../../../components/CodeBlock";
 import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
 import ThreeDotsLoading from "../../../components/ThreeDotsLoading";
 import type { Message, ToolCall } from "../../../types/Message";
+import type { TaskDetails } from "../../../types/TaskDetails";
 import { toolCallArgsToHide } from "../../../utils/data";
 import formatJSON from "../../../utils/formatJSON";
+import TaskInProgress from "./TaskInProgress";
 
 type MessageWithToolsProps = {
   msg: Message;
+  sessionTasks: TaskDetails[];
 };
 
-const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
+const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
   const [expandedToolCalls, setExpandedToolCalls] = useState<Set<string>>(
     new Set()
   );
@@ -146,6 +149,12 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
     }
 
     if (msg.type === "tool") {
+      // Find tasks for this tool response
+      const tasksForThisTool = sessionTasks.filter(
+        (task) => task.tool_call_id === msg.tool_call_id
+      );
+      console.log(msg.tool_call_id);
+
       return (
         <div className="border-l-4 border-green-400 bg-green-50 p-3 rounded">
           <div className="flex items-center gap-2 mb-2">
@@ -153,7 +162,7 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
               ⚙️ {msg.name || "Tool Response"}
             </span>
           </div>
-          <div className="text-xs">
+          <div className="mb-2 text-xs">
             <pre className="bg-white p-2 rounded border text-xs overflow-x-auto whitespace-pre-wrap">
               {typeof msg.content === "string"
                 ? (() => {
@@ -166,6 +175,11 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
                 : JSON.stringify(msg.content, null, 2)}
             </pre>
           </div>
+
+          {/* Render any active tasks below the tool response */}
+          {tasksForThisTool.map((task) => (
+            <TaskInProgress key={task.task_id} task={task} />
+          ))}
         </div>
       );
     }

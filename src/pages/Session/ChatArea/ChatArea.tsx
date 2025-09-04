@@ -4,7 +4,6 @@ import type { Message } from "../../../types/Message";
 import Disclaimer from "./Disclaimer";
 import MessageWithTools from "./MessageWithTools";
 import MessageWithoutTools from "./MessageWithoutTools";
-import TaskInProgress from "./TaskInProgress";
 
 interface ChatAreaProps {
   sessionId: string | undefined;
@@ -19,7 +18,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   isFilePanelCollapsed,
   hideToolCalls,
 }) => {
-  const { data: activeSessionTasks = [] } = useSessionTasks(sessionId);
+  const { data: sessionTasks = [] } = useSessionTasks(sessionId);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -43,23 +42,12 @@ const ChatArea: React.FC<ChatAreaProps> = ({
                 msg={msg}
               />
             ) : (
-              <MessageWithTools key={msg.id || crypto.randomUUID()} msg={msg} />
+              <MessageWithTools
+                sessionTasks={sessionTasks}
+                key={msg.id || crypto.randomUUID()}
+                msg={msg}
+              />
             )
-          )}
-
-          {activeSessionTasks.length > 0 && (
-            <>
-              {activeSessionTasks
-                .filter(
-                  (t) => t.status === "PENDING" || t.status === "PROGRESS"
-                )
-                .map((task) => (
-                  <TaskInProgress
-                    key={task.task_id || crypto.randomUUID()}
-                    task={task}
-                  />
-                ))}
-            </>
           )}
 
           <div ref={bottomRef} className="h-4" />

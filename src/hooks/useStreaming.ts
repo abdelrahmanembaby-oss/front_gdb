@@ -238,15 +238,17 @@ export const useStreaming = ({
             // Tool start
             if (event.event === "on_tool_start") {
               isToolPhase = true;
-
+              console.log("Tool start:", event);
               if (
                 event.name &&
                 event.data.input &&
                 event.run_id &&
                 currentMessageId
               ) {
+                const toolCallId =
+                  event.data.input.tool_call_id || event.run_id;
                 const toolCall: ToolCall = {
-                  id: event.run_id,
+                  id: toolCallId,
                   name: event.name,
                   args: event.data.input,
                 };
@@ -267,8 +269,12 @@ export const useStreaming = ({
 
             // Tool end
             if (event.event === "on_tool_end") {
+              console.log("Tool end:", event);
+
               isToolPhase = false;
               completedToolCount++;
+
+              const toolCallId = event.data.input.tool_call_id || event.run_id;
 
               // Tool response message
               if (event.run_id && event.data?.output && event.name) {
@@ -276,7 +282,7 @@ export const useStreaming = ({
                   id: crypto.randomUUID(),
                   type: "tool",
                   content: JSON.stringify(event.data.output),
-                  tool_call_id: event.run_id,
+                  tool_call_id: toolCallId,
                   name: event.name,
                   additional_kwargs: { created_at: new Date().toISOString() },
                 };
@@ -286,7 +292,7 @@ export const useStreaming = ({
               // Stop analyzing on the message that has this specific tool call
               setMessages((prev) =>
                 prev.map((msg) => {
-                  if (msg.tool_calls?.some((tc) => tc.id === event.run_id)) {
+                  if (msg.tool_calls?.some((tc) => tc.id === toolCallId)) {
                     return { ...msg, isAnalyzing: false };
                   }
                   return msg;

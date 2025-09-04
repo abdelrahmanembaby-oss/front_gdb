@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../axios/Axios";
 import type { Token } from "../types/Token";
-import { AuthContext, } from "./AuthContext";
+import { AuthContext } from "./AuthContext";
 
 const STORAGE_KEY = "griidai.auth";
 

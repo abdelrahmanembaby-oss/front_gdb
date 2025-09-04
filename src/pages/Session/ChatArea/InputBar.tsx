@@ -38,7 +38,7 @@ const InputBar: React.FC<InputBarProps> = ({
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-  const { data: activeSessionTasks = [] } = useSessionTasks(sessionId);
+  const { data: sessionTasks = [] } = useSessionTasks(sessionId);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -71,7 +71,13 @@ const InputBar: React.FC<InputBarProps> = ({
   };
 
   const disableSendButton =
-    isLoading || isUploading || isStreaming || !text || activeSessionTasks.length > 0;
+    isLoading ||
+    isUploading ||
+    isStreaming ||
+    !text ||
+    sessionTasks.some((task) =>
+      ["PENDING", "PROGRESS", "RETRY"].includes(task.status)
+    );
   const disableUploadButton = isLoading || isUploading || isStreaming;
 
   return (
