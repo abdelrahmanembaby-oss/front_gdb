@@ -3,6 +3,7 @@ import { useState } from "react";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { FiSend } from "react-icons/fi";
 import { MdOutlineFileUpload } from "react-icons/md";
+import { useSessionTasks } from "../../../hooks/useSessionTasks";
 export interface UploadedFile {
   name: string;
   url: string;
@@ -37,6 +38,8 @@ const InputBar: React.FC<InputBarProps> = ({
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
+  const { data: activeSessionTasks = [] } = useSessionTasks(sessionId);
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setText(value);
@@ -67,7 +70,8 @@ const InputBar: React.FC<InputBarProps> = ({
     setText("");
   };
 
-  const disableSendButton = isLoading || isUploading || isStreaming || !text;
+  const disableSendButton =
+    isLoading || isUploading || isStreaming || !text || activeSessionTasks.length > 0;
   const disableUploadButton = isLoading || isUploading || isStreaming;
 
   return (
@@ -115,13 +119,13 @@ const InputBar: React.FC<InputBarProps> = ({
         />
 
         <Button
-          disabled={disableSendButton}
+          isDisabled={disableSendButton}
           onPress={handleSendClick}
           isIconOnly
           aria-label="Send"
           color="default"
         >
-          {isLoading || isStreaming ? (
+          {isStreaming ? (
             <AiOutlineLoading3Quarters className="h-5 w-5 animate-spin" />
           ) : (
             <FiSend className="h-5 w-5" />

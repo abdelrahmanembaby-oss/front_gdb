@@ -131,6 +131,24 @@ export const useStreaming = ({
       const provider = (
         localStorage.getItem(`llm_model_${sessionId}`) || "openai"
       ).split("/")[0];
+      let currentMessageId: string | null = null;
+
+      const initialMessageId = crypto.randomUUID();
+
+      // Initial thinking message
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: initialMessageId,
+          type: "ai",
+          content: "",
+          isStreaming: true,
+          isAnalyzing: false,
+          additional_kwargs: { created_at: new Date().toISOString() },
+        },
+      ]);
+
+      currentMessageId = initialMessageId;
 
       const response = await fetch(
         `${api.defaults.baseURL}/agent/stream?session_id=${sessionId}`,
@@ -155,26 +173,11 @@ export const useStreaming = ({
 
       const decoder = new TextDecoder();
       let buffer = "";
-      let currentMessageId: string | null = null;
       let isToolPhase = false;
       let expectedToolCount = 0;
       let completedToolCount = 0;
 
-      // Initial thinking message
-      const initialMessageId = crypto.randomUUID();
       pendingToolCallsRef.current.clear(); // Reset for new conversation
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: initialMessageId,
-          type: "ai",
-          content: "",
-          isStreaming: true,
-          isAnalyzing: false,
-          additional_kwargs: { created_at: new Date().toISOString() },
-        },
-      ]);
-      currentMessageId = initialMessageId;
 
       while (true) {
         const { done, value } = await reader.read();

@@ -1,19 +1,21 @@
 import { Button } from "@heroui/react";
 import React from "react";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../hooks/useAuth";
 import LLMSelect from "./LLMSelect";
 
 const TopBar: React.FC = () => {
   const { isAuthenticated, email, openLogin, logout } = useAuth();
 
   return (
-    <div className="flex justify-between items-center px-5 py-3  border-gray-200 bg-white">
+    <div className="sticky top-0 z-20 shadow-sm flex justify-between items-center px-5 py-3 border-gray-200">
       <div className="flex items-center space-x-3">
-        <img
-          src="/logo-text.png"
-          alt="GriidAi Logo"
-          className="h-11 object-contain"
-        />
+        <div>
+          <img
+            src="/logo-text.png"
+            alt="GriidAi Logo"
+            className="h-11 object-contain"
+          />
+        </div>
         <LLMSelect />
       </div>
 

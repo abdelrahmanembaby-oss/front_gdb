@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import Popup from "../../components/Popup";
 import TopBar from "../../components/TopBar";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../hooks/useAuth";
 import { useStreaming } from "../../hooks/useStreaming";
 import type { Message } from "../../types/Message";
 import type { SessionInfo } from "../../types/SessionInfo";
@@ -45,7 +45,11 @@ export default function Session() {
     (() => void) | null
   >(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [hideToolCalls, setHideToolCalls] = useState(false);
+  const [hideToolCalls, setHideToolCalls] = useState<boolean>(() => {
+    const saved = localStorage.getItem("hideToolCalls");
+    return saved ? JSON.parse(saved) : false;
+  });
+
   const queryClient = useQueryClient();
   const currentSessionIdRef = useRef<string | undefined>(sessionId);
 
@@ -58,6 +62,10 @@ export default function Session() {
   useEffect(() => {
     cancelStream();
   }, [sessionId, cancelStream]);
+
+  useEffect(() => {
+    localStorage.setItem("hideToolCalls", JSON.stringify(hideToolCalls));
+  }, [hideToolCalls]);
 
   // Reset everything when authentication changes
   useEffect(() => {
@@ -106,7 +114,6 @@ export default function Session() {
             content: initialMessage,
             additional_kwargs: { created_at: new Date().toISOString() },
             type: "human",
-            name: null,
           };
 
           setMessages([humanMessage]);
@@ -155,8 +162,8 @@ export default function Session() {
         queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
           old
             ? old.map((s) =>
-              s.session_id === sid ? { ...s, name: data.name } : s
-            )
+                s.session_id === sid ? { ...s, name: data.name } : s
+              )
             : []
         );
       } catch (err) {
@@ -177,7 +184,6 @@ export default function Session() {
         const res = await api.post("/session");
         const newSession = res.data;
 
-        // ⬇️ Add new session into React Query cache immediately
         queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
           old ? [newSession, ...old] : [newSession]
         );
@@ -213,7 +219,6 @@ export default function Session() {
           content: text,
           additional_kwargs: { created_at: new Date().toISOString() },
           type: "human",
-          name: null,
         };
 
         setMessages((prev) => [...prev, humanMessage]);
@@ -260,25 +265,23 @@ export default function Session() {
       <Leftbar />
 
       <div
-        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? "" : "pr-72"
-          } ${uploadPanelCollapsed ? "" : "pr-88"}`}
+        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${
+          filePanelCollapsed ? "" : "pr-72"
+        } ${uploadPanelCollapsed ? "" : "pr-88"}`}
       >
-        <div className="sticky top-0 z-20 bg-white shadow-sm">
-          <TopBar />
-        </div>
+        <TopBar />
 
-        <div className="flex-1 overflow-y-auto">
-          <ChatArea
-            hideToolCalls={hideToolCalls}
-            sessionId={sessionId}
-            messages={messages}
-            isFilePanelCollapsed={filePanelCollapsed}
-          />
-        </div>
+        <ChatArea
+          hideToolCalls={hideToolCalls}
+          sessionId={sessionId}
+          messages={messages}
+          isFilePanelCollapsed={filePanelCollapsed}
+        />
 
         <div
-          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-            }`}
+          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
+            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+          }`}
         >
           <InputBar
             hideToolCalls={hideToolCalls}

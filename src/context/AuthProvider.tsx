@@ -1,29 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../axios/Axios";
-
-type Token = { access_token: string; token_type: string; expires_at?: string };
-
-type AuthContextShape = {
-  token: Token | null;
-  email: string | null;
-  isAuthenticated: boolean;
-  isLoginOpen: boolean;
-  openLogin: () => void;
-  closeLogin: () => void;
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string) => Promise<void>;
-  logout: () => void;
-};
-
-const AuthContext = createContext<AuthContextShape | undefined>(undefined);
+import type { Token } from "../types/Token";
+import { AuthContext, } from "./AuthContext";
 
 const STORAGE_KEY = "griidai.auth";
 
@@ -89,9 +69,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const logout = () => {
     persist(null, null);
-
     queryClient.clear();
-
     navigate("/", { replace: true });
   };
 
@@ -111,10 +89,4 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
-
-export const useAuth = () => {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
-  return ctx;
 };

@@ -1,10 +1,10 @@
-import { addToast, Button, Divider } from "@heroui/react";
+import { addToast, Button, Divider, Skeleton } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaPlus } from "react-icons/fa";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../../../axios/Axios";
-import { useAuth } from "../../../context/AuthContext";
+import { useAuth } from "../../../hooks/useAuth";
 import type { SessionInfo } from "../../../types/SessionInfo";
 import SessionCard from "./SessionCard";
 
@@ -18,7 +18,7 @@ const Leftbar = () => {
   const queryClient = useQueryClient();
 
   // Fetch sessions
-  const { data: sessions = [] } = useQuery<SessionInfo[]>({
+  const { data: sessions = [], isFetching } = useQuery<SessionInfo[]>({
     queryKey: ["sessions"],
     queryFn: async () => {
       if (!isAuthenticated) return [];
@@ -48,10 +48,10 @@ const Leftbar = () => {
       queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
         old
           ? old.map((s) =>
-            s.session_id === variables.session_id
-              ? { ...s, name: data.name }
-              : s
-          )
+              s.session_id === variables.session_id
+                ? { ...s, name: data.name }
+                : s
+            )
           : []
       );
       addToast({
@@ -137,7 +137,14 @@ const Leftbar = () => {
 
       <p className="text-sm text-gray-600 font-semibold">History</p>
       <div className="space-y-2">
-        {sessions.length > 0 ? (
+        {isFetching ? (
+          <>
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="rounded-lg h-9 bg-default-300" />
+            ))}
+          </>
+        ) : sessions.length > 0 ? (
+          // Show actual sessions
           sessions.map((s) => (
             <SessionCard
               key={s.session_id}
@@ -153,9 +160,11 @@ const Leftbar = () => {
             />
           ))
         ) : (
-          <p className="text-gray-400 text-sm">No sessions yet</p>
+          // Show "No sessions" when fetching is done and sessions list is empty
+          <p className="text-sm text-gray-500">No sessions yet.</p>
         )}
       </div>
+
       <Divider className="my-5" />
       <p className="text-sm text-gray-600 font-semibold">🔧 Research Tools</p>
       <div className="space-y-2">
