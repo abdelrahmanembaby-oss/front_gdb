@@ -1,5 +1,5 @@
 import React from "react";
-import ThreeDotsLoading from "../../../components/ThreeDotsLoading";
+import BrandLoading from "../../../components/BrandLoading";
 import type { TaskDetails } from "../../../types/TaskDetails";
 
 interface TaskInProgressProps {
@@ -15,7 +15,7 @@ const TaskInProgress: React.FC<TaskInProgressProps> = ({ task }) => {
     case "RETRY":
       statusMessage = (
         <div className="flex items-center gap-2 text-sm text-gray-600">
-          <ThreeDotsLoading />
+          <BrandLoading />
           <span>Please wait while this finishes…</span>
         </div>
       );

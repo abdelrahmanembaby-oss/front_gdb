@@ -1,5 +1,5 @@
+import BrandLoading from "../../../components/BrandLoading";
 import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
-import ThreeDotsLoading from "../../../components/ThreeDotsLoading";
 import type { Message } from "../../../types/Message";
 
 type MessageWithoutToolsProps = {
@@ -16,7 +16,7 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
       !msg.isAnalyzing &&
       (!msg.tool_calls || msg.tool_calls.length === 0)
     ) {
-      return <ThreeDotsLoading />;
+      return <BrandLoading />;
     }
 
     // Case 2: AI is analyzing
@@ -29,7 +29,7 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
             </div>
           )}
           <div className="flex items-center gap-2">
-            <ThreeDotsLoading />
+            <BrandLoading />
             <span className="italic text-gray-500">Performing analysis...</span>
           </div>
         </div>
@@ -82,18 +82,20 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
 
   return (
     <div
-      className={`flex items-end ${msg.type === "human" ? "justify-end pr-6" : "justify-start"
-        }`}
+      className={`flex items-end ${
+        msg.type === "human" ? "justify-end pr-6" : "justify-start"
+      }`}
     >
       <div
         className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
               max-w-full sm:max-w-[85%] min-w-[9rem]
-              ${msg.type === "human"
-            ? "bg-blue-50 text-gray-900 rounded-br-none"
-            : msg.type === "tool"
-              ? "bg-green-50 text-gray-900 rounded-bl-none"
-              : "bg-gray-100 text-gray-900 rounded-bl-none"
-          }`}
+              ${
+                msg.type === "human"
+                  ? "bg-blue-50 text-gray-900 rounded-br-none"
+                  : msg.type === "tool"
+                  ? "bg-green-50 text-gray-900 rounded-bl-none"
+                  : "bg-gray-100 text-gray-900 rounded-bl-none"
+              }`}
       >
         {messageContent}
         <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">

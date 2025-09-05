@@ -49,7 +49,7 @@ export default function Session() {
     const saved = localStorage.getItem("hideToolCalls");
     return saved ? JSON.parse(saved) : false;
   });
-
+  const [sendingInitialMessage, setSendingInitialMessage] = useState(false);
   const queryClient = useQueryClient();
   const currentSessionIdRef = useRef<string | undefined>(sessionId);
 
@@ -162,8 +162,8 @@ export default function Session() {
         queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
           old
             ? old.map((s) =>
-                s.session_id === sid ? { ...s, name: data.name } : s
-              )
+              s.session_id === sid ? { ...s, name: data.name } : s
+            )
             : []
         );
       } catch (err) {
@@ -222,7 +222,7 @@ export default function Session() {
         };
 
         setMessages((prev) => [...prev, humanMessage]);
-
+        setSendingInitialMessage(true);
         await streamResponse(sessionId, text);
 
         queryClient.invalidateQueries({ queryKey: ["sessions"] });
@@ -265,9 +265,8 @@ export default function Session() {
       <Leftbar />
 
       <div
-        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${
-          filePanelCollapsed ? "" : "pr-72"
-        } ${uploadPanelCollapsed ? "" : "pr-88"}`}
+        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? "" : "pr-72"
+          } ${uploadPanelCollapsed ? "" : "pr-88"}`}
       >
         <TopBar />
 
@@ -275,13 +274,14 @@ export default function Session() {
           hideToolCalls={hideToolCalls}
           sessionId={sessionId}
           messages={messages}
+          sendingInitialMessage={sendingInitialMessage}
+          onInitialMessageHandled={() => setSendingInitialMessage(false)}
           isFilePanelCollapsed={filePanelCollapsed}
         />
 
         <div
-          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
-            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-          }`}
+          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+            }`}
         >
           <InputBar
             hideToolCalls={hideToolCalls}
@@ -294,6 +294,7 @@ export default function Session() {
             onSend={handleSendMessage}
             sessionId={sessionId}
             createNewSession={createNewSession}
+            cancelStream={cancelStream}
           />
         </div>
       </div>

@@ -1,9 +1,13 @@
-import { Button, Switch, Textarea } from "@heroui/react";
+import { addToast, Button, Switch, Textarea } from "@heroui/react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
+import { FaStop } from "react-icons/fa";
 import { FiSend } from "react-icons/fi";
 import { MdOutlineFileUpload } from "react-icons/md";
+import api from "../../../axios/Axios";
 import { useSessionTasks } from "../../../hooks/useSessionTasks";
+
 export interface UploadedFile {
   name: string;
   url: string;
@@ -20,6 +24,7 @@ interface InputBarProps {
   onSend: (text: string) => void;
   sessionId?: string;
   createNewSession: (text: string) => Promise<void>;
+  cancelStream: () => void;
 }
 
 const InputBar: React.FC<InputBarProps> = ({
@@ -33,12 +38,42 @@ const InputBar: React.FC<InputBarProps> = ({
   onSend,
   sessionId,
   createNewSession,
+  cancelStream,
 }) => {
   const [text, setText] = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
+  const queryClient = useQueryClient();
   const { data: sessionTasks = [] } = useSessionTasks(sessionId);
+
+  const hasActiveTasks = sessionTasks.some((task) =>
+    ["PENDING", "PROGRESS", "RETRY"].includes(task.status)
+  );
+
+  // Mutation for stopping all tasks
+  const stopTasksMutation = useMutation({
+    mutationFn: async () => {
+      if (!sessionId) return;
+      const { data } = await api.post(`/tasks/stop`, null, {
+        params: { session_id: sessionId },
+      });
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["sessionTasks", sessionId] });
+      if (data?.length > 0) {
+        addToast({
+          title: "Tasks Stopped",
+          description: `${data.length} running task(s) were stopped`,
+          color: "success",
+        });
+      }
+    },
+    onError: (err) => {
+      console.error("Failed to stop tasks:", err);
+    },
+  });
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
@@ -71,13 +106,8 @@ const InputBar: React.FC<InputBarProps> = ({
   };
 
   const disableSendButton =
-    isLoading ||
-    isUploading ||
-    isStreaming ||
-    !text ||
-    sessionTasks.some((task) =>
-      ["PENDING", "PROGRESS", "RETRY"].includes(task.status)
-    );
+    isLoading || isUploading || isStreaming || (!text && !hasActiveTasks);
+
   const disableUploadButton = isLoading || isUploading || isStreaming;
 
   return (
@@ -87,9 +117,8 @@ const InputBar: React.FC<InputBarProps> = ({
         <Button
           isDisabled={disableUploadButton}
           onPress={async () => {
-            // Ensure session exists before showing UploadModal
             if (!sessionId) {
-              const newSession = await createNewSession(""); // create without text
+              await createNewSession(""); // create without text
             }
             setUploadPanelCollapsed((prev) => !prev);
           }}
@@ -115,6 +144,7 @@ const InputBar: React.FC<InputBarProps> = ({
           onChange={handleInputChange}
           minRows={1}
           placeholder="Enter your prompt"
+          isDisabled={hasActiveTasks}
           onKeyDown={(e) => {
             if (disableSendButton) return;
             if (e.key === "Enter" && !e.shiftKey) {
@@ -124,19 +154,39 @@ const InputBar: React.FC<InputBarProps> = ({
           }}
         />
 
-        <Button
-          isDisabled={disableSendButton}
-          onPress={handleSendClick}
-          isIconOnly
-          aria-label="Send"
-          color="default"
-        >
-          {isStreaming ? (
-            <AiOutlineLoading3Quarters className="h-5 w-5 animate-spin" />
-          ) : (
+        {/* Send / Stop button */}
+        {isStreaming || hasActiveTasks ? (
+          <Button
+            isDisabled={stopTasksMutation.isPending}
+            onPress={() => {
+              if (isStreaming) {
+                cancelStream();
+              }
+              if (hasActiveTasks) {
+                stopTasksMutation.mutate();
+              }
+            }}
+            isIconOnly
+            aria-label="Stop"
+            color="default"
+          >
+            {stopTasksMutation.isPending ? (
+              <AiOutlineLoading3Quarters className="h-5 w-5 animate-spin" />
+            ) : (
+              <FaStop className="h-5 w-5" />
+            )}
+          </Button>
+        ) : (
+          <Button
+            isDisabled={disableSendButton}
+            onPress={handleSendClick}
+            isIconOnly
+            aria-label="Send"
+            color="default"
+          >
             <FiSend className="h-5 w-5" />
-          )}
-        </Button>
+          </Button>
+        )}
       </div>
 
       {showSuggestions && suggestions.length > 0 && (

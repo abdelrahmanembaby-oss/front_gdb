@@ -1,7 +1,7 @@
 import { addToast, Button, Divider, Skeleton } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { FaPlus } from "react-icons/fa";
+import { FaBars, FaChevronLeft, FaPlus } from "react-icons/fa";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../../../axios/Axios";
 import { useAuth } from "../../../hooks/useAuth";
@@ -11,6 +11,7 @@ import SessionCard from "./SessionCard";
 const Leftbar = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newName, setNewName] = useState<string>("");
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
 
   const navigate = useNavigate();
   const { id: currentSessionId } = useParams<{ id: string }>();
@@ -110,83 +111,133 @@ const Leftbar = () => {
     deleteSession.mutate(session_id);
   };
 
+  const toggleCollapse = () => {
+    setIsCollapsed(!isCollapsed);
+    // If expanding and editing, cancel edit
+    if (isCollapsed && editingId) {
+      setEditingId(null);
+      setNewName("");
+    }
+  };
+
   return (
-    <div className="w-64 h-screen overflow-y-auto bg-white px-5 py-3 border-r border-gray-200 space-y-5">
-      <Link
-        to="/"
-        className="cursor-pointer flex items-center p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200 w-fit"
-      >
-        <img
-          src="/logo.png"
-          alt="GriidAI Logo"
-          className="h-8 w-8 object-contain"
-        />
-      </Link>
-
-      <Button
-        as={Link}
-        to={"/"}
-        onPress={() => {
-          if (!isAuthenticated) openLogin();
-        }}
-        startContent={<FaPlus className="text-sm text-gray-600" />}
-        variant="ghost"
-      >
-        New Chat
-      </Button>
-
-      <p className="text-sm text-gray-600 font-semibold">History</p>
-      <div className="space-y-2">
-        {isFetching ? (
-          <>
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="rounded-lg h-9 bg-default-300" />
-            ))}
-          </>
-        ) : sessions.length > 0 ? (
-          // Show actual sessions
-          sessions.map((s) => (
-            <SessionCard
-              key={s.session_id}
-              session={s}
-              editingId={editingId}
-              newName={newName}
-              setNewName={setNewName}
-              handleSessionClick={handleSessionClick}
-              handleEditClick={handleEditClick}
-              handleCancelEdit={handleCancelEdit}
-              handleSaveEdit={handleSaveEdit}
-              handleDeleteSession={handleDeleteSession}
+    <div
+      className={`
+        ${isCollapsed ? "w-16" : "w-64"} 
+        h-screen overflow-y-auto overflow-x-hidden bg-white border-r border-gray-200 
+        transition-all duration-200 ease-in-out
+        ${isCollapsed ? "px-3" : "px-5"} py-3
+        flex flex-col
+      `}
+    >
+      {/* Header Section */}
+      <div className="flex items-center justify-between mb-5">
+        {!isCollapsed && (
+          <Link
+            to="/"
+            className="cursor-pointer flex items-center p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200 w-fit"
+          >
+            <img
+              src="/logo.png"
+              alt="GriidAI Logo"
+              className="h-8 w-8 object-contain"
             />
-          ))
-        ) : (
-          // Show "No sessions" when fetching is done and sessions list is empty
-          <p className="text-sm text-gray-500">No sessions yet.</p>
+          </Link>
         )}
+
+        <Button
+          isIconOnly
+          variant="light"
+          size="sm"
+          onPress={toggleCollapse}
+          className={`
+            min-w-8 h-8 text-gray-600 hover:bg-gray-100
+            ${isCollapsed ? "mx-auto" : ""}
+          `}
+        >
+          {isCollapsed ? (
+            <FaBars className="text-sm" />
+          ) : (
+            <FaChevronLeft className="text-sm" />
+          )}
+        </Button>
       </div>
 
-      <Divider className="my-5" />
-      <p className="text-sm text-gray-600 font-semibold">🔧 Research Tools</p>
-      <div className="space-y-2">
-        <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words">
-          📄 Extractor
-        </div>
-        <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words">
-          📘 Reader
-        </div>
-        <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words">
-          🖼️ Map Chat
-        </div>
-        <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full flex items-center justify-between">
-          <span className="break-words">🌐 Map Generator</span>
-          <span className="text-xs bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">
-            BETA
-          </span>
-        </div>
-        <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words">
-          🧪 More Beta Tools
-        </div>
+      {/* New Chat Button */}
+      <div className="mb-5">
+        <Button
+          as={Link}
+          to={"/"}
+          onPress={() => {
+            if (!isAuthenticated) openLogin();
+          }}
+          startContent={<FaPlus className="text-sm text-gray-600" />}
+          variant="ghost"
+          isIconOnly={isCollapsed}
+        >
+          {!isCollapsed && "New Chat"}
+        </Button>
       </div>
+
+      {/* Expanded Content */}
+      {!isCollapsed && (
+        <>
+          <p className="text-sm text-gray-600 font-semibold mb-3">History</p>
+          <div className="space-y-2">
+            {isFetching ? (
+              <>
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="rounded-lg h-9 bg-default-300" />
+                ))}
+              </>
+            ) : sessions.length > 0 ? (
+              // Show actual sessions
+              sessions.map((s) => (
+                <SessionCard
+                  key={s.session_id}
+                  session={s}
+                  editingId={editingId}
+                  newName={newName}
+                  setNewName={setNewName}
+                  handleSessionClick={handleSessionClick}
+                  handleEditClick={handleEditClick}
+                  handleCancelEdit={handleCancelEdit}
+                  handleSaveEdit={handleSaveEdit}
+                  handleDeleteSession={handleDeleteSession}
+                />
+              ))
+            ) : (
+              // Show "No sessions" when fetching is done and sessions list is empty
+              <p className="text-sm text-gray-500">No sessions yet.</p>
+            )}
+          </div>
+
+          <Divider className="my-5" />
+          <p className="text-sm text-gray-600 font-semibold mb-3">
+            🔧 Research Tools
+          </p>
+          <div className="space-y-2">
+            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words hover:bg-gray-50 transition-colors cursor-pointer">
+              📄 Extractor
+            </div>
+            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words hover:bg-gray-50 transition-colors cursor-pointer">
+              📘 Reader
+            </div>
+            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words hover:bg-gray-50 transition-colors cursor-pointer">
+              🖼️ Map Chat
+            </div>
+            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full flex items-center justify-between hover:bg-gray-50 transition-colors cursor-pointer">
+              <span className="break-words">🌐 Map Generator</span>
+              <span className="text-xs bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">
+                BETA
+              </span>
+            </div>
+            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words hover:bg-gray-50 transition-colors cursor-pointer">
+              🧪 More Beta Tools
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };

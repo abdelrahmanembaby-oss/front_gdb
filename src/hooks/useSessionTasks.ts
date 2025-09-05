@@ -11,7 +11,6 @@ export const useSessionTasks = (
     queryFn: async (): Promise<TaskDetails[]> => {
       if (!sessionId) return [];
 
-      // Convert array of states to comma-separated string
       const stateParam = states?.join(",");
 
       const res = await api.get<TaskDetails[]>("/tasks", {
@@ -24,6 +23,6 @@ export const useSessionTasks = (
       return res.data;
     },
     enabled: !!sessionId,
-    refetchInterval: 3000, // optional polling
+    refetchInterval: 3000, // polling
   });
 };

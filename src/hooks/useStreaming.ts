@@ -2,6 +2,7 @@ import { addToast } from "@heroui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import api from "../axios/Axios";
 import type { Message, ToolCall } from "../types/Message";
+import { genericStreamErrorMessage } from "../utils/data";
 
 interface BaseStreamingEvent {
   event: string;
@@ -87,6 +88,19 @@ export const useStreaming = ({
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
     }
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.isStreaming || msg.isAnalyzing
+          ? {
+              ...msg,
+              isStreaming: false,
+              isAnalyzing: false,
+              interrupted: true,
+            }
+          : msg
+      )
+    );
+
     setIsStreaming(false);
   }, []);
 
@@ -108,11 +122,11 @@ export const useStreaming = ({
         prev.map((msg) =>
           msg.id === messageId
             ? {
-              ...msg,
-              tool_calls: [...(msg.tool_calls || []), toolCall],
-              isAnalyzing: true,
-              isStreaming: false,
-            }
+                ...msg,
+                tool_calls: [...(msg.tool_calls || []), toolCall],
+                isAnalyzing: true,
+                isStreaming: false,
+              }
             : msg
         )
       );
@@ -238,7 +252,6 @@ export const useStreaming = ({
             // Tool start
             if (event.event === "on_tool_start") {
               isToolPhase = true;
-              console.log("Tool start:", event);
               if (
                 event.name &&
                 event.data.input &&
@@ -269,8 +282,6 @@ export const useStreaming = ({
 
             // Tool end
             if (event.event === "on_tool_end") {
-              console.log("Tool end:", event);
-
               isToolPhase = false;
               completedToolCount++;
 
@@ -350,11 +361,11 @@ export const useStreaming = ({
                   prev.map((msg) =>
                     msg.id === currentMessageId
                       ? {
-                        ...msg,
-                        content: msg.content + content,
-                        isStreaming: true,
-                        isAnalyzing: false,
-                      }
+                          ...msg,
+                          content: msg.content + content,
+                          isStreaming: true,
+                          isAnalyzing: false,
+                        }
                       : msg
                   )
                 );
@@ -374,8 +385,7 @@ export const useStreaming = ({
           ...prev,
           {
             id: crypto.randomUUID(),
-            content: `${error instanceof Error ? error.message : "Unknown error"
-              }`,
+            content: genericStreamErrorMessage,
             type: "ai",
             isError: true,
             additional_kwargs: { created_at: new Date().toISOString() },

@@ -3,3 +3,8 @@
 
 @source '../node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}';
 @custom-variant dark (&:is(.dark *));
+
+ol {
+  list-style: decimal;
+  padding-left: 2rem;
+}
