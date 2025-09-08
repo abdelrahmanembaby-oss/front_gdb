@@ -14,7 +14,7 @@ import InputBar from "./ChatArea/InputBar";
 import Leftbar from "./Leftbar/Leftbar";
 import MapPanel from "./Rightbar/MapPanel";
 import Rightbar from "./Rightbar/Rightbar";
-import UploadModal from "./Rightbar/Upload";
+import UploadModal from "./Rightbar/Upload/Upload";
 
 export default function Session() {
   const { id: sessionId } = useParams<{ id: string }>();
@@ -277,6 +277,7 @@ export default function Session() {
           sendingInitialMessage={sendingInitialMessage}
           onInitialMessageHandled={() => setSendingInitialMessage(false)}
           isFilePanelCollapsed={filePanelCollapsed}
+          isStreaming={isStreaming}
         />
 
         <div

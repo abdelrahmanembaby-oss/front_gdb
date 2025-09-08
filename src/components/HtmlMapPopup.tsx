@@ -45,7 +45,7 @@ const HtmlMapPopup: React.FC<HtmlMapPopupProps> = ({
           Map: {filename.split("/").pop()}
         </h3>
         <div
-          className="border rounded p-4 overflow-x-auto max-h-[70vh] overflow-y-auto"
+          className="border rounded p-4 max-h-[80vh] w-full overflow-auto"
           dangerouslySetInnerHTML={{ __html: html }}
         />
       </div>

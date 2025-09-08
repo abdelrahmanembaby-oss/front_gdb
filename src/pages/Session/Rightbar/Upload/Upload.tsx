@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import api from "../../../axios/Axios";
+import api from "../../../../axios/Axios";
 
 interface UploadModalProps {
   sessionId: string;
@@ -31,43 +31,15 @@ const SUPPORTED_FORMATS: Record<
       ".cpg",
     ],
   },
-  GeoJSON: {
-    primaryExt: ".geojson",
-    required: [],
-  },
-  KML: {
-    primaryExt: ".kml",
-    required: [],
-  },
-  GPKG: {
-    primaryExt: ".gpkg",
-    required: [],
-  },
-  "Raster (GeoTIFF)": {
-    primaryExt: ".tif",
-    required: [],
-    optional: [".tfw"],
-  },
-  NetCDF: {
-    primaryExt: ".nc",
-    required: [],
-  },
-  ZARR: {
-    primaryExt: ".zarr",
-    required: [],
-  },
-  Parquet: {
-    primaryExt: ".parquet",
-    required: [],
-  },
-  CSV: {
-    primaryExt: ".csv",
-    required: [],
-  },
-  XYZ: {
-    primaryExt: ".xyz",
-    required: [],
-  },
+  GeoJSON: { primaryExt: ".geojson", required: [] },
+  KML: { primaryExt: ".kml", required: [] },
+  GPKG: { primaryExt: ".gpkg", required: [] },
+  "Raster (GeoTIFF)": { primaryExt: ".tif", required: [], optional: [".tfw"] },
+  NetCDF: { primaryExt: ".nc", required: [] },
+  ZARR: { primaryExt: ".zarr", required: [] },
+  Parquet: { primaryExt: ".parquet", required: [] },
+  CSV: { primaryExt: ".csv", required: [] },
+  XYZ: { primaryExt: ".xyz", required: [] },
 };
 
 type UploadPhase = "idle" | "uploading" | "processing" | "done" | "failed";
@@ -237,14 +209,11 @@ const UploadModal: React.FC<UploadModalProps> = ({
   const [completeGroups, setCompleteGroups] = useState<string[]>([]);
   const [incompleteGroups, setIncompleteGroups] = useState<string[]>([]);
   const [missingExts, setMissingExts] = useState<string[]>([]);
-  const [uploadSuccess, setUploadSuccess] = useState(false);
-
   const [uploadDurationMs, setUploadDurationMs] = useState<number | null>(null);
-
   const [phase, setPhase] = useState<UploadPhase>("idle");
   const [uploadPct, setUploadPct] = useState(0);
-  const busy = phase === "uploading" || phase === "processing";
 
+  const busy = phase === "uploading" || phase === "processing";
   useEffect(() => setIsUploading(busy), [busy, setIsUploading]);
 
   useEffect(() => {
@@ -275,8 +244,6 @@ const UploadModal: React.FC<UploadModalProps> = ({
       } else if (s.uploadMs !== null) {
         setUploadDurationMs(s.uploadMs);
       }
-
-      if (s.phase === "done") setUploadSuccess(true);
     });
     return () => unsub();
   }, [mgr, sessionId, selectedFormat, primaryExt, completeGroups.length]);
@@ -297,7 +264,6 @@ const UploadModal: React.FC<UploadModalProps> = ({
     setCompleteGroups([]);
     setIncompleteGroups([]);
     setMissingExts([]);
-    setUploadSuccess(false);
     setUploadDurationMs(null);
     setPhase("idle");
     setUploadPct(0);
@@ -325,7 +291,6 @@ const UploadModal: React.FC<UploadModalProps> = ({
     setCompleteGroups([]);
     setIncompleteGroups([]);
     setMissingExts([]);
-    setUploadSuccess(false);
     setUploadDurationMs(null);
     setUploadPct(0);
   };
@@ -336,7 +301,6 @@ const UploadModal: React.FC<UploadModalProps> = ({
     setCompleteGroups([]);
     setIncompleteGroups([]);
     setMissingExts([]);
-    setUploadSuccess(false);
     setUploadDurationMs(null);
     setUploadPct(0);
   };
@@ -422,13 +386,11 @@ const UploadModal: React.FC<UploadModalProps> = ({
     if (completed.length === 0) {
       setCompleteGroups([]);
       setIncompleteGroups(failed);
-      setUploadSuccess(false);
       return;
     }
 
     setCompleteGroups(completed);
     setIncompleteGroups(failed);
-    setUploadSuccess(false);
 
     const validFiles = filesToUpload.filter((file) => {
       const baseName = file.name.replace(/\.[^.]+$/, "").toLowerCase();
@@ -492,10 +454,10 @@ const UploadModal: React.FC<UploadModalProps> = ({
               accept={
                 selectedFormat
                   ? [
-                    SUPPORTED_FORMATS[selectedFormat].primaryExt,
-                    ...SUPPORTED_FORMATS[selectedFormat].required,
-                    ...(SUPPORTED_FORMATS[selectedFormat].optional || []),
-                  ].join(",")
+                      SUPPORTED_FORMATS[selectedFormat].primaryExt,
+                      ...SUPPORTED_FORMATS[selectedFormat].required,
+                      ...(SUPPORTED_FORMATS[selectedFormat].optional || []),
+                    ].join(",")
                   : undefined
               }
               className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-black file:text-white hover:file:bg-gray-800"
@@ -518,10 +480,11 @@ const UploadModal: React.FC<UploadModalProps> = ({
             <button
               onClick={handleUpload}
               disabled={busy}
-              className={`cursor-pointer mt-4 w-full px-4 py-2 rounded text-white ${busy
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-black hover:bg-gray-800"
-                }`}
+              className={`cursor-pointer mt-4 w-full px-4 py-2 rounded text-white ${
+                busy
+                  ? "bg-gray-400 cursor-not-allowed"
+                  : "bg-black hover:bg-gray-800"
+              }`}
             >
               {busy ? "Uploading…" : "Upload"}
             </button>
@@ -543,43 +506,37 @@ const UploadModal: React.FC<UploadModalProps> = ({
           </>
         )}
 
-        {(uploadSuccess ||
-          (completeGroups.length > 0 && phase !== "uploading")) && (
-            <div className="mt-3 text-sm">
-              {completeGroups.length > 0 && (
-                <div className="mb-2">
-                  <p className="font-medium text-green-700">
-                    ✅ Upload complete:
-                  </p>
-                  <ul className="list-disc list-inside text-green-700">
-                    {completeGroups.map((group, idx) => (
-                      <li key={idx}>{group}</li>
-                    ))}
-                  </ul>
+        {phase === "done" && completeGroups.length > 0 && (
+          <div className="mt-3 text-sm">
+            <p className="font-medium text-green-700">✅ Upload complete:</p>
+            <ul className="list-disc list-inside text-green-700">
+              {completeGroups.map((group, idx) => (
+                <li key={idx}>{group}</li>
+              ))}
+            </ul>
+            {uploadDurationMs !== null && (
+              <p className="mt-2 text-gray-600">
+                ⏱️ <span className="font-medium">Total time:</span>{" "}
+                <span className="font-medium">
+                  {formatMs(uploadDurationMs)}
+                </span>
+              </p>
+            )}
+          </div>
+        )}
 
-                  {uploadDurationMs !== null && (
-                    <p className="mt-2 text-gray-600">
-                      ⏱️ <span className="font-medium">Total time:</span>{" "}
-                      <span className="font-medium">
-                        {formatMs(uploadDurationMs)}
-                      </span>
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {incompleteGroups.length > 0 && (
-                <div>
-                  <p className="font-medium text-red-700">❌ Upload failed:</p>
-                  <ul className="list-disc list-inside text-red-700">
-                    {incompleteGroups.map((group, idx) => (
-                      <li key={idx}>{group}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
+        {phase === "failed" && (
+          <div className="mt-3 text-sm">
+            <p className="font-medium text-red-700">❌ Upload failed</p>
+            {incompleteGroups.length > 0 && (
+              <ul className="list-disc list-inside text-red-700">
+                {incompleteGroups.map((group, idx) => (
+                  <li key={idx}>{group}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
