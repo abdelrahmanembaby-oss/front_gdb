@@ -92,11 +92,11 @@ export const useStreaming = ({
       prev.map((msg) =>
         msg.isStreaming || msg.isAnalyzing
           ? {
-              ...msg,
-              isStreaming: false,
-              isAnalyzing: false,
-              interrupted: true,
-            }
+            ...msg,
+            isStreaming: false,
+            isAnalyzing: false,
+            interrupted: true,
+          }
           : msg
       )
     );
@@ -122,11 +122,11 @@ export const useStreaming = ({
         prev.map((msg) =>
           msg.id === messageId
             ? {
-                ...msg,
-                tool_calls: [...(msg.tool_calls || []), toolCall],
-                isAnalyzing: true,
-                isStreaming: false,
-              }
+              ...msg,
+              tool_calls: [...(msg.tool_calls || []), toolCall],
+              isAnalyzing: true,
+              isStreaming: false,
+            }
             : msg
         )
       );
@@ -231,7 +231,9 @@ export const useStreaming = ({
                       content: `${event.data.message}`,
                       isStreaming: false,
                       isAnalyzing: false,
-                      isError: true,
+                      additional_kwargs: {
+                        isError: true,
+                      },
                     };
                   } else if (msg.type === "ai") {
                     return { ...msg, isStreaming: false, isAnalyzing: false };
@@ -361,11 +363,11 @@ export const useStreaming = ({
                   prev.map((msg) =>
                     msg.id === currentMessageId
                       ? {
-                          ...msg,
-                          content: msg.content + content,
-                          isStreaming: true,
-                          isAnalyzing: false,
-                        }
+                        ...msg,
+                        content: msg.content + content,
+                        isStreaming: true,
+                        isAnalyzing: false,
+                      }
                       : msg
                   )
                 );
@@ -381,16 +383,30 @@ export const useStreaming = ({
         console.log("Stream aborted");
       } else {
         console.error("Streaming error:", error);
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: crypto.randomUUID(),
-            content: genericStreamErrorMessage,
-            type: "ai",
-            isError: true,
-            additional_kwargs: { created_at: new Date().toISOString() },
-          },
-        ]);
+        setMessages((prev) => {
+          // First stop any AI messages that were still streaming/analyzing
+          const cleaned = prev.map((msg) =>
+            msg.type === "ai" && (msg.isStreaming || msg.isAnalyzing)
+              ? { ...msg, isStreaming: false, isAnalyzing: false }
+              : msg
+          );
+
+          // Then append the error message
+          return [
+            ...cleaned,
+            {
+              id: crypto.randomUUID(),
+              content: genericStreamErrorMessage,
+              type: "ai",
+              isStreaming: false,
+              isAnalyzing: false,
+              additional_kwargs: {
+                created_at: new Date().toISOString(),
+                isError: true,
+              },
+            },
+          ];
+        });
 
         addToast({
           title: "Streaming Error",

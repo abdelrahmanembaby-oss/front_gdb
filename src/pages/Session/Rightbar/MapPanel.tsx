@@ -1,3 +1,10 @@
+import {
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+} from "@heroui/react";
 import React, { useEffect, useMemo, useState } from "react";
 import api from "../../../axios/Axios";
 import HtmlMapPopup from "../../../components/HtmlMapPopup";
@@ -22,12 +29,16 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   const [mapFiles, setMapFiles] = useState<MapFile[]>([]);
   const [tempFiles, setTempFiles] = useState<MapFile[]>([]);
   const [errorTemp, setErrorTemp] = useState<string | null>(null);
+
   const [selectedHtmlFile, setSelectedHtmlFile] = useState<MapFile | null>(
     null
   );
   const [selectedSpatialFile, setSelectedSpatialFile] =
     useState<MapFile | null>(null);
+
   const [htmlContent, setHtmlContent] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
   const API_BASE_URL =
     (api as any)?.defaults?.baseURL ||
@@ -65,7 +76,6 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
               n.toLowerCase().endsWith(".shp") ||
               n.toLowerCase().endsWith(".gpkg") ||
               n.toLowerCase().endsWith(".zarr") ||
-              n.toLowerCase().endsWith(".gpkg") ||
               n.toLowerCase().endsWith(".xyz") ||
               n.toLowerCase().endsWith(".nc") ||
               n.toLowerCase().endsWith(".tif")
@@ -131,6 +141,8 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   const openSpatial = async (file: MapFile) => {
     setSelectedSpatialFile(file);
     setHtmlContent(null);
+    setIsModalOpen(true);
+    setLoading(true);
 
     try {
       const { data } = await api.get("/visualizations/rendered", {
@@ -142,6 +154,8 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
       setHtmlContent(data?.html || "<p>No map found.</p>");
     } catch {
       setHtmlContent("<p>⚠️ Failed to load map view.</p>");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -155,6 +169,13 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
       sessionId
     )}&filename=${encodeURIComponent(file.fullPath)}`;
     window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setSelectedSpatialFile(null);
+    setHtmlContent(null);
+    setLoading(false);
   };
 
   const liClass =
@@ -244,6 +265,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
         </div>
       )}
 
+      {/* Temp HTML Map Popup */}
       {selectedHtmlFile && (
         <HtmlMapPopup
           sessionId={sessionId}
@@ -252,29 +274,32 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
         />
       )}
 
-      {selectedSpatialFile && htmlContent && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white max-w-4xl w-full p-6 rounded-md shadow-lg relative">
-            <button
-              onClick={() => {
-                setSelectedSpatialFile(null);
-                setHtmlContent(null);
-              }}
-              className="absolute top-2 right-2 text-gray-500 hover:text-black text-xl"
-              title="Close"
-            >
-              ❌
-            </button>
-            <h3 className="text-md font-semibold mb-4">
-              Map View: {selectedSpatialFile.displayName}
+      {/* HeroUI Modal for spatial files */}
+      <Modal scrollBehavior="inside" isOpen={isModalOpen} onClose={closeModal}>
+        <ModalContent className="max-w-5xl w-full p-3">
+          <ModalHeader>
+            <h3 className="text-md font-semibold">
+              Map View: {selectedSpatialFile?.displayName}
             </h3>
-            <div
-              className="border rounded p-4 overflow-x-auto max-h-[70vh] overflow-y-auto"
-              dangerouslySetInnerHTML={{ __html: htmlContent }}
-            />
-          </div>
-        </div>
-      )}
+          </ModalHeader>
+          <ModalBody>
+            {loading && (
+              <div className="flex flex-col justify-center items-center h-40 text-gray-500 space-y-2">
+                <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                <p>Loading map...</p>
+              </div>
+            )}
+
+            {!loading && htmlContent && (
+              <div
+                className="border rounded p-4 overflow-x-auto max-h-[80vh] overflow-y-auto"
+                dangerouslySetInnerHTML={{ __html: htmlContent }}
+              />
+            )}
+          </ModalBody>
+          <ModalFooter className="justify-center"></ModalFooter>
+        </ModalContent>
+      </Modal>
     </>
   );
 };

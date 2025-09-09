@@ -49,7 +49,6 @@ export default function Session() {
     const saved = localStorage.getItem("hideToolCalls");
     return saved ? JSON.parse(saved) : false;
   });
-  const [sendingInitialMessage, setSendingInitialMessage] = useState(false);
   const queryClient = useQueryClient();
   const currentSessionIdRef = useRef<string | undefined>(sessionId);
 
@@ -222,7 +221,6 @@ export default function Session() {
         };
 
         setMessages((prev) => [...prev, humanMessage]);
-        setSendingInitialMessage(true);
         await streamResponse(sessionId, text);
 
         queryClient.invalidateQueries({ queryKey: ["sessions"] });
@@ -274,8 +272,6 @@ export default function Session() {
           hideToolCalls={hideToolCalls}
           sessionId={sessionId}
           messages={messages}
-          sendingInitialMessage={sendingInitialMessage}
-          onInitialMessageHandled={() => setSendingInitialMessage(false)}
           isFilePanelCollapsed={filePanelCollapsed}
           isStreaming={isStreaming}
         />

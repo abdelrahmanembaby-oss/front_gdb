@@ -1,6 +1,7 @@
+import { addToast } from "@heroui/react";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import api from "../axios/Axios";
-import type { UploadedFile } from "../types/UploadedFile";
+import api from "../../../axios/Axios";
+import type { UploadedFile } from "../../../types/UploadedFile";
 
 interface FilePanelProps {
   sessionId: string;
@@ -146,6 +147,10 @@ const FilePanel: React.FC<FilePanelProps> = ({
       });
       const updatedFiles = files.filter((file) => file.name !== filename);
       setFiles(updatedFiles);
+      addToast({
+        title: "File Deleted",
+        color: "success",
+      });
       onFileListUpdate(updatedFiles);
       previousFilesRef.current.delete(filename);
       setDownloadProgress((prev) => {

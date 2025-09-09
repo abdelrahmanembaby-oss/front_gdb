@@ -10,6 +10,7 @@ interface ChatAreaProps {
   messages: Message[];
   isFilePanelCollapsed: boolean;
   hideToolCalls: boolean;
+  isStreaming: boolean;
 }
 
 const ChatArea: React.FC<ChatAreaProps> = ({
@@ -17,6 +18,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   messages,
   isFilePanelCollapsed,
   hideToolCalls,
+  isStreaming,
 }) => {
   const { data: sessionTasks = [] } = useSessionTasks(sessionId);
 
@@ -26,6 +28,9 @@ const ChatArea: React.FC<ChatAreaProps> = ({
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  const filteredMessages = messages.filter(
+    (msg) => !msg.additional_kwargs?.isTaskUpdate
+  );
   return (
     <div
       className={`flex-1 overflow-y-auto px-4 sm:px-10 py-6 bg-white transition-all duration-300 ${
@@ -36,7 +41,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
         <Disclaimer />
       ) : (
         <div className="w-full max-w-6xl mx-auto space-y-5">
-          {messages.map((msg) =>
+          {filteredMessages.map((msg) =>
             hideToolCalls ? (
               <MessageWithoutTools
                 key={msg.id || crypto.randomUUID()}

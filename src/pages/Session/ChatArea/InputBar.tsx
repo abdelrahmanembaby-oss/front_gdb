@@ -45,7 +45,7 @@ const InputBar: React.FC<InputBarProps> = ({
   const [showSuggestions, setShowSuggestions] = useState(false);
 
   const queryClient = useQueryClient();
-  const { data: sessionTasks = [] } = useSessionTasks(sessionId);
+  const { data: sessionTasks = [] } = useSessionTasks(sessionId, isStreaming);
 
   const hasActiveTasks = sessionTasks.some((task) =>
     ["PENDING", "PROGRESS", "RETRY"].includes(task.status)
@@ -108,6 +108,9 @@ const InputBar: React.FC<InputBarProps> = ({
   const disableSendButton =
     isLoading || isUploading || isStreaming || (!text && !hasActiveTasks);
 
+  const disableInputBar =
+    isLoading || isUploading || isStreaming || hasActiveTasks;
+
   const disableUploadButton = isLoading || isUploading || isStreaming;
 
   return (
@@ -144,7 +147,7 @@ const InputBar: React.FC<InputBarProps> = ({
           onChange={handleInputChange}
           minRows={1}
           placeholder="Enter your prompt"
-          isDisabled={hasActiveTasks}
+          isDisabled={disableInputBar}
           onKeyDown={(e) => {
             if (disableSendButton) return;
             if (e.key === "Enter" && !e.shiftKey) {

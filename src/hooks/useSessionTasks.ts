@@ -4,6 +4,7 @@ import type { TaskDetails } from "../types/TaskDetails";
 
 export const useSessionTasks = (
   sessionId: string | undefined,
+  isStreaming: boolean,
   states?: string[] // optional array of states, e.g. ["PENDING", PROGRESS"]
 ) => {
   return useQuery({
@@ -22,7 +23,7 @@ export const useSessionTasks = (
 
       return res.data;
     },
-    enabled: !!sessionId,
+    enabled: !!sessionId && !isStreaming,
     refetchInterval: 3000, // polling
   });
 };

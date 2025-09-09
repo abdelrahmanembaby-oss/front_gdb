@@ -1,5 +1,5 @@
 import React, { type Dispatch } from "react";
-import FilePanel from "../../../components/FilePanel";
+import FilePanel from "./FilePanel";
 import TablePanel from "./TablePanel";
 
 interface RightbarProps {

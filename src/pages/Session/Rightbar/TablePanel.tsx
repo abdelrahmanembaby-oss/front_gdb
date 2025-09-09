@@ -29,6 +29,7 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
   const [pageSize, setPageSize] = useState(10);
   const [totalRows, setTotalRows] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!showPanel) return;
@@ -74,6 +75,9 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
   const fetchRows = async (file: TableFile, pageNumber = 1) => {
     setSelectedFile(file);
     setError(null);
+    setRows(null);
+    setIsModalOpen(true); // open modal immediately
+    setLoading(true);
 
     try {
       const response = await api.get("/files/rows", {
@@ -95,12 +99,13 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
         setRows(data.rows);
         setTotalRows(data.total || data.rows.length);
         setPage(data.page);
-        setIsModalOpen(true);
       }
     } catch {
       setError("⚠️ Failed to load attribute table.");
       setRows([]);
       setTotalRows(0);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -111,6 +116,7 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
     setPage(1);
     setTotalRows(0);
     setIsModalOpen(false);
+    setLoading(false);
   };
 
   return (
@@ -162,8 +168,18 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
             </h3>
           </ModalHeader>
           <ModalBody>
-            {error && <p className="text-red-500 text-sm mb-2">{error}</p>}
-            {rows && rows.length > 0 && (
+            {loading && (
+              <div className="flex flex-col justify-center items-center h-40 text-gray-500 space-y-2">
+                <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                <p>Loading table rows...</p>
+              </div>
+            )}
+
+            {!loading && error && (
+              <p className="text-red-500 text-sm mb-2">{error}</p>
+            )}
+
+            {!loading && rows && rows.length > 0 && (
               <div className="border rounded overflow-x-auto max-h-[65vh] overflow-y-auto shadow-sm">
                 <table className="min-w-max text-sm border-collapse w-full">
                   <thead className="bg-gray-200 sticky top-0">
@@ -194,8 +210,8 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
                                 ? val.match(/^\s*(\w+)/)?.[1] ?? "Unknown"
                                 : "Unknown"
                               : typeof val === "string" && val.length > 300
-                              ? val.slice(0, 300) + "..."
-                              : String(val)}
+                                ? val.slice(0, 300) + "..."
+                                : String(val)}
                           </td>
                         ))}
                       </tr>
@@ -206,7 +222,7 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
             )}
           </ModalBody>
           <ModalFooter className="justify-center mt-4">
-            {rows && rows.length > 0 && (
+            {!loading && rows && rows.length > 0 && (
               <Pagination
                 total={Math.ceil(totalRows / pageSize)}
                 showControls

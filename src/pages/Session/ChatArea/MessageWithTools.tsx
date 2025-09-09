@@ -2,6 +2,7 @@ import { useState } from "react";
 import BrandLoading from "../../../components/BrandLoading";
 import { CodeBlock } from "../../../components/CodeBlock";
 import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
+import ThreeDotsLoading from "../../../components/ThreeDotsLoading";
 import type { Message, ToolCall } from "../../../types/Message";
 import type { TaskDetails } from "../../../types/TaskDetails";
 import { toolCallArgsToHide } from "../../../utils/data";
@@ -21,17 +22,15 @@ const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
   const toggleToolCall = (toolCallId: string) => {
     setExpandedToolCalls((prev) => {
       const newSet = new Set(prev);
-      if (newSet.has(toolCallId)) {
-        newSet.delete(toolCallId);
-      } else {
-        newSet.add(toolCallId);
-      }
+      newSet.has(toolCallId)
+        ? newSet.delete(toolCallId)
+        : newSet.add(toolCallId);
       return newSet;
     });
   };
 
-  const renderToolCalls = (toolCalls: ToolCall[]) => {
-    if (!toolCalls || toolCalls.length === 0) return null;
+  const renderToolCalls = (toolCalls?: ToolCall[]) => {
+    if (!toolCalls?.length) return null;
 
     return (
       <div className="mt-3 space-y-2">
@@ -42,6 +41,8 @@ const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
             )
           );
 
+          const isExpanded = expandedToolCalls.has(toolCall.id);
+
           return (
             <div
               key={toolCall.id || index}
@@ -51,14 +52,12 @@ const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
                 onClick={() => toggleToolCall(toolCall.id)}
                 className="w-full px-3 py-2 bg-gray-50 hover:bg-gray-100 flex items-center justify-between text-left text-xs font-medium text-gray-700 transition-colors"
               >
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                    🔧 {toolCall.name}
-                  </span>
-                </div>
+                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                  🔧 {toolCall.name}
+                </span>
                 <svg
                   className={`w-4 h-4 transition-transform ${
-                    expandedToolCalls.has(toolCall.id) ? "rotate-180" : ""
+                    isExpanded ? "rotate-180" : ""
                   }`}
                   fill="none"
                   stroke="currentColor"
@@ -73,7 +72,7 @@ const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
                 </svg>
               </button>
 
-              {expandedToolCalls.has(toolCall.id) && (
+              {isExpanded && (
                 <div className="px-3 py-2 bg-white border-t border-gray-200">
                   <div className="text-xs">
                     <span className="font-semibold text-gray-600">
@@ -89,13 +88,11 @@ const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
                               code={val as string}
                               className="mt-1 rounded"
                             />
-                          ) : Array.isArray(val) ? (
-                            <pre className="bg-gray-50 p-2 rounded mt-1 overflow-x-auto text-xs">
-                              {formatJSON(val)}
-                            </pre>
                           ) : (
                             <pre className="bg-gray-50 p-2 rounded mt-1 overflow-x-auto text-xs">
-                              {String(val)}
+                              {Array.isArray(val)
+                                ? formatJSON(val)
+                                : String(val)}
                             </pre>
                           )}
                         </div>
@@ -111,100 +108,103 @@ const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
     );
   };
 
-  const renderMessageContent = (msg: Message) => {
+  const renderAiMessage = () => {
     if (
-      msg.type === "ai" &&
       msg.isStreaming &&
       !msg.content &&
       !msg.isAnalyzing &&
-      (!msg.tool_calls || msg.tool_calls.length === 0)
+      !msg.tool_calls?.length
     ) {
-      return <BrandLoading />;
+      return <ThreeDotsLoading />;
     }
 
-    if (msg.type === "ai" && msg.isAnalyzing) {
+    if (msg.isAnalyzing) {
       return (
         <div className="space-y-3">
-          {msg.content && (
-            <div className="relative">
-              <MarkdownRenderer>{msg.content}</MarkdownRenderer>
-            </div>
-          )}
+          {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
           <div className="flex items-center gap-2">
             <BrandLoading />
           </div>
-          {renderToolCalls(msg.tool_calls || [])}
+          {renderToolCalls(msg.tool_calls)}
         </div>
       );
     }
 
-    if (msg.type === "ai" && msg.isStreaming && msg.content) {
+    if (msg.isStreaming) {
       return (
         <div className="space-y-3">
-          <div className="relative">
-            <MarkdownRenderer>{msg.content}</MarkdownRenderer>
-          </div>
-          {renderToolCalls(msg.tool_calls || [])}
-        </div>
-      );
-    }
-
-    if (msg.type === "tool") {
-      // Find tasks for this tool response
-      const tasksForThisTool = sessionTasks.filter(
-        (task) => task.tool_call_id === msg.tool_call_id
-      );
-
-      return (
-        <div className="border-l-4 border-green-400 bg-green-50 p-3 rounded">
-          <div className="flex items-center gap-2 mb-2">
-            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-              ⚙️ {msg.name || "Tool Response"}
-            </span>
-          </div>
-          <div className="mb-2 text-xs">
-            <pre className="bg-white p-2 rounded border text-xs overflow-x-auto whitespace-pre-wrap">
-              {typeof msg.content === "string"
-                ? (() => {
-                    try {
-                      return JSON.stringify(JSON.parse(msg.content), null, 2);
-                    } catch {
-                      return msg.content;
-                    }
-                  })()
-                : JSON.stringify(msg.content, null, 2)}
-            </pre>
-          </div>
-
-          {/* Render any active tasks below the tool response */}
-          {tasksForThisTool.map((task) => (
-            <TaskInProgress key={task.task_id} task={task} />
-          ))}
+          {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
+          {renderToolCalls(msg.tool_calls)}
         </div>
       );
     }
 
     return (
       <div className="space-y-3">
-        {<MarkdownRenderer>{msg.content}</MarkdownRenderer>}
-        {renderToolCalls(msg.tool_calls || [])}
+        {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
+        {renderToolCalls(msg.tool_calls)}
       </div>
     );
   };
 
-  const getTimestamp = (msg: Message) => {
-    if (msg.additional_kwargs?.created_at) {
-      const date = new Date(msg.additional_kwargs.created_at);
-      return date.toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    }
-    return new Date().toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+  const renderToolMessage = () => {
+    const tasksForThisTool = sessionTasks.filter(
+      (t) => t.tool_call_id === msg.tool_call_id
+    );
+
+    return (
+      <div className="border-l-4 border-green-400 bg-green-50 p-3 rounded">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+            ⚙️ {msg.name || "Tool Response"}
+          </span>
+        </div>
+        <div className="mb-2 text-xs">
+          <pre className="bg-white p-2 rounded border text-xs overflow-x-auto whitespace-pre-wrap">
+            {typeof msg.content === "string"
+              ? (() => {
+                  try {
+                    return JSON.stringify(JSON.parse(msg.content), null, 2);
+                  } catch {
+                    return msg.content;
+                  }
+                })()
+              : JSON.stringify(msg.content, null, 2)}
+          </pre>
+        </div>
+        {tasksForThisTool.map((task) => (
+          <TaskInProgress key={task.task_id} task={task} />
+        ))}
+      </div>
+    );
   };
+
+  const renderMessageContent = () => {
+    switch (msg.type) {
+      case "ai":
+        return renderAiMessage();
+      case "tool":
+        return renderToolMessage();
+      case "human":
+      default:
+        return (
+          <div className="space-y-3">
+            {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
+            {renderToolCalls(msg.tool_calls)}
+          </div>
+        );
+    }
+  };
+
+  const getTimestamp = () => {
+    const createdAt = msg.additional_kwargs?.created_at;
+    const date = createdAt ? new Date(createdAt) : new Date();
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  };
+
+  if (!msg.content && !(msg.isStreaming || msg.tool_calls?.length)) {
+    return null;
+  }
 
   return (
     <div
@@ -216,7 +216,7 @@ const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
         className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
         max-w-full sm:max-w-[85%] min-w-[9rem]
         ${
-          msg.isError
+          msg.additional_kwargs?.isError
             ? "bg-red-50 text-red-800 border border-red-200"
             : msg.type === "human"
             ? "bg-blue-50 text-gray-900 rounded-br-none"
@@ -225,9 +225,9 @@ const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
             : "bg-gray-100 text-gray-900 rounded-bl-none"
         }`}
       >
-        {renderMessageContent(msg)}
+        {renderMessageContent()}
         <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">
-          {getTimestamp(msg)}
+          {getTimestamp()}
         </span>
       </div>
     </div>

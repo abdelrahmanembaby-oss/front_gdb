@@ -14,5 +14,4 @@ export type Message = {
   name?: string;
   isStreaming?: boolean;
   isAnalyzing?: boolean;
-  isError?: boolean;
 };

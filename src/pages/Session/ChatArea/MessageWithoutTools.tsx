@@ -1,5 +1,5 @@
-import BrandLoading from "../../../components/BrandLoading";
 import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
+import ThreeDotsLoading from "../../../components/ThreeDotsLoading";
 import type { Message } from "../../../types/Message";
 
 type MessageWithoutToolsProps = {
@@ -16,7 +16,7 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
       !msg.isAnalyzing &&
       (!msg.tool_calls || msg.tool_calls.length === 0)
     ) {
-      return <BrandLoading />;
+      return <ThreeDotsLoading />;
     }
 
     // Case 2: AI is analyzing
@@ -29,7 +29,7 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
             </div>
           )}
           <div className="flex items-center gap-2">
-            <BrandLoading />
+            <ThreeDotsLoading />
             <span className="italic text-gray-500">Performing analysis...</span>
           </div>
         </div>
@@ -79,6 +79,10 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
 
   // If message content is null (like tool-only messages with no content), don't render the entire message container
   if (messageContent === null) return null;
+
+  if (!msg.content && !(msg.isStreaming || msg.tool_calls?.length)) {
+    return null;
+  }
 
   return (
     <div
