@@ -67,6 +67,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
       const response = await api.get("/files", {
         params: { session_id: sessionId },
       });
+
       const data = response.data;
 
       if (Array.isArray(data.files)) {

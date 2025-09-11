@@ -7,14 +7,16 @@ import type { Message, ToolCall } from "../../../types/Message";
 import type { TaskDetails } from "../../../types/TaskDetails";
 import { toolCallArgsToHide } from "../../../utils/data";
 import formatJSON from "../../../utils/formatJSON";
-import TaskInProgress from "./TaskInProgress";
 
 type MessageWithToolsProps = {
   msg: Message;
-  sessionTasks: TaskDetails[];
+  sessionTasks?: TaskDetails[];
 };
 
-const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
+const MessageWithTools = ({
+  msg,
+  sessionTasks = [],
+}: MessageWithToolsProps) => {
   const [expandedToolCalls, setExpandedToolCalls] = useState<Set<string>>(
     new Set()
   );
@@ -56,9 +58,8 @@ const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
                   🔧 {toolCall.name}
                 </span>
                 <svg
-                  className={`w-4 h-4 transition-transform ${
-                    isExpanded ? "rotate-180" : ""
-                  }`}
+                  className={`w-4 h-4 transition-transform ${isExpanded ? "rotate-180" : ""
+                    }`}
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -148,10 +149,6 @@ const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
   };
 
   const renderToolMessage = () => {
-    const tasksForThisTool = sessionTasks.filter(
-      (t) => t.tool_call_id === msg.tool_call_id
-    );
-
     return (
       <div className="border-l-4 border-green-400 bg-green-50 p-3 rounded">
         <div className="flex items-center gap-2 mb-2">
@@ -163,18 +160,15 @@ const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
           <pre className="bg-white p-2 rounded border text-xs overflow-x-auto whitespace-pre-wrap">
             {typeof msg.content === "string"
               ? (() => {
-                  try {
-                    return JSON.stringify(JSON.parse(msg.content), null, 2);
-                  } catch {
-                    return msg.content;
-                  }
-                })()
+                try {
+                  return JSON.stringify(JSON.parse(msg.content), null, 2);
+                } catch {
+                  return msg.content;
+                }
+              })()
               : JSON.stringify(msg.content, null, 2)}
           </pre>
         </div>
-        {tasksForThisTool.map((task) => (
-          <TaskInProgress key={task.task_id} task={task} />
-        ))}
       </div>
     );
   };
@@ -208,22 +202,20 @@ const MessageWithTools = ({ msg, sessionTasks }: MessageWithToolsProps) => {
 
   return (
     <div
-      className={`flex items-end ${
-        msg.type === "human" ? "justify-end pr-6" : "justify-start"
-      }`}
+      className={`flex items-end ${msg.type === "human" ? "justify-end pr-6" : "justify-start"
+        }`}
     >
       <div
         className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
         max-w-full sm:max-w-[85%] min-w-[9rem]
-        ${
-          msg.additional_kwargs?.isError
+        ${msg.additional_kwargs?.isError
             ? "bg-red-50 text-red-800 border border-red-200"
             : msg.type === "human"
-            ? "bg-blue-50 text-gray-900 rounded-br-none"
-            : msg.type === "tool"
-            ? "bg-green-50 text-gray-900 rounded-bl-none"
-            : "bg-gray-100 text-gray-900 rounded-bl-none"
-        }`}
+              ? "bg-blue-50 text-gray-900 rounded-br-none"
+              : msg.type === "tool"
+                ? "bg-green-50 text-gray-900 rounded-bl-none"
+                : "bg-gray-100 text-gray-900 rounded-bl-none"
+          }`}
       >
         {renderMessageContent()}
         <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">

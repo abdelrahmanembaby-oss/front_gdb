@@ -5,8 +5,11 @@ import {
   ModalFooter,
   ModalHeader,
 } from "@heroui/react";
-import React, { useEffect, useMemo, useState } from "react";
+import "leaflet/dist/leaflet.css";
+import React, { useEffect, useState } from "react";
+import { MapContainer, TileLayer } from "react-leaflet";
 import api from "../../../axios/Axios";
+import GeoRasterLayer from "../../../components/GeoRasterLayer"; // We'll create this component
 import HtmlMapPopup from "../../../components/HtmlMapPopup";
 
 interface MapFile {
@@ -29,6 +32,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   const [mapFiles, setMapFiles] = useState<MapFile[]>([]);
   const [tempFiles, setTempFiles] = useState<MapFile[]>([]);
   const [errorTemp, setErrorTemp] = useState<string | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
 
   const [selectedHtmlFile, setSelectedHtmlFile] = useState<MapFile | null>(
     null
@@ -39,11 +43,15 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   const [htmlContent, setHtmlContent] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [mapError, setMapError] = useState<string | null>(null);
+  const [tifUrl, setTifUrl] = useState<string | null>(null);
 
   const API_BASE_URL =
     (api as any)?.defaults?.baseURL ||
     (import.meta as any).env?.VITE_API_BASE_URL ||
     "";
+
+  const BACKEND_URL = import.meta.env?.VITE_BACKEND_URL || "";
 
   const toArray = (payload: FilesApiShape | any): FilesPayloadItem[] => {
     if (!payload) return [];
@@ -59,6 +67,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   const toModified = (item: FilesPayloadItem): string | undefined =>
     typeof item === "string" ? undefined : item?.modified;
 
+  // Fetch uploaded spatial files
   useEffect(() => {
     if (!showPanel || !sessionId) return;
 
@@ -95,6 +104,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
     fetchMapFiles();
   }, [showPanel, sessionId]);
 
+  // Fetch temporary files
   useEffect(() => {
     if (!showPanel || !sessionId) return;
 
@@ -138,26 +148,78 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
     fetchTempFiles();
   }, [showPanel, sessionId]);
 
-  const openSpatial = async (file: MapFile) => {
+  const openSpatial = (file: MapFile) => {
     setSelectedSpatialFile(file);
-    setHtmlContent(null);
     setIsModalOpen(true);
+    setHtmlContent(null);
     setLoading(true);
+    setMapError(null);
+    setTifUrl(null);
 
-    try {
-      const { data } = await api.get("/visualizations/rendered", {
-        params: {
-          session_id: sessionId,
-          filename: file.fullPath,
-        },
-      });
-      setHtmlContent(data?.html || "<p>No map found.</p>");
-    } catch {
-      setHtmlContent("<p>⚠️ Failed to load map view.</p>");
-    } finally {
-      setLoading(false);
+    // For non-TIF files, fetch rendered HTML once
+    if (!file.fullPath.toLowerCase().endsWith(".tif")) {
+      api
+        .get("/visualizations/rendered", {
+          params: { session_id: sessionId, filename: file.fullPath },
+        })
+        .then(({ data }) => {
+          setHtmlContent(data?.html || "<p>No map found.</p>");
+          setLoading(false);
+        })
+        .catch((e) => {
+          console.error("Failed to open spatial file:", e);
+          setHtmlContent("<p>⚠️ Failed to load map view.</p>");
+          setMapError("Failed to load map view");
+          setLoading(false);
+        });
     }
   };
+
+  useEffect(() => {
+    if (!selectedSpatialFile) return;
+
+    const isTifFile = selectedSpatialFile.fullPath
+      .toLowerCase()
+      .endsWith(".tif");
+    if (!isTifFile) return;
+
+    let pollInterval: number;
+
+    const fetchCogStatus = async () => {
+      try {
+        const { data } = await api.get("/visualizations/cog", {
+          params: {
+            filename: selectedSpatialFile.fullPath,
+            session_id: sessionId,
+          },
+        });
+
+        if (data.is_processing) {
+          setIsProcessing(true);
+          setLoading(true); // keep loading spinner
+        } else {
+          const cogUrl = data.url;
+          setTifUrl(`${BACKEND_URL}${cogUrl}`);
+          setMapError(null);
+          setLoading(false);
+          setIsProcessing(false);
+
+          clearInterval(pollInterval);
+        }
+      } catch (e) {
+        console.error("Failed to fetch COG status:", e);
+        setMapError("Failed to fetch COG status");
+        setLoading(false);
+        setIsProcessing(false);
+        clearInterval(pollInterval);
+      }
+    };
+
+    fetchCogStatus();
+    pollInterval = window.setInterval(fetchCogStatus, 5000);
+
+    return () => clearInterval(pollInterval);
+  }, [selectedSpatialFile, sessionId]);
 
   const openTempFile = (file: MapFile) => {
     if (file.fullPath.toLowerCase().endsWith(".html")) {
@@ -172,20 +234,18 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   };
 
   const closeModal = () => {
-    setIsModalOpen(false);
     setSelectedSpatialFile(null);
+    setSelectedHtmlFile(null);
     setHtmlContent(null);
     setLoading(false);
+    setIsModalOpen(false);
+    setMapError(null);
+    setTifUrl(null);
   };
 
-  const liClass =
-    "flex justify-between items-center bg-gray-50 p-2 rounded-md border border-gray-200 hover:bg-gray-100";
-  const linkClass = "text-blue-600 text-sm break-all hover:underline text-left";
-
-  const hasAnything = useMemo(
-    () => mapFiles.length > 0 || tempFiles.length > 0,
-    [mapFiles.length, tempFiles.length]
-  );
+  const isTifFile = selectedSpatialFile?.fullPath
+    .toLowerCase()
+    .endsWith(".tif");
 
   return (
     <>
@@ -203,6 +263,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-6">
+            {/* Uploaded spatial files */}
             <div>
               <h3 className="text-sm font-semibold text-gray-700 mb-2">
                 Uploaded Spatial Files
@@ -212,9 +273,12 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
               ) : (
                 <ul className="space-y-2">
                   {mapFiles.map((file, index) => (
-                    <li key={`uploaded-${index}`} className={liClass}>
+                    <li
+                      key={`uploaded-${index}`}
+                      className="flex justify-between items-center bg-gray-50 p-2 rounded-md border border-gray-200 hover:bg-gray-100"
+                    >
                       <button
-                        className={linkClass}
+                        className="text-blue-600 text-sm break-all hover:underline text-left"
                         onClick={() => openSpatial(file)}
                       >
                         {file.displayName}
@@ -225,6 +289,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
               )}
             </div>
 
+            {/* Temporary files */}
             <div>
               <h3 className="text-sm font-semibold text-gray-700 mb-2">
                 Temporary Files
@@ -237,9 +302,12 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
               ) : (
                 <ul className="space-y-2">
                   {tempFiles.map((file, index) => (
-                    <li key={`temp-${index}`} className={liClass}>
+                    <li
+                      key={`temp-${index}`}
+                      className="flex justify-between items-center bg-gray-50 p-2 rounded-md border border-gray-200 hover:bg-gray-100"
+                    >
                       <button
-                        className={linkClass}
+                        className="text-blue-600 text-sm break-all hover:underline text-left"
                         onClick={() => openTempFile(file)}
                         title={
                           file.modified
@@ -259,13 +327,11 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
                 </ul>
               )}
             </div>
-
-            {!hasAnything && <p className="text-sm text-gray-400"></p>}
           </div>
         </div>
       )}
 
-      {/* Temp HTML Map Popup */}
+      {/* HTML Popup */}
       {selectedHtmlFile && (
         <HtmlMapPopup
           sessionId={sessionId}
@@ -274,7 +340,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
         />
       )}
 
-      {/* HeroUI Modal for spatial files */}
+      {/* Modal for spatial files */}
       <Modal scrollBehavior="inside" isOpen={isModalOpen} onClose={closeModal}>
         <ModalContent className="max-w-5xl w-full p-3">
           <ModalHeader>
@@ -283,21 +349,55 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
             </h3>
           </ModalHeader>
           <ModalBody>
-            {loading && (
+            {isProcessing && (
+              <div className="flex flex-col justify-center items-center h-40 text-gray-500 space-y-2">
+                <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+                <p>File is processing. This may take a few minutes…</p>
+              </div>
+            )}
+
+            {loading && !isProcessing && (
               <div className="flex flex-col justify-center items-center h-40 text-gray-500 space-y-2">
                 <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
                 <p>Loading map...</p>
               </div>
             )}
 
-            {!loading && htmlContent && (
+            {mapError && !loading && (
+              <div className="flex justify-center items-center h-40 text-red-500">
+                <p>⚠️ {mapError}</p>
+              </div>
+            )}
+
+            {!loading && !mapError && isTifFile && tifUrl && (
+              <div className="w-full h-[80vh] border rounded overflow-hidden">
+                <MapContainer
+                  center={[0, 0]}
+                  zoom={2}
+                  style={{ height: "100%", width: "100%" }}
+                  preferCanvas
+                  maxZoom={28}
+                >
+                  <TileLayer
+                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                    attribution='&copy; <a href="http://osm.org/copyright">OpenStreetMap</a> contributors'
+                  />
+                  <GeoRasterLayer
+                    url={tifUrl}
+                    onError={(error) => setMapError(error)}
+                  />
+                </MapContainer>
+              </div>
+            )}
+
+            {!loading && !mapError && selectedSpatialFile && !isTifFile && (
               <div
                 className="border rounded p-4 overflow-x-auto max-h-[80vh] overflow-y-auto"
-                dangerouslySetInnerHTML={{ __html: htmlContent }}
+                dangerouslySetInnerHTML={{ __html: htmlContent || "" }}
               />
             )}
           </ModalBody>
-          <ModalFooter className="justify-center"></ModalFooter>
+          <ModalFooter></ModalFooter>
         </ModalContent>
       </Modal>
     </>

@@ -6,7 +6,7 @@ import { FaStop } from "react-icons/fa";
 import { FiSend } from "react-icons/fi";
 import { MdOutlineFileUpload } from "react-icons/md";
 import api from "../../../axios/Axios";
-import { useSessionTasks } from "../../../hooks/useSessionTasks";
+import { useActiveSessionTasks } from "../../../hooks/useActiveSessionTasks";
 
 export interface UploadedFile {
   name: string;
@@ -45,11 +45,9 @@ const InputBar: React.FC<InputBarProps> = ({
   const [showSuggestions, setShowSuggestions] = useState(false);
 
   const queryClient = useQueryClient();
-  const { data: sessionTasks = [] } = useSessionTasks(sessionId, isStreaming);
+  const { data: activeSessionTasks = {} } = useActiveSessionTasks(sessionId);
 
-  const hasActiveTasks = sessionTasks.some((task) =>
-    ["PENDING", "PROGRESS", "RETRY"].includes(task.status)
-  );
+  const hasActiveTasks = activeSessionTasks?.tasks?.length > 0;
 
   // Mutation for stopping all tasks
   const stopTasksMutation = useMutation({

@@ -272,6 +272,7 @@ export default function Session() {
           hideToolCalls={hideToolCalls}
           sessionId={sessionId}
           messages={messages}
+          setMessages={setMessages}
           isFilePanelCollapsed={filePanelCollapsed}
           isStreaming={isStreaming}
         />

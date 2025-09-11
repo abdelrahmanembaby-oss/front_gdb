@@ -1,9 +1,10 @@
 import React, { useEffect, useRef } from "react";
-import { useSessionTasks } from "../../../hooks/useSessionTasks";
+import { useActiveSessionTasks } from "../../../hooks/useActiveSessionTasks";
 import type { Message } from "../../../types/Message";
 import Disclaimer from "./Disclaimer";
 import MessageWithTools from "./MessageWithTools";
 import MessageWithoutTools from "./MessageWithoutTools";
+import TaskInProgress from "./TaskInProgress";
 
 interface ChatAreaProps {
   sessionId: string | undefined;
@@ -11,6 +12,7 @@ interface ChatAreaProps {
   isFilePanelCollapsed: boolean;
   hideToolCalls: boolean;
   isStreaming: boolean;
+  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
 }
 
 const ChatArea: React.FC<ChatAreaProps> = ({
@@ -18,9 +20,26 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   messages,
   isFilePanelCollapsed,
   hideToolCalls,
-  isStreaming,
+  setMessages,
 }) => {
-  const { data: sessionTasks = [] } = useSessionTasks(sessionId);
+  const { data: activeSessionTasks = {} } = useActiveSessionTasks(sessionId);
+  useEffect(() => {
+    if (activeSessionTasks?.update_message) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: crypto.randomUUID(),
+          type: "ai",
+          content: activeSessionTasks.update_message, // the actual update message
+          isStreaming: false,
+          isAnalyzing: false,
+          additional_kwargs: {
+            created_at: new Date().toISOString(),
+          },
+        },
+      ]);
+    }
+  }, [activeSessionTasks?.update_message, setMessages]);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -49,13 +68,15 @@ const ChatArea: React.FC<ChatAreaProps> = ({
               />
             ) : (
               <MessageWithTools
-                sessionTasks={sessionTasks}
+                // sessionTasks={sessionTasks}
                 key={msg.id || crypto.randomUUID()}
                 msg={msg}
               />
             )
           )}
-
+          {activeSessionTasks?.tasks?.map((task) => {
+            return <TaskInProgress key={task.task_id} task={task} />;
+          })}
           <div ref={bottomRef} className="h-4" />
         </div>
       )}
