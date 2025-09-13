@@ -210,8 +210,8 @@ const TablePanel: React.FC<TablePanelProps> = ({ sessionId }) => {
                                 ? val.match(/^\s*(\w+)/)?.[1] ?? "Unknown"
                                 : "Unknown"
                               : typeof val === "string" && val.length > 300
-                                ? val.slice(0, 300) + "..."
-                                : String(val)}
+                              ? val.slice(0, 300) + "..."
+                              : String(val)}
                           </td>
                         ))}
                       </tr>

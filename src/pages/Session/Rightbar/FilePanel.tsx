@@ -1,7 +1,8 @@
 import { addToast } from "@heroui/react";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import api from "../../../axios/Axios";
 import type { UploadedFile } from "../../../types/UploadedFile";
+import { SUPPORTED_FORMATS } from "../../../utils/data";
 
 interface FilePanelProps {
   sessionId: string;
@@ -11,39 +12,40 @@ interface FilePanelProps {
   setCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
-const PRIMARY_EXT_PRIORITY = [
-  ".shp",
-  ".geojson",
-  ".tif",
-  ".kml",
-  ".gpkg",
-  ".nc",
-  ".zarr",
-  ".parquet",
-  ".csv",
-  ".xyz",
-];
+const getFamily = (ext: string): string | undefined => {
+  return Object.entries(SUPPORTED_FORMATS).find(
+    ([_, info]) =>
+      ext === info.primaryExt ||
+      info.required.includes(ext) ||
+      info.optional.includes(ext)
+  )?.[0];
+};
 
 const groupPrimaryFiles = (fileList: UploadedFile[]): UploadedFile[] => {
   const grouped: Record<string, UploadedFile[]> = {};
 
-  fileList.forEach((file) => {
+  for (const file of fileList) {
     const parts = file.name.split(".");
-    if (parts.length < 2) return;
-    const base = parts.slice(0, -1).join(".");
-    if (!grouped[base]) grouped[base] = [];
-    grouped[base].push(file);
-  });
+    if (parts.length < 2) continue;
+    const ext = "." + parts.pop()!;
+    const base = parts.join(".");
+    const family = getFamily(ext);
 
-  const result: UploadedFile[] = [];
-  for (const base in grouped) {
-    const candidates = grouped[base];
-    const primary = PRIMARY_EXT_PRIORITY.map((ext) =>
-      candidates.find((f) => f.name.endsWith(ext))
-    ).find((f) => f !== undefined);
-    result.push(primary || candidates[0]);
+    if (!grouped[base]) grouped[base] = [];
+    const familyInfo = family ? SUPPORTED_FORMATS[family] : null;
+
+    if (familyInfo) {
+      if (ext === familyInfo.primaryExt) {
+        grouped[base].push(file);
+      }
+    } else {
+      grouped[base].push(file);
+    }
   }
-  return result;
+
+  return Object.values(grouped)
+    .flat()
+    .sort((a, b) => a.name.localeCompare(b.name));
 };
 
 const FilePanel: React.FC<FilePanelProps> = ({
@@ -55,7 +57,6 @@ const FilePanel: React.FC<FilePanelProps> = ({
 }) => {
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [loading, setLoading] = useState(true);
-  const previousFilesRef = useRef<Map<string, string>>(new Map());
   const [downloadProgress, setDownloadProgress] = useState<
     Record<string, number | null>
   >({});
@@ -67,28 +68,10 @@ const FilePanel: React.FC<FilePanelProps> = ({
       const response = await api.get("/files", {
         params: { session_id: sessionId },
       });
-
       const data = response.data;
 
       if (Array.isArray(data.files)) {
-        const prevMap = previousFilesRef.current;
-        const updatedNow: UploadedFile[] = [];
-        const unchanged: UploadedFile[] = [];
-
-        for (const file of data.files) {
-          const fileHash = JSON.stringify(file);
-          const prevHash = prevMap.get(file.name);
-          if (!prevHash || prevHash !== fileHash) {
-            updatedNow.push(file);
-          } else {
-            unchanged.push(file);
-          }
-          prevMap.set(file.name, fileHash);
-        }
-
-        const finalSorted = [...updatedNow, ...unchanged];
-        const grouped = groupPrimaryFiles(finalSorted);
-
+        const grouped = groupPrimaryFiles(data.files);
         setFiles(grouped);
         onFileListUpdate(grouped);
       }
@@ -107,7 +90,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
     if (!collapsed) fetchFiles();
   }, [collapsed, fetchFiles]);
 
-  const triggerDownload = async (sessionId: string, filename: string) => {
+  const triggerDownload = async (filename: string) => {
     setDownloadProgress((prev) => ({ ...prev, [filename]: 0 }));
     try {
       const response = await api.get("/files/download", {
@@ -134,10 +117,9 @@ const FilePanel: React.FC<FilePanelProps> = ({
     } catch (err) {
       console.error("Download error:", err);
     } finally {
-      // Remove progress bar after completion
       setTimeout(() => {
         setDownloadProgress((prev) => ({ ...prev, [filename]: null }));
-      }, 500); // short delay for UX
+      }, 500);
     }
   };
 
@@ -148,12 +130,8 @@ const FilePanel: React.FC<FilePanelProps> = ({
       });
       const updatedFiles = files.filter((file) => file.name !== filename);
       setFiles(updatedFiles);
-      addToast({
-        title: "File Deleted",
-        color: "success",
-      });
+      addToast({ title: "File Deleted", color: "success" });
       onFileListUpdate(updatedFiles);
-      previousFilesRef.current.delete(filename);
       setDownloadProgress((prev) => {
         const copy = { ...prev };
         delete copy[filename];
@@ -206,14 +184,14 @@ const FilePanel: React.FC<FilePanelProps> = ({
                 <div className="flex justify-between items-center">
                   <span
                     className="text-blue-600 text-sm break-all cursor-pointer"
-                    onClick={() => triggerDownload(sessionId, file.name)}
+                    onClick={() => triggerDownload(file.name)}
                     title={`Download ${file.name}`}
                   >
                     {file.name.split("/").pop()}
                   </span>
                   <div className="flex items-center gap-2 text-xs text-gray-500">
                     <button
-                      onClick={() => triggerDownload(sessionId, file.name)}
+                      onClick={() => triggerDownload(file.name)}
                       title="Download"
                       className="hover:text-gray-700"
                     >

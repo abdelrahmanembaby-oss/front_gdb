@@ -1,103 +1,103 @@
 import { useEffect, useMemo, useState } from "react";
 import { UploadTaskManager } from "../services/UploadTaskManager";
 import {
-    type PersistedUploadState,
-    type UploadPhase,
+  type PersistedUploadState,
+  type UploadPhase,
 } from "../types/upload.types";
 import { SUPPORTED_FORMATS } from "../utils/data";
 
 export const useUploadState = (
-    sessionId: string,
-    setIsUploading: React.Dispatch<React.SetStateAction<boolean>>
+  sessionId: string,
+  setIsUploading: React.Dispatch<React.SetStateAction<boolean>>
 ) => {
-    const mgr = useMemo(() => UploadTaskManager.instance, []);
-    const [selectedFormat, setSelectedFormat] = useState("");
-    const [primaryExt, setPrimaryExt] = useState("");
-    const [requiredFiles, setRequiredFiles] = useState<string[]>([]);
-    const [files, setFiles] = useState<File[]>([]);
-    const [completeGroups, setCompleteGroups] = useState<string[]>([]);
-    const [incompleteGroups, setIncompleteGroups] = useState<string[]>([]);
-    const [missingExts, setMissingExts] = useState<string[]>([]);
-    const [uploadDurationMs, setUploadDurationMs] = useState<number | null>(null);
-    const [phase, setPhase] = useState<UploadPhase>("idle");
-    const [uploadPct, setUploadPct] = useState(0);
+  const mgr = useMemo(() => UploadTaskManager.instance, []);
+  const [selectedFormat, setSelectedFormat] = useState("");
+  const [primaryExt, setPrimaryExt] = useState("");
+  const [requiredFiles, setRequiredFiles] = useState<string[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [completeGroups, setCompleteGroups] = useState<string[]>([]);
+  const [incompleteGroups, setIncompleteGroups] = useState<string[]>([]);
+  const [missingExts, setMissingExts] = useState<string[]>([]);
+  const [uploadDurationMs, setUploadDurationMs] = useState<number | null>(null);
+  const [phase, setPhase] = useState<UploadPhase>("idle");
+  const [uploadPct, setUploadPct] = useState(0);
 
-    const busy = phase === "uploading" || phase === "processing";
+  const busy = phase === "uploading" || phase === "processing";
 
-    useEffect(() => {
-        setIsUploading(busy);
-    }, [busy, setIsUploading]);
+  useEffect(() => {
+    setIsUploading(busy);
+  }, [busy, setIsUploading]);
 
-    useEffect(() => {
-        const unsub = mgr.subscribe(sessionId, (s: PersistedUploadState) => {
-            setPhase(s.phase);
-            setUploadPct(s.uploadPct);
+  useEffect(() => {
+    const unsub = mgr.subscribe(sessionId, (s: PersistedUploadState) => {
+      setPhase(s.phase);
+      setUploadPct(s.uploadPct);
 
-            if (!selectedFormat && s.selectedFormat) {
-                setSelectedFormat(s.selectedFormat);
-            }
+      if (!selectedFormat && s.selectedFormat) {
+        setSelectedFormat(s.selectedFormat);
+      }
 
-            if (!primaryExt && s.primaryExt) {
-                setPrimaryExt(s.primaryExt);
-                const fmt = Object.entries(SUPPORTED_FORMATS).find(
-                    ([, v]) => v.primaryExt === s.primaryExt
-                )?.[0];
-                if (fmt) {
-                    setRequiredFiles([
-                        SUPPORTED_FORMATS[fmt].primaryExt,
-                        ...SUPPORTED_FORMATS[fmt].required,
-                    ]);
-                }
-            }
+      if (!primaryExt && s.primaryExt) {
+        setPrimaryExt(s.primaryExt);
+        const fmt = Object.entries(SUPPORTED_FORMATS).find(
+          ([, v]) => v.primaryExt === s.primaryExt
+        )?.[0];
+        if (fmt) {
+          setRequiredFiles([
+            SUPPORTED_FORMATS[fmt].primaryExt,
+            ...SUPPORTED_FORMATS[fmt].required,
+          ]);
+        }
+      }
 
-            if (s.completedGroups.length && completeGroups.length === 0) {
-                setCompleteGroups(s.completedGroups);
-            }
+      if (s.completedGroups.length && completeGroups.length === 0) {
+        setCompleteGroups(s.completedGroups);
+      }
 
-            if (s.totalMs !== null) {
-                setUploadDurationMs(s.totalMs);
-            } else if (s.uploadMs !== null) {
-                setUploadDurationMs(s.uploadMs);
-            }
-        });
+      if (s.totalMs !== null) {
+        setUploadDurationMs(s.totalMs);
+      } else if (s.uploadMs !== null) {
+        setUploadDurationMs(s.uploadMs);
+      }
+    });
 
-        return () => unsub();
-    }, [mgr, sessionId, selectedFormat, primaryExt, completeGroups.length]);
+    return () => unsub();
+  }, [mgr, sessionId, selectedFormat, primaryExt, completeGroups.length]);
 
-    const resetLocalState = () => {
-        setSelectedFormat("");
-        setPrimaryExt("");
-        setRequiredFiles([]);
-        setFiles([]);
-        setCompleteGroups([]);
-        setIncompleteGroups([]);
-        setMissingExts([]);
-        setUploadDurationMs(null);
-        setPhase("idle");
-        setUploadPct(0);
-        setIsUploading(false);
-    };
+  const resetLocalState = () => {
+    setSelectedFormat("");
+    setPrimaryExt("");
+    setRequiredFiles([]);
+    setFiles([]);
+    setCompleteGroups([]);
+    setIncompleteGroups([]);
+    setMissingExts([]);
+    setUploadDurationMs(null);
+    setPhase("idle");
+    setUploadPct(0);
+    setIsUploading(false);
+  };
 
-    return {
-        mgr,
-        selectedFormat,
-        setSelectedFormat,
-        primaryExt,
-        setPrimaryExt,
-        requiredFiles,
-        setRequiredFiles,
-        files,
-        setFiles,
-        completeGroups,
-        setCompleteGroups,
-        incompleteGroups,
-        setIncompleteGroups,
-        missingExts,
-        setMissingExts,
-        uploadDurationMs,
-        phase,
-        uploadPct,
-        busy,
-        resetLocalState,
-    };
+  return {
+    mgr,
+    selectedFormat,
+    setSelectedFormat,
+    primaryExt,
+    setPrimaryExt,
+    requiredFiles,
+    setRequiredFiles,
+    files,
+    setFiles,
+    completeGroups,
+    setCompleteGroups,
+    incompleteGroups,
+    setIncompleteGroups,
+    missingExts,
+    setMissingExts,
+    uploadDurationMs,
+    phase,
+    uploadPct,
+    busy,
+    resetLocalState,
+  };
 };

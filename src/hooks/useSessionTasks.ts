@@ -24,6 +24,6 @@ export const useSessionTasks = (
       return res.data;
     },
     enabled: !!sessionId && !isStreaming,
-    refetchInterval: 3000, // polling
+    refetchInterval: 5000,
   });
 };

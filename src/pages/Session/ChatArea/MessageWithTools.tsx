@@ -4,18 +4,15 @@ import { CodeBlock } from "../../../components/CodeBlock";
 import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
 import ThreeDotsLoading from "../../../components/ThreeDotsLoading";
 import type { Message, ToolCall } from "../../../types/Message";
-import type { TaskDetails } from "../../../types/TaskDetails";
 import { toolCallArgsToHide } from "../../../utils/data";
 import formatJSON from "../../../utils/formatJSON";
 
 type MessageWithToolsProps = {
   msg: Message;
-  sessionTasks?: TaskDetails[];
 };
 
 const MessageWithTools = ({
   msg,
-  sessionTasks = [],
 }: MessageWithToolsProps) => {
   const [expandedToolCalls, setExpandedToolCalls] = useState<Set<string>>(
     new Set()
@@ -52,7 +49,7 @@ const MessageWithTools = ({
             >
               <button
                 onClick={() => toggleToolCall(toolCall.id)}
-                className="w-full px-3 py-2 bg-gray-50 hover:bg-gray-100 flex items-center justify-between text-left text-xs font-medium text-gray-700 transition-colors"
+                className="cursor-pointer w-full px-3 py-2 bg-gray-50 hover:bg-gray-100 flex items-center justify-between text-left text-xs font-medium text-gray-700 transition-colors"
               >
                 <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                   🔧 {toolCall.name}

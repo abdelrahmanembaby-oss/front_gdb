@@ -20,8 +20,6 @@ const TopBar: React.FC = () => {
       </div>
 
       <div className="flex items-center gap-5 text-gray-700 text-sm">
-        <span className="cursor-pointer">Help</span>
-        <span className="cursor-pointer">API 🔗</span>
         {!isAuthenticated ? (
           <Button onPress={openLogin} variant="flat" color="success">
             Login

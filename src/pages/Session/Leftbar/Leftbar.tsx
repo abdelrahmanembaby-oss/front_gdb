@@ -1,4 +1,4 @@
-import { addToast, Button, Divider, Skeleton } from "@heroui/react";
+import { addToast, Button, Skeleton } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaBars, FaChevronLeft, FaPlus } from "react-icons/fa";
@@ -212,7 +212,7 @@ const Leftbar = () => {
             )}
           </div>
 
-          <Divider className="my-5" />
+          {/* <Divider className="my-5" />
           <p className="text-sm text-gray-600 font-semibold mb-3">
             🔧 Research Tools
           </p>
@@ -235,7 +235,7 @@ const Leftbar = () => {
             <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words hover:bg-gray-50 transition-colors cursor-pointer">
               🧪 More Beta Tools
             </div>
-          </div>
+          </div> */}
         </>
       )}
     </div>

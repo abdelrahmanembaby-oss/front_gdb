@@ -4,7 +4,7 @@ import type { TaskDetails } from "../types/TaskDetails";
 
 export const useActiveSessionTasks = (sessionId: string | undefined) => {
   return useQuery({
-    queryKey: ["active-session-tasks", sessionId],
+    queryKey: ["active-tasks", sessionId],
     queryFn: async (): Promise<TaskDetails[]> => {
       if (!sessionId) return [];
 
@@ -17,6 +17,6 @@ export const useActiveSessionTasks = (sessionId: string | undefined) => {
       return res.data;
     },
     enabled: !!sessionId,
-    refetchInterval: 3000,
+    refetchInterval: 5000,
   });
 };

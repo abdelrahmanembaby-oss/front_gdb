@@ -59,7 +59,9 @@ const InputBar: React.FC<InputBarProps> = ({
       return data;
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["sessionTasks", sessionId] });
+      queryClient.invalidateQueries({
+        queryKey: ["active-tasks", sessionId],
+      });
       if (data?.length > 0) {
         addToast({
           title: "Tasks Stopped",

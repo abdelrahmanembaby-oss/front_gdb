@@ -24,13 +24,13 @@ const ChatArea: React.FC<ChatAreaProps> = ({
 }) => {
   const { data: activeSessionTasks = {} } = useActiveSessionTasks(sessionId);
   useEffect(() => {
-    if (activeSessionTasks?.update_message) {
+    if (activeSessionTasks?.agent_task_response) {
       setMessages((prev) => [
         ...prev,
         {
           id: crypto.randomUUID(),
           type: "ai",
-          content: activeSessionTasks.update_message, // the actual update message
+          content: activeSessionTasks.agent_task_response, // the actual update message
           isStreaming: false,
           isAnalyzing: false,
           additional_kwargs: {
@@ -39,7 +39,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
         },
       ]);
     }
-  }, [activeSessionTasks?.update_message, setMessages]);
+  }, [activeSessionTasks?.agent_task_response, setMessages]);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
@@ -48,13 +48,12 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   }, [messages]);
 
   const filteredMessages = messages.filter(
-    (msg) => !msg.additional_kwargs?.isTaskUpdate
+    (msg) => !msg.additional_kwargs?.is_task_update
   );
   return (
     <div
-      className={`flex-1 overflow-y-auto px-4 sm:px-10 py-6 bg-white transition-all duration-300 ${
-        isFilePanelCollapsed ? "pr-4" : "pr-80"
-      }`}
+      className={`flex-1 overflow-y-auto px-4 sm:px-10 py-6 bg-white transition-all duration-300 ${isFilePanelCollapsed ? "pr-4" : "pr-80"
+        }`}
     >
       {messages.length === 0 || !sessionId ? (
         <Disclaimer />
@@ -67,11 +66,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
                 msg={msg}
               />
             ) : (
-              <MessageWithTools
-                // sessionTasks={sessionTasks}
-                key={msg.id || crypto.randomUUID()}
-                msg={msg}
-              />
+              <MessageWithTools key={msg.id || crypto.randomUUID()} msg={msg} />
             )
           )}
           {activeSessionTasks?.tasks?.map((task) => {
