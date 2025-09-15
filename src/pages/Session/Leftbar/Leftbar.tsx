@@ -113,7 +113,6 @@ const Leftbar = () => {
 
   const toggleCollapse = () => {
     setIsCollapsed(!isCollapsed);
-    // If expanding and editing, cancel edit
     if (isCollapsed && editingId) {
       setEditingId(null);
       setNewName("");
@@ -130,7 +129,6 @@ const Leftbar = () => {
         flex flex-col
       `}
     >
-      {/* Header Section */}
       <div className="flex items-center justify-between mb-5">
         {!isCollapsed && (
           <Link
@@ -163,7 +161,6 @@ const Leftbar = () => {
         </Button>
       </div>
 
-      {/* New Chat Button */}
       <div className="mb-5">
         <Button
           as={Link}
@@ -179,7 +176,6 @@ const Leftbar = () => {
         </Button>
       </div>
 
-      {/* Expanded Content */}
       {!isCollapsed && (
         <>
           <p className="text-sm text-gray-600 font-semibold mb-3">History</p>
@@ -191,7 +187,6 @@ const Leftbar = () => {
                 ))}
               </>
             ) : sessions.length > 0 ? (
-              // Show actual sessions
               sessions.map((s) => (
                 <SessionCard
                   key={s.session_id}
@@ -207,34 +202,8 @@ const Leftbar = () => {
                 />
               ))
             ) : (
-              // Show "No sessions" when fetching is done and sessions list is empty
               <p className="text-sm text-gray-500">No sessions yet.</p>
             )}
-          </div>
-
-          <Divider className="my-5" />
-          <p className="text-sm text-gray-600 font-semibold mb-3">
-            🔧 Research Tools
-          </p>
-          <div className="space-y-2">
-            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words hover:bg-gray-50 transition-colors cursor-pointer">
-              📄 Extractor
-            </div>
-            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words hover:bg-gray-50 transition-colors cursor-pointer">
-              📘 Reader
-            </div>
-            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words hover:bg-gray-50 transition-colors cursor-pointer">
-              🖼️ Map Chat
-            </div>
-            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full flex items-center justify-between hover:bg-gray-50 transition-colors cursor-pointer">
-              <span className="break-words">🌐 Map Generator</span>
-              <span className="text-xs bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">
-                BETA
-              </span>
-            </div>
-            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words hover:bg-gray-50 transition-colors cursor-pointer">
-              🧪 More Beta Tools
-            </div>
           </div>
         </>
       )}
