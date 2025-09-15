@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import LoginModal from "./components/Login";
+import { SSEProvider } from "./context/SSEProvider";
 import Session from "./pages/Session";
 
 const App = () => {
@@ -8,9 +9,23 @@ const App = () => {
     <>
       <Suspense fallback={<div>Loading...</div>}>
         <Routes>
-          <Route path="/" element={<Session />} />
+          <Route
+            path="/"
+            element={
+              <SSEProvider>
+                <Session />
+              </SSEProvider>
+            }
+          />
           <Route path="/session" element={<Navigate to="/" replace />} />
-          <Route path="/session/:id" element={<Session />} />
+          <Route
+            path="/session/:id"
+            element={
+              <SSEProvider>
+                <Session />
+              </SSEProvider>
+            }
+          />
         </Routes>
       </Suspense>
       <LoginModal />

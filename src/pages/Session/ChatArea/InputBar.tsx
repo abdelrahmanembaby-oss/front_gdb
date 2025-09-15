@@ -6,7 +6,7 @@ import { FaStop } from "react-icons/fa";
 import { FiSend } from "react-icons/fi";
 import { MdOutlineFileUpload } from "react-icons/md";
 import api from "../../../axios/Axios";
-import { useActiveSessionTasks } from "../../../hooks/useActiveSessionTasks";
+import { useActiveAgentTasks } from "../../../hooks/useActiveAgentTasks";
 
 export interface UploadedFile {
   name: string;
@@ -45,7 +45,7 @@ const InputBar: React.FC<InputBarProps> = ({
   const [showSuggestions, setShowSuggestions] = useState(false);
 
   const queryClient = useQueryClient();
-  const { data: activeSessionTasks = {} } = useActiveSessionTasks(sessionId);
+  const { data: activeSessionTasks = {} } = useActiveAgentTasks(sessionId);
 
   const hasActiveTasks = activeSessionTasks?.tasks?.length > 0;
 
@@ -60,7 +60,7 @@ const InputBar: React.FC<InputBarProps> = ({
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({
-        queryKey: ["active-tasks", sessionId],
+        queryKey: ["active-agent-tasks", sessionId],
       });
       if (data?.length > 0) {
         addToast({

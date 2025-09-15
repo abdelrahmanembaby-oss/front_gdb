@@ -12,7 +12,7 @@ import type { UploadedFile } from "../../types/UploadedFile";
 import ChatArea from "./ChatArea/ChatArea";
 import InputBar from "./ChatArea/InputBar";
 import Leftbar from "./Leftbar/Leftbar";
-import MapPanel from "./Rightbar/MapPanel";
+import MapPanel from "./Rightbar/MapPanel/MapPanel";
 import Rightbar from "./Rightbar/Rightbar";
 import UploadModal from "./Rightbar/Upload/Upload";
 
