@@ -1,13 +1,13 @@
 import { addToast, Button, Skeleton } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { FaBars, FaChevronLeft, FaPlus } from "react-icons/fa";
+import { FaPlus } from "react-icons/fa";
+import { TbLayoutSidebar } from "react-icons/tb";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../../../axios/Axios";
 import { useAuth } from "../../../hooks/useAuth";
 import type { SessionInfo } from "../../../types/SessionInfo";
 import SessionCard from "./SessionCard";
-
 const Leftbar = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newName, setNewName] = useState<string>("");
@@ -120,7 +120,7 @@ const Leftbar = () => {
   };
 
   return (
-    <div
+    <aside
       className={`
         ${isCollapsed ? "w-16" : "w-64"} 
         h-screen overflow-y-auto overflow-x-hidden bg-white border-r border-gray-200 
@@ -138,7 +138,7 @@ const Leftbar = () => {
             <img
               src="/logo.png"
               alt="GriidAI Logo"
-              className="h-8 w-8 object-contain"
+              className="h-7 w-auto object-contain"
             />
           </Link>
         )}
@@ -149,14 +149,14 @@ const Leftbar = () => {
           size="sm"
           onPress={toggleCollapse}
           className={`
-            min-w-8 h-8 text-gray-600 hover:bg-gray-100
+            cursor-w-resize min-w-8 h-8 text-gray-600 hover:bg-gray-100
             ${isCollapsed ? "mx-auto" : ""}
           `}
         >
           {isCollapsed ? (
-            <FaBars className="text-sm" />
+            <TbLayoutSidebar className="text-xl" />
           ) : (
-            <FaChevronLeft className="text-sm" />
+            <TbLayoutSidebar className="text-xl" />
           )}
         </Button>
       </div>
@@ -205,34 +205,9 @@ const Leftbar = () => {
               <p className="text-sm text-gray-500">No sessions yet.</p>
             )}
           </div>
-
-          {/* <Divider className="my-5" />
-          <p className="text-sm text-gray-600 font-semibold mb-3">
-            🔧 Research Tools
-          </p>
-          <div className="space-y-2">
-            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words hover:bg-gray-50 transition-colors cursor-pointer">
-              📄 Extractor
-            </div>
-            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words hover:bg-gray-50 transition-colors cursor-pointer">
-              📘 Reader
-            </div>
-            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words hover:bg-gray-50 transition-colors cursor-pointer">
-              🖼️ Map Chat
-            </div>
-            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full flex items-center justify-between hover:bg-gray-50 transition-colors cursor-pointer">
-              <span className="break-words">🌐 Map Generator</span>
-              <span className="text-xs bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded">
-                BETA
-              </span>
-            </div>
-            <div className="bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full break-words hover:bg-gray-50 transition-colors cursor-pointer">
-              🧪 More Beta Tools
-            </div>
-          </div> */}
         </>
       )}
-    </div>
+    </aside>
   );
 };
 

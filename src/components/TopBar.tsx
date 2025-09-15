@@ -13,7 +13,7 @@ const TopBar: React.FC = () => {
           <img
             src="/logo-text.png"
             alt="GriidAi Logo"
-            className="h-11 object-contain"
+            className="h-10 object-contain"
           />
         </div>
         <LLMSelect />

@@ -34,7 +34,6 @@ export default function Session() {
   const [isCreatingSession, setIsCreatingSession] = useState(false);
 
   // UI state
-  const [fileRefreshTrigger, setFileRefreshTrigger] = useState<number>(0);
   const [filePanelCollapsed, setFilePanelCollapsed] = useState<boolean>(true);
   const [isMapPanelVisible, setMapPanelVisible] = useState<boolean>(false);
   const [isTablePanelVisible, setTablePanelVisible] = useState<boolean>(false);
@@ -52,9 +51,23 @@ export default function Session() {
   const queryClient = useQueryClient();
   const currentSessionIdRef = useRef<string | undefined>(sessionId);
 
+  function invalidateFileQueries() {
+    queryClient.invalidateQueries({
+      predicate: (query) => {
+        const key = query.queryKey as Array<string>;
+        const rootKey = key[0];
+        const sessionMatch = key[1] === sessionId;
+        return (
+          sessionMatch &&
+          ["files", "tableFiles", "mapFiles", "tempFiles"].includes(rootKey)
+        );
+      },
+    });
+  }
+
   const { streamResponse, isStreaming, cancelStream } = useStreaming({
     setMessages,
-    onComplete: () => setFileRefreshTrigger((prev) => prev + 1),
+    onComplete: () => invalidateFileQueries(),
   });
 
   // When session changes, kill any old stream
@@ -73,7 +86,6 @@ export default function Session() {
       setUploadedFiles([]);
       setIsSessionReady(false);
       setIsCreatingSession(false);
-      setFileRefreshTrigger(0);
       setFilePanelCollapsed(true);
       setMapPanelVisible(false);
       setTablePanelVisible(false);
@@ -239,7 +251,7 @@ export default function Session() {
   );
 
   const handleFilesUploaded = useCallback(() => {
-    setFileRefreshTrigger((prev) => prev + 1);
+    invalidateFileQueries()
   }, []);
 
   const handleDuplicateConfirm = useCallback(
@@ -263,8 +275,7 @@ export default function Session() {
       <Leftbar />
 
       <div
-        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 ${filePanelCollapsed ? "" : "pr-72"
-          } ${uploadPanelCollapsed ? "" : "pr-88"}`}
+        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 `}
       >
         <TopBar />
 
@@ -300,7 +311,6 @@ export default function Session() {
       {isAuthenticated && sessionId && (
         <Rightbar
           sessionId={sessionId}
-          fileRefreshTrigger={fileRefreshTrigger}
           filePanelCollapsed={filePanelCollapsed}
           setFilePanelCollapsed={setFilePanelCollapsed}
           setUploadedFiles={setUploadedFiles}
@@ -312,7 +322,11 @@ export default function Session() {
         />
       )}
 
-      {isMapPanelVisible && <MapPanel sessionId={sessionId} />}
+      <MapPanel
+        isMapPanelVisible={isMapPanelVisible}
+        setMapPanelVisible={setMapPanelVisible}
+        sessionId={sessionId}
+      />
 
       {!uploadPanelCollapsed && (
         <UploadModal

@@ -1,10 +1,12 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect } from "react";
 import { useParams } from "react-router-dom";
-import { useActiveAgentTasks } from "../../../hooks/useActiveAgentTasks";
-import type { Message } from "../../../types/Message";
-import type { WSMessage } from "../../../types/WSMessage";
-import TaskInProgress from "./TaskInProgress";
+import { useSessionTasks } from "../../../hooks/useSessionTasks";
 import { useSSE } from "../../../hooks/useSSE";
+import type { Message } from "../../../types/Message";
+import type { SSEMessage } from "../../../types/SSEMessage";
+import type { TaskDetails } from "../../../types/TaskDetails";
+import TaskInProgress from "./TaskInProgress";
 
 interface RunningTasksProps {
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
@@ -12,29 +14,102 @@ interface RunningTasksProps {
 
 const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
   const { id: sessionId } = useParams<{ id: string }>();
-  const { data: activeSessionTasks = {} } = useActiveAgentTasks(sessionId);
+  const { data: tasks = [] } = useSessionTasks(sessionId);
   const { subscribe } = useSSE();
+  const queryClient = useQueryClient();
 
   const handleSSEMessage = useCallback(
-    (msg: WSMessage) => {
-      if (
-        msg.type === "AGENT_TASK_RESPONSE" &&
-        msg.data.session_id === sessionId
-      ) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: crypto.randomUUID(),
-            type: "ai",
-            content: msg.data.message,
-            isStreaming: false,
-            isAnalyzing: false,
-            additional_kwargs: { created_at: new Date().toISOString() },
-          },
-        ]);
+    (msg: SSEMessage) => {
+      const data = msg.data;
+      if (!data || data.session_id !== sessionId) return;
+
+      switch (msg.type) {
+        case "AGENT_TASK_RESPONSE": {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: crypto.randomUUID(),
+              type: "ai",
+              content: data.message,
+              isStreaming: false,
+              isAnalyzing: false,
+              additional_kwargs: { created_at: new Date().toISOString() },
+            },
+          ]);
+          break;
+        }
+
+        case "TASK_STATE": {
+          if (data.task_name !== "run_python_task") break;
+
+          queryClient.setQueryData<TaskDetails[]>(
+            ["session-tasks", sessionId, []],
+            (old = []) => {
+              const idx = old.findIndex((t) => t.task_id === data.task_id);
+              if (idx >= 0) {
+                const updated = [...old];
+                updated[idx] = { ...updated[idx], ...data };
+                return updated;
+              } else if (data.status === "PENDING") {
+                return [...old, data];
+              }
+              return old;
+            }
+          );
+          break;
+        }
+
+        case "AGENT_TASK_RESPONSE_STREAM": {
+          setMessages((prev) => {
+            const idx = prev.findIndex(
+              (m) => m.additional_kwargs?.message_id === data.message_id
+            );
+
+            if (idx >= 0) {
+              const updated = [...prev];
+              updated[idx] = {
+                ...updated[idx],
+                content: updated[idx].content + data.token,
+                isStreaming: true,
+              };
+              return updated;
+            } else {
+              return [
+                ...prev,
+                {
+                  id: crypto.randomUUID(),
+                  type: "ai",
+                  content: data.token,
+                  isStreaming: true,
+                  isAnalyzing: false,
+                  additional_kwargs: {
+                    created_at: new Date().toISOString(),
+                    message_id: data.message_id,
+                    task_id: data.task_id,
+                  },
+                },
+              ];
+            }
+          });
+          break;
+        }
+
+        case "AGENT_TASK_RESPONSE_STREAM_END": {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.additional_kwargs?.message_id === data.message_id
+                ? { ...m, isStreaming: false }
+                : m
+            )
+          );
+          break;
+        }
+
+        default:
+          break;
       }
     },
-    [sessionId, setMessages]
+    [sessionId, setMessages, queryClient]
   );
 
   useEffect(() => {
@@ -42,9 +117,13 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
     return unsubscribe;
   }, [subscribe, handleSSEMessage]);
 
+  const activeTasks = tasks.filter((t: TaskDetails) =>
+    ["PENDING", "PROGRESS", "RETRY"].includes(t.status)
+  );
+
   return (
     <>
-      {activeSessionTasks?.tasks?.map((task) => (
+      {activeTasks?.map((task) => (
         <TaskInProgress key={task.task_id} task={task} />
       ))}
     </>

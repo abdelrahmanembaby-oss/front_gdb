@@ -4,15 +4,14 @@ import type { TaskDetails } from "../types/TaskDetails";
 
 export const useSessionTasks = (
   sessionId: string | undefined,
-  isStreaming: boolean,
-  states?: string[] // optional array of states, e.g. ["PENDING", PROGRESS"]
+  states: string[] = []
 ) => {
   return useQuery({
     queryKey: ["session-tasks", sessionId, states],
     queryFn: async (): Promise<TaskDetails[]> => {
       if (!sessionId) return [];
 
-      const stateParam = states?.join(",");
+      const stateParam = states.length > 0 ? states.join(",") : undefined;
 
       const res = await api.get<TaskDetails[]>("/tasks", {
         params: {
@@ -20,10 +19,8 @@ export const useSessionTasks = (
           ...(stateParam ? { states: stateParam } : {}),
         },
       });
-
       return res.data;
     },
-    enabled: !!sessionId && !isStreaming,
-    refetchInterval: 5000,
+    enabled: !!sessionId,
   });
 };

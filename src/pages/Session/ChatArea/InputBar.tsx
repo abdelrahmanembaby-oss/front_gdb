@@ -6,7 +6,8 @@ import { FaStop } from "react-icons/fa";
 import { FiSend } from "react-icons/fi";
 import { MdOutlineFileUpload } from "react-icons/md";
 import api from "../../../axios/Axios";
-import { useActiveAgentTasks } from "../../../hooks/useActiveAgentTasks";
+import { useSessionTasks } from "../../../hooks/useSessionTasks";
+import type { TaskDetails } from "../../../types/TaskDetails";
 
 export interface UploadedFile {
   name: string;
@@ -45,9 +46,13 @@ const InputBar: React.FC<InputBarProps> = ({
   const [showSuggestions, setShowSuggestions] = useState(false);
 
   const queryClient = useQueryClient();
-  const { data: activeSessionTasks = {} } = useActiveAgentTasks(sessionId);
+  const { data: tasks = [] } = useSessionTasks(sessionId);
 
-  const hasActiveTasks = activeSessionTasks?.tasks?.length > 0;
+  const activeTasks = tasks.filter((t: TaskDetails) =>
+    ["PENDING", "PROGRESS", "RETRY"].includes(t.status)
+  );
+
+  const hasActiveTasks = activeTasks?.length > 0;
 
   // Mutation for stopping all tasks
   const stopTasksMutation = useMutation({
@@ -65,7 +70,7 @@ const InputBar: React.FC<InputBarProps> = ({
       if (data?.length > 0) {
         addToast({
           title: "Tasks Stopped",
-          description: `${data.length} running task(s) were stopped`,
+          description: `Cancelling ${data.length} running task(s)...`,
           color: "success",
         });
       }

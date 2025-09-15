@@ -37,7 +37,7 @@ const HtmlMapPopup: React.FC<HtmlMapPopupProps> = ({
       <div className="bg-white max-w-4xl w-full p-6 rounded-md shadow-lg relative">
         <button
           onClick={onClose}
-          className="absolute top-2 right-2 text-gray-500 hover:text-black text-xl"
+          className="cursor-pointer absolute top-2 right-2 text-gray-500 hover:text-black text-xl"
         >
           ❌
         </button>

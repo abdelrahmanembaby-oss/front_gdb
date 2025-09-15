@@ -5,12 +5,13 @@ import {
   ModalFooter,
   ModalHeader,
 } from "@heroui/react";
+import { useQuery } from "@tanstack/react-query";
 import "leaflet/dist/leaflet.css";
 import React, { useCallback, useEffect, useState } from "react";
 import api from "../../../../axios/Axios";
 import HtmlMapPopup from "../../../../components/HtmlMapPopup";
 import { useSSE } from "../../../../hooks/useSSE";
-import type { WSMessage } from "../../../../types/WSMessage";
+import type { SSEMessage } from "../../../../types/SSEMessage";
 import CogMap from "./CogMap";
 import MapFilesPanel from "./MapFilesPanel";
 import Progress from "./Progress";
@@ -23,6 +24,8 @@ interface MapFile {
 
 interface MapPanelProps {
   sessionId: string;
+  setMapPanelVisible: React.Dispatch<React.SetStateAction<boolean>>;
+  isMapPanelVisible: boolean;
 }
 
 type FilesPayloadItem =
@@ -30,13 +33,12 @@ type FilesPayloadItem =
   | { name: string; modified?: string;[k: string]: any };
 type FilesApiShape = { files: FilesPayloadItem[] } | FilesPayloadItem[];
 
-const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
+const MapPanel: React.FC<MapPanelProps> = ({
+  sessionId,
+  isMapPanelVisible,
+  setMapPanelVisible,
+}) => {
   const { subscribe } = useSSE();
-
-  const [showPanel, setShowPanel] = useState(true);
-  const [mapFiles, setMapFiles] = useState<MapFile[]>([]);
-  const [tempFiles, setTempFiles] = useState<MapFile[]>([]);
-  const [errorTemp, setErrorTemp] = useState<string | null>(null);
 
   const [selectedHtmlFile, setSelectedHtmlFile] = useState<MapFile | null>(
     null
@@ -54,7 +56,8 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
   const [progress, setProgress] = useState<number | null>(null);
   const [processingMessage, setProcessingMessage] = useState<string>("");
 
-  const BACKEND_URL = import.meta.env?.VITE_BACKEND_URL || "";
+  const rawUrl = import.meta.env?.VITE_API_BASE_URL || "";
+  const BACKEND_URL = rawUrl ? new URL(rawUrl).origin : "";
 
   const toArray = (payload: FilesApiShape | any): FilesPayloadItem[] => {
     if (!payload) return [];
@@ -71,7 +74,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
     typeof item === "string" ? undefined : item?.modified;
 
   const handleSSEMessage = useCallback(
-    (msg: WSMessage) => {
+    (msg: SSEMessage) => {
       if (
         msg.type === "TASK_STATE" &&
         msg.data.task_name === "convert_tif_to_cog" &&
@@ -115,83 +118,72 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
     return unsubscribe;
   }, [subscribe, handleSSEMessage]);
 
-  // Fetch uploaded spatial files
-  useEffect(() => {
-    if (!showPanel || !sessionId) return;
+  // --- Queries ---
+  const fetchMapFiles = async (): Promise<MapFile[]> => {
+    const { data } = await api.get("/files", {
+      params: { session_id: sessionId },
+    });
+    return toArray(data)
+      .map(toName)
+      .filter((n): n is string => !!n)
+      .filter((n) =>
+        [".geojson", ".shp", ".gpkg", ".zarr", ".xyz", ".nc", ".tif"].some(
+          (ext) => n.toLowerCase().endsWith(ext)
+        )
+      )
+      .map((name) => ({
+        fullPath: name,
+        displayName: name.split("/").pop() || name,
+      }));
+  };
 
-    const fetchMapFiles = async () => {
-      try {
-        const { data } = await api.get("/files", {
-          params: { session_id: sessionId },
-        });
-        const files = toArray(data)
-          .map(toName)
-          .filter((n): n is string => !!n)
-          .filter((n) =>
-            [".geojson", ".shp", ".gpkg", ".zarr", ".xyz", ".nc", ".tif"].some(
-              (ext) => n.toLowerCase().endsWith(ext)
-            )
-          )
-          .map(
-            (name): MapFile => ({
-              fullPath: name,
-              displayName: name.split("/").pop() || name,
-            })
+  const fetchTempFiles = async (): Promise<MapFile[]> => {
+    const { data } = await api.get("/visualizations/files", {
+      params: { session_id: sessionId },
+    });
+
+    return toArray(data)
+      .map((it): MapFile | null => {
+        const name = toName(it);
+        if (!name) return null;
+        return {
+          fullPath: name,
+          displayName: name.split("/").pop() || name,
+          modified: toModified(it),
+        };
+      })
+      .filter((x): x is MapFile => !!x)
+      .sort((a, b) => {
+        if (a.modified && b.modified) {
+          return (
+            new Date(b.modified).getTime() - new Date(a.modified).getTime()
           );
-        setMapFiles(files);
-      } catch {
-        setMapFiles([]);
-      }
-    };
+        }
+        return a.displayName.localeCompare(b.displayName);
+      });
+  };
 
-    fetchMapFiles();
-  }, [showPanel, sessionId]);
+  const {
+    data: mapFiles = [],
+    isLoading: loadingMapFiles,
+    isError: errorMapFiles,
+  } = useQuery({
+    queryKey: ["mapFiles", sessionId],
+    queryFn: fetchMapFiles,
+    enabled: !!isMapPanelVisible && !!sessionId,
+  });
 
-  // Fetch temporary files
-  useEffect(() => {
-    if (!showPanel || !sessionId) return;
+  const {
+    data: tempFiles = [],
+    isLoading: loadingTempFiles,
+    isError: errorTempFiles,
+    error: tempError,
+  } = useQuery({
+    queryKey: ["tempFiles", sessionId],
+    queryFn: fetchTempFiles,
+    enabled: !!isMapPanelVisible && !!sessionId,
+  });
 
-    const fetchTempFiles = async () => {
-      try {
-        const { data } = await api.get("/visualizations/files", {
-          params: { session_id: sessionId },
-        });
-
-        const files = toArray(data)
-          .map((it): MapFile | null => {
-            const name = toName(it);
-            if (!name) return null;
-            return {
-              fullPath: name,
-              displayName: name.split("/").pop() || name,
-              modified: toModified(it),
-            };
-          })
-          .filter((x): x is MapFile => !!x)
-          .sort((a, b) => {
-            if (a.modified && b.modified) {
-              return (
-                new Date(b.modified).getTime() - new Date(a.modified).getTime()
-              );
-            }
-            return a.displayName.localeCompare(b.displayName);
-          });
-
-        setTempFiles(files);
-        setErrorTemp(null);
-      } catch (e) {
-        setTempFiles([]);
-        setErrorTemp(
-          `Failed to load temporary files: ${e instanceof Error ? e.message : "Unknown error"
-          }`
-        );
-      }
-    };
-
-    fetchTempFiles();
-  }, [showPanel, sessionId]);
-
-  // Fetch COG URL (called once, no polling)
   const fetchCogUrl = async (filename: string) => {
     try {
       const { data } = await api.get("/visualizations/cog", {
@@ -212,7 +204,7 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
         setProgress(100);
         setProcessingMessage("");
       }
-    } catch (error) {
+    } catch {
       setMapError("Failed to load file. Please try again.");
       setLoading(false);
       setIsProcessing(false);
@@ -235,7 +227,6 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
     const isTifFile = file.fullPath.toLowerCase().endsWith(".tif");
 
     if (!isTifFile) {
-      // Handle non-TIF files (GeoJSON, SHP, etc.)
       api
         .get("/visualizations/rendered", {
           params: { session_id: sessionId, filename: file.fullPath },
@@ -250,7 +241,6 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
           setLoading(false);
         });
     } else {
-      // Handle TIF files - fetch COG URL once
       fetchCogUrl(file.fullPath);
     }
   };
@@ -278,18 +268,26 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
 
   return (
     <>
-      {showPanel && (
+      {isMapPanelVisible && (
         <MapFilesPanel
           mapFiles={mapFiles}
           tempFiles={tempFiles}
-          errorTemp={errorTemp}
-          setShowPanel={setShowPanel}
+          errorTemp={
+            errorTempFiles
+              ? `Failed to load temporary files: ${tempError instanceof Error
+                ? tempError.message
+                : "Unknown error"
+              }`
+              : undefined
+          }
+          setShowPanel={setMapPanelVisible}
           openSpatial={openSpatial}
           openTempFile={openTempFile}
+          loadingMapFiles={loadingMapFiles}
+          loadingTempFiles={loadingTempFiles}
         />
       )}
 
-      {/* HTML Popup */}
       {selectedHtmlFile && (
         <HtmlMapPopup
           sessionId={sessionId}
@@ -306,7 +304,6 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
             </h3>
           </ModalHeader>
           <ModalBody>
-            {/* Processing State with Real-time Progress */}
             {isProcessing && (
               <Progress
                 progress={progress}
@@ -314,7 +311,6 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
               />
             )}
 
-            {/* Loading State */}
             {loading && !isProcessing && (
               <div className="flex flex-col items-center justify-center py-8 text-gray-500 space-y-3">
                 <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
@@ -322,7 +318,6 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
               </div>
             )}
 
-            {/* Error State */}
             {mapError && !loading && !isProcessing && (
               <div className="flex flex-col justify-center items-center py-8 text-red-500 space-y-3">
                 <div className="text-4xl">⚠️</div>
@@ -338,12 +333,10 @@ const MapPanel: React.FC<MapPanelProps> = ({ sessionId }) => {
               </div>
             )}
 
-            {/* TIF Map Display */}
             {!loading && !mapError && !isProcessing && isTifFile && tifUrl && (
               <CogMap tifUrl={tifUrl} />
             )}
 
-            {/* Non-TIF File Display */}
             {!loading &&
               !mapError &&
               !isProcessing &&
