@@ -5,7 +5,7 @@ export const genericStreamErrorMessage =
 
 export const SUPPORTED_FORMATS: Record<
   string,
-  { primaryExt: string; required: string[]; optional: string[] }
+  { primaryExt: string; required: string[]; optional?: string[]; isDirectory?: boolean}
 > = {
   Shapefile: {
     primaryExt: ".shp",
@@ -32,9 +32,9 @@ export const SUPPORTED_FORMATS: Record<
   KML: { primaryExt: ".kml", required: [], optional: [] },
   GPKG: { primaryExt: ".gpkg", required: [], optional: [] },
   "Raster (GeoTIFF)": { primaryExt: ".tif", required: [], optional: [".tfw"] },
-  NetCDF: { primaryExt: ".nc", required: [], optional: [] },
-  ZARR: { primaryExt: ".zarr", required: [], optional: [] },
-  Parquet: { primaryExt: ".parquet", required: [], optional: [] },
-  CSV: { primaryExt: ".csv", required: [], optional: [] },
-  XYZ: { primaryExt: ".xyz", required: [], optional: [] },
+  NetCDF: { primaryExt: ".nc", required: [] },
+  ZARR: { primaryExt: ".zarr", required: [] },
+  Parquet: { primaryExt: ".parquet", required: [] },
+  CSV: { primaryExt: ".csv", required: [] },
+  XYZ: { primaryExt: ".xyz", required: [], isDirectory: true},
 };

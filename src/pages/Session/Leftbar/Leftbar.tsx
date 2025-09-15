@@ -113,7 +113,6 @@ const Leftbar = () => {
 
   const toggleCollapse = () => {
     setIsCollapsed(!isCollapsed);
-    // If expanding and editing, cancel edit
     if (isCollapsed && editingId) {
       setEditingId(null);
       setNewName("");
@@ -130,7 +129,6 @@ const Leftbar = () => {
         flex flex-col
       `}
     >
-      {/* Header Section */}
       <div className="flex items-center justify-between mb-5">
         {!isCollapsed && (
           <Link
@@ -163,7 +161,6 @@ const Leftbar = () => {
         </Button>
       </div>
 
-      {/* New Chat Button */}
       <div className="mb-5">
         <Button
           as={Link}
@@ -179,7 +176,6 @@ const Leftbar = () => {
         </Button>
       </div>
 
-      {/* Expanded Content */}
       {!isCollapsed && (
         <>
           <p className="text-sm text-gray-600 font-semibold mb-3">History</p>
@@ -191,7 +187,6 @@ const Leftbar = () => {
                 ))}
               </>
             ) : sessions.length > 0 ? (
-              // Show actual sessions
               sessions.map((s) => (
                 <SessionCard
                   key={s.session_id}
@@ -207,7 +202,6 @@ const Leftbar = () => {
                 />
               ))
             ) : (
-              // Show "No sessions" when fetching is done and sessions list is empty
               <p className="text-sm text-gray-500">No sessions yet.</p>
             )}
           </div>
