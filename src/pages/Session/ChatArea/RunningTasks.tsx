@@ -1,7 +1,8 @@
 import { addToast } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import BrandLoading from "../../../components/BrandLoading";
 import { useSessionTasks } from "../../../hooks/useSessionTasks";
 import { useSSE } from "../../../hooks/useSSE";
 import type { Message } from "../../../types/Message";
@@ -19,31 +20,20 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
 
+  // Track tasks that are in pre-agent state
+  const [processingTasks, setProcessingTasks] = useState<
+    Record<string, boolean>
+  >({});
+
   const handleSSEMessage = useCallback(
     (msg: SSEMessage) => {
       const data = msg.data;
-
       if (!data || data.session_id !== sessionId) return;
 
       switch (msg.type) {
-        case "AGENT_TASK_RESPONSE":
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: crypto.randomUUID(),
-              type: "ai",
-              content: data.message,
-              isStreaming: false,
-              isAnalyzing: false,
-              additional_kwargs: { created_at: new Date().toISOString() },
-            },
-          ]);
-          break;
-
         case "TASK_STATE":
           if (data.task_name !== "run_python_task") break;
 
-          // Update query cache
           queryClient.setQueryData<TaskDetails[]>(
             ["session-tasks", sessionId, []],
             (old = []) => {
@@ -58,58 +48,59 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
               return old;
             }
           );
+
           if (data.status === "REVOKED") {
             addToast({
               title: "Task Canceled",
               color: "success",
               description: `Task ${data.task_id} has been successfully canceled.`,
             });
+            // Remove from processingTasks if it was there
+            setProcessingTasks((prev) => {
+              const copy = { ...prev };
+              delete copy[data.task_id];
+              return copy;
+            });
           }
-
           break;
 
-        case "AGENT_TASK_RESPONSE_STREAM":
-          setMessages((prev) => {
-            const idx = prev.findIndex(
-              (m) => m.additional_kwargs?.message_id === data.message_id
-            );
+        case "PRE_AGENT_TASK_RESPONSE":
+          setProcessingTasks((prev) => ({
+            ...prev,
+            [data.task_id]: true,
+          }));
 
-            if (idx >= 0) {
-              const updated = [...prev];
-              updated[idx] = {
-                ...updated[idx],
-                content: updated[idx].content + data.token,
-                isStreaming: true,
-              };
-              return updated;
-            } else {
-              return [
-                ...prev,
-                {
-                  id: crypto.randomUUID(),
-                  type: "ai",
-                  content: data.token,
-                  isStreaming: true,
-                  isAnalyzing: false,
-                  additional_kwargs: {
-                    created_at: new Date().toISOString(),
-                    message_id: data.message_id,
-                    task_id: data.task_id,
-                  },
-                },
-              ];
-            }
+          // Timeout in case AGENT_TASK_RESPONSE never comes
+          setTimeout(() => {
+            setProcessingTasks((prev) => {
+              const copy = { ...prev };
+              delete copy[data.task_id];
+              return copy;
+            });
+          }, 30000); // 30 seconds
+          break;
+
+        case "AGENT_TASK_RESPONSE":
+          setProcessingTasks((prev) => {
+            const copy = { ...prev };
+            delete copy[data.task_id];
+            return copy;
           });
-          break;
 
-        case "AGENT_TASK_RESPONSE_STREAM_END":
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.additional_kwargs?.message_id === data.message_id
-                ? { ...m, isStreaming: false }
-                : m
-            )
-          );
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: crypto.randomUUID(),
+              type: "ai",
+              content: data.message,
+              isStreaming: false,
+              isAnalyzing: false,
+              additional_kwargs: {
+                created_at: new Date().toISOString(),
+                task_id: data.task_id,
+              },
+            },
+          ]);
           break;
 
         default:
@@ -130,6 +121,23 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
 
   return (
     <>
+      {Object.keys(processingTasks).map((taskId) => (
+        <div
+          key={taskId}
+          className="flex gap-3 items-center w-full max-w-md border rounded-xl p-4 shadow-sm mb-2
+               bg-yellow-50 border-yellow-200 text-yellow-800"
+        >
+          <BrandLoading />
+          <div className="text-sm">
+            <div className="font-medium">Processing Results</div>
+            <div className="text-gray-600 text-sm">
+              Processing the results… please wait a moment.
+            </div>
+          </div>
+        </div>
+      ))}
+
+      {/* Render active tasks */}
       {activeTasks?.map((task) => (
         <TaskInProgress key={task.task_id} task={task} />
       ))}

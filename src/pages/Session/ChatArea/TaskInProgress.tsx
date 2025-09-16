@@ -28,16 +28,7 @@ const TaskInProgress: React.FC<TaskInProgressProps> = ({ task }) => {
       );
       break;
     case "FAILURE":
-      statusMessage = (
-        <div className="text-sm text-red-700">
-          Task failed.
-          {/* {task.meta?.error && (
-            <div className="mt-1 text-gray-700 whitespace-pre-wrap">
-              {task.meta.error}
-            </div>
-          )} */}
-        </div>
-      );
+      statusMessage = <div className="text-sm text-red-700">Task failed.</div>;
       break;
     case "SUCCESS":
       statusMessage = (
