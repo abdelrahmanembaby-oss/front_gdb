@@ -128,7 +128,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
 
   if (collapsed) {
     return (
-      <div className="absolute right-4 top-16 bottom-0 w-10 bg-transparent flex items-start justify-center z-30 pointer-events-none">
+      <div className="absolute right-7 top-16 bottom-0 w-10 bg-transparent flex items-start justify-center z-30 pointer-events-none">
         <button
           onClick={() => setCollapsed(false)}
           className="cursor-pointer mt-4 w-10 h-10 bg-slate-600 border rounded-full shadow hover:bg-gray-100 flex items-center justify-center pointer-events-auto"

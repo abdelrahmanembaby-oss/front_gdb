@@ -35,7 +35,7 @@ const Rightbar: React.FC<RightbarProps> = ({
       />
 
       {filePanelCollapsed && (
-        <div className="absolute right-4 top-32 w-10 flex justify-center z-30">
+        <div className="absolute right-7 top-32 w-10 flex justify-center z-30">
           <button
             onClick={() => setMapPanelVisible((prev) => !prev)}
             className="cursor-pointer w-10 h-10 bg-slate-600 border rounded-full shadow text-white hover:bg-gray-700 flex items-center justify-center"
@@ -47,7 +47,7 @@ const Rightbar: React.FC<RightbarProps> = ({
       )}
 
       {filePanelCollapsed && (
-        <div className="absolute right-4 top-44 w-10 flex justify-center z-30">
+        <div className="absolute right-7 top-44 w-10 flex justify-center z-30">
           <button
             onClick={() => setTablePanelVisible((prev) => !prev)}
             className="cursor-pointer w-10 h-10 bg-slate-600 text-white rounded-full shadow hover:bg-gray-700 flex items-center justify-center"
@@ -65,7 +65,7 @@ const Rightbar: React.FC<RightbarProps> = ({
       />
 
       {uploadPanelCollapsed && (
-        <div className="absolute right-4 top-56 w-10 flex justify-center z-30">
+        <div className="absolute right-7 top-56 w-10 flex justify-center z-30">
           <button
             onClick={() => setUploadPanelCollapsed(false)}
             className="cursor-pointer w-10 h-10 bg-slate-600 text-white rounded-full shadow hover:bg-gray-700 flex items-center justify-center"

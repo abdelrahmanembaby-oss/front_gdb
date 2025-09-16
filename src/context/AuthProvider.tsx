@@ -2,15 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../axios/Axios";
-import type { Token } from "../types/Token";
+import type { TokenPair } from "../types/Token";
 import { AuthContext } from "./AuthContext";
 
 const STORAGE_KEY = "griidai.auth";
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const [token, setToken] = useState<Token | null>(null);
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [tokens, setTokens] = useState<TokenPair | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const navigate = useNavigate();
@@ -21,7 +19,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     if (raw) {
       try {
         const parsed = JSON.parse(raw);
-        setToken(parsed.token ?? null);
+        setTokens(parsed.tokens ?? null);
         setEmail(parsed.email ?? null);
       } catch (err) {
         console.error("Failed to parse auth from localStorage", err);
@@ -29,15 +27,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  const persist = (t: Token | null, e: string | null) => {
-    setToken(t);
+  const persist = (t: TokenPair | null, e: string | null) => {
+    setTokens(t);
     setEmail(e);
     if (t) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ token: t, email: e }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ tokens: t, email: e }));
       localStorage.setItem("access_token", t.access_token || "");
+      localStorage.setItem("refresh_token", t.refresh_token || "");
     } else {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem("access_token");
+      localStorage.removeItem("refresh_token");
     }
   };
 
@@ -47,7 +47,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       password,
       grant_type: "password",
     });
-    const { data } = await api.post<Token>("/auth/login", body, {
+    const { data } = await api.post<TokenPair>("/auth/login", body, {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
     });
     persist(data, username);
@@ -55,12 +55,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const register = async (userEmail: string, password: string) => {
-    const { data } = await api.post<{ token?: Token }>("/auth/register", {
+    const { data } = await api.post<TokenPair>("/auth/register", {
       email: userEmail,
       password,
     });
-    if (data?.token?.access_token) {
-      persist(data.token, userEmail);
+    if (data?.access_token) {
+      persist(data, userEmail);
       setIsLoginOpen(false);
     } else {
       await login(userEmail, password);
@@ -75,9 +75,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const value = useMemo(
     () => ({
-      token,
+      tokens,
       email,
-      isAuthenticated: !!token?.access_token,
+      isAuthenticated: !!tokens?.access_token,
       isLoginOpen,
       openLogin: () => setIsLoginOpen(true),
       closeLogin: () => setIsLoginOpen(false),
@@ -85,7 +85,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       register,
       logout,
     }),
-    [token, email, isLoginOpen]
+    [tokens, email, isLoginOpen]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

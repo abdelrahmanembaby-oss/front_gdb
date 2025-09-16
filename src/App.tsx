@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import LoginModal from "./components/Login";
 import { SSEProvider } from "./context/SSEProvider";
+import ToolCodes from "./pages/PythonToolCodes";
 import Session from "./pages/Session";
 
 const App = () => {
@@ -23,6 +24,14 @@ const App = () => {
             element={
               <SSEProvider>
                 <Session />
+              </SSEProvider>
+            }
+          />
+          <Route
+            path="/tool-codes"
+            element={
+              <SSEProvider>
+                <ToolCodes />
               </SSEProvider>
             }
           />

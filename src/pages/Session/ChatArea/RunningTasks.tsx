@@ -1,3 +1,4 @@
+import { addToast } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect } from "react";
 import { useParams } from "react-router-dom";
@@ -21,10 +22,11 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
   const handleSSEMessage = useCallback(
     (msg: SSEMessage) => {
       const data = msg.data;
+
       if (!data || data.session_id !== sessionId) return;
 
       switch (msg.type) {
-        case "AGENT_TASK_RESPONSE": {
+        case "AGENT_TASK_RESPONSE":
           setMessages((prev) => [
             ...prev,
             {
@@ -37,11 +39,11 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
             },
           ]);
           break;
-        }
 
-        case "TASK_STATE": {
+        case "TASK_STATE":
           if (data.task_name !== "run_python_task") break;
 
+          // Update query cache
           queryClient.setQueryData<TaskDetails[]>(
             ["session-tasks", sessionId, []],
             (old = []) => {
@@ -56,10 +58,17 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
               return old;
             }
           );
-          break;
-        }
+          if (data.status === "REVOKED") {
+            addToast({
+              title: "Task Canceled",
+              color: "success",
+              description: `Task ${data.task_id} has been successfully canceled.`,
+            });
+          }
 
-        case "AGENT_TASK_RESPONSE_STREAM": {
+          break;
+
+        case "AGENT_TASK_RESPONSE_STREAM":
           setMessages((prev) => {
             const idx = prev.findIndex(
               (m) => m.additional_kwargs?.message_id === data.message_id
@@ -92,9 +101,8 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
             }
           });
           break;
-        }
 
-        case "AGENT_TASK_RESPONSE_STREAM_END": {
+        case "AGENT_TASK_RESPONSE_STREAM_END":
           setMessages((prev) =>
             prev.map((m) =>
               m.additional_kwargs?.message_id === data.message_id
@@ -103,7 +111,6 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
             )
           );
           break;
-        }
 
         default:
           break;
