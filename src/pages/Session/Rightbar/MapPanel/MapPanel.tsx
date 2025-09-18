@@ -30,7 +30,7 @@ interface MapPanelProps {
 
 type FilesPayloadItem =
   | string
-  | { name: string; modified?: string;[k: string]: any };
+  | { name: string; modified?: string; [k: string]: any };
 type FilesApiShape = { files: FilesPayloadItem[] } | FilesPayloadItem[];
 
 const MapPanel: React.FC<MapPanelProps> = ({
@@ -43,6 +43,8 @@ const MapPanel: React.FC<MapPanelProps> = ({
   const [selectedHtmlFile, setSelectedHtmlFile] = useState<MapFile | null>(
     null
   );
+  const [canRetry, setCanRetry] = useState(true);
+
   const [selectedSpatialFile, setSelectedSpatialFile] =
     useState<MapFile | null>(null);
 
@@ -112,6 +114,15 @@ const MapPanel: React.FC<MapPanelProps> = ({
     },
     [selectedSpatialFile]
   );
+  const rasterExtensions = [
+    ".tif",
+    ".tiff",
+    ".jp2",
+    ".grb",
+    ".grb2",
+    ".img",
+    ".zarr",
+  ];
 
   useEffect(() => {
     const unsubscribe = subscribe(handleSSEMessage);
@@ -127,7 +138,7 @@ const MapPanel: React.FC<MapPanelProps> = ({
       .map(toName)
       .filter((n): n is string => !!n)
       .filter((n) =>
-        [".geojson", ".shp", ".gpkg", ".zarr", ".xyz", ".nc", ".tif"].some(
+        [".geojson", ".shp", ".gpkg", ".xyz", ".nc", ...rasterExtensions].some(
           (ext) => n.toLowerCase().endsWith(ext)
         )
       )
@@ -204,12 +215,17 @@ const MapPanel: React.FC<MapPanelProps> = ({
         setProgress(100);
         setProcessingMessage("");
       }
-    } catch {
-      setMapError("Failed to load file. Please try again.");
+    } catch (err: any) {
+      const detail = err.response?.data?.detail || {};
+      const backendMessage = detail.message || "Failed to load file.";
+      const retryable = detail.retryable ?? true;
+
+      setMapError(backendMessage);
       setLoading(false);
       setIsProcessing(false);
       setProgress(null);
       setProcessingMessage("");
+      setCanRetry(retryable);
     }
   };
 
@@ -224,9 +240,11 @@ const MapPanel: React.FC<MapPanelProps> = ({
     setIsProcessing(false);
     setProcessingMessage("");
 
-    const isTifFile = file.fullPath.toLowerCase().endsWith(".tif");
+    const isRasterFile = rasterExtensions.some((ext) =>
+      file.fullPath.toLowerCase().endsWith(ext)
+    );
 
-    if (!isTifFile) {
+    if (!isRasterFile) {
       api
         .get("/visualizations/rendered", {
           params: { session_id: sessionId, filename: file.fullPath },
@@ -262,9 +280,9 @@ const MapPanel: React.FC<MapPanelProps> = ({
     setProcessingMessage("");
   };
 
-  const isTifFile = selectedSpatialFile?.fullPath
-    .toLowerCase()
-    .endsWith(".tif");
+  const isRasterFile = rasterExtensions.some((ext) =>
+    selectedSpatialFile?.fullPath.toLowerCase().endsWith(ext)
+  );
 
   return (
     <>
@@ -274,10 +292,11 @@ const MapPanel: React.FC<MapPanelProps> = ({
           tempFiles={tempFiles}
           errorTemp={
             errorTempFiles
-              ? `Failed to load temporary files: ${tempError instanceof Error
-                ? tempError.message
-                : "Unknown error"
-              }`
+              ? `Failed to load temporary files: ${
+                  tempError instanceof Error
+                    ? tempError.message
+                    : "Unknown error"
+                }`
               : undefined
           }
           setShowPanel={setMapPanelVisible}
@@ -322,26 +341,30 @@ const MapPanel: React.FC<MapPanelProps> = ({
               <div className="flex flex-col justify-center items-center py-8 text-red-500 space-y-3">
                 <div className="text-4xl">⚠️</div>
                 <p className="text-center font-medium">{mapError}</p>
-                <button
-                  onClick={() =>
-                    selectedSpatialFile && openSpatial(selectedSpatialFile)
-                  }
-                  className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors"
-                >
-                  Try Again
-                </button>
+                {canRetry && (
+                  <button
+                    onClick={() =>
+                      selectedSpatialFile && openSpatial(selectedSpatialFile)
+                    }
+                    className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 transition-colors"
+                  >
+                    Try Again
+                  </button>
+                )}
               </div>
-            )}
-
-            {!loading && !mapError && !isProcessing && isTifFile && tifUrl && (
-              <CogMap tifUrl={tifUrl} />
             )}
 
             {!loading &&
               !mapError &&
               !isProcessing &&
+              isRasterFile &&
+              tifUrl && <CogMap tifUrl={tifUrl} />}
+
+            {!loading &&
+              !mapError &&
+              !isProcessing &&
               selectedSpatialFile &&
-              !isTifFile && (
+              !isRasterFile && (
                 <div
                   className="border rounded p-4 overflow-x-auto max-h-[80vh] overflow-y-auto"
                   dangerouslySetInnerHTML={{ __html: htmlContent || "" }}

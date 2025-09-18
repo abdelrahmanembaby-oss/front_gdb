@@ -1,5 +1,5 @@
-import { addToast, Button, Switch, Textarea } from "@heroui/react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button, Switch, Textarea } from "@heroui/react";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { FaStop } from "react-icons/fa";
@@ -45,7 +45,6 @@ const InputBar: React.FC<InputBarProps> = ({
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-  const queryClient = useQueryClient();
   const { data: tasks = [] } = useSessionTasks(sessionId);
 
   const activeTasks = tasks.filter((t: TaskDetails) =>
@@ -62,18 +61,6 @@ const InputBar: React.FC<InputBarProps> = ({
         params: { session_id: sessionId },
       });
       return data;
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({
-        queryKey: ["active-agent-tasks", sessionId],
-      });
-      if (data?.length > 0) {
-        addToast({
-          title: "Tasks Stopped",
-          description: `Cancelling ${data.length} running task(s)...`,
-          color: "success",
-        });
-      }
     },
     onError: (err) => {
       console.error("Failed to stop tasks:", err);

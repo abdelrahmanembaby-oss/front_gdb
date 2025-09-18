@@ -27,7 +27,6 @@ const CogMap: FC<CogMapProps> = ({ tifUrl }) => {
           onError={(error: string) => setMapError(error)}
         />
       </MapContainer>
-      {mapError && <p className="text-red-500 text-sm mt-2">{mapError}</p>}
     </div>
   );
 };

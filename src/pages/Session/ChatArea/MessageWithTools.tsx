@@ -1,4 +1,7 @@
+import { addToast } from "@heroui/react";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import api from "../../../axios/Axios";
 import BrandLoading from "../../../components/BrandLoading";
 import { CodeBlock } from "../../../components/CodeBlock";
 import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
@@ -11,9 +14,7 @@ type MessageWithToolsProps = {
   msg: Message;
 };
 
-const MessageWithTools = ({
-  msg,
-}: MessageWithToolsProps) => {
+const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
   const [expandedToolCalls, setExpandedToolCalls] = useState<Set<string>>(
     new Set()
   );
@@ -27,6 +28,27 @@ const MessageWithTools = ({
       return newSet;
     });
   };
+
+  const addToolCodeMutation = useMutation({
+    mutationFn: async (toolCall: ToolCall) => {
+      const code = toolCall.args?.code;
+      const description = toolCall.args?.description || "";
+
+      if (!code) throw new Error("No code found in tool call");
+
+      const { data } = await api.post("/dev/python-tool-codes", {
+        code,
+        description,
+      });
+      return data;
+    },
+    onSuccess: () => {
+      addToast({ title: "Tool code added successfully!", color: "success" });
+    },
+    onError: (err) => {
+      addToast({ title: "Failed to add tool code", color: "danger" });
+    },
+  });
 
   const renderToolCalls = (toolCalls?: ToolCall[]) => {
     if (!toolCalls?.length) return null;
@@ -47,28 +69,39 @@ const MessageWithTools = ({
               key={toolCall.id || index}
               className="border border-gray-200 rounded-lg overflow-hidden"
             >
-              <button
-                onClick={() => toggleToolCall(toolCall.id)}
-                className="cursor-pointer w-full px-3 py-2 bg-gray-50 hover:bg-gray-100 flex items-center justify-between text-left text-xs font-medium text-gray-700 transition-colors"
-              >
-                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                  🔧 {toolCall.name}
-                </span>
-                <svg
-                  className={`w-4 h-4 transition-transform ${isExpanded ? "rotate-180" : ""
-                    }`}
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
+              <div className="flex items-center justify-between bg-gray-50 px-3 py-2 border-b border-gray-200">
+                <button
+                  onClick={() => toggleToolCall(toolCall.id)}
+                  className="flex-1 text-left text-xs font-medium text-gray-700 flex items-center gap-2"
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M19 9l-7 7-7-7"
-                  />
-                </svg>
-              </button>
+                  <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                    🔧 {toolCall.name}
+                  </span>
+                  <svg
+                    className={`w-4 h-4 transition-transform ${isExpanded ? "rotate-180" : ""
+                      }`}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M19 9l-7 7-7-7"
+                    />
+                  </svg>
+                </button>
+
+                {toolCall.name === "schedule_python_task" && (
+                  <button
+                    onClick={() => addToolCodeMutation.mutate(toolCall)}
+                    className="ml-2 px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
+                  >
+                    ➕ Add to Tool DB
+                  </button>
+                )}
+              </div>
 
               {isExpanded && (
                 <div className="px-3 py-2 bg-white border-t border-gray-200">

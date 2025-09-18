@@ -96,9 +96,6 @@ const FilePanel: React.FC<FilePanelProps> = ({
 
       const blobUrl = URL.createObjectURL(response.data);
 
-       console.log('Response headers:', response.headers);
-    console.log('Content-Disposition:', response.headers['content-disposition']);
-
       const anchor = document.createElement("a");
       anchor.href = blobUrl;
 
