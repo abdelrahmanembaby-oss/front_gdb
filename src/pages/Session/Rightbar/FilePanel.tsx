@@ -1,5 +1,5 @@
 import { addToast, Skeleton } from "@heroui/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
 import api from "../../../axios/Axios";
 import type { UploadedFile } from "../../../types/UploadedFile";
@@ -57,13 +57,14 @@ const FilePanel: React.FC<FilePanelProps> = ({
     Record<string, number | null>
   >({});
 
+  const queryClient = useQueryClient()
+
   // React Query: fetch files
   const {
     data: files = [],
     isLoading,
     isFetching,
     error,
-    refetch,
   } = useQuery<UploadedFile[]>({
     queryKey: ["files", sessionId],
     queryFn: async () => {
@@ -132,8 +133,17 @@ const FilePanel: React.FC<FilePanelProps> = ({
       await api.delete("/files", {
         params: { session_id: sessionId, filename },
       });
+
+      // ✅ update cache directly instead of refetch
+      queryClient.setQueryData<UploadedFile[]>(["files", sessionId], (old) => {
+        if (!old) return [];
+        const updated = old.filter((f) => f.name !== filename);
+        onFileListUpdate(updated); // keep parent state updated too
+        return updated;
+      });
+
       addToast({ title: "File Deleted", color: "success" });
-      refetch();
+
       setDownloadProgress((prev) => {
         const copy = { ...prev };
         delete copy[filename];

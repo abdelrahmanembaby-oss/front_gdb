@@ -28,7 +28,7 @@ const App = () => {
             }
           />
           <Route
-            path="/tool-codes"
+            path="/toolcodes"
             element={
               <SSEProvider>
                 <ToolCodes />
