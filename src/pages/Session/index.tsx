@@ -251,7 +251,7 @@ export default function Session() {
   );
 
   const handleFilesUploaded = useCallback(() => {
-    invalidateFileQueries()
+    invalidateFileQueries();
   }, []);
 
   const handleDuplicateConfirm = useCallback(
