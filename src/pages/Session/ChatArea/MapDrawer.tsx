@@ -1,5 +1,4 @@
-import { Map } from "@vis.gl/react-maplibre";
-import "maplibre-gl/dist/maplibre-gl.css";
+import { Map, NavigationControl, ScaleControl } from "@vis.gl/react-maplibre";
 import React, { useEffect, useState } from "react";
 
 interface MapDrawerProps {
@@ -31,7 +30,11 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
       }}
       style={{ zIndex: 40, width: "100%", height: "100%" }}
       mapStyle="https://demotiles.maplibre.org/style.json"
-    />
+    >
+      {/* Default map controls */}
+      <NavigationControl position="top-right" />
+      <ScaleControl position="bottom-left" />
+    </Map>
   );
 };
 

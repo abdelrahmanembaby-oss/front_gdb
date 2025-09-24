@@ -1,4 +1,6 @@
 import React from "react";
+import { FiX } from "react-icons/fi";
+import { useParams } from "react-router-dom";
 import { useUploadState } from "../../../../hooks/useUploadState";
 import { type UploadModalProps } from "../../../../types/upload.types";
 import { SUPPORTED_FORMATS } from "../../../../utils/data";
@@ -13,13 +15,14 @@ import { UploadProgress } from "./UploadProgress";
 import { UploadResults } from "./UploadResults";
 
 const UploadModal: React.FC<UploadModalProps> = ({
-  sessionId,
   onFilesUploaded,
   onClose,
   existingFilenames,
   onDuplicateDetected,
   setIsUploading,
 }) => {
+  const { id: sessionId } = useParams<{ id: string }>();
+
   const {
     mgr,
     selectedFormat,
@@ -126,14 +129,16 @@ const UploadModal: React.FC<UploadModalProps> = ({
   };
 
   return (
-    <div className="absolute right-0 top-0 bottom-0 w-88 bg-white border-l border-gray-200 shadow-lg z-40 flex flex-col transition-all duration-300">
+    <div className="w-88 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
       <div className="flex justify-between items-center p-4 border-b">
         <h2 className="text-lg font-semibold">📁 File Upload</h2>
+
         <button
           onClick={handlePanelClose}
-          className="text-pink-600 text-xl hover:text-pink-800"
+          className="cursor-pointer text-gray-500 text-xl hover:text-gray-700"
+          title="Collapse"
         >
-          ❌
+          <FiX />
         </button>
       </div>
 

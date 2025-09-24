@@ -8,6 +8,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import "leaflet/dist/leaflet.css";
 import React, { useCallback, useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import HtmlMapPopup from "../../../../components/HtmlMapPopup";
 import { useSSE } from "../../../../hooks/useSSE";
@@ -15,6 +16,7 @@ import type { SSEMessage } from "../../../../types/SSEMessage";
 import CogMap from "./CogMap";
 import MapFilesPanel from "./MapFilesPanel";
 import Progress from "./Progress";
+import type { PanelType } from "../../../../types/PanelType";
 
 interface MapFile {
   fullPath: string;
@@ -23,21 +25,20 @@ interface MapFile {
 }
 
 interface MapPanelProps {
-  sessionId: string;
-  setMapPanelVisible: React.Dispatch<React.SetStateAction<boolean>>;
-  isMapPanelVisible: boolean;
+  togglePanel: (panel: PanelType) => void;
+
 }
 
 type FilesPayloadItem =
   | string
-  | { name: string; modified?: string; [k: string]: any };
+  | { name: string; modified?: string;[k: string]: any };
 type FilesApiShape = { files: FilesPayloadItem[] } | FilesPayloadItem[];
 
 const MapPanel: React.FC<MapPanelProps> = ({
-  sessionId,
-  isMapPanelVisible,
-  setMapPanelVisible,
+  togglePanel,
 }) => {
+  const { id: sessionId } = useParams<{ id: string }>();
+
   const { subscribe } = useSSE();
 
   const [selectedHtmlFile, setSelectedHtmlFile] = useState<MapFile | null>(
@@ -181,7 +182,7 @@ const MapPanel: React.FC<MapPanelProps> = ({
   } = useQuery({
     queryKey: ["mapFiles", sessionId],
     queryFn: fetchMapFiles,
-    enabled: !!isMapPanelVisible && !!sessionId,
+    enabled: !!sessionId,
   });
 
   const {
@@ -192,7 +193,7 @@ const MapPanel: React.FC<MapPanelProps> = ({
   } = useQuery({
     queryKey: ["tempFiles", sessionId],
     queryFn: fetchTempFiles,
-    enabled: !!isMapPanelVisible && !!sessionId,
+    enabled: !!sessionId,
   });
 
   const fetchCogUrl = async (filename: string) => {
@@ -286,26 +287,23 @@ const MapPanel: React.FC<MapPanelProps> = ({
 
   return (
     <>
-      {isMapPanelVisible && (
-        <MapFilesPanel
-          mapFiles={mapFiles}
-          tempFiles={tempFiles}
-          errorTemp={
-            errorTempFiles
-              ? `Failed to load temporary files: ${
-                  tempError instanceof Error
-                    ? tempError.message
-                    : "Unknown error"
-                }`
-              : undefined
-          }
-          setShowPanel={setMapPanelVisible}
-          openSpatial={openSpatial}
-          openTempFile={openTempFile}
-          loadingMapFiles={loadingMapFiles}
-          loadingTempFiles={loadingTempFiles}
-        />
-      )}
+      <MapFilesPanel
+        mapFiles={mapFiles}
+        tempFiles={tempFiles}
+        errorTemp={
+          errorTempFiles
+            ? `Failed to load temporary files: ${tempError instanceof Error
+              ? tempError.message
+              : "Unknown error"
+            }`
+            : undefined
+        }
+        togglePanel={togglePanel}
+        openSpatial={openSpatial}
+        openTempFile={openTempFile}
+        loadingMapFiles={loadingMapFiles}
+        loadingTempFiles={loadingTempFiles}
+      />
 
       {selectedHtmlFile && (
         <HtmlMapPopup

@@ -9,7 +9,10 @@ import {
 } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import React, { useState } from "react";
+import { FiX } from "react-icons/fi";
+import { useParams } from "react-router-dom";
 import api from "../../../axios/Axios";
+import type { PanelType } from "../../../types/PanelType";
 
 interface TableFile {
   fullPath: string;
@@ -17,16 +20,13 @@ interface TableFile {
 }
 
 interface TablePanelProps {
-  sessionId: string;
-  isTablePanelVisible: boolean;
-  setTablePanelVisible: React.Dispatch<React.SetStateAction<boolean>>;
+  togglePanel: (panel: PanelType) => void;
+
 }
 
-const TablePanel: React.FC<TablePanelProps> = ({
-  sessionId,
-  isTablePanelVisible,
-  setTablePanelVisible,
-}) => {
+const TablePanel: React.FC<TablePanelProps> = ({ togglePanel }) => {
+  const { id: sessionId } = useParams<{ id: string }>();
+
   const [selectedFile, setSelectedFile] = useState<TableFile | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [pageSize] = useState(10);
@@ -64,7 +64,7 @@ const TablePanel: React.FC<TablePanelProps> = ({
           displayName: name.split("/").pop() || name,
         }));
     },
-    enabled: !!isTablePanelVisible && !!sessionId,
+    enabled: !!sessionId,
   });
 
   // --- Query: Table rows ---
@@ -114,53 +114,52 @@ const TablePanel: React.FC<TablePanelProps> = ({
   return (
     <>
       {/* Sidebar */}
-      {isTablePanelVisible && (
-        <div className="absolute right-0 top-0 bottom-0 w-72 bg-white border-l border-gray-200 shadow-md z-40 flex flex-col transition-all duration-300">
-          <div className="flex justify-between items-center p-4 border-b">
-            <h2 className="text-lg font-semibold">📋 Table Files</h2>
-            <button
-              onClick={() => setTablePanelVisible(false)}
-              className="cursor-pointer text-gray-500 text-xl hover:text-gray-700"
-              title="Collapse"
-            >
-              ❌
-            </button>
-          </div>
+      <div className="w-72 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
+        <div className="flex justify-between items-center p-4 border-b">
+          <h2 className="text-lg font-semibold">📋 Table Files</h2>
 
-          <div className="flex-1 overflow-y-auto p-4">
-            {isLoadingFiles ? (
-              <ul className="space-y-2">
-                {[1, 2, 3].map((i) => (
-                  <li key={i} className="flex flex-col space-y-2">
-                    <Skeleton className="h-5 w-48 rounded-md bg-default-300" />
-                    <Skeleton className="h-3 w-full rounded-md bg-default-200" />
-                  </li>
-                ))}
-              </ul>
-            ) : isErrorFiles ? (
-              <p className="text-red-500 text-sm">⚠️ Failed to load files.</p>
-            ) : tableFiles.length === 0 ? (
-              <p className="text-gray-400">No table files available.</p>
-            ) : (
-              <ul className="space-y-2">
-                {tableFiles.map((file, index) => (
-                  <li
-                    key={index}
-                    className="flex justify-between items-center bg-gray-50 p-2 rounded-md border border-gray-200 hover:bg-gray-100"
-                  >
-                    <button
-                      className="text-blue-600 text-sm break-all hover:underline"
-                      onClick={() => openFile(file)}
-                    >
-                      {file.displayName}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <button
+            onClick={() => togglePanel(null)}
+            className="cursor-pointer text-gray-500 text-xl hover:text-gray-700"
+            title="Collapse"
+          >
+            <FiX />
+          </button>
         </div>
-      )}
+
+        <div className="flex-1 overflow-y-auto p-4">
+          {isLoadingFiles ? (
+            <ul className="space-y-2">
+              {[1, 2, 3].map((i) => (
+                <li key={i} className="flex flex-col space-y-2">
+                  <Skeleton className="h-5 w-48 rounded-md bg-default-300" />
+                  <Skeleton className="h-3 w-full rounded-md bg-default-200" />
+                </li>
+              ))}
+            </ul>
+          ) : isErrorFiles ? (
+            <p className="text-red-500 text-sm">⚠️ Failed to load files.</p>
+          ) : tableFiles.length === 0 ? (
+            <p className="text-gray-400">No table files available.</p>
+          ) : (
+            <ul className="space-y-2">
+              {tableFiles.map((file, index) => (
+                <li
+                  key={index}
+                  className="flex justify-between items-center bg-gray-50 p-2 rounded-md border border-gray-200 hover:bg-gray-100"
+                >
+                  <button
+                    className="text-blue-600 text-sm break-all hover:underline"
+                    onClick={() => openFile(file)}
+                  >
+                    {file.displayName}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
 
       {/* Modal */}
       <Modal scrollBehavior="inside" isOpen={isModalOpen} onClose={closeModal}>

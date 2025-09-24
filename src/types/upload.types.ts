@@ -1,5 +1,4 @@
 export interface UploadModalProps {
-    sessionId: string;
     onFilesUploaded: () => void;
     onClose: () => void;
     existingFilenames: string[];

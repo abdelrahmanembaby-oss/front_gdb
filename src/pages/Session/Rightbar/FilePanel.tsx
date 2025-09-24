@@ -1,15 +1,16 @@
 import { addToast, Skeleton } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
+import { FiX } from "react-icons/fi";
+import { useParams } from "react-router-dom";
 import api from "../../../axios/Axios";
+import type { PanelType } from "../../../types/PanelType";
 import type { UploadedFile } from "../../../types/UploadedFile";
 import { SUPPORTED_FORMATS } from "../../../utils/data";
 
 interface FilePanelProps {
-  sessionId: string;
   onFileListUpdate: (files: UploadedFile[]) => void;
-  collapsed: boolean;
-  setCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
+  togglePanel: (panel: PanelType) => void;
 }
 const getFamily = (ext: string): string | undefined => {
   return Object.entries(SUPPORTED_FORMATS).find(
@@ -48,16 +49,16 @@ const groupPrimaryFiles = (fileList: UploadedFile[]): UploadedFile[] => {
 };
 
 const FilePanel: React.FC<FilePanelProps> = ({
-  sessionId,
   onFileListUpdate,
-  collapsed,
-  setCollapsed,
+  togglePanel,
 }) => {
+  const { id: sessionId } = useParams<{ id: string }>();
+
   const [downloadProgress, setDownloadProgress] = useState<
     Record<string, number | null>
   >({});
 
-  const queryClient = useQueryClient()
+  const queryClient = useQueryClient();
 
   // React Query: fetch files
   const {
@@ -154,31 +155,18 @@ const FilePanel: React.FC<FilePanelProps> = ({
     }
   };
 
-  if (collapsed) {
-    return (
-      <div className="absolute right-7 top-16 bottom-0 w-10 bg-transparent flex items-start justify-center z-30 pointer-events-none">
-        <button
-          onClick={() => setCollapsed(false)}
-          className="cursor-pointer mt-4 w-10 h-10 bg-slate-600 border rounded-full shadow hover:bg-gray-100 flex items-center justify-center pointer-events-auto"
-          title="Show Uploaded Files"
-        >
-          📁
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <div className="absolute right-0 top-0 bottom-0 w-72 bg-white border-l border-gray-200 shadow-md z-40 flex flex-col transition-all duration-300">
+    <div className="w-72 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
       <div className="flex justify-between items-center p-4 border-b">
         <h2 className="text-lg font-semibold">📁 Data Catalog</h2>
         <button
-          onClick={() => setCollapsed(true)}
+          onClick={() => togglePanel(null)}
           className="cursor-pointer text-gray-500 text-xl hover:text-gray-700"
           title="Collapse"
         >
-          ❌
+          <FiX />
         </button>
+
       </div>
 
       <div className="flex-1 overflow-y-auto p-4">

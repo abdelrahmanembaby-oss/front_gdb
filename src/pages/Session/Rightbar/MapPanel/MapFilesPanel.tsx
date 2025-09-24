@@ -1,5 +1,7 @@
 import { Skeleton } from "@heroui/react";
 import { type FC } from "react";
+import { FiX } from "react-icons/fi";
+import type { PanelType } from "../../../../types/PanelType";
 
 interface SpatialFile {
   displayName: string;
@@ -14,7 +16,7 @@ interface MapFilesPanelProps {
   mapFiles: SpatialFile[];
   tempFiles: TempFile[];
   errorTemp?: string;
-  setShowPanel: (show: boolean) => void;
+  togglePanel: (panel: PanelType) => void;
   openSpatial: (file: SpatialFile) => void;
   openTempFile: (file: TempFile) => void;
   loadingMapFiles?: boolean;
@@ -25,22 +27,23 @@ const MapFilesPanel: FC<MapFilesPanelProps> = ({
   mapFiles,
   tempFiles,
   errorTemp,
-  setShowPanel,
+  togglePanel
+  ,
   openSpatial,
   openTempFile,
   loadingMapFiles,
   loadingTempFiles,
 }) => {
   return (
-    <div className="absolute right-0 top-0 bottom-0 w-72 bg-white border-l border-gray-200 shadow-md z-40 flex flex-col transition-all duration-300">
+    <div className="w-72 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
       <div className="flex justify-between items-center p-4 border-b">
         <h2 className="text-lg font-semibold">🗺️ Map Files</h2>
         <button
-          onClick={() => setShowPanel(false)}
+          onClick={() => togglePanel(null)}
           className="cursor-pointer text-gray-500 text-xl hover:text-gray-700"
           title="Collapse"
         >
-          ❌
+          <FiX />
         </button>
       </div>
 
@@ -112,8 +115,8 @@ const MapFilesPanel: FC<MapFilesPanelProps> = ({
                     title={
                       file.modified
                         ? `Last modified: ${new Date(
-                            file.modified
-                          ).toLocaleString()}`
+                          file.modified
+                        ).toLocaleString()}`
                         : file.displayName
                     }
                   >

@@ -1,82 +1,62 @@
-import React, { type Dispatch } from "react";
-import FilePanel from "./FilePanel";
-import TablePanel from "./TablePanel";
+import type { PanelType } from "../../../types/PanelType";
+import { FiFolder, FiTable, FiMap, FiPaperclip } from "react-icons/fi";
 
 interface RightbarProps {
-  sessionId: string;
-  filePanelCollapsed: boolean;
-  setFilePanelCollapsed: Dispatch<React.SetStateAction<boolean>>;
-  setUploadedFiles: (files: any[]) => void;
-  setMapPanelVisible: Dispatch<React.SetStateAction<boolean>>;
-  setTablePanelVisible: Dispatch<React.SetStateAction<boolean>>;
-  isTablePanelVisible: boolean;
-  uploadPanelCollapsed: boolean;
-  setUploadPanelCollapsed: (collapsed: boolean) => void;
+    togglePanel: (panel: PanelType) => void;
+    activePanel: PanelType | null; // add active state
 }
 
-const Rightbar: React.FC<RightbarProps> = ({
-  sessionId,
-  filePanelCollapsed,
-  setFilePanelCollapsed,
-  setUploadedFiles,
-  setMapPanelVisible,
-  setTablePanelVisible,
-  isTablePanelVisible,
-  uploadPanelCollapsed,
-  setUploadPanelCollapsed,
-}) => {
-  return (
-    <>
-      <FilePanel
-        sessionId={sessionId}
-        onFileListUpdate={setUploadedFiles}
-        collapsed={filePanelCollapsed}
-        setCollapsed={setFilePanelCollapsed}
-      />
+const Rightbar: React.FC<RightbarProps> = ({ togglePanel, activePanel }) => {
+    const baseClasses =
+        "cursor-pointer w-10 h-10 rounded-full shadow flex items-center justify-center transition-colors";
 
-      {filePanelCollapsed && (
-        <div className="absolute right-7 top-32 w-10 flex justify-center z-30">
-          <button
-            onClick={() => setMapPanelVisible((prev) => !prev)}
-            className="cursor-pointer w-10 h-10 bg-slate-600 border rounded-full shadow text-white hover:bg-gray-700 flex items-center justify-center"
-            title="Toggle Map Panel"
-          >
-            🗺️
-          </button>
-        </div>
-      )}
+    return (
+        <aside className="w-16 h-full bg-white shadow-lg border-l border-gray-200 p-3 flex flex-col items-center gap-3">
+            <button
+                onClick={() => togglePanel("files")}
+                className={`${baseClasses} ${activePanel === "files"
+                        ? "bg-blue-600 text-white"
+                        : "bg-slate-600 text-white hover:bg-gray-700"
+                    }`}
+                title="Show Uploaded Files"
+            >
+                <FiFolder size={18} />
+            </button>
 
-      {filePanelCollapsed && (
-        <div className="absolute right-7 top-44 w-10 flex justify-center z-30">
-          <button
-            onClick={() => setTablePanelVisible((prev) => !prev)}
-            className="cursor-pointer w-10 h-10 bg-slate-600 text-white rounded-full shadow hover:bg-gray-700 flex items-center justify-center"
-            title="Toggle Table Panel"
-          >
-            📋
-          </button>
-        </div>
-      )}
+            <button
+                onClick={() => togglePanel("table")}
+                className={`${baseClasses} ${activePanel === "table"
+                        ? "bg-blue-600 text-white"
+                        : "bg-slate-600 text-white hover:bg-gray-700"
+                    }`}
+                title="Toggle Table Panel"
+            >
+                <FiTable size={18} />
+            </button>
 
-      <TablePanel
-        isTablePanelVisible={isTablePanelVisible}
-        setTablePanelVisible={setTablePanelVisible}
-        sessionId={sessionId}
-      />
+            <button
+                onClick={() => togglePanel("map")}
+                className={`${baseClasses} ${activePanel === "map"
+                        ? "bg-blue-600 text-white"
+                        : "bg-slate-600 text-white hover:bg-gray-700"
+                    }`}
+                title="Toggle Map Panel"
+            >
+                <FiMap size={18} />
+            </button>
 
-      {uploadPanelCollapsed && (
-        <div className="absolute right-7 top-56 w-10 flex justify-center z-30">
-          <button
-            onClick={() => setUploadPanelCollapsed(false)}
-            className="cursor-pointer w-10 h-10 bg-slate-600 text-white rounded-full shadow hover:bg-gray-700 flex items-center justify-center"
-            title="Open Upload Panel"
-          >
-            📎
-          </button>
-        </div>
-      )}
-    </>
-  );
+            <button
+                onClick={() => togglePanel("upload")}
+                className={`${baseClasses} ${activePanel === "upload"
+                        ? "bg-blue-600 text-white"
+                        : "bg-slate-600 text-white hover:bg-gray-700"
+                    }`}
+                title="Open Upload Panel"
+            >
+                <FiPaperclip size={18} />
+            </button>
+        </aside>
+    );
 };
 
 export default Rightbar;

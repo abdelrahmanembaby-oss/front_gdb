@@ -1,0 +1,1 @@
+export type PanelType = "files" | "table" | "map" | "upload" | null;

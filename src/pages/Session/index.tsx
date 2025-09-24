@@ -13,7 +13,6 @@ import ChatArea from "./ChatArea/ChatArea";
 import InputBar from "./ChatArea/InputBar";
 import Leftbar from "./Leftbar/Leftbar";
 import MapPanel from "./Rightbar/MapPanel/MapPanel";
-import Rightbar from "./Rightbar/Rightbar";
 import UploadModal from "./Rightbar/Upload/Upload";
 
 export default function Session() {
@@ -34,11 +33,6 @@ export default function Session() {
   const [isCreatingSession, setIsCreatingSession] = useState(false);
 
   // UI state
-  const [filePanelCollapsed, setFilePanelCollapsed] = useState<boolean>(true);
-  const [isMapPanelVisible, setMapPanelVisible] = useState<boolean>(false);
-  const [isTablePanelVisible, setTablePanelVisible] = useState<boolean>(false);
-  const [uploadPanelCollapsed, setUploadPanelCollapsed] =
-    useState<boolean>(true);
   const [duplicatePopup, setDuplicatePopup] = useState<string | null>(null);
   const [onContinueDuplicate, setOnContinueDuplicate] = useState<
     (() => void) | null
@@ -86,10 +80,6 @@ export default function Session() {
       setUploadedFiles([]);
       setIsSessionReady(false);
       setIsCreatingSession(false);
-      setFilePanelCollapsed(true);
-      setMapPanelVisible(false);
-      setTablePanelVisible(false);
-      setUploadPanelCollapsed(true);
       setDuplicatePopup(null);
       setOnContinueDuplicate(null);
       setIsUploading(false);
@@ -281,11 +271,14 @@ export default function Session() {
 
         <ChatArea
           hideToolCalls={hideToolCalls}
-          sessionId={sessionId}
           messages={messages}
           setMessages={setMessages}
-          isFilePanelCollapsed={filePanelCollapsed}
           isStreaming={isStreaming}
+          setUploadedFiles={setUploadedFiles}
+          onFilesUploaded={handleFilesUploaded}
+          existingFilenames={uploadedFiles.map((f) => f.name)}
+          handleDuplicateConfirm={handleDuplicateConfirm}
+          setIsUploading={setIsUploading}
         />
 
         <div
@@ -295,49 +288,16 @@ export default function Session() {
           <InputBar
             hideToolCalls={hideToolCalls}
             setHideToolCalls={setHideToolCalls}
-            setUploadPanelCollapsed={setUploadPanelCollapsed}
             uploadedFiles={uploadedFiles}
             isUploading={isUploading}
             isStreaming={isStreaming}
             isLoading={isLoading}
             onSend={handleSendMessage}
-            sessionId={sessionId}
             createNewSession={createNewSession}
             cancelStream={cancelStream}
           />
         </div>
       </div>
-
-      {isAuthenticated && sessionId && (
-        <Rightbar
-          sessionId={sessionId}
-          filePanelCollapsed={filePanelCollapsed}
-          setFilePanelCollapsed={setFilePanelCollapsed}
-          setUploadedFiles={setUploadedFiles}
-          setMapPanelVisible={setMapPanelVisible}
-          setTablePanelVisible={setTablePanelVisible}
-          isTablePanelVisible={isTablePanelVisible}
-          uploadPanelCollapsed={uploadPanelCollapsed}
-          setUploadPanelCollapsed={setUploadPanelCollapsed}
-        />
-      )}
-
-      <MapPanel
-        isMapPanelVisible={isMapPanelVisible}
-        setMapPanelVisible={setMapPanelVisible}
-        sessionId={sessionId}
-      />
-
-      {!uploadPanelCollapsed && (
-        <UploadModal
-          sessionId={sessionId}
-          onFilesUploaded={handleFilesUploaded}
-          onClose={() => setUploadPanelCollapsed(true)}
-          existingFilenames={uploadedFiles.map((f) => f.name)}
-          onDuplicateDetected={handleDuplicateConfirm}
-          setIsUploading={setIsUploading}
-        />
-      )}
 
       {duplicatePopup && (
         <Popup

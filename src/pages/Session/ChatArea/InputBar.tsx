@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { FaStop } from "react-icons/fa";
 import { FiSend } from "react-icons/fi";
-import { MdOutlineFileUpload } from "react-icons/md";
+import { useParams } from "react-router-dom";
 import api from "../../../axios/Axios";
 import { useSessionTasks } from "../../../hooks/useSessionTasks";
 import type { TaskDetails } from "../../../types/TaskDetails";
@@ -17,13 +17,11 @@ export interface UploadedFile {
 interface InputBarProps {
   hideToolCalls: boolean;
   setHideToolCalls: React.Dispatch<React.SetStateAction<boolean>>;
-  setUploadPanelCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
   uploadedFiles: UploadedFile[];
   isUploading: boolean;
   isStreaming: boolean;
   isLoading: boolean;
   onSend: (text: string) => void;
-  sessionId?: string;
   createNewSession: (text: string) => Promise<void>;
   cancelStream: () => void;
 }
@@ -31,16 +29,16 @@ interface InputBarProps {
 const InputBar: React.FC<InputBarProps> = ({
   hideToolCalls,
   setHideToolCalls,
-  setUploadPanelCollapsed,
   uploadedFiles,
   isUploading,
   isStreaming,
   isLoading,
   onSend,
-  sessionId,
   createNewSession,
   cancelStream,
 }) => {
+  const { id: sessionId } = useParams<{ id: string }>();
+
   const [text, setText] = useState("");
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -108,22 +106,6 @@ const InputBar: React.FC<InputBarProps> = ({
   return (
     <div className="w-full p-4 border-gray-300 bg-white relative">
       <div className="flex justify-between items-center gap-3">
-        {/* Upload button */}
-        <Button
-          isDisabled={disableUploadButton}
-          onPress={async () => {
-            if (!sessionId) {
-              await createNewSession(""); // create without text
-            }
-            setUploadPanelCollapsed((prev) => !prev);
-          }}
-          isIconOnly
-          aria-label="Upload files"
-          variant="bordered"
-        >
-          <MdOutlineFileUpload size={18} />
-        </Button>
-
         {/* Hide ToolCalls switch */}
         <Switch
           isSelected={hideToolCalls}

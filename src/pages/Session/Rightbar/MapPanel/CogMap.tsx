@@ -1,4 +1,4 @@
-import { type FC, useState } from "react";
+import { type FC } from "react";
 import { MapContainer, TileLayer } from "react-leaflet";
 import GeoRasterLayer from "../../../../components/GeoRasterLayer";
 
@@ -7,8 +7,6 @@ interface CogMapProps {
 }
 
 const CogMap: FC<CogMapProps> = ({ tifUrl }) => {
-  const [mapError, setMapError] = useState<string | null>(null);
-
   return (
     <div className="w-full h-[80vh] border rounded overflow-hidden">
       <MapContainer
@@ -22,10 +20,7 @@ const CogMap: FC<CogMapProps> = ({ tifUrl }) => {
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="http://osm.org/copyright">OpenStreetMap</a>'
         />
-        <GeoRasterLayer
-          url={tifUrl}
-          onError={(error: string) => setMapError(error)}
-        />
+        <GeoRasterLayer url={tifUrl} />
       </MapContainer>
     </div>
   );
