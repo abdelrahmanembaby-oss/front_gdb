@@ -1,0 +1,147 @@
+import {
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  Pagination,
+  Skeleton,
+} from "@heroui/react";
+import { useQuery } from "@tanstack/react-query";
+import React, { useState } from "react";
+import { useParams } from "react-router-dom";
+import api from "../../../axios/Axios";
+import type { UploadedFile } from "../../../types/UploadedFile";
+
+interface TableModalProps {
+  file: UploadedFile | null;
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
+  const { id: sessionId } = useParams<{ id: string }>();
+
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+
+  const {
+    data: rowsData,
+    isLoading,
+    isError,
+    error,
+  } = useQuery<{
+    rows: any[];
+    page: number;
+    total: number;
+  }>({
+    queryKey: ["tableRows", sessionId, file?.name, page, pageSize],
+    queryFn: async () => {
+      if (!file) return { rows: [], page: 1, total: 0 };
+
+      const { data } = await api.get("/files/rows", {
+        params: {
+          session_id: sessionId,
+          filename: file.name,
+          page,
+          page_size: pageSize,
+        },
+      });
+
+      return {
+        rows: Array.isArray(data.rows) ? data.rows : [],
+        page: data.page ?? 1,
+        total: data.total ?? 0,
+      };
+    },
+    enabled: !!file && isOpen,
+  });
+
+  return (
+    <Modal scrollBehavior="inside" isOpen={isOpen} onClose={onClose}>
+      <ModalContent className="max-w-5xl w-full p-3">
+        <ModalHeader>
+          <h3 className="text-md font-semibold">
+            Table View: {file?.name.split("/").pop()}
+          </h3>
+        </ModalHeader>
+        <ModalBody>
+          {isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-6 w-2/3 rounded-md bg-default-300" />
+              {[...Array(5)].map((_, i) => (
+                <div key={i} className="flex space-x-2">
+                  <Skeleton className="h-4 w-1/4 rounded-md bg-default-200" />
+                  <Skeleton className="h-4 w-1/2 rounded-md bg-default-200" />
+                  <Skeleton className="h-4 w-1/6 rounded-md bg-default-200" />
+                </div>
+              ))}
+            </div>
+          ) : isError ? (
+            <p className="text-red-500 text-sm">
+              ⚠️ Failed to load rows:{" "}
+              {error instanceof Error ? error.message : "Unknown"}
+            </p>
+          ) : rowsData && rowsData.rows.length > 0 ? (
+            <div className="border rounded overflow-x-auto max-h-[65vh] overflow-y-auto shadow-sm">
+              <table className="min-w-max text-sm border-collapse w-full">
+                <thead className="bg-gray-200 sticky top-0">
+                  <tr>
+                    {Object.keys(rowsData.rows[0]).map((key) => (
+                      <th
+                        key={key}
+                        className="border-b border-gray-300 px-4 py-2 text-left text-gray-700 font-medium text-sm"
+                      >
+                        {key}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rowsData.rows.map((row, i) => (
+                    <tr
+                      key={i}
+                      className={i % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                    >
+                      {Object.entries(row).map(([key, val], j) => (
+                        <td
+                          key={j}
+                          className="border-b border-gray-200 px-4 py-2 text-xs max-w-[300px] whitespace-pre-wrap break-words text-gray-800"
+                        >
+                          {val === null || val === undefined || val === ""
+                            ? "-"
+                            : key === "geometry"
+                            ? typeof val === "string"
+                              ? val.match(/^\s*(\w+)/)?.[1] ?? "-"
+                              : "-"
+                            : typeof val === "string" && val.length > 300
+                            ? val.slice(0, 300) + "..."
+                            : String(val)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-gray-500 text-sm">⚠️ No table data available.</p>
+          )}
+        </ModalBody>
+        <ModalFooter className="justify-center mt-4">
+          {rowsData && rowsData.rows.length > 0 && (
+            <Pagination
+              total={Math.ceil(rowsData.total / pageSize)}
+              showControls
+              page={page}
+              isCompact
+              onChange={(newPage) => setPage(newPage)}
+            />
+          )}
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
+  );
+};
+
+export default TableModal;

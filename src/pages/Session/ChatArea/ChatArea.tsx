@@ -4,9 +4,7 @@ import { useAuth } from "../../../hooks/useAuth";
 import type { Message } from "../../../types/Message";
 import type { PanelType } from "../../../types/PanelType";
 import FilePanel from "../Rightbar/FilePanel";
-import MapPanel from "../Rightbar/MapPanel/MapPanel";
 import Rightbar from "../Rightbar/Rightbar";
-import TablePanel from "../Rightbar/TablePanel";
 import UploadModal from "../Rightbar/Upload/Upload";
 import Disclaimer from "./Disclaimer";
 import MapDrawer from "./MapDrawer";
@@ -124,11 +122,12 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   const chatHeight = 100 - currentMapHeight;
 
   return (
-    <div className="flex w-full h-screen">
+    <div className="flex w-full h-full overflow-hidden">
+
       {/* Left main section (map + chat) */}
       <div
         ref={containerRef}
-        className="relative flex-1 flex flex-col overflow-hidden"
+        className="relative flex-1 flex flex-col overflow-hidden h-full"
       >
         {/* Floating toggle button */}
         <button
@@ -151,9 +150,8 @@ const ChatArea: React.FC<ChatAreaProps> = ({
 
           {isMapExpanded && (
             <div
-              className={`z-40 absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${
-                isDragging ? "bg-blue-300" : ""
-              }`}
+              className={`z-40 absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${isDragging ? "bg-blue-300" : ""
+                }`}
               onMouseDown={handleMouseDown}
             >
               <div className="w-12 h-1 bg-gray-400 rounded-full group-hover:bg-gray-600 transition-colors duration-200"></div>
@@ -163,10 +161,9 @@ const ChatArea: React.FC<ChatAreaProps> = ({
 
         {/* Chat section */}
         <div
-          className={`overflow-y-auto px-4 sm:px-10 py-6 bg-white 
-            `}
+          className="overflow-y-auto px-4 sm:px-10 py-6 bg-white flex-1"
           style={{
-            height: `${chatHeight}%`,
+            height: isDragging ? undefined : `${chatHeight}%`,
             transition: isDragging ? "none" : "height 0.3s ease-in-out",
           }}
         >
@@ -199,13 +196,6 @@ const ChatArea: React.FC<ChatAreaProps> = ({
           onFileListUpdate={setUploadedFiles}
           togglePanel={togglePanel}
         />
-      )}
-
-      {isAuthenticated && sessionId && activePanel === "table" && (
-        <TablePanel togglePanel={togglePanel} />
-      )}
-      {isAuthenticated && sessionId && activePanel === "map" && (
-        <MapPanel togglePanel={togglePanel} />
       )}
 
       {isAuthenticated && activePanel === "upload" && (

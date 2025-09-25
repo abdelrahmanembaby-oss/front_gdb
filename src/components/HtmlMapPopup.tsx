@@ -1,17 +1,19 @@
 import React, { useEffect, useState } from "react";
 import api from "../axios/Axios";
+import { useParams } from "react-router-dom";
 
 interface HtmlMapPopupProps {
-  sessionId: string;
   filename: string;
   onClose: () => void;
 }
 
 const HtmlMapPopup: React.FC<HtmlMapPopupProps> = ({
-  sessionId,
   filename,
   onClose,
 }) => {
+
+  const { id: sessionId } = useParams<{ id: string }>();
+
   const [html, setHtml] = useState<string>("Loading map...");
 
   useEffect(() => {

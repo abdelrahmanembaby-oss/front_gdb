@@ -1,1 +1,1 @@
-export type PanelType = "files" | "table" | "map" | "upload" | null;
+export type PanelType = "files" | "upload" | null;

@@ -131,7 +131,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
   return (
     <div className="w-88 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
       <div className="flex justify-between items-center p-4 border-b">
-        <h2 className="text-lg font-semibold">📁 File Upload</h2>
+        <h2 className="text-lg font-semibold">File Upload</h2>
 
         <button
           onClick={handlePanelClose}

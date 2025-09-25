@@ -12,8 +12,6 @@ import type { UploadedFile } from "../../types/UploadedFile";
 import ChatArea from "./ChatArea/ChatArea";
 import InputBar from "./ChatArea/InputBar";
 import Leftbar from "./Leftbar/Leftbar";
-import MapPanel from "./Rightbar/MapPanel/MapPanel";
-import UploadModal from "./Rightbar/Upload/Upload";
 
 export default function Session() {
   const { id: sessionId } = useParams<{ id: string }>();
@@ -51,10 +49,7 @@ export default function Session() {
         const key = query.queryKey as Array<string>;
         const rootKey = key[0];
         const sessionMatch = key[1] === sessionId;
-        return (
-          sessionMatch &&
-          ["files", "tableFiles", "mapFiles", "tempFiles"].includes(rootKey)
-        );
+        return sessionMatch && ["files", "tempFiles"].includes(rootKey);
       },
     });
   }

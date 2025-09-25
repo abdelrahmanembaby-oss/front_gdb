@@ -1,6 +1,6 @@
 import { type FC } from "react";
 import { MapContainer, TileLayer } from "react-leaflet";
-import GeoRasterLayer from "../../../../components/GeoRasterLayer";
+import GeoRasterLayer from "../../../components/GeoRasterLayer";
 
 interface CogMapProps {
   tifUrl: string;
