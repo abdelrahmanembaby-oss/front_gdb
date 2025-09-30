@@ -28,8 +28,8 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         latitude: 0,
         zoom: 2,
       }}
-      style={{ zIndex: 40, width: "100%", height: "100%" }}
-      mapStyle="https://demotiles.maplibre.org/style.json"
+      style={{ width: "100%", height: "100%" }}
+      mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
     >
       {/* Default map controls */}
       <NavigationControl position="top-right" />

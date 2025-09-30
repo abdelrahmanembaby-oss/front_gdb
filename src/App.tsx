@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import LoginModal from "./components/Login";
 import { SSEProvider } from "./context/SSEProvider";
-import ToolCodes from "./pages/PythonToolCodes";
+import DevDashboard from "./pages/PythonToolCodes";
 import Session from "./pages/Session";
 
 const App = () => {
@@ -28,10 +28,10 @@ const App = () => {
             }
           />
           <Route
-            path="/toolcodes"
+            path="/devdashboard"
             element={
               <SSEProvider>
-                <ToolCodes />
+                <DevDashboard />
               </SSEProvider>
             }
           />

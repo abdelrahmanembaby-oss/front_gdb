@@ -1,58 +1,48 @@
-import parseGeoraster from "georaster";
-import GeoRasterLayerForLeaflet from "georaster-layer-for-leaflet";
-import React, { useEffect, useRef } from "react";
-import { useMap } from "react-leaflet";
+import { getCogMetadata } from "@geomatico/maplibre-cog-protocol";
+import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
+import { useEffect } from "react";
 
-interface GeoRasterLayerProps {
-  url: string;
-  onError?: (error: string) => void;
-}
-
-const GeoRasterLayer: React.FC<GeoRasterLayerProps> = ({ url, onError }) => {
-  const map = useMap();
-  const layerRef = useRef<any>(null);
+const GeoRasterLayer = ({ tifUrl }) => {
+  const { current: map } = useMap();
 
   useEffect(() => {
-    const loadGeoRaster = async () => {
-      try {
-        const georaster = await parseGeoraster(url);
+    if (!map) return;
 
-        const layer = new GeoRasterLayerForLeaflet({
-          attribution: "GeoRaster",
-          georaster,
-          opacity: 0.7,
-          resolution: 256,
-          debugLevel: 0,
-        });
-
-        if (layerRef.current) {
-          map.removeLayer(layerRef.current);
-        }
-
-        layerRef.current = layer;
-        map.addLayer(layer);
-
-        map.fitBounds(layer.getBounds());
-      } catch (error) {
-        console.error("Failed to load georaster:", error);
-        onError?.(
-          `Failed to load raster: ${error instanceof Error ? error.message : "Unknown error"
-          }`
+    // Fit the map to the raster bounds
+    getCogMetadata(tifUrl).then((metadata) => {
+      if (metadata?.bbox?.length === 4) {
+        const [minLng, minLat, maxLng, maxLat] = metadata.bbox;
+        map.fitBounds(
+          [
+            [minLng, minLat],
+            [maxLng, maxLat],
+          ],
+          {
+            padding: 20,
+            duration: 1000,
+          }
         );
       }
-    };
+    });
+  }, [map, tifUrl]);
 
-    loadGeoRaster();
-
-    return () => {
-      if (layerRef.current && map) {
-        map.removeLayer(layerRef.current);
-        layerRef.current = null;
-      }
-    };
-  }, [map, url, onError]);
-
-  return null;
+  return (
+    <Source
+      minzoom={0}
+      id="imageSource"
+      type="raster"
+      url={`cog://${tifUrl}`}
+      tileSize={256}
+    >
+      <Layer
+        id="imageLayer"
+        type="raster"
+        paint={{
+          "raster-opacity": 0.8,
+        }}
+      />
+    </Source>
+  );
 };
 
 export default GeoRasterLayer;

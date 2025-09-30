@@ -38,7 +38,7 @@ interface MapFile {
 
 type FilesPayloadItem =
   | string
-  | { name: string; modified?: string; [k: string]: any };
+  | { name: string; modified?: string;[k: string]: any };
 type FilesApiShape = { files: FilesPayloadItem[] } | FilesPayloadItem[];
 
 const TABLE_FILE_EXTS = [
@@ -63,8 +63,6 @@ const MAP_FILE_EXTS = [
   ".tif",
   ".tiff",
   ".jp2",
-  ".grb",
-  ".grb2",
   ".img",
   ".zarr",
 ];
@@ -365,7 +363,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
                           onClick={() => triggerDownload(file.name)}
                         >
                           {downloadProgress[file.name] &&
-                          downloadProgress[file.name]! < 100
+                            downloadProgress[file.name]! < 100
                             ? `Downloading (${downloadProgress[file.name]}%)`
                             : "Download"}
                         </DropdownItem>
@@ -445,10 +443,9 @@ const FilePanel: React.FC<FilePanelProps> = ({
                           onClick={() => triggerDownload(file.fullPath)}
                         >
                           {downloadProgress[file.fullPath] &&
-                          downloadProgress[file.fullPath]! < 100
-                            ? `Downloading (${
-                                downloadProgress[file.fullPath]
-                              }%)`
+                            downloadProgress[file.fullPath]! < 100
+                            ? `Downloading (${downloadProgress[file.fullPath]
+                            }%)`
                             : "Download"}
                         </DropdownItem>
 

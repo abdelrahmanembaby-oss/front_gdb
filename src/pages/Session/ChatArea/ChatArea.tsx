@@ -42,10 +42,10 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [isMapExpanded, setMapExpanded] = useState(false);
-  const [mapHeight, setMapHeight] = useState(30); // Default 30%
+  const [mapHeight, setMapHeight] = useState(60); // Default 60%
   const [isDragging, setIsDragging] = useState(false);
   const [dragStartY, setDragStartY] = useState(0);
-  const [dragStartHeight, setDragStartHeight] = useState(30);
+  const [dragStartHeight, setDragStartHeight] = useState(60);
 
   const togglePanel = (panel: PanelType) => {
     setActivePanel((prev) => (prev === panel ? null : panel));

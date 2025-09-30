@@ -11,7 +11,7 @@ import api from "../../../axios/Axios";
 import { useSSE } from "../../../hooks/useSSE";
 import type { SSEMessage } from "../../../types/SSEMessage";
 import type { UploadedFile } from "../../../types/UploadedFile";
-import CogMap from "./CogMap";
+import COGMap from "./CogMap";
 import Progress from "./Progress";
 
 interface MapModalProps {
@@ -224,7 +224,7 @@ const MapModal: React.FC<MapModalProps> = ({ file, isOpen, onClose }) => {
                     )}
 
                     {!loading && !mapError && !isProcessing && isRasterFile && tifUrl && (
-                        <CogMap tifUrl={tifUrl} />
+                        <COGMap tifUrl={tifUrl} />
                     )}
 
                     {!loading && !mapError && !isProcessing && file && !isRasterFile && (

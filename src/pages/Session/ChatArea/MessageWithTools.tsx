@@ -1,6 +1,13 @@
-import { addToast } from "@heroui/react";
+import {
+  addToast,
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownTrigger,
+} from "@heroui/react";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { FaSave } from "react-icons/fa";
 import api from "../../../axios/Axios";
 import BrandLoading from "../../../components/BrandLoading";
 import { CodeBlock } from "../../../components/CodeBlock";
@@ -29,24 +36,50 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
     });
   };
 
-  const addToolCodeMutation = useMutation({
-    mutationFn: async (toolCall: ToolCall) => {
+  const saveCodeMutation = useMutation({
+    mutationFn: async ({
+      toolCall,
+      type,
+    }: {
+      toolCall: ToolCall;
+      type: "tool" | "workflow";
+    }) => {
       const code = toolCall.args?.code;
       const description = toolCall.args?.description || "";
 
       if (!code) throw new Error("No code found in tool call");
 
-      const { data } = await api.post("/dev/python-tool-codes", {
+      const endpoint =
+        type === "tool"
+          ? "/dev/python-tool-codes"
+          : "/dev/python-workflow-codes";
+
+      const { data } = await api.post(endpoint, {
+        toolcall_id: toolCall.id,
         code,
         description,
       });
       return data;
     },
-    onSuccess: () => {
-      addToast({ title: "Tool code added successfully!", color: "success" });
+    onSuccess: (_, { type }) => {
+      addToast({
+        title:
+          type === "tool"
+            ? "Saved as Tool successfully!"
+            : "Saved as Workflow successfully!",
+        color: "success",
+      });
     },
-    onError: (err) => {
-      addToast({ title: "Failed to add tool code", color: "danger" });
+    onError: (err: any) => {
+      if (err.response?.status === 400) {
+        // Backend already returns 400 if toolcall_id exists
+        addToast({
+          title: err.response.data.detail || "Code already saved",
+          color: "warning",
+        });
+      } else {
+        addToast({ title: "Failed to save code", color: "danger" });
+      }
     },
   });
 
@@ -78,8 +111,9 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
                     🔧 {toolCall.name}
                   </span>
                   <svg
-                    className={`w-4 h-4 transition-transform ${isExpanded ? "rotate-180" : ""
-                      }`}
+                    className={`w-4 h-4 transition-transform ${
+                      isExpanded ? "rotate-180" : ""
+                    }`}
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -94,12 +128,37 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
                 </button>
 
                 {toolCall.name === "schedule_python_task" && (
-                  <button
-                    onClick={() => addToolCodeMutation.mutate(toolCall)}
-                    className="ml-2 px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
-                  >
-                    ➕ Add to Tool DB
-                  </button>
+                  <Dropdown>
+                    <DropdownTrigger>
+                      <button className="cursor-pointer ml-2 px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1">
+                        <FaSave /> Save
+                      </button>
+                    </DropdownTrigger>
+                    <DropdownMenu aria-label="Save options">
+                      <DropdownItem
+                        key="save-tool"
+                        onClick={() =>
+                          saveCodeMutation.mutate({
+                            toolCall,
+                            type: "tool",
+                          })
+                        }
+                      >
+                        Save as Tool
+                      </DropdownItem>
+                      <DropdownItem
+                        key="save-workflow"
+                        onClick={() =>
+                          saveCodeMutation.mutate({
+                            toolCall,
+                            type: "workflow",
+                          })
+                        }
+                      >
+                        Save as Workflow
+                      </DropdownItem>
+                    </DropdownMenu>
+                  </Dropdown>
                 )}
               </div>
 
@@ -138,7 +197,6 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
       </div>
     );
   };
-
   const renderAiMessage = () => {
     if (
       msg.isStreaming &&
@@ -190,12 +248,12 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
           <pre className="bg-white p-2 rounded border text-xs overflow-x-auto whitespace-pre-wrap">
             {typeof msg.content === "string"
               ? (() => {
-                try {
-                  return JSON.stringify(JSON.parse(msg.content), null, 2);
-                } catch {
-                  return msg.content;
-                }
-              })()
+                  try {
+                    return JSON.stringify(JSON.parse(msg.content), null, 2);
+                  } catch {
+                    return msg.content;
+                  }
+                })()
               : JSON.stringify(msg.content, null, 2)}
           </pre>
         </div>
@@ -232,20 +290,22 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
 
   return (
     <div
-      className={`flex items-end ${msg.type === "human" ? "justify-end pr-6" : "justify-start"
-        }`}
+      className={`flex items-end ${
+        msg.type === "human" ? "justify-end pr-6" : "justify-start"
+      }`}
     >
       <div
         className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
         max-w-full sm:max-w-[85%] min-w-[9rem]
-        ${msg.additional_kwargs?.isError
+        ${
+          msg.additional_kwargs?.isError
             ? "bg-red-50 text-red-800 border border-red-200"
             : msg.type === "human"
-              ? "bg-blue-50 text-gray-900 rounded-br-none"
-              : msg.type === "tool"
-                ? "bg-green-50 text-gray-900 rounded-bl-none"
-                : "bg-gray-100 text-gray-900 rounded-bl-none"
-          }`}
+            ? "bg-blue-50 text-gray-900 rounded-br-none"
+            : msg.type === "tool"
+            ? "bg-green-50 text-gray-900 rounded-bl-none"
+            : "bg-gray-100 text-gray-900 rounded-bl-none"
+        }`}
       >
         {renderMessageContent()}
         <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">

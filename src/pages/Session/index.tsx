@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import Popup from "../../components/Popup";
-import TopBar from "../../components/TopBar";
 import { useAuth } from "../../hooks/useAuth";
 import { useStreaming } from "../../hooks/useStreaming";
 import type { Message } from "../../types/Message";
@@ -12,6 +11,7 @@ import type { UploadedFile } from "../../types/UploadedFile";
 import ChatArea from "./ChatArea/ChatArea";
 import InputBar from "./ChatArea/InputBar";
 import Leftbar from "./Leftbar/Leftbar";
+import TopBar from "./TopBar";
 
 export default function Session() {
   const { id: sessionId } = useParams<{ id: string }>();
@@ -158,8 +158,8 @@ export default function Session() {
         queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
           old
             ? old.map((s) =>
-              s.session_id === sid ? { ...s, name: data.name } : s
-            )
+                s.session_id === sid ? { ...s, name: data.name } : s
+              )
             : []
         );
       } catch (err) {
@@ -219,8 +219,6 @@ export default function Session() {
 
         setMessages((prev) => [...prev, humanMessage]);
         await streamResponse(sessionId, text);
-
-        queryClient.invalidateQueries({ queryKey: ["sessions"] });
       } catch (error) {
         console.error("Send message error:", error);
       }
@@ -277,8 +275,9 @@ export default function Session() {
         />
 
         <div
-          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-            }`}
+          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
+            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+          }`}
         >
           <InputBar
             hideToolCalls={hideToolCalls}

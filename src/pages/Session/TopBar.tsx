@@ -1,7 +1,7 @@
 import { Button } from "@heroui/react";
 import React from "react";
-import { useAuth } from "../hooks/useAuth";
-import LLMSelect from "./LLMSelect";
+import LLMSelect from "../../components/LLMSelect";
+import { useAuth } from "../../hooks/useAuth";
 
 const TopBar: React.FC = () => {
   const { isAuthenticated, email, openLogin, logout } = useAuth();
@@ -13,7 +13,7 @@ const TopBar: React.FC = () => {
           <img
             src="/logo-text.png"
             alt="GriidAi Logo"
-            className="h-10 object-contain"
+            className="h-9 object-contain"
           />
         </div>
         <LLMSelect />

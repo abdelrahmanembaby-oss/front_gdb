@@ -1,29 +1,27 @@
+import { cogProtocol } from "@geomatico/maplibre-cog-protocol";
+import { Map } from "@vis.gl/react-maplibre";
+import maplibregl from "maplibre-gl";
 import { type FC } from "react";
-import { MapContainer, TileLayer } from "react-leaflet";
 import GeoRasterLayer from "../../../components/GeoRasterLayer";
+
+maplibregl.addProtocol("cog", cogProtocol);
 
 interface CogMapProps {
   tifUrl: string;
 }
 
-const CogMap: FC<CogMapProps> = ({ tifUrl }) => {
+const COGMap: FC<CogMapProps> = ({ tifUrl }) => {
   return (
-    <div className="w-full h-[80vh] border rounded overflow-hidden">
-      <MapContainer
-        center={[0, 0]}
-        zoom={2}
-        style={{ height: "100%", width: "100%" }}
-        preferCanvas
-        maxZoom={28}
+    <div className="h-[80vh] w-full overflow-hidden">
+      <Map
+        style={{ width: "100%", height: "100%" }}
+        mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
+        initialViewState={{ longitude: 1.83369, latitude: 41.5937, zoom: 14 }}
       >
-        <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="http://osm.org/copyright">OpenStreetMap</a>'
-        />
-        <GeoRasterLayer url={tifUrl} />
-      </MapContainer>
+        <GeoRasterLayer tifUrl={tifUrl} />
+      </Map>
     </div>
   );
 };
 
-export default CogMap;
+export default COGMap;
