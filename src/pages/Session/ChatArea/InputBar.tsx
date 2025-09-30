@@ -22,7 +22,6 @@ interface InputBarProps {
   isStreaming: boolean;
   isLoading: boolean;
   onSend: (text: string) => void;
-  createNewSession: (text: string) => Promise<void>;
   cancelStream: () => void;
 }
 
@@ -34,7 +33,6 @@ const InputBar: React.FC<InputBarProps> = ({
   isStreaming,
   isLoading,
   onSend,
-  createNewSession,
   cancelStream,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
@@ -100,8 +98,6 @@ const InputBar: React.FC<InputBarProps> = ({
 
   const disableInputBar =
     isLoading || isUploading || isStreaming || hasActiveTasks;
-
-  const disableUploadButton = isLoading || isUploading || isStreaming;
 
   return (
     <div className="w-full p-4 border-gray-300 bg-white relative">

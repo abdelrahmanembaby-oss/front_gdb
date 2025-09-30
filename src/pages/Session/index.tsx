@@ -158,8 +158,8 @@ export default function Session() {
         queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
           old
             ? old.map((s) =>
-                s.session_id === sid ? { ...s, name: data.name } : s
-              )
+              s.session_id === sid ? { ...s, name: data.name } : s
+            )
             : []
         );
       } catch (err) {
@@ -267,17 +267,21 @@ export default function Session() {
           messages={messages}
           setMessages={setMessages}
           isStreaming={isStreaming}
+          isUploading={isUploading}
+          isLoading={isLoading}
           setUploadedFiles={setUploadedFiles}
           onFilesUploaded={handleFilesUploaded}
           existingFilenames={uploadedFiles.map((f) => f.name)}
           handleDuplicateConfirm={handleDuplicateConfirm}
           setIsUploading={setIsUploading}
+          createNewSession={createNewSession}
+
+
         />
 
         <div
-          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
-            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-          }`}
+          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+            }`}
         >
           <InputBar
             hideToolCalls={hideToolCalls}

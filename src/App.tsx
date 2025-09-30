@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import LoginModal from "./components/Login";
 import { SSEProvider } from "./context/SSEProvider";
-import DevDashboard from "./pages/PythonToolCodes";
+import DevDashboard from "./pages/DevDashboard";
 import Session from "./pages/Session";
 
 const App = () => {

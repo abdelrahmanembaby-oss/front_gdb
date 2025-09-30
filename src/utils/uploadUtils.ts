@@ -38,7 +38,8 @@ export const validateFileGroups = (
       byStore.get(store)!.push(f);
     }
 
-    if (!byStore.size) return { completed: [], failed: ["❌ No .zarr folder detected"] };
+    if (!byStore.size)
+      return { completed: [], failed: ["❌ No .zarr folder detected"] };
 
     const completedBaseNames = new Set<string>();
     const failedStores: string[] = [];
@@ -46,7 +47,9 @@ export const validateFileGroups = (
     for (const [store, fs] of byStore.entries()) {
       if (fs.length) {
         fs.forEach((file) =>
-          completedBaseNames.add(file.name.replace(/\.[^.]+$/, "").toLowerCase())
+          completedBaseNames.add(
+            file.name.replace(/\.[^.]+$/, "").toLowerCase()
+          )
         );
       } else {
         failedStores.push(`❌ Incomplete Zarr store: ${store}`);
@@ -68,7 +71,9 @@ export const validateFileGroups = (
   const failed: string[] = [];
 
   Object.entries(groupedExts).forEach(([baseName, exts]) => {
-    const missing = requiredFiles.filter((ext) => !exts.includes(ext.toLowerCase()));
+    const missing = requiredFiles.filter(
+      (ext) => !exts.includes(ext.toLowerCase())
+    );
     if (missing.length === 0) completed.push(baseName);
     else failed.push(`${baseName} (missing: ${missing.join(", ")})`);
   });
@@ -83,8 +88,9 @@ export const handleFileRenaming = (
   const hasZarr =
     files.some(
       (f) =>
-        ((f as any).webkitRelativePath as string | undefined)?.includes(".zarr/") ||
-        f.name.toLowerCase().endsWith(".zarr")
+        ((f as any).webkitRelativePath as string | undefined)?.includes(
+          ".zarr/"
+        ) || f.name.toLowerCase().endsWith(".zarr")
     ) || false;
 
   if (hasZarr) {
@@ -135,7 +141,8 @@ export const handleFileRenaming = (
   const renameMessages: string[] = [];
 
   Object.entries(fileGroups).forEach(([base, fileList]) => {
-    let newBase = base, count = 1;
+    let newBase = base,
+      count = 1;
     if (existingBaseNames.has(base.toLowerCase())) {
       do newBase = `${base} (${count++})`;
       while (existingBaseNames.has(newBase.toLowerCase()));

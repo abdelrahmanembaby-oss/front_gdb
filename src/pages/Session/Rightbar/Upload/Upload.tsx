@@ -75,40 +75,56 @@ const UploadModal: React.FC<UploadModalProps> = ({
     setMissingExts([]);
   };
 
-  const validateAndStart = (filesToUpload: File[]) => {
-    if (!selectedFormat || filesToUpload.length === 0) {
-      setIncompleteGroups(["⚠️ Please select files to upload."]);
-      return;
-    }
+ const validateAndStart = (filesToUpload: File[]) => {
+  if (!selectedFormat || filesToUpload.length === 0) {
+    setIncompleteGroups(["⚠️ Please select files to upload."]);
+    setMissingExts([]);
+    return;
+  }
 
-    const { completed, failed } = validateFileGroups(
-      filesToUpload,
-      requiredFiles
-    );
+  const { completed, failed } = validateFileGroups(filesToUpload, requiredFiles);
 
-    if (completed.length === 0) {
-      setCompleteGroups([]);
-      setIncompleteGroups(failed);
-      return;
-    }
-
-    setCompleteGroups(completed);
+  if (completed.length === 0) {
+    setCompleteGroups([]);
     setIncompleteGroups(failed);
 
-    const validFiles = filesToUpload.filter((file) => {
-      const baseName = file.name.replace(/\.[^.]+$/, "").toLowerCase();
-      return completed.includes(baseName);
-    });
-
-    mgr.startUpload(
-      sessionId,
-      validFiles,
-      primaryExt,
-      selectedFormat,
-      completed,
-      onFilesUploaded
+    // Compute missing extensions
+    const providedExts = filesToUpload.map(f =>
+      f.name.slice(f.name.lastIndexOf(".")).toLowerCase()
     );
-  };
+    const missing = requiredFiles.filter(
+      ext => !providedExts.includes(ext.toLowerCase())
+    );
+    setMissingExts(missing);
+    return;
+  }
+
+  setCompleteGroups(completed);
+  setIncompleteGroups(failed);
+
+  const providedExts = filesToUpload.map(f =>
+    f.name.slice(f.name.lastIndexOf(".")).toLowerCase()
+  );
+  const missing = requiredFiles.filter(
+    ext => !providedExts.includes(ext.toLowerCase())
+  );
+  setMissingExts(missing);
+
+  const validFiles = filesToUpload.filter((file) => {
+    const baseName = file.name.replace(/\.[^.]+$/, "").toLowerCase();
+    return completed.includes(baseName);
+  });
+
+  mgr.startUpload(
+    sessionId,
+    validFiles,
+    primaryExt,
+    selectedFormat,
+    completed,
+    onFilesUploaded
+  );
+};
+
 
   const handleUpload = () => {
     const { renamedFiles, renameMessages } = handleFileRenaming(

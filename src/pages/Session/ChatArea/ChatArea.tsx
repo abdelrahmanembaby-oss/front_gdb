@@ -15,13 +15,16 @@ import RunningTasks from "./RunningTasks";
 interface ChatAreaProps {
   messages: Message[];
   hideToolCalls: boolean;
+  isUploading: boolean;
   isStreaming: boolean;
+  isLoading: boolean;
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   setUploadedFiles: (files: any[]) => void;
   onFilesUploaded: () => void;
   existingFilenames: string[];
   handleDuplicateConfirm: (message: string, onContinue: () => void) => void;
   setIsUploading: React.Dispatch<React.SetStateAction<boolean>>;
+  createNewSession: (text: string) => Promise<void>;
 }
 
 const ChatArea: React.FC<ChatAreaProps> = ({
@@ -33,6 +36,10 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   existingFilenames,
   handleDuplicateConfirm,
   setIsUploading,
+  createNewSession,
+  isLoading,
+  isStreaming,
+  isUploading,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const { isAuthenticated } = useAuth();
@@ -123,7 +130,6 @@ const ChatArea: React.FC<ChatAreaProps> = ({
 
   return (
     <div className="flex w-full h-full overflow-hidden">
-
       {/* Left main section (map + chat) */}
       <div
         ref={containerRef}
@@ -208,10 +214,14 @@ const ChatArea: React.FC<ChatAreaProps> = ({
         />
       )}
 
-      {/* Right sidebar (fixed width) */}
-      {isAuthenticated && sessionId && (
-        <Rightbar activePanel={activePanel} togglePanel={togglePanel} />
-      )}
+      <Rightbar
+        activePanel={activePanel}
+        togglePanel={togglePanel}
+        createNewSession={createNewSession}
+        isLoading={isLoading}
+        isStreaming={isStreaming}
+        isUploading={isUploading}
+      />
     </div>
   );
 };
