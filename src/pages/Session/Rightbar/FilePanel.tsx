@@ -11,35 +11,25 @@ import React, { useState } from "react";
 import {
   FaDownload,
   FaEllipsisH,
+  FaEye,
+  FaEyeSlash,
   FaMap,
   FaTable,
   FaTrash,
 } from "react-icons/fa";
 import { FiX } from "react-icons/fi";
+import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../axios/Axios";
 import HtmlMapPopup from "../../../components/HtmlMapPopup";
+import {
+  selectSelectedLayers,
+  setIsExpanded,
+  setSelectedLayers,
+} from "../../../redux/slices/mapSlice";
 import type { PanelType } from "../../../types/PanelType";
 import type { UploadedFile } from "../../../types/UploadedFile";
-import { SUPPORTED_FORMATS } from "../../../utils/data";
-import MapModal from "./MapModal";
 import TableModal from "./TableModal";
-
-interface FilePanelProps {
-  onFileListUpdate: (files: UploadedFile[]) => void;
-  togglePanel: (panel: PanelType) => void;
-}
-
-interface MapFile {
-  fullPath: string;
-  displayName: string;
-  modified?: string;
-}
-
-type FilesPayloadItem =
-  | string
-  | { name: string; modified?: string;[k: string]: any };
-type FilesApiShape = { files: FilesPayloadItem[] } | FilesPayloadItem[];
 
 const TABLE_FILE_EXTS = [
   ".csv",
@@ -67,66 +57,33 @@ const MAP_FILE_EXTS = [
   ".zarr",
 ];
 
-const getFamily = (ext: string): string | undefined => {
-  return Object.entries(SUPPORTED_FORMATS).find(
-    ([_, info]) =>
-      ext === info?.primaryExt ||
-      info?.required?.includes(ext) ||
-      info?.optional?.includes(ext)
-  )?.[0];
-};
+interface FilePanelProps {
+  onFileListUpdate: (files: UploadedFile[]) => void;
+  togglePanel: (panel: PanelType) => void;
 
-const groupPrimaryFiles = (fileList: UploadedFile[]): UploadedFile[] => {
-  const grouped: Record<string, UploadedFile[]> = {};
-
-  for (const file of fileList) {
-    const parts = file.name.split(".");
-    if (parts.length < 2) continue;
-    const ext = "." + parts.pop()!;
-    const base = parts.join(".");
-    const family = getFamily(ext);
-
-    if (!grouped[base]) grouped[base] = [];
-    const familyInfo = family ? SUPPORTED_FORMATS[family] : null;
-
-    if (familyInfo) {
-      if (ext === familyInfo.primaryExt) {
-        grouped[base].push(file);
-      }
-    } else {
-      grouped[base].push(file);
-    }
-  }
-
-  return Object.values(grouped)
-    .flat()
-    .sort((a, b) => a.name.localeCompare(b.name));
-};
+}
 
 const FilePanel: React.FC<FilePanelProps> = ({
   onFileListUpdate,
   togglePanel,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
+  const queryClient = useQueryClient();
+  const selectedLayers = useSelector(selectSelectedLayers);
+  const dispatch = useDispatch();
   const [downloadProgress, setDownloadProgress] = useState<
     Record<string, number | null>
   >({});
-  const queryClient = useQueryClient();
-
-  const [selectedHtmlFile, setSelectedHtmlFile] = useState<MapFile | null>(
-    null
-  );
-
-  // Modal states
   const [selectedTableFile, setSelectedTableFile] =
     useState<UploadedFile | null>(null);
   const [isTableModalOpen, setIsTableModalOpen] = useState(false);
-  const [selectedMapFile, setSelectedMapFile] = useState<UploadedFile | null>(
+
+  // Map selection
+  const [selectedHtmlFile, setSelectedHtmlFile] = useState<UploadedFile | null>(
     null
   );
-  const [isMapModalOpen, setIsMapModalOpen] = useState(false);
 
-  // Fetch files
+  // --- Fetch files ---
   const {
     data: files = [],
     isLoading,
@@ -138,50 +95,18 @@ const FilePanel: React.FC<FilePanelProps> = ({
       const res = await api.get("/files", {
         params: { session_id: sessionId },
       });
-      const grouped = groupPrimaryFiles(res.data.files || []);
-      onFileListUpdate(grouped);
-      return grouped;
+      onFileListUpdate(res.data.files || []);
+      return res.data.files || [];
     },
     enabled: !!sessionId,
   });
 
-  const toArray = (payload: FilesApiShape | any): FilesPayloadItem[] => {
-    if (!payload) return [];
-    if (Array.isArray(payload)) return payload as FilesPayloadItem[];
-    if (Array.isArray(payload.files))
-      return payload.files as FilesPayloadItem[];
-    return [];
-  };
-  const toName = (item: FilesPayloadItem): string =>
-    typeof item === "string" ? item : item?.name;
-
-  const toModified = (item: FilesPayloadItem): string | undefined =>
-    typeof item === "string" ? undefined : item?.modified;
-
-  const fetchTempFiles = async (): Promise<MapFile[]> => {
+  const fetchTempFiles = async (): Promise<UploadedFile[]> => {
+    if (!sessionId) return [];
     const { data } = await api.get("/visualizations/files", {
       params: { session_id: sessionId },
     });
-
-    return toArray(data)
-      .map((it): MapFile | null => {
-        const name = toName(it);
-        if (!name) return null;
-        return {
-          fullPath: name,
-          displayName: name.split("/").pop() || name,
-          modified: toModified(it),
-        };
-      })
-      .filter((x): x is MapFile => !!x)
-      .sort((a, b) => {
-        if (a.modified && b.modified) {
-          return (
-            new Date(b.modified).getTime() - new Date(a.modified).getTime()
-          );
-        }
-        return a.displayName.localeCompare(b.displayName);
-      });
+    return data?.files || [];
   };
 
   const { data: tempFiles = [], isLoading: loadingTempFiles } = useQuery({
@@ -190,81 +115,68 @@ const FilePanel: React.FC<FilePanelProps> = ({
     enabled: !!sessionId,
   });
 
+  // --- Downloads ---
   const triggerDownload = async (filename: string) => {
     setDownloadProgress((prev) => ({ ...prev, [filename]: 0 }));
     try {
       const response = await api.get("/files/download", {
         params: { session_id: sessionId, filename },
         responseType: "blob",
-        onDownloadProgress: (progressEvent) => {
-          if (progressEvent.total) {
-            const percent = Math.round(
-              (progressEvent.loaded * 100) / progressEvent.total
-            );
-            setDownloadProgress((prev) => ({ ...prev, [filename]: percent }));
-          }
+        onDownloadProgress: (e) => {
+          if (e.total)
+            setDownloadProgress((prev) => ({
+              ...prev,
+              [filename]: Math.round((e.loaded * 100) / e.total),
+            }));
         },
       });
-
       const blobUrl = URL.createObjectURL(response.data);
       const anchor = document.createElement("a");
       anchor.href = blobUrl;
-
-      const contentDisposition = response.headers["content-disposition"];
-      let downloadFilename = filename;
-      if (contentDisposition) {
-        const match = contentDisposition.match(
-          /filename[*]?=['"]?([^'";]+)['"]?/
-        );
-        if (match) downloadFilename = match[1];
-      }
-
-      anchor.download = downloadFilename;
+      anchor.download = filename;
       document.body.appendChild(anchor);
       anchor.click();
       document.body.removeChild(anchor);
       URL.revokeObjectURL(blobUrl);
     } catch (err) {
-      console.error("Download error:", err);
+      console.error(err);
     } finally {
-      setTimeout(() => {
-        setDownloadProgress((prev) => ({ ...prev, [filename]: null }));
-      }, 500);
+      setTimeout(
+        () => setDownloadProgress((prev) => ({ ...prev, [filename]: null })),
+        500
+      );
     }
   };
 
+  // --- Delete ---
   const handleDelete = async (filename: string, isTemp = false) => {
     try {
       await api.delete("/files", {
         params: { session_id: sessionId, filename },
       });
-
       if (isTemp) {
-        queryClient.setQueryData<MapFile[]>(["tempFiles", sessionId], (old) => {
-          if (!old) return [];
-          return old.filter((f) => f.fullPath !== filename);
-        });
+        queryClient.setQueryData<UploadedFile[]>(
+          ["tempFiles", sessionId],
+          (old) => (old ? old.filter((f) => f.name !== filename) : [])
+        );
       } else {
         queryClient.setQueryData<UploadedFile[]>(
           ["files", sessionId],
           (old) => {
-            if (!old) return [];
-            const updated = old.filter((f) => f.name !== filename);
+            const updated = old?.filter((f) => f.name !== filename) || [];
             onFileListUpdate(updated);
             return updated;
           }
         );
       }
-
       addToast({ title: "File Deleted", color: "success" });
-
       setDownloadProgress((prev) => {
         const copy = { ...prev };
         delete copy[filename];
         return copy;
       });
-    } catch (error) {
-      console.error("Error deleting file:", error);
+    } catch (err) {
+      console.error(err);
     }
   };
 
@@ -272,20 +184,154 @@ const FilePanel: React.FC<FilePanelProps> = ({
     setSelectedTableFile(file);
     setIsTableModalOpen(true);
   };
-
-  const handleViewMap = (file: UploadedFile) => {
-    setSelectedMapFile(file);
-    setIsMapModalOpen(true);
-  };
-
   const closeTableModal = () => {
     setSelectedTableFile(null);
     setIsTableModalOpen(false);
   };
 
-  const closeMapModal = () => {
-    setSelectedMapFile(null);
-    setIsMapModalOpen(false);
+  // const toggleSelection = (file: UploadedFile) => {
+  //   const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
+  //   const isRaster = rasterExtensions.includes(ext);
+
+  //   const isSelected = selectedLayers.some((f) => f.name === file.name);
+
+  //   // Compute what the new selection would be
+  //   const newSelected = isSelected
+  //     ? selectedLayers.filter((f) => f.name !== file.name)
+  //     : [...selectedLayers, file];
+
+  //   const hasRaster = newSelected.some((f) => {
+  //     const ext = "." + (f.name.split(".").pop() || "");
+  //     return rasterExtensions.includes(ext);
+  //   });
+
+  //   const hasVector = newSelected.some((f) => {
+  //     const ext = "." + (f.name.split(".").pop() || "");
+
+  //     return !rasterExtensions.includes(ext);
+  //   });
+
+  //   // Check raster/vector conflicts after computing new selection
+  //   if (hasRaster && hasVector) {
+  //     addToast({
+  //       title: "Cannot select raster with vectors",
+  //       color: "danger",
+  //     });
+  //     return;
+  //   }
+
+  //   if (
+  //     isRaster &&
+  //     newSelected.filter((f) => {
+  //       const ext = "." + (f.name.split(".").pop() || "");
+
+  //       return rasterExtensions.includes(ext);
+  //     }).length > 1
+  //   ) {
+  //     addToast({
+  //       title: "Only one raster can be selected",
+  //       color: "danger",
+  //     });
+  //     return;
+  //   }
+
+  //   dispatch(setSelectedLayers(newSelected));
+
+  //   // Automatically expand if there is at least one selected file
+  //   dispatch(setIsExpanded(newSelected.length > 0));
+  // };
+  const toggleSelection = (file: UploadedFile) => {
+
+    const isSelected = selectedLayers.some((f) => f.name === file.name);
+
+    // Compute what the new selection would be
+    const newSelected = isSelected
+      ? selectedLayers.filter((f) => f.name !== file.name)
+      : [...selectedLayers, file];
+
+    dispatch(setSelectedLayers(newSelected));
+
+    // Automatically expand if there is at least one selected file
+    dispatch(setIsExpanded(newSelected.length > 0));
+  };
+
+  // --- Render file item ---
+  const renderFileItem = (file: UploadedFile, isTemp = false) => {
+    const ext = "." + (file.name.split(".").pop() || "");
+    const isTableFile = TABLE_FILE_EXTS.includes(ext);
+    const isMapFile = MAP_FILE_EXTS.includes(ext);
+
+    return (
+      <li
+        key={file.name}
+        className="bg-gray-50 p-2 rounded-md border border-gray-200"
+      >
+        <div className="flex justify-between items-center">
+          <div className="flex items-center space-x-2">
+            {isMapFile && !isTemp && (
+              <button
+                onClick={() => toggleSelection(file)}
+                className="text-gray-500 hover:text-blue-600"
+              >
+                {selectedLayers.includes(file) ? <FaEye /> : <FaEyeSlash />}
+              </button>
+            )}
+            <span className="text-blue-600 text-sm break-all">
+              {file.name.split("/").pop()}
+            </span>
+          </div>
+          <Dropdown>
+            <DropdownTrigger>
+              <button className="cursor-pointer p-1 text-gray-500 hover:text-gray-800">
+                <FaEllipsisH />
+              </button>
+            </DropdownTrigger>
+            <DropdownMenu aria-label="File actions">
+              {isTableFile && !isTemp && (
+                <DropdownItem
+                  startContent={<FaTable />}
+                  onClick={() => handleViewTable(file)}
+                >
+                  View Table
+                </DropdownItem>
+              )}
+              {isTemp && (
+                <DropdownItem
+                  startContent={<FaMap />}
+                  onClick={() => setSelectedHtmlFile(file)}
+                >
+                  View Map
+                </DropdownItem>
+              )}
+              <DropdownItem
+                startContent={<FaDownload />}
+                onClick={() => triggerDownload(file.name)}
+              >
+                {downloadProgress[file.name] &&
+                  downloadProgress[file.name]! < 100
+                  ? `Downloading (${downloadProgress[file.name]}%)`
+                  : "Download"}
+              </DropdownItem>
+              <DropdownItem
+                className="text-danger"
+                startContent={<FaTrash />}
+                onClick={() => handleDelete(file.name, isTemp)}
+              >
+                Delete
+              </DropdownItem>
+            </DropdownMenu>
+          </Dropdown>
+        </div>
+        {downloadProgress[file.name] != null && (
+          <div className="mt-2 w-full h-2 bg-gray-200 rounded">
+            <div
+              className="h-2 bg-blue-500 rounded transition-all duration-300"
+              style={{ width: `${downloadProgress[file.name]}%` }}
+            />
+          </div>
+        )}
+      </li>
+    );
   };
 
   return (
@@ -295,7 +341,6 @@ const FilePanel: React.FC<FilePanelProps> = ({
         <button
           onClick={() => togglePanel(null)}
           className="cursor-pointer text-gray-500 text-xl hover:text-gray-700"
-          title="Collapse"
         >
           <FiX />
         </button>
@@ -305,9 +350,8 @@ const FilePanel: React.FC<FilePanelProps> = ({
         {isLoading || isFetching ? (
           <ul className="space-y-2">
             {[1, 2, 3].map((i) => (
-              <li key={i} className="flex flex-col space-y-2">
+              <li key={i}>
                 <Skeleton className="h-5 w-48 rounded-md bg-default-300" />
-                <Skeleton className="h-3 w-full rounded-md bg-default-200" />
               </li>
             ))}
           </ul>
@@ -315,83 +359,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
           <p className="text-gray-400">No files uploaded.</p>
         ) : (
           <ul className="space-y-2">
-            {files.map((file, index) => {
-              const ext = "." + (file.name.split(".").pop() || "");
-              const isTableFile = TABLE_FILE_EXTS.includes(ext);
-              const isMapFile = MAP_FILE_EXTS.includes(ext);
-
-              return (
-                <li
-                  key={index}
-                  className="bg-gray-50 p-2 rounded-md border border-gray-200"
-                >
-                  <div className="flex justify-between items-center">
-                    <span className="text-blue-600 text-sm break-all">
-                      {file.name.split("/").pop()}
-                    </span>
-
-                    <Dropdown>
-                      <DropdownTrigger>
-                        <button className="cursor-pointer p-1 text-gray-500 hover:text-gray-800">
-                          <FaEllipsisH />
-                        </button>
-                      </DropdownTrigger>
-                      <DropdownMenu aria-label="File actions">
-                        {isTableFile && (
-                          <DropdownItem
-                            key="view-table"
-                            startContent={<FaTable className="text-gray-600" />}
-                            onClick={() => handleViewTable(file)}
-                          >
-                            View Table
-                          </DropdownItem>
-                        )}
-                        {isMapFile && (
-                          <DropdownItem
-                            key="view-map"
-                            startContent={<FaMap className="text-gray-600" />}
-                            onClick={() => handleViewMap(file)}
-                          >
-                            View Map
-                          </DropdownItem>
-                        )}
-                        <DropdownItem
-                          key="download"
-                          startContent={
-                            <FaDownload className="text-gray-600" />
-                          }
-                          onClick={() => triggerDownload(file.name)}
-                        >
-                          {downloadProgress[file.name] &&
-                            downloadProgress[file.name]! < 100
-                            ? `Downloading (${downloadProgress[file.name]}%)`
-                            : "Download"}
-                        </DropdownItem>
-                        <DropdownItem
-                          key="delete"
-                          className="text-danger"
-                          startContent={<FaTrash className="text-red-600" />}
-                          onClick={() => handleDelete(file.name)}
-                        >
-                          Delete
-                        </DropdownItem>
-                      </DropdownMenu>
-                    </Dropdown>
-                  </div>
-
-                  {/* Progress bar shown below file */}
-                  {downloadProgress[file.name] !== null &&
-                    downloadProgress[file.name] !== undefined && (
-                      <div className="mt-2 w-full h-2 bg-gray-200 rounded">
-                        <div
-                          className="h-2 bg-blue-500 rounded transition-all duration-300"
-                          style={{ width: `${downloadProgress[file.name]}%` }}
-                        />
-                      </div>
-                    )}
-                </li>
-              );
-            })}
+            {files.map((f) => renderFileItem(f, false))}
           </ul>
         )}
 
@@ -402,9 +370,8 @@ const FilePanel: React.FC<FilePanelProps> = ({
           {loadingTempFiles ? (
             <ul className="space-y-2">
               {[1, 2, 3].map((i) => (
-                <li key={i} className="flex flex-col space-y-2">
+                <li key={i}>
                   <Skeleton className="h-5 w-48 rounded-md bg-default-300" />
-                  <Skeleton className="h-3 w-full rounded-md bg-default-200" />
                 </li>
               ))}
             </ul>
@@ -412,93 +379,24 @@ const FilePanel: React.FC<FilePanelProps> = ({
             <p className="text-gray-400 text-sm">No temporary files.</p>
           ) : (
             <ul className="space-y-2">
-              {tempFiles.map((file, index) => (
-                <li
-                  key={index}
-                  className="bg-gray-50 p-2 rounded-md border border-gray-200"
-                >
-                  <div className="flex justify-between items-center">
-                    <span className="text-blue-600 text-sm break-all">
-                      {file.displayName}
-                    </span>
-                    <Dropdown>
-                      <DropdownTrigger>
-                        <button className="cursor-pointer p-1 text-gray-500 hover:text-gray-800">
-                          <FaEllipsisH />
-                        </button>
-                      </DropdownTrigger>
-                      <DropdownMenu aria-label="Temporary file actions">
-                        <DropdownItem
-                          startContent={<FaMap className="text-gray-600" />}
-                          onClick={() => setSelectedHtmlFile(file)}
-                        >
-                          View Map
-                        </DropdownItem>
-
-                        <DropdownItem
-                          key="download"
-                          startContent={
-                            <FaDownload className="text-gray-600" />
-                          }
-                          onClick={() => triggerDownload(file.fullPath)}
-                        >
-                          {downloadProgress[file.fullPath] &&
-                            downloadProgress[file.fullPath]! < 100
-                            ? `Downloading (${downloadProgress[file.fullPath]
-                            }%)`
-                            : "Download"}
-                        </DropdownItem>
-
-                        <DropdownItem
-                          key="delete"
-                          className="text-danger"
-                          startContent={<FaTrash className="text-red-600" />}
-                          onClick={() => handleDelete(file.fullPath, true)}
-                        >
-                          Delete
-                        </DropdownItem>
-                      </DropdownMenu>
-                    </Dropdown>
-                  </div>
-
-                  {/* Progress bar shown below file (like normal files) */}
-                  {downloadProgress[file.fullPath] !== null &&
-                    downloadProgress[file.fullPath] !== undefined && (
-                      <div className="mt-2 w-full h-2 bg-gray-200 rounded">
-                        <div
-                          className="h-2 bg-blue-500 rounded transition-all duration-300"
-                          style={{
-                            width: `${downloadProgress[file.fullPath]}%`,
-                          }}
-                        />
-                      </div>
-                    )}
-                </li>
-              ))}
+              {tempFiles.map((f) => renderFileItem(f, true))}
             </ul>
           )}
         </div>
       </div>
 
-      {selectedHtmlFile && (
-        <HtmlMapPopup
-          filename={selectedHtmlFile.fullPath}
-          onClose={() => setSelectedHtmlFile(null)}
-        />
-      )}
-
-      {/* Modals */}
       <TableModal
         file={selectedTableFile}
         isOpen={isTableModalOpen}
         onClose={closeTableModal}
       />
 
-      <MapModal
-        file={selectedMapFile}
-        isOpen={isMapModalOpen}
-        onClose={closeMapModal}
-      />
+      {selectedHtmlFile && (
+        <HtmlMapPopup
+          filename={selectedHtmlFile.name}
+          onClose={() => setSelectedHtmlFile(null)}
+        />
+      )}
     </div>
   );
 };

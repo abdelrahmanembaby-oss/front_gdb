@@ -1,48 +1,59 @@
-import { getCogMetadata } from "@geomatico/maplibre-cog-protocol";
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
-import { useEffect } from "react";
+import { type FC, useMemo } from "react";
 
-const GeoRasterLayer = ({ tifUrl }) => {
+interface GeoRasterLayerProps {
+  tifUrl: string;
+}
+
+const GeoRasterLayer: FC<GeoRasterLayerProps> = ({ tifUrl }) => {
   const { current: map } = useMap();
 
-  useEffect(() => {
-    if (!map) return;
+  // Fit bounds effect
+  // useEffect(() => {
+  //   if (!map) return;
 
-    // Fit the map to the raster bounds
-    getCogMetadata(tifUrl).then((metadata) => {
-      if (metadata?.bbox?.length === 4) {
-        const [minLng, minLat, maxLng, maxLat] = metadata.bbox;
-        map.fitBounds(
-          [
-            [minLng, minLat],
-            [maxLng, maxLat],
-          ],
-          {
-            padding: 20,
-            duration: 1000,
-          }
-        );
-      }
-    });
-  }, [map, tifUrl]);
+  //   let cancelled = false;
 
-  return (
-    <Source
-      minzoom={0}
-      id="imageSource"
-      type="raster"
-      url={`cog://${tifUrl}`}
-      tileSize={256}
-    >
-      <Layer
-        id="imageLayer"
+  //   getCogMetadata(tifUrl).then((metadata) => {
+  //     if (cancelled) return;
+  //     if (metadata?.bbox?.length === 4) {
+  //       const [minLng, minLat, maxLng, maxLat] = metadata.bbox;
+  //       map.fitBounds(
+  //         [
+  //           [minLng, minLat],
+  //           [maxLng, maxLat],
+  //         ],
+  //         { padding: 20, duration: 1000 }
+  //       );
+  //     }
+  //   });
+
+  //   return () => {
+  //     cancelled = true;
+  //   };
+  // }, [map, tifUrl]);
+
+  // Memoized source + layer to avoid unnecessary re-renders
+  const rasterLayer = useMemo(
+    () => (
+      <Source
+        id="imageSource"
         type="raster"
-        paint={{
-          "raster-opacity": 0.8,
-        }}
-      />
-    </Source>
+        url={`cog://${tifUrl}`}
+        tileSize={256}
+        minzoom={0}
+      >
+        <Layer
+          id="imageLayer"
+          type="raster"
+          paint={{ "raster-opacity": 0.8 }}
+        />
+      </Source>
+    ),
+    [tifUrl]
   );
+
+  return rasterLayer;
 };
 
 export default GeoRasterLayer;

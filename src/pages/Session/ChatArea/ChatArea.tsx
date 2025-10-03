@@ -1,13 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import { useAuth } from "../../../hooks/useAuth";
+import {
+  selectIsExpanded,
+  setIsExpanded,
+  toggleExpanded,
+} from "../../../redux/slices/mapSlice";
 import type { Message } from "../../../types/Message";
 import type { PanelType } from "../../../types/PanelType";
 import FilePanel from "../Rightbar/FilePanel";
 import Rightbar from "../Rightbar/Rightbar";
 import UploadModal from "../Rightbar/Upload/Upload";
 import Disclaimer from "./Disclaimer";
-import MapDrawer from "./MapDrawer";
+import MapDrawer from "./MapDrawer/MapDrawer";
 import MessageWithTools from "./MessageWithTools";
 import MessageWithoutTools from "./MessageWithoutTools";
 import RunningTasks from "./RunningTasks";
@@ -45,10 +51,10 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   const { isAuthenticated } = useAuth();
 
   const [activePanel, setActivePanel] = useState<PanelType>(null);
-
+  const dispatch = useDispatch();
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const [isMapExpanded, setMapExpanded] = useState(false);
+  const isMapExpanded = useSelector(selectIsExpanded);
   const [mapHeight, setMapHeight] = useState(60); // Default 60%
   const [isDragging, setIsDragging] = useState(false);
   const [dragStartY, setDragStartY] = useState(0);
@@ -70,7 +76,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
       setDragStartHeight(mapHeight);
 
       if (!isMapExpanded) {
-        setMapExpanded(true);
+        dispatch(setIsExpanded(true));
       }
     },
     [mapHeight, isMapExpanded]
@@ -118,7 +124,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   }, [isDragging, handleMouseMove, handleMouseUp]);
 
   const toggleMap = () => {
-    setMapExpanded((prev) => !prev);
+    dispatch(toggleExpanded());
   };
 
   const filteredMessages = messages.filter(

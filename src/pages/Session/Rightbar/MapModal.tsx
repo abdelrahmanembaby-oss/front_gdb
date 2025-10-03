@@ -11,7 +11,7 @@ import api from "../../../axios/Axios";
 import { useSSE } from "../../../hooks/useSSE";
 import type { SSEMessage } from "../../../types/SSEMessage";
 import type { UploadedFile } from "../../../types/UploadedFile";
-import COGMap from "./CogMap";
+import COGMap from "../ChatArea/MapDrawer/COGMap";
 import Progress from "./Progress";
 
 interface MapModalProps {
