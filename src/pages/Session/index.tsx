@@ -275,8 +275,6 @@ export default function Session() {
           handleDuplicateConfirm={handleDuplicateConfirm}
           setIsUploading={setIsUploading}
           createNewSession={createNewSession}
-
-
         />
 
         <div

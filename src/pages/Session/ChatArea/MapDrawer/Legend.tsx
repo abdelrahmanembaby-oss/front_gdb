@@ -13,8 +13,15 @@ const Legend: React.FC<{
     const stripExtension = (filename: string) =>
         filename.replace(/\.[^/.]+$/, "");
 
+    const hasContent =
+        (geojsonData && Object.keys(geojsonData).length > 0) ||
+        rasterUrls.length > 0;
+
+    // If nothing to show, render nothing
+    if (!hasContent) return null;
+
     return (
-        <div className="absolute bottom-4 left-4 bg-white/90 rounded-md shadow-md max-w-[180px] overflow-hidden text-sm">
+        <div className="absolute bottom-4 left-4 bg-white/90 rounded-md shadow-md w-[180px] overflow-hidden text-sm">
             {/* Header / Toggle */}
             <div
                 className="flex justify-between items-center px-3 py-1.5 cursor-pointer select-none"
@@ -40,10 +47,15 @@ const Legend: React.FC<{
                     Object.keys(geojsonData).map((filename, i) => (
                         <div key={filename} className="mb-1.5 flex items-center gap-1.5">
                             <div
-                                className="w-4 h-4 inline-block"
+                                className="w-4 h-4 inline-block flex-shrink-0"
                                 style={{ backgroundColor: getColorForLayer(i) }}
                             />
-                            <div className="font-semibold text-sm">{stripExtension(filename)}</div>
+                            <div
+                                className="font-semibold text-sm truncate"
+                                title={stripExtension(filename)}
+                            >
+                                {stripExtension(filename)}
+                            </div>
                         </div>
                     ))}
 
@@ -54,9 +66,14 @@ const Legend: React.FC<{
                             <img
                                 src={rasterGrid}
                                 alt="Raster legend"
-                                className="w-4 h-4 inline-block"
+                                className="w-4 h-4 inline-block flex-shrink-0"
                             />
-                            <div className="font-semibold text-sm">{stripExtension(raster.name)}</div>
+                            <div
+                                className="font-semibold text-sm truncate"
+                                title={stripExtension(raster.name)}
+                            >
+                                {stripExtension(raster.name)}
+                            </div>
                         </div>
                     ))}
             </div>

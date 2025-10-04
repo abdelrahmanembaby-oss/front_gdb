@@ -7,6 +7,7 @@ import {
   Skeleton,
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { AxiosProgressEvent } from "axios";
 import React, { useState } from "react";
 import {
   FaDownload,
@@ -60,7 +61,6 @@ const MAP_FILE_EXTS = [
 interface FilePanelProps {
   onFileListUpdate: (files: UploadedFile[]) => void;
   togglePanel: (panel: PanelType) => void;
-
 }
 
 const FilePanel: React.FC<FilePanelProps> = ({
@@ -122,12 +122,14 @@ const FilePanel: React.FC<FilePanelProps> = ({
       const response = await api.get("/files/download", {
         params: { session_id: sessionId, filename },
         responseType: "blob",
-        onDownloadProgress: (e) => {
-          if (e.total)
+        onDownloadProgress: (e: AxiosProgressEvent) => {
+          if (typeof e.total === "number" && e.total > 0) {
+            const total = e.total;
             setDownloadProgress((prev) => ({
               ...prev,
-              [filename]: Math.round((e.loaded * 100) / e.total),
+              [filename]: Math.round((e.loaded * 100) / total),
             }));
+          }
         },
       });
       const blobUrl = URL.createObjectURL(response.data);
@@ -240,19 +242,14 @@ const FilePanel: React.FC<FilePanelProps> = ({
   //   // Automatically expand if there is at least one selected file
   //   dispatch(setIsExpanded(newSelected.length > 0));
   // };
+
   const toggleSelection = (file: UploadedFile) => {
-
-    const isSelected = selectedLayers.some((f) => f.name === file.name);
-
-    // Compute what the new selection would be
-    const newSelected = isSelected
+    const newSelected = selectedLayers.some((f) => f.name === file.name)
       ? selectedLayers.filter((f) => f.name !== file.name)
       : [...selectedLayers, file];
 
     dispatch(setSelectedLayers(newSelected));
-
-    // Automatically expand if there is at least one selected file
-    dispatch(setIsExpanded(newSelected.length > 0));
+    dispatch(setIsExpanded(!!newSelected.length));
   };
 
   // --- Render file item ---
@@ -287,23 +284,26 @@ const FilePanel: React.FC<FilePanelProps> = ({
               </button>
             </DropdownTrigger>
             <DropdownMenu aria-label="File actions">
-              {isTableFile && !isTemp && (
+              {isTableFile && !isTemp ? (
                 <DropdownItem
+                  key={`${file.name}-view-table`}
                   startContent={<FaTable />}
                   onClick={() => handleViewTable(file)}
                 >
                   View Table
                 </DropdownItem>
-              )}
-              {isTemp && (
+              ) : null}
+              {isTemp ? (
                 <DropdownItem
                   startContent={<FaMap />}
+                  key={`${file.name}-view-map`}
                   onClick={() => setSelectedHtmlFile(file)}
                 >
                   View Map
                 </DropdownItem>
-              )}
+              ) : null}
               <DropdownItem
+                key={`${file.name}-download`}
                 startContent={<FaDownload />}
                 onClick={() => triggerDownload(file.name)}
               >
@@ -313,6 +313,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
                   : "Download"}
               </DropdownItem>
               <DropdownItem
+                key={`${file.name}-delete`}
                 className="text-danger"
                 startContent={<FaTrash />}
                 onClick={() => handleDelete(file.name, isTemp)}
