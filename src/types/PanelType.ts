@@ -1,1 +1,1 @@
-export type PanelType = "files" | "upload" | null;
+export type PanelType = "files" | "upload" | "tools" | "llm_select" | null;

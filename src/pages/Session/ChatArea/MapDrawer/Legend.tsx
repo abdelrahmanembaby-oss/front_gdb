@@ -38,8 +38,8 @@ const Legend: React.FC<{
             {/* Content */}
             <div
                 className={`transition-all duration-150 ease-in-out ${collapsed
-                    ? "max-h-0 p-0 opacity-0"
-                    : "max-h-[450px] p-2.5 opacity-100"
+                        ? "max-h-0 p-0 opacity-0"
+                        : "max-h-[450px] p-2.5 opacity-100"
                     }`}
             >
                 {/* Vector layers */}
@@ -47,11 +47,11 @@ const Legend: React.FC<{
                     Object.keys(geojsonData).map((filename, i) => (
                         <div key={filename} className="mb-1.5 flex items-center gap-1.5">
                             <div
-                                className="w-4 h-4 inline-block flex-shrink-0"
+                                className="w-3 h-3 inline-block flex-shrink-0"
                                 style={{ backgroundColor: getColorForLayer(i) }}
                             />
                             <div
-                                className="font-semibold text-sm truncate"
+                                className="font-medium text-xs truncate"
                                 title={stripExtension(filename)}
                             >
                                 {stripExtension(filename)}
@@ -66,10 +66,10 @@ const Legend: React.FC<{
                             <img
                                 src={rasterGrid}
                                 alt="Raster legend"
-                                className="w-4 h-4 inline-block flex-shrink-0"
+                                className="w-3 h-3 inline-block flex-shrink-0"
                             />
                             <div
-                                className="font-semibold text-sm truncate"
+                                className="font-medium text-xs truncate"
                                 title={stripExtension(raster.name)}
                             >
                                 {stripExtension(raster.name)}

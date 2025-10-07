@@ -260,7 +260,6 @@ export default function Session() {
       <div
         className={`main-panel relative flex flex-col flex-1 transition-all duration-300 `}
       >
-        <TopBar />
 
         <ChatArea
           hideToolCalls={hideToolCalls}

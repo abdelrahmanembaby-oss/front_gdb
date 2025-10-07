@@ -10,13 +10,16 @@ import {
 import type { Message } from "../../../types/Message";
 import type { PanelType } from "../../../types/PanelType";
 import FilePanel from "../Rightbar/FilePanel";
+import LLMSelectPanel from "../Rightbar/LLMSelectPanel";
 import Rightbar from "../Rightbar/Rightbar";
+import ToolsPanel from "../Rightbar/ToolsPanel";
 import UploadModal from "../Rightbar/Upload/Upload";
 import Disclaimer from "./Disclaimer";
 import MapDrawer from "./MapDrawer/MapDrawer";
 import MessageWithTools from "./MessageWithTools";
 import MessageWithoutTools from "./MessageWithoutTools";
 import RunningTasks from "./RunningTasks";
+import ToggleMapButton from "./MapDrawer/ToggleMapButton";
 
 interface ChatAreaProps {
   messages: Message[];
@@ -142,13 +145,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
         className="relative flex-1 flex flex-col overflow-hidden h-full"
       >
         {/* Floating toggle button */}
-        <button
-          onClick={toggleMap}
-          className="cursor-pointer absolute top-2 left-1/2 transform -translate-x-1/2 z-50 bg-white border border-gray-300 rounded shadow px-3 py-1 hover:bg-gray-100 transition-all"
-        >
-          {isMapExpanded ? "Hide Map" : "Show Map"}
-        </button>
-
+        <ToggleMapButton isMapExpanded={isMapExpanded} toggleMap={toggleMap} />
         {/* Map section */}
         <div
           className="overflow-hidden relative"
@@ -218,6 +215,12 @@ const ChatArea: React.FC<ChatAreaProps> = ({
           onDuplicateDetected={handleDuplicateConfirm}
           setIsUploading={setIsUploading}
         />
+      )}
+      {isAuthenticated && activePanel === "tools" && (
+        <ToolsPanel togglePanel={togglePanel} />
+      )}
+      {isAuthenticated && activePanel === "llm_select" && (
+        <LLMSelectPanel togglePanel={togglePanel} />
       )}
 
       <Rightbar

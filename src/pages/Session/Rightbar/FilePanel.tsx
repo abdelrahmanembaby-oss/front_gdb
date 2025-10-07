@@ -115,7 +115,6 @@ const FilePanel: React.FC<FilePanelProps> = ({
     enabled: !!sessionId,
   });
 
-  // --- Downloads ---
   const triggerDownload = async (filename: string) => {
     setDownloadProgress((prev) => ({ ...prev, [filename]: 0 }));
     try {
@@ -132,10 +131,21 @@ const FilePanel: React.FC<FilePanelProps> = ({
           }
         },
       });
+
+      // Extract filename from Content-Disposition header if present
+      let downloadFilename = filename;
+      const contentDisposition = response.headers["content-disposition"];
+      if (contentDisposition) {
+        const match = contentDisposition.match(/filename\*?=(?:UTF-8'')?"?([^"]+)"?/i);
+        if (match && match[1]) {
+          downloadFilename = decodeURIComponent(match[1]);
+        }
+      }
+
       const blobUrl = URL.createObjectURL(response.data);
       const anchor = document.createElement("a");
       anchor.href = blobUrl;
-      anchor.download = filename;
+      anchor.download = downloadFilename;
       document.body.appendChild(anchor);
       anchor.click();
       document.body.removeChild(anchor);
@@ -153,24 +163,39 @@ const FilePanel: React.FC<FilePanelProps> = ({
   // --- Delete ---
   const handleDelete = async (filename: string, isTemp = false) => {
     try {
-      await api.delete("/files", {
-        params: { session_id: sessionId, filename },
-      });
+      await api.delete("/files", { params: { session_id: sessionId, filename } });
+
+      // Remove from files list
       if (isTemp) {
-        queryClient.setQueryData<UploadedFile[]>(
-          ["tempFiles", sessionId],
-          (old) => (old ? old.filter((f) => f.name !== filename) : [])
+        queryClient.setQueryData<UploadedFile[]>(["tempFiles", sessionId], (old) =>
+          old ? old.filter((f) => f.name !== filename) : []
         );
       } else {
-        queryClient.setQueryData<UploadedFile[]>(
-          ["files", sessionId],
-          (old) => {
-            const updated = old?.filter((f) => f.name !== filename) || [];
-            onFileListUpdate(updated);
-            return updated;
-          }
-        );
+        queryClient.setQueryData<UploadedFile[]>(["files", sessionId], (old) => {
+          const updated = old?.filter((f) => f.name !== filename) || [];
+          onFileListUpdate(updated);
+          return updated;
+        });
       }
+
+      // Remove from selectedLayers
+      const newSelectedLayers = selectedLayers.filter((f) => f.name !== filename);
+      if (newSelectedLayers.length !== selectedLayers.length) {
+        dispatch(setSelectedLayers(newSelectedLayers));
+        dispatch(setIsExpanded(!!newSelectedLayers.length));
+
+        // Remove associated map queries for this session
+        queryClient.removeQueries({
+          predicate: (query) => {
+            const key = query.queryKey as string[];
+            const typeMatch = key[0] === "raster" || key[0] === "vector";
+            const nameMatch = key[1] === filename;
+            const sessionMatch = key[2] === sessionId;
+            return typeMatch && nameMatch && sessionMatch;
+          },
+        });
+      }
+
       addToast({ title: "File Deleted", color: "success" });
       setDownloadProgress((prev) => {
         const copy = { ...prev };
@@ -182,6 +207,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
     }
   };
 
+
   const handleViewTable = (file: UploadedFile) => {
     setSelectedTableFile(file);
     setIsTableModalOpen(true);
@@ -190,58 +216,6 @@ const FilePanel: React.FC<FilePanelProps> = ({
     setSelectedTableFile(null);
     setIsTableModalOpen(false);
   };
-
-  // const toggleSelection = (file: UploadedFile) => {
-  //   const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
-  //   const isRaster = rasterExtensions.includes(ext);
-
-  //   const isSelected = selectedLayers.some((f) => f.name === file.name);
-
-  //   // Compute what the new selection would be
-  //   const newSelected = isSelected
-  //     ? selectedLayers.filter((f) => f.name !== file.name)
-  //     : [...selectedLayers, file];
-
-  //   const hasRaster = newSelected.some((f) => {
-  //     const ext = "." + (f.name.split(".").pop() || "");
-  //     return rasterExtensions.includes(ext);
-  //   });
-
-  //   const hasVector = newSelected.some((f) => {
-  //     const ext = "." + (f.name.split(".").pop() || "");
-
-  //     return !rasterExtensions.includes(ext);
-  //   });
-
-  //   // Check raster/vector conflicts after computing new selection
-  //   if (hasRaster && hasVector) {
-  //     addToast({
-  //       title: "Cannot select raster with vectors",
-  //       color: "danger",
-  //     });
-  //     return;
-  //   }
-
-  //   if (
-  //     isRaster &&
-  //     newSelected.filter((f) => {
-  //       const ext = "." + (f.name.split(".").pop() || "");
-
-  //       return rasterExtensions.includes(ext);
-  //     }).length > 1
-  //   ) {
-  //     addToast({
-  //       title: "Only one raster can be selected",
-  //       color: "danger",
-  //     });
-  //     return;
-  //   }
-
-  //   dispatch(setSelectedLayers(newSelected));
-
-  //   // Automatically expand if there is at least one selected file
-  //   dispatch(setIsExpanded(newSelected.length > 0));
-  // };
 
   const toggleSelection = (file: UploadedFile) => {
     const newSelected = selectedLayers.some((f) => f.name === file.name)

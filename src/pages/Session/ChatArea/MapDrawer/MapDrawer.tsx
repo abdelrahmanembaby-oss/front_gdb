@@ -90,20 +90,6 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     })),
   });
 
-  function invalidateLayerQueries() {
-    queryClient.removeQueries({
-      predicate: (query) => {
-        const key = query.queryKey as Array<string>;
-        const rootKey = key[0];
-        const sessionMatch = key[2] === sessionId;
-        return sessionMatch && ["vector", "raster"].includes(rootKey);
-      },
-    });
-  }
-  useEffect(() => {
-    invalidateLayerQueries();
-  }, [isExpanded]);
-
   const isLoading =
     rasterQueries.some((q) => q.isLoading) ||
     vectorQueries.some((q) => q.isLoading);

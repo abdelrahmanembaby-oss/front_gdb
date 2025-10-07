@@ -245,7 +245,7 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
           </span>
         </div>
         <div className="mb-2 text-xs">
-          <pre className="bg-white p-2 rounded border text-xs overflow-x-auto whitespace-pre-wrap">
+          <pre className="bg-white p-2 rounded border text-xs overflow-x-auto whitespace-pre-wrap max-w-full">
             {typeof msg.content === "string"
               ? (() => {
                   try {
@@ -296,7 +296,7 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
     >
       <div
         className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
-        max-w-full sm:max-w-[85%] min-w-[9rem]
+        w-fit max-w-2xl min-w-[9rem]
         ${
           msg.additional_kwargs?.isError
             ? "bg-red-50 text-red-800 border border-red-200"

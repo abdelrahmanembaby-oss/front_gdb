@@ -1,7 +1,8 @@
-import { FiFolder, FiPaperclip } from "react-icons/fi";
+import { FiCpu, FiFolder, FiPaperclip, FiSettings } from "react-icons/fi";
 import { useParams } from "react-router-dom";
 import { useAuth } from "../../../hooks/useAuth";
 import type { PanelType } from "../../../types/PanelType";
+import { FaTools } from "react-icons/fa";
 
 interface RightbarProps {
     togglePanel: (panel: PanelType) => void;
@@ -58,7 +59,31 @@ const Rightbar: React.FC<RightbarProps> = ({
                 disabled={disableUploadButton}
             >
                 <FiPaperclip size={16} />
-            </button>
+            </button>{" "}
+            {isAuthenticated && sessionId && (
+                <button
+                    onClick={() => togglePanel("tools")}
+                    className={`${baseClasses} ${activePanel === "tools"
+                        ? "bg-blue-600 text-white"
+                        : "bg-slate-600 text-white hover:bg-gray-700"
+                        }`}
+                    title="Tools Library"
+                >
+                    <FaTools size={16} />
+                </button>
+            )}
+            {isAuthenticated && sessionId && (
+                <button
+                    onClick={() => togglePanel("llm_select")}
+                    className={`${baseClasses} ${activePanel === "llm_select"
+                        ? "bg-blue-600 text-white"
+                        : "bg-slate-600 text-white hover:bg-gray-700"
+                        }`}
+                    title="Select LLM Model"
+                >
+                    <FiCpu size={16} />
+                </button>
+            )}
         </aside>
     );
 };
