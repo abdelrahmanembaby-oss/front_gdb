@@ -1,5 +1,5 @@
 import { cogProtocol } from "@geomatico/maplibre-cog-protocol";
-import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import {
   Layer,
   Map,
@@ -13,8 +13,12 @@ import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import GeoRasterLayer from "../../../../components/GeoRasterLayer";
-import { selectSelectedLayers } from "../../../../redux/slices/mapSlice";
+import {
+  selectSelectedLayers,
+  selectTargetLayerForFit,
+} from "../../../../redux/slices/mapSlice";
 import { mapColorPalette } from "../../../../utils/data";
+import AutoFitBounds from "./AutoFitBounds";
 import Legend from "./Legend";
 import Loading from "./Loading";
 
@@ -38,6 +42,8 @@ interface MapDrawerProps {
 }
 
 const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
+  const [mapReady, setMapReady] = useState(false);
+
   const selectedLayers = useSelector(selectSelectedLayers);
   const { id: sessionId } = useParams<{ id: string }>();
   const [popupInfo, setPopupInfo] = useState<{
@@ -46,7 +52,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     properties: any;
   } | null>(null);
 
-  const queryClient = useQueryClient();
+  const targetLayerForFit = useSelector(selectTargetLayerForFit);
 
   const BACKEND_URL = import.meta.env?.VITE_API_BASE_URL
     ? new URL(import.meta.env.VITE_API_BASE_URL).origin
@@ -82,7 +88,8 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         const { data } = await api.get("/visualizations/to-geojson", {
           params: { filenames: layer.name, session_id: sessionId },
         });
-        return { [layer.name]: data[layer.name] };
+        // Return consistent shape like rasterQueries
+        return { name: layer.name, data: data[layer.name] };
       },
       enabled: isExpanded,
       staleTime: Infinity,
@@ -106,6 +113,11 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
       <NavigationControl position="top-right" />
     </Map>
   );
+  useEffect(() => {
+    if (mapReady) {
+      setMapReady(false);
+    }
+  }, [sessionId, isExpanded]);
 
   if (!isExpanded || selectedLayers.length === 0) return renderDefaultMap();
   if (mapError) return <p className="text-red-500">Map loading failed</p>;
@@ -115,6 +127,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
       <Map
         initialViewState={{ longitude: 0, latitude: 0, zoom: 2 }}
         style={{ width: "100%", height: "100%" }}
+        onLoad={() => setMapReady(true)}
         mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
         onClick={(e) => {
           const features = e.target.queryRenderedFeatures(e.point);
@@ -201,14 +214,20 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
             </div>
           </Popup>
         )}
+
+        <AutoFitBounds
+          vectorQueries={vectorQueries}
+          mapReady={mapReady}
+          rasterQueries={rasterQueries}
+          targetLayerName={targetLayerForFit}
+        />
       </Map>
 
       {/* Loading overlay */}
       {isLoading && <Loading />}
-
       <Legend
-        geojsonData={Object.assign({}, ...vectorQueries.map((q) => q.data))}
-        rasterUrls={rasterQueries.map((q) => q.data!).filter(Boolean)}
+        vectorQueries={vectorQueries}
+        rasterQueries={rasterQueries}
         getColorForLayer={getColorForLayer}
       />
     </div>

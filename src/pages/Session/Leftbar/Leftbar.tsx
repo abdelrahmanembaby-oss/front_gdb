@@ -50,10 +50,10 @@ const Leftbar = () => {
       queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
         old
           ? old.map((s) =>
-            s.session_id === variables.session_id
-              ? { ...s, name: data.name }
-              : s
-          )
+              s.session_id === variables.session_id
+                ? { ...s, name: data.name }
+                : s
+            )
           : []
       );
       addToast({
@@ -76,9 +76,13 @@ const Leftbar = () => {
       queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
         old ? old.filter((s) => s.session_id !== deletedId) : []
       );
+
+      localStorage.removeItem(`llm_model_${deletedId}`);
+
       if (currentSessionId === deletedId) {
         navigate("/", { replace: true });
       }
+
       addToast({
         title: "Session Deleted",
         description: "Session deleted successfully",
@@ -141,8 +145,9 @@ const Leftbar = () => {
           variant="light"
           size="sm"
           onPress={toggleCollapse}
-          className={`cursor-w-resize min-w-8 h-8 text-gray-600 hover:bg-gray-100 ${isCollapsed ? "mx-auto" : ""
-            }`}
+          className={`cursor-w-resize min-w-8 h-8 text-gray-600 hover:bg-gray-100 ${
+            isCollapsed ? "mx-auto" : ""
+          }`}
         >
           <TbLayoutSidebar className="text-xl" />
         </Button>

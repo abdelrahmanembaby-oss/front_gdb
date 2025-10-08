@@ -1,41 +1,37 @@
-import { createSelector, createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { RootState } from "../store";
+import {
+  createSelector,
+  createSlice,
+  type PayloadAction,
+} from "@reduxjs/toolkit";
+import { LLM_MODELS } from "../../utils/data";
+import type { RootState } from "../store";
 
 interface SessionSlice {
-  firebaseUid: string;
-  firebaseToken: string;
+  selectedModel: string;
 }
 
 const initialState: SessionSlice = {
-  firebaseUid: "",
-  firebaseToken: "",
+  selectedModel: LLM_MODELS[0].value,
 };
 
 const sessionSlice = createSlice({
   name: "session",
   initialState,
   reducers: {
-    setFirebaseUid: (state, action: PayloadAction<string>) => {
-      state.firebaseUid = action.payload;
-    },
-    setFirebaseToken: (state, action: PayloadAction<string>) => {
-      state.firebaseToken = action.payload;
+    setSelectedModel: (state, action: PayloadAction<string>) => {
+      state.selectedModel = action.payload;
     },
   },
 });
 
-export const { setFirebaseUid, setFirebaseToken } = sessionSlice.actions;
+export const { setSelectedModel } = sessionSlice.actions;
 
+// --- Selectors ---
 export const selectSessionSlice = (state: RootState) => state.session;
 
-export const selectFirebaseToken = createSelector(
+export const selectSelectedModel = createSelector(
   [selectSessionSlice],
-  (sessionSlice) => sessionSlice.firebaseToken
-);
-
-export const selectFirebaseUid = createSelector(
-  [selectSessionSlice],
-  (sessionSlice) => sessionSlice.firebaseUid
+  (sessionSlice) => sessionSlice.selectedModel
 );
 
 export default sessionSlice.reducer;

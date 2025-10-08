@@ -27,6 +27,7 @@ import {
   selectSelectedLayers,
   setIsExpanded,
   setSelectedLayers,
+  setTargetLayerForFit,
 } from "../../../redux/slices/mapSlice";
 import type { PanelType } from "../../../types/PanelType";
 import type { UploadedFile } from "../../../types/UploadedFile";
@@ -136,7 +137,9 @@ const FilePanel: React.FC<FilePanelProps> = ({
       let downloadFilename = filename;
       const contentDisposition = response.headers["content-disposition"];
       if (contentDisposition) {
-        const match = contentDisposition.match(/filename\*?=(?:UTF-8'')?"?([^"]+)"?/i);
+        const match = contentDisposition.match(
+          /filename\*?=(?:UTF-8'')?"?([^"]+)"?/i
+        );
         if (match && match[1]) {
           downloadFilename = decodeURIComponent(match[1]);
         }
@@ -163,23 +166,31 @@ const FilePanel: React.FC<FilePanelProps> = ({
   // --- Delete ---
   const handleDelete = async (filename: string, isTemp = false) => {
     try {
-      await api.delete("/files", { params: { session_id: sessionId, filename } });
+      await api.delete("/files", {
+        params: { session_id: sessionId, filename },
+      });
 
       // Remove from files list
       if (isTemp) {
-        queryClient.setQueryData<UploadedFile[]>(["tempFiles", sessionId], (old) =>
-          old ? old.filter((f) => f.name !== filename) : []
+        queryClient.setQueryData<UploadedFile[]>(
+          ["tempFiles", sessionId],
+          (old) => (old ? old.filter((f) => f.name !== filename) : [])
         );
       } else {
-        queryClient.setQueryData<UploadedFile[]>(["files", sessionId], (old) => {
-          const updated = old?.filter((f) => f.name !== filename) || [];
-          onFileListUpdate(updated);
-          return updated;
-        });
+        queryClient.setQueryData<UploadedFile[]>(
+          ["files", sessionId],
+          (old) => {
+            const updated = old?.filter((f) => f.name !== filename) || [];
+            onFileListUpdate(updated);
+            return updated;
+          }
+        );
       }
 
       // Remove from selectedLayers
-      const newSelectedLayers = selectedLayers.filter((f) => f.name !== filename);
+      const newSelectedLayers = selectedLayers.filter(
+        (f) => f.name !== filename
+      );
       if (newSelectedLayers.length !== selectedLayers.length) {
         dispatch(setSelectedLayers(newSelectedLayers));
         dispatch(setIsExpanded(!!newSelectedLayers.length));
@@ -207,7 +218,6 @@ const FilePanel: React.FC<FilePanelProps> = ({
     }
   };
 
-
   const handleViewTable = (file: UploadedFile) => {
     setSelectedTableFile(file);
     setIsTableModalOpen(true);
@@ -218,12 +228,23 @@ const FilePanel: React.FC<FilePanelProps> = ({
   };
 
   const toggleSelection = (file: UploadedFile) => {
-    const newSelected = selectedLayers.some((f) => f.name === file.name)
-      ? selectedLayers.filter((f) => f.name !== file.name)
-      : [...selectedLayers, file];
+    const isCurrentlySelected = selectedLayers.some(
+      (f) => f.name === file.name
+    );
 
-    dispatch(setSelectedLayers(newSelected));
-    dispatch(setIsExpanded(!!newSelected.length));
+    if (isCurrentlySelected) {
+      // REMOVING/DISABLING - don't fit bounds
+      const newSelected = selectedLayers.filter((f) => f.name !== file.name);
+      dispatch(setSelectedLayers(newSelected));
+      dispatch(setIsExpanded(!!newSelected.length));
+      dispatch(setTargetLayerForFit(null)); // Clear target
+    } else {
+      // ADDING/ENABLING - fit bounds to this layer
+      const newSelected = [...selectedLayers, file];
+      dispatch(setSelectedLayers(newSelected));
+      dispatch(setIsExpanded(true));
+      dispatch(setTargetLayerForFit(file.name)); // Set this as target to fit
+    }
   };
 
   // --- Render file item ---
@@ -282,7 +303,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
                 onClick={() => triggerDownload(file.name)}
               >
                 {downloadProgress[file.name] &&
-                  downloadProgress[file.name]! < 100
+                downloadProgress[file.name]! < 100
                   ? `Downloading (${downloadProgress[file.name]}%)`
                   : "Download"}
               </DropdownItem>
@@ -311,7 +332,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
 
   return (
     <div className="w-72 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
-      <div className="flex justify-between items-center p-4 border-b">
+      <div className="flex justify-between items-center p-4 border-b border-gray-200 border-gray-200">
         <h2 className="text-lg font-semibold">Data Catalog</h2>
         <button
           onClick={() => togglePanel(null)}

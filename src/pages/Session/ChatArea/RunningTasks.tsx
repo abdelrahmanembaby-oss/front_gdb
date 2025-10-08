@@ -131,7 +131,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
           <div className="text-sm">
             <div className="font-medium">Processing Results</div>
             <div className="text-gray-600 text-sm">
-              Processing the results… please wait a moment.
+              Execution complete. Generating response based on results…
             </div>
           </div>
         </div>

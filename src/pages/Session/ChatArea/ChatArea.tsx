@@ -16,10 +16,10 @@ import ToolsPanel from "../Rightbar/ToolsPanel";
 import UploadModal from "../Rightbar/Upload/Upload";
 import Disclaimer from "./Disclaimer";
 import MapDrawer from "./MapDrawer/MapDrawer";
+import ToggleMapButton from "./MapDrawer/ToggleMapButton";
 import MessageWithTools from "./MessageWithTools";
 import MessageWithoutTools from "./MessageWithoutTools";
 import RunningTasks from "./RunningTasks";
-import ToggleMapButton from "./MapDrawer/ToggleMapButton";
 
 interface ChatAreaProps {
   messages: Message[];
@@ -216,7 +216,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
           setIsUploading={setIsUploading}
         />
       )}
-      {isAuthenticated && activePanel === "tools" && (
+      {isAuthenticated && activePanel === "library" && (
         <ToolsPanel togglePanel={togglePanel} />
       )}
       {isAuthenticated && activePanel === "llm_select" && (

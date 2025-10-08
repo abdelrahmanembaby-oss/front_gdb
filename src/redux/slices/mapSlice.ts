@@ -9,11 +9,13 @@ import type { RootState } from "../store";
 interface MapSlice {
   selectedLayers: UploadedFile[];
   isExpanded: boolean;
+  targetLayerForFit: string | null;
 }
 
 const initialState: MapSlice = {
   selectedLayers: [],
   isExpanded: false,
+  targetLayerForFit: null,
 };
 
 const mapSlice = createSlice({
@@ -39,6 +41,9 @@ const mapSlice = createSlice({
     toggleExpanded: (state) => {
       state.isExpanded = !state.isExpanded;
     },
+    setTargetLayerForFit: (state, action: PayloadAction<string | null>) => {
+      state.targetLayerForFit = action.payload;
+    },
   },
 });
 
@@ -48,6 +53,7 @@ export const {
   removeLayer,
   setIsExpanded,
   toggleExpanded,
+  setTargetLayerForFit,
 } = mapSlice.actions;
 
 export const selectMapSlice = (state: RootState) => state.map;
@@ -60,6 +66,11 @@ export const selectSelectedLayers = createSelector(
 export const selectIsExpanded = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.isExpanded
+);
+
+export const selectTargetLayerForFit = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.targetLayerForFit
 );
 
 export default mapSlice.reducer;

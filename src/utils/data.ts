@@ -1,3 +1,5 @@
+import type { LLMModel } from "../types/LLMModel";
+
 export const toolCallArgsToHide = ["session_id"];
 
 export const genericStreamErrorMessage =
@@ -65,4 +67,19 @@ export const mapColorPalette = [
   "#31a354",
   "#756bb1",
   "#636363",
+];
+
+export const LLM_MODELS: LLMModel[] = [
+  { value: "openai/gpt-4.1", display: "GPT 4.1", provider: "openai" },
+  {
+    value: "google/gemini-2.5-pro",
+    display: "Gemini 2.5 Pro",
+    provider: "google",
+  },
+  {
+    value: "ollama/gpt-oss-20b",
+    display: "GPT OSS 20B",
+    provider: "ollama",
+    isLocal: true,
+  },
 ];
