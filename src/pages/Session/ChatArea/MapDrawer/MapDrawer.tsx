@@ -1,5 +1,5 @@
 import { cogProtocol } from "@geomatico/maplibre-cog-protocol";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import {
   Layer,
   Map,
@@ -8,11 +8,13 @@ import {
   Source,
 } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { FiLoader } from "react-icons/fi";
 import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import GeoRasterLayer from "../../../../components/GeoRasterLayer";
+import { useSSE } from "../../../../hooks/useSSE";
 import {
   selectSelectedLayers,
   selectTargetLayerForFit,
@@ -41,8 +43,17 @@ interface MapDrawerProps {
   isExpanded: boolean;
 }
 
+interface LayerProgress {
+  [filename: string]: {
+    isProcessing: boolean;
+    progress: number | null;
+    message: string;
+  };
+}
+
 const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
   const [mapReady, setMapReady] = useState(false);
+  const [layerProgress, setLayerProgress] = useState<LayerProgress>({});
 
   const selectedLayers = useSelector(selectSelectedLayers);
   const { id: sessionId } = useParams<{ id: string }>();
@@ -53,6 +64,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
   } | null>(null);
 
   const targetLayerForFit = useSelector(selectTargetLayerForFit);
+  const { subscribe } = useSSE();
 
   const BACKEND_URL = import.meta.env?.VITE_API_BASE_URL
     ? new URL(import.meta.env.VITE_API_BASE_URL).origin
@@ -65,7 +77,80 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     (l) => !rasterExtensions.some((ext) => l.name.toLowerCase().endsWith(ext))
   );
 
-  // --- Per-layer queries using useQueries ---
+  const queryClient = useQueryClient();
+
+  const handleSSEMessage = useCallback(
+    (msg: any) => {
+      if (
+        msg.type === "TASK_STATE" &&
+        msg.data.task_name === "convert_tif_to_cog"
+      ) {
+        const filename = msg.data.filename;
+
+        switch (msg.data.status) {
+          case "PROGRESS":
+            setLayerProgress((prev) => ({
+              ...prev,
+              [filename]: {
+                isProcessing: true,
+                progress: msg.data.progress ?? 0,
+                message: `Converting ${filename.split("/").pop()}`,
+              },
+            }));
+            break;
+
+          case "SUCCESS":
+            setLayerProgress((prev) => ({
+              ...prev,
+              [filename]: {
+                isProcessing: false,
+                progress: 100,
+                message: "Ready",
+              },
+            }));
+            // Refetch the query for this layer
+            queryClient.invalidateQueries({
+              predicate: (query) => {
+                const key = query.queryKey as string[];
+                return (
+                  key[0] === "raster" &&
+                  key[1] === filename &&
+                  key[2] === sessionId
+                );
+              },
+            });
+
+            // Clear banner after a brief moment
+            setTimeout(() => {
+              setLayerProgress((prev) => {
+                const newState = { ...prev };
+                delete newState[filename];
+                return newState;
+              });
+            }, 2000);
+            break;
+
+          case "FAILURE":
+            setLayerProgress((prev) => ({
+              ...prev,
+              [filename]: {
+                isProcessing: false,
+                progress: null,
+                message: `Failed: ${filename.split("/").pop()}`,
+              },
+            }));
+            break;
+        }
+      }
+    },
+    [queryClient, sessionId]
+  );
+
+  useEffect(() => {
+    const unsubscribe = subscribe(handleSSEMessage);
+    return unsubscribe;
+  }, [subscribe, handleSSEMessage]);
+
   const rasterQueries = useQueries({
     queries: rasterLayers.map((layer) => ({
       queryKey: ["raster", layer.name, sessionId],
@@ -73,13 +158,32 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         const res = await api.get("/visualizations/cog", {
           params: { filename: layer.name, session_id: sessionId },
         });
-        return { url: `${BACKEND_URL}${res.data.url}`, name: layer.name };
+        // Track processing state
+        if (res.data.is_processing) {
+          setLayerProgress((prev) => ({
+            ...prev,
+            [layer.name]: {
+              isProcessing: true,
+              progress: 0,
+              message: `Preparing ${layer.name.split("/").pop()}`,
+            },
+          }));
+          return null;
+        }
+
+        return {
+          url: `${BACKEND_URL}${res.data.url}`,
+          name: layer.name,
+        };
       },
       enabled: isExpanded,
       staleTime: Infinity,
       cacheTime: Infinity,
     })),
   });
+
+  // console.log(rasterQueries
+  //         .map((q) => q.data))
 
   const vectorQueries = useQueries({
     queries: vectorLayers.map((layer) => ({
@@ -88,7 +192,6 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         const { data } = await api.get("/visualizations/to-geojson", {
           params: { filenames: layer.name, session_id: sessionId },
         });
-        // Return consistent shape like rasterQueries
         return { name: layer.name, data: data[layer.name] };
       },
       enabled: isExpanded,
@@ -104,6 +207,11 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     rasterQueries.some((q) => q.isError) ||
     vectorQueries.some((q) => q.isError);
 
+  // Get active processing layers
+  const processingLayers = Object.entries(layerProgress).filter(
+    ([_, status]) => status.isProcessing
+  );
+
   const renderDefaultMap = () => (
     <Map
       initialViewState={{ longitude: 0, latitude: 0, zoom: 2 }}
@@ -113,17 +221,42 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
       <NavigationControl position="top-right" />
     </Map>
   );
+
   useEffect(() => {
     if (mapReady) {
       setMapReady(false);
     }
-  }, [sessionId, isExpanded]);
+  }, [isExpanded]);
 
   if (!isExpanded || selectedLayers.length === 0) return renderDefaultMap();
   if (mapError) return <p className="text-red-500">Map loading failed</p>;
 
   return (
     <div className="relative w-full h-full">
+      {/* Processing Banner */}
+      {/* Subtle Processing Indicator */}
+      {processingLayers.length > 0 &&
+        (() => {
+          const total = processingLayers.reduce(
+            (acc, [, status]) => acc + (status.progress ?? 0),
+            0
+          );
+          const count = processingLayers.filter(
+            ([, status]) => status.progress !== null
+          ).length;
+          const avgProgress = count > 0 ? Math.round(total / count) : null;
+
+          return (
+            <div className="absolute top-4 right-4 z-10 bg-white/90 backdrop-blur-sm shadow-sm rounded-full px-2 py-1 flex items-center gap-1 text-xs border border-gray-200">
+              <FiLoader className="animate-spin text-blue-500" size={12} />
+              <span className="text-gray-700">
+                Processing rasters
+                {avgProgress !== null ? ` (${avgProgress}%)` : ""}
+              </span>
+            </div>
+          );
+        })()}
+
       <Map
         initialViewState={{ longitude: 0, latitude: 0, zoom: 2 }}
         style={{ width: "100%", height: "100%" }}
@@ -156,44 +289,48 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         {vectorQueries
           .map((q) => q.data)
           .filter(Boolean)
-          .map((data, index) =>
-            Object.entries(data!).map(([filename, geojson]) => {
-              const layerId = filename.replace(/\W+/g, "_");
-              const color = getColorForLayer(index);
-              return (
-                <Source
-                  key={layerId}
-                  id={`${layerId}_src`}
-                  type="geojson"
-                  data={geojson}
-                >
-                  <Layer
-                    id={`${layerId}_fill`}
-                    type="fill"
-                    paint={{ "fill-color": color, "fill-opacity": 0.3 }}
-                    filter={["==", ["geometry-type"], "Polygon"]}
-                  />
-                  <Layer
-                    id={`${layerId}_line`}
-                    type="line"
-                    paint={{ "line-color": color, "line-width": 2 }}
-                    filter={["==", ["geometry-type"], "LineString"]}
-                  />
-                  <Layer
-                    id={`${layerId}_point`}
-                    type="circle"
-                    paint={{
-                      "circle-radius": 5,
-                      "circle-color": color,
-                      "circle-stroke-width": 1,
-                      "circle-stroke-color": "#fff",
-                    }}
-                    filter={["==", ["geometry-type"], "Point"]}
-                  />
-                </Source>
-              );
-            })
-          )}
+          .map((layerData, index) => {
+            const filename = layerData!.name;
+            const geojson = layerData!.data;
+
+            if (!geojson) return null;
+
+            const layerId = filename.replace(/\W+/g, "_");
+            const color = getColorForLayer(index);
+
+            return (
+              <Source
+                key={layerId}
+                id={`${layerId}_src`}
+                type="geojson"
+                data={geojson}
+              >
+                <Layer
+                  id={`${layerId}_fill`}
+                  type="fill"
+                  paint={{ "fill-color": color, "fill-opacity": 0.3 }}
+                  filter={["==", ["geometry-type"], "Polygon"]}
+                />
+                <Layer
+                  id={`${layerId}_line`}
+                  type="line"
+                  paint={{ "line-color": color, "line-width": 2 }}
+                  filter={["==", ["geometry-type"], "LineString"]}
+                />
+                <Layer
+                  id={`${layerId}_point`}
+                  type="circle"
+                  paint={{
+                    "circle-radius": 5,
+                    "circle-color": color,
+                    "circle-stroke-width": 1,
+                    "circle-stroke-color": "#fff",
+                  }}
+                  filter={["==", ["geometry-type"], "Point"]}
+                />
+              </Source>
+            );
+          })}
 
         {/* Popup */}
         {popupInfo && (
