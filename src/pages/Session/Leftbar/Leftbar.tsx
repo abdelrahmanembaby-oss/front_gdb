@@ -1,4 +1,4 @@
-import { addToast, Button, Skeleton } from "@heroui/react";
+import { addToast, Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Skeleton } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaPlus } from "react-icons/fa";
@@ -13,6 +13,7 @@ const Leftbar = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newName, setNewName] = useState<string>("");
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   const navigate = useNavigate();
   const { id: currentSessionId } = useParams<{ id: string }>();
@@ -50,10 +51,10 @@ const Leftbar = () => {
       queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
         old
           ? old.map((s) =>
-              s.session_id === variables.session_id
-                ? { ...s, name: data.name }
-                : s
-            )
+            s.session_id === variables.session_id
+              ? { ...s, name: data.name }
+              : s
+          )
           : []
       );
       addToast({
@@ -90,7 +91,12 @@ const Leftbar = () => {
       });
     },
   });
-
+  const handleLogoutClick = () => setIsLogoutModalOpen(true);
+  const confirmLogout = () => {
+    logout();
+    setIsLogoutModalOpen(false);
+  };
+  const cancelLogout = () => setIsLogoutModalOpen(false);
   const handleSessionClick = (id: string) => navigate(`/session/${id}`);
   const handleEditClick = (session: SessionInfo) => {
     setEditingId(session.session_id);
@@ -117,124 +123,155 @@ const Leftbar = () => {
   };
 
   return (
-    <aside
-      className={`
+    <>
+      <aside
+        className={`
         ${isCollapsed ? "w-16" : "w-64"} 
         relative h-screen bg-white border-r border-gray-200 
         transition-all duration-200 ease-in-out flex flex-col
       `}
-    >
-      {/* Top: Logo & Collapse - STICKY */}
-      <div className="sticky top-0 bg-white border-b border-gray-200 px-3 py-3 flex items-center justify-between z-10">
-        {!isCollapsed && (
-          <Link
-            to="/"
-            className="cursor-pointer flex items-center p-2 gap-1 rounded-lg hover:bg-gray-100 transition-colors duration-200 w-fit"
-          >
-            <img src="/logo.png" alt="GriidAI Logo" className="h-7 w-auto" />
+      >
+        {/* Top: Logo & Collapse - STICKY */}
+        <div className="sticky top-0 bg-white border-b border-gray-200 px-3 py-3 flex items-center justify-between z-10">
+          {!isCollapsed && (
+            <Link
+              to="/"
+              className="cursor-pointer flex items-center p-2 gap-1 rounded-lg hover:bg-gray-100 transition-colors duration-200 w-fit"
+            >
+              <img src="/logo.png" alt="GriidAI Logo" className="h-7 w-auto" />
 
-            <img
-              src="/logo-text.png"
-              alt="GriidAi Logo Text"
-              className="h-7 object-contain"
-            />
-          </Link>
-        )}
-        <Button
-          isIconOnly
-          variant="light"
-          size="sm"
-          onPress={toggleCollapse}
-          className={`cursor-w-resize min-w-8 h-8 text-gray-600 hover:bg-gray-100 ${
-            isCollapsed ? "mx-auto" : ""
-          }`}
-        >
-          <TbLayoutSidebar className="text-xl" />
-        </Button>
-      </div>
-
-      {/* Scrollable Middle Section */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden">
-        {/* New Chat */}
-        <div className="px-3 py-3">
+              <img
+                src="/logo-text.png"
+                alt="GriidAi Logo Text"
+                className="h-7 object-contain"
+              />
+            </Link>
+          )}
           <Button
-            as={Link}
-            to={"/"}
-            onPress={() => !isAuthenticated && openLogin()}
-            startContent={<FaPlus className="text-sm text-gray-600" />}
-            variant="ghost"
-            isIconOnly={isCollapsed}
+            isIconOnly
+            variant="light"
+            size="sm"
+            onPress={toggleCollapse}
+            className={`cursor-w-resize min-w-8 h-8 text-gray-600 hover:bg-gray-100 ${isCollapsed ? "mx-auto" : ""
+              }`}
           >
-            {!isCollapsed && "New Chat"}
+            <TbLayoutSidebar className="text-xl" />
           </Button>
         </div>
 
-        {/* Session History */}
+        {/* Scrollable Middle Section */}
+        <div className="flex-1 overflow-y-auto overflow-x-hidden">
+          {/* New Chat */}
+          <div className="px-3 py-3">
+            <Button
+              as={Link}
+              to={"/"}
+              onPress={() => !isAuthenticated && openLogin()}
+              startContent={<FaPlus className="text-sm text-gray-600" />}
+              variant="ghost"
+              isIconOnly={isCollapsed}
+            >
+              {!isCollapsed && "New Chat"}
+            </Button>
+          </div>
+
+          {/* Session History */}
+          {!isCollapsed && (
+            <div className="px-3 pb-3">
+              <p className="text-sm text-gray-600 font-semibold mb-3">
+                History
+              </p>
+              <div className="space-y-2 flex-1">
+                {isFetching ? (
+                  [1, 2, 3].map((i) => (
+                    <Skeleton
+                      key={i}
+                      className="rounded-lg h-9 bg-default-300"
+                    />
+                  ))
+                ) : sessions.length > 0 ? (
+                  sessions.map((s) => (
+                    <SessionCard
+                      key={s.session_id}
+                      session={s}
+                      editingId={editingId}
+                      newName={newName}
+                      setNewName={setNewName}
+                      handleSessionClick={handleSessionClick}
+                      handleEditClick={handleEditClick}
+                      handleCancelEdit={handleCancelEdit}
+                      handleSaveEdit={handleSaveEdit}
+                      handleDeleteSession={handleDeleteSession}
+                    />
+                  ))
+                ) : (
+                  <p className="text-sm text-gray-500">No sessions yet.</p>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom: User Card - STICKY */}
         {!isCollapsed && (
-          <div className="px-3 pb-3">
-            <p className="text-sm text-gray-600 font-semibold mb-3">History</p>
-            <div className="space-y-2 flex-1">
-              {isFetching ? (
-                [1, 2, 3].map((i) => (
-                  <Skeleton key={i} className="rounded-lg h-9 bg-default-300" />
-                ))
-              ) : sessions.length > 0 ? (
-                sessions.map((s) => (
-                  <SessionCard
-                    key={s.session_id}
-                    session={s}
-                    editingId={editingId}
-                    newName={newName}
-                    setNewName={setNewName}
-                    handleSessionClick={handleSessionClick}
-                    handleEditClick={handleEditClick}
-                    handleCancelEdit={handleCancelEdit}
-                    handleSaveEdit={handleSaveEdit}
-                    handleDeleteSession={handleDeleteSession}
-                  />
-                ))
+          <div className="sticky bottom-0 border-t border-gray-200 bg-white z-10">
+            <div className="p-3 flex items-center justify-between text-center">
+              {!isAuthenticated ? (
+                <Button
+                  variant="flat"
+                  color="success"
+                  onPress={openLogin}
+                  size="sm"
+                  className="w-full"
+                >
+                  Login / Signup
+                </Button>
               ) : (
-                <p className="text-sm text-gray-500">No sessions yet.</p>
+                <>
+                  <p className="text-sm text-gray-700 truncate">
+                    {`${user?.first_name ?? ""} ${user?.last_name ?? ""}`}
+                  </p>
+                  <Button
+                    variant="flat"
+                    color="danger"
+                    onPress={handleLogoutClick}
+                    size="sm"
+                    className="mt-2"
+                  >
+                    Logout
+                  </Button>
+                </>
               )}
             </div>
           </div>
         )}
-      </div>
 
-      {/* Bottom: User Card - STICKY */}
-      {!isCollapsed && (
-        <div className="sticky bottom-0 border-t border-gray-200 bg-white z-10">
-          <div className="p-3 flex items-center justify-between text-center">
-            {!isAuthenticated ? (
-              <Button
-                variant="flat"
-                color="success"
-                onPress={openLogin}
-                size="sm"
-                className="w-full"
-              >
-                Login / Signup
+        {/* Logout Confirmation Modal */}
+        <Modal
+          isOpen={isLogoutModalOpen}
+          onClose={cancelLogout}
+          scrollBehavior="inside"
+        >
+          <ModalContent className="max-w-sm w-full p-3">
+            <ModalHeader>
+              <h3 className="text-md font-semibold">Confirm Logout</h3>
+            </ModalHeader>
+            <ModalBody>
+              Are you sure you want to logout? You will need to login again to
+              continue.
+            </ModalBody>
+            <ModalFooter className="justify-end gap-2">
+              <Button onPress={cancelLogout}>
+                Cancel
               </Button>
-            ) : (
-              <>
-                <p className="text-sm text-gray-700 truncate">
-                  {`${user?.first_name ?? ""} ${user?.last_name ?? ""}`}
-                </p>
-                <Button
-                  variant="flat"
-                  color="danger"
-                  onPress={logout}
-                  size="sm"
-                  className="mt-2"
-                >
-                  Logout
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-    </aside>
+              <Button color="danger" onPress={confirmLogout}>
+                Logout
+              </Button>
+            </ModalFooter>
+          </ModalContent>
+        </Modal>
+      </aside>
+    </>
   );
 };
 

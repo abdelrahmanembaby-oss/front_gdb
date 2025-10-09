@@ -31,7 +31,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
   const filteredMessages = messages.filter(
     (msg) => !msg.additional_kwargs?.is_task_update
   );
-
+  
   return (
     <div
       className="overflow-y-auto px-4 sm:px-10 py-6 bg-white flex-1"

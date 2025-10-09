@@ -7,6 +7,7 @@ import {
 import { useEffect, useRef } from "react";
 import { FaCheck, FaEllipsisH, FaPen, FaTimes, FaTrash } from "react-icons/fa";
 import type { SessionInfo } from "../../../types/SessionInfo";
+import { useParams } from "react-router-dom";
 
 interface Props {
   session: SessionInfo;
@@ -34,6 +35,7 @@ const SessionCard = ({
   handleDeleteSession,
 }: Props) => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const { id: currentSessionId } = useParams<{ id: string }>();
 
   useEffect(() => {
     if (editingId === session.session_id) {
@@ -42,12 +44,19 @@ const SessionCard = ({
   }, [editingId, session.session_id]);
 
   const isEditing = editingId === session.session_id;
+  const isActive = session.session_id === currentSessionId;
 
   return (
     <div
       key={session.session_id}
       onClick={() => !isEditing && handleSessionClick(session.session_id)}
-      className={`group cursor-pointer bg-white px-4 py-2 rounded-md border border-gray-200 text-sm w-full flex justify-between items-center hover:bg-gray-100 transition`}
+      className={`
+    group cursor-pointer px-4 py-2 rounded-md border text-sm w-full flex justify-between items-center transition
+    ${isEditing ? "bg-white border-gray-300" : ""}
+    ${isActive && !isEditing
+          ? "bg-gray-100 border-gray-300 text-gray-900"
+          : "bg-white border-gray-200 hover:bg-gray-50"}
+  `}
     >
       {isEditing ? (
         <div className="flex items-center w-full gap-2">
