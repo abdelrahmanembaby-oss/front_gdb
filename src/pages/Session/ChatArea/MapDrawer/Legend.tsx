@@ -3,7 +3,9 @@ import { FaChevronDown, FaChevronUp } from "react-icons/fa";
 import rasterGrid from "../../../../assets/images/grid.svg";
 
 interface LegendProps {
-  vectorQueries: Array<{ data?: { name: string; data: GeoJSON.FeatureCollection } }>;
+  vectorQueries: Array<{
+    data?: { name: string; data: GeoJSON.FeatureCollection };
+  }>;
   rasterQueries: Array<{ data?: { url: string; name: string } }>;
   getColorForLayer: (index: number) => string;
 }

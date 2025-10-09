@@ -20,6 +20,9 @@ import ToggleMapButton from "./MapDrawer/ToggleMapButton";
 import MessageWithTools from "./MessageWithTools";
 import MessageWithoutTools from "./MessageWithoutTools";
 import RunningTasks from "./RunningTasks";
+import type { SSEMessage } from "../../../types/SSEMessage";
+import { useSSE } from "../../../hooks/useSSE";
+import ChatSection from "./ChatSection";
 
 interface ChatAreaProps {
   messages: Message[];
@@ -137,6 +140,42 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   const currentMapHeight = isMapExpanded ? mapHeight : 0;
   const chatHeight = 100 - currentMapHeight;
 
+  const { subscribe } = useSSE();
+
+  const handleSSEMessage = useCallback(
+    (msg: SSEMessage) => {
+      const data = msg.data;
+      if (!data || data.session_id !== sessionId) return;
+
+      switch (msg.type) {
+        case "AGENT_RESPONSE":
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: crypto.randomUUID(),
+              type: "ai",
+              content: data.message,
+              isStreaming: false,
+              isAnalyzing: false,
+              additional_kwargs: {
+                created_at: new Date().toISOString(),
+              },
+            },
+          ]);
+          break;
+
+        default:
+          break;
+      }
+    },
+    [sessionId, setMessages]
+  );
+
+  useEffect(() => {
+    const unsubscribe = subscribe(handleSSEMessage);
+    return unsubscribe;
+  }, [subscribe, handleSSEMessage]);
+
   return (
     <div className="flex w-full h-full overflow-hidden">
       {/* Left main section (map + chat) */}
@@ -159,8 +198,9 @@ const ChatArea: React.FC<ChatAreaProps> = ({
 
           {isMapExpanded && (
             <div
-              className={`z-40 absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${isDragging ? "bg-blue-300" : ""
-                }`}
+              className={`z-40 absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${
+                isDragging ? "bg-blue-300" : ""
+              }`}
               onMouseDown={handleMouseDown}
             >
               <div className="w-12 h-1 bg-gray-400 rounded-full group-hover:bg-gray-600 transition-colors duration-200"></div>
@@ -169,35 +209,14 @@ const ChatArea: React.FC<ChatAreaProps> = ({
         </div>
 
         {/* Chat section */}
-        <div
-          className="overflow-y-auto px-4 sm:px-10 py-6 bg-white flex-1"
-          style={{
-            height: isDragging ? undefined : `${chatHeight}%`,
-            transition: isDragging ? "none" : "height 0.3s ease-in-out",
-          }}
-        >
-          {messages.length === 0 || !sessionId ? (
-            <Disclaimer />
-          ) : (
-            <div className="w-full max-w-6xl mx-auto space-y-5">
-              {filteredMessages.map((msg) =>
-                hideToolCalls ? (
-                  <MessageWithoutTools
-                    key={msg.id || crypto.randomUUID()}
-                    msg={msg}
-                  />
-                ) : (
-                  <MessageWithTools
-                    key={msg.id || crypto.randomUUID()}
-                    msg={msg}
-                  />
-                )
-              )}
-              <RunningTasks setMessages={setMessages} />
-              <div ref={bottomRef} className="h-4" />
-            </div>
-          )}
-        </div>
+        <ChatSection
+          messages={messages}
+          hideToolCalls={hideToolCalls}
+          setMessages={setMessages}
+          sessionId={sessionId}
+          isDragging={isDragging}
+          chatHeight={chatHeight}
+        />
       </div>
 
       {isAuthenticated && sessionId && activePanel === "files" && (

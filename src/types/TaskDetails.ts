@@ -1,4 +1,5 @@
 export type TaskDetails = {
+  name: string;
   task_id: string;
   description: string;
   session_id: string;

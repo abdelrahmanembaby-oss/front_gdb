@@ -43,8 +43,10 @@ const InputBar: React.FC<InputBarProps> = ({
 
   const { data: tasks = [] } = useSessionTasks(sessionId);
 
-  const activeTasks = tasks.filter((t: TaskDetails) =>
-    ["PENDING", "PROGRESS", "RETRY"].includes(t.status)
+  const activeTasks = tasks.filter(
+    (t: TaskDetails) =>
+      t.name === "run_python_task" &&
+      ["PENDING", "PROGRESS", "RETRY"].includes(t.status)
   );
 
   const hasActiveTasks = activeTasks?.length > 0;
@@ -109,7 +111,7 @@ const InputBar: React.FC<InputBarProps> = ({
           size="sm"
           color="primary"
         >
-          <p className="text-xs">Hide&nbsp;Tool &nbsp; Calls</p>
+          <p className="text-xs">Behind&nbsp;The &nbsp; Prompt</p>
         </Switch>
 
         <Textarea

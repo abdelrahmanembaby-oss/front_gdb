@@ -1,6 +1,6 @@
 const Disclaimer = () => {
   return (
-    <div className="mt-4 text-center">
+    <div className="h-full text-center flex flex-col items-center justify-center">
       <div className="flex flex-col items-center justify-center gap-4">
         <img
           src="/logo.png"

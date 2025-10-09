@@ -9,7 +9,6 @@ import {
 } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 import React, { useCallback, useEffect, useState } from "react";
-import { FiLoader } from "react-icons/fi";
 import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -21,6 +20,7 @@ import {
 } from "../../../../redux/slices/mapSlice";
 import { mapColorPalette } from "../../../../utils/data";
 import AutoFitBounds from "./AutoFitBounds";
+import LayerProgressPill from "./LayerProgressPill";
 import Legend from "./Legend";
 import Loading from "./Loading";
 
@@ -83,7 +83,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     (msg: any) => {
       if (
         msg.type === "TASK_STATE" &&
-        msg.data.task_name === "convert_tif_to_cog"
+        msg.data.name === "convert_tif_to_cog"
       ) {
         const filename = msg.data.filename;
 
@@ -233,29 +233,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
 
   return (
     <div className="relative w-full h-full">
-      {/* Processing Banner */}
-      {/* Subtle Processing Indicator */}
-      {processingLayers.length > 0 &&
-        (() => {
-          const total = processingLayers.reduce(
-            (acc, [, status]) => acc + (status.progress ?? 0),
-            0
-          );
-          const count = processingLayers.filter(
-            ([, status]) => status.progress !== null
-          ).length;
-          const avgProgress = count > 0 ? Math.round(total / count) : null;
-
-          return (
-            <div className="absolute top-4 right-4 z-10 bg-white/90 backdrop-blur-sm shadow-sm rounded-full px-2 py-1 flex items-center gap-1 text-xs border border-gray-200">
-              <FiLoader className="animate-spin text-blue-500" size={12} />
-              <span className="text-gray-700">
-                Processing rasters
-                {avgProgress !== null ? ` (${avgProgress}%)` : ""}
-              </span>
-            </div>
-          );
-        })()}
+      <LayerProgressPill layerProgress={layerProgress} />
 
       <Map
         initialViewState={{ longitude: 0, latitude: 0, zoom: 2 }}

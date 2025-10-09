@@ -32,7 +32,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
 
       switch (msg.type) {
         case "TASK_STATE":
-          if (data.task_name !== "run_python_task") break;
+          if (data.name !== "run_python_task") break;
 
           queryClient.setQueryData<TaskDetails[]>(
             ["session-tasks", sessionId, []],
@@ -115,8 +115,11 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
     return unsubscribe;
   }, [subscribe, handleSSEMessage]);
 
-  const activeTasks = tasks.filter((t: TaskDetails) =>
-    ["PENDING", "PROGRESS", "RETRY"].includes(t.status)
+  console.log(tasks)
+  const activeTasks = tasks.filter(
+    (t: TaskDetails) =>
+      t.name === "run_python_task" &&
+      ["PENDING", "PROGRESS", "RETRY"].includes(t.status)
   );
 
   return (
