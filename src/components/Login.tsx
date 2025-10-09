@@ -7,6 +7,8 @@ const LoginModal: React.FC = () => {
   const [tab, setTab] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState(""); // optional
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -18,11 +20,14 @@ const LoginModal: React.FC = () => {
     setBusy(true);
     setError(null);
     try {
-      if (tab === "login") await login(email, password);
-      else await register(email, password);
+      if (tab === "login") {
+        await login(email, password);
+      } else {
+        await register(email, password, firstName, lastName);
+      }
     } catch (err: any) {
       console.log(err);
-      setError(err?.response.data.detail ?? "Something went wrong");
+      setError(err?.response?.data?.detail ?? "Something went wrong");
     } finally {
       setBusy(false);
     }
@@ -76,10 +81,39 @@ const LoginModal: React.FC = () => {
             />
           </label>
 
+          {tab === "register" && (
+            <>
+              <label className="block">
+                <span className="mb-1 block text-sm text-gray-700">
+                  First Name
+                </span>
+                <input
+                  type="text"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:ring-2 focus:ring-gray-900"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  required
+                />
+              </label>
+
+              <label className="block">
+                <span className="mb-1 block text-sm text-gray-700">
+                  Last Name (optional)
+                </span>
+                <input
+                  type="text"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:ring-2 focus:ring-gray-900"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+
           <label className="relative block">
             <span className="mb-1 block text-sm text-gray-700">Password</span>
             <input
-              type={showPassword ? "text" : "password"} // <-- toggle type
+              type={showPassword ? "text" : "password"}
               className="w-full rounded-lg border border-gray-300 px-3 py-2 pr-10 outline-none focus:ring-2 focus:ring-gray-900"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -110,7 +144,7 @@ const LoginModal: React.FC = () => {
           <button
             type="submit"
             disabled={busy}
-            className="flex w-full items-center justify-center rounded-xl bg-black px-4 py-2 font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400"
+            className="cursor-pointer flex w-full items-center justify-center rounded-xl bg-black px-4 py-2 font-medium text-white disabled:cursor-not-allowed disabled:bg-gray-400"
           >
             {busy
               ? "Please wait…"

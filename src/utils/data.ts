@@ -70,16 +70,30 @@ export const mapColorPalette = [
 ];
 
 export const LLM_MODELS: LLMModel[] = [
-  { value: "openai/gpt-4.1", display: "GPT 4.1", provider: "openai" },
+  { value: "openai/gpt-4.1", display: "GPT 4.1", provider: "openai", disabled: false },
   {
     value: "google/gemini-2.5-pro",
     display: "Gemini 2.5 Pro",
     provider: "google",
+    disabled: true,
   },
   {
     value: "ollama/gpt-oss-20b",
     display: "GPT OSS 20B",
     provider: "ollama",
     isLocal: true,
+    disabled: true,
   },
 ];
+
+export const LAYER_Z_INDICES = {
+  BASE_TILE: 1,
+  COUNTY_GEOM: 50,
+  YEAR_SCENARIO: {
+    base: 100,
+  },
+  ROADS: 200,
+  BUILDINGS: 300,
+  BUSINESSES: 400,
+  H3_INDICES: 500,
+};

@@ -35,7 +35,7 @@ const Legend: React.FC<LegendProps> = ({
   if (!hasContent) return null;
 
   return (
-    <div className="absolute bottom-4 left-4 bg-white/90 rounded-md shadow-md w-[180px] overflow-hidden text-sm">
+    <div className="z-20 absolute bottom-4 left-4 bg-white/90 rounded-md shadow-md w-[180px] overflow-hidden text-sm">
       {/* Header */}
       <div
         className="flex justify-between items-center px-3 py-1.5 cursor-pointer select-none"

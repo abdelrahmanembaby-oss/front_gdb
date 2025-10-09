@@ -15,8 +15,8 @@ export interface UploadedFile {
 }
 
 interface InputBarProps {
-  hideToolCalls: boolean;
-  setHideToolCalls: React.Dispatch<React.SetStateAction<boolean>>;
+  showToolCalls: boolean;
+  setShowToolCalls: React.Dispatch<React.SetStateAction<boolean>>;
   uploadedFiles: UploadedFile[];
   isUploading: boolean;
   isStreaming: boolean;
@@ -26,8 +26,8 @@ interface InputBarProps {
 }
 
 const InputBar: React.FC<InputBarProps> = ({
-  hideToolCalls,
-  setHideToolCalls,
+  showToolCalls,
+  setShowToolCalls,
   uploadedFiles,
   isUploading,
   isStreaming,
@@ -106,8 +106,8 @@ const InputBar: React.FC<InputBarProps> = ({
       <div className="flex justify-between items-center gap-3">
         {/* Hide ToolCalls switch */}
         <Switch
-          isSelected={hideToolCalls}
-          onValueChange={setHideToolCalls}
+          isSelected={showToolCalls}
+          onValueChange={setShowToolCalls}
           size="sm"
           color="primary"
         >

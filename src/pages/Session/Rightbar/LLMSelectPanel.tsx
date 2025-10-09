@@ -24,7 +24,8 @@ const LLMSelectPanel: React.FC<LLMSelectPanelProps> = ({ togglePanel }) => {
     }
   }, [sessionId]);
 
-  const handleSelect = (modelValue: string) => {
+  const handleSelect = (modelValue: string, disabled: boolean) => {
+    if (disabled) return; // prevent selecting disabled models
     setSelectedModel(modelValue);
 
     // Save to localStorage per session
@@ -51,12 +52,11 @@ const LLMSelectPanel: React.FC<LLMSelectPanelProps> = ({ togglePanel }) => {
         {LLM_MODELS.map((model) => (
           <div
             key={model.value}
-            onClick={() => handleSelect(model.value)}
-            className={`relative flex justify-between items-center cursor-pointer px-3 py-2 rounded hover:bg-gray-100 transition-colors ${
-              selectedModel === model.value
-                ? "bg-blue-100 text-blue-800 font-medium"
-                : "text-gray-800"
-            }`}
+            onClick={() => handleSelect(model.value, !!model.disabled)}
+            className={`relative flex justify-between items-center px-3 py-2 rounded transition-colors
+              ${selectedModel === model.value && !model.disabled ? "bg-blue-100 text-blue-800 font-medium" : ""}
+              ${model.disabled ? "text-gray-400 cursor-not-allowed" : "cursor-pointer hover:bg-gray-100 text-gray-800"}
+            `}
           >
             {/* Name with truncation */}
             <span className="flex-1 truncate">{model.display}</span>
@@ -68,7 +68,7 @@ const LLMSelectPanel: React.FC<LLMSelectPanelProps> = ({ togglePanel }) => {
                   LOCAL
                 </Chip>
               )}
-              {selectedModel === model.value && <FiCheck />}
+              {selectedModel === model.value && !model.disabled && <FiCheck />}
             </div>
           </div>
         ))}

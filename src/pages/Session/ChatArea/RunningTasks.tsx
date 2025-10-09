@@ -115,7 +115,6 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
     return unsubscribe;
   }, [subscribe, handleSSEMessage]);
 
-  console.log(tasks)
   const activeTasks = tasks.filter(
     (t: TaskDetails) =>
       t.name === "run_python_task" &&

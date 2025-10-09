@@ -16,7 +16,7 @@ const Leftbar = () => {
 
   const navigate = useNavigate();
   const { id: currentSessionId } = useParams<{ id: string }>();
-  const { isAuthenticated, openLogin, logout, email } = useAuth();
+  const { isAuthenticated, openLogin, logout, user } = useAuth();
   const queryClient = useQueryClient();
 
   // Fetch sessions
@@ -204,24 +204,28 @@ const Leftbar = () => {
       {/* Bottom: User Card - STICKY */}
       {!isCollapsed && (
         <div className="sticky bottom-0 border-t border-gray-200 bg-white z-10">
-          <div className="p-3 flex flex-col items-center justify-center text-center">
+          <div className="p-3 flex items-center justify-between text-center">
             {!isAuthenticated ? (
               <Button
                 variant="flat"
                 color="success"
                 onPress={openLogin}
+                size="sm"
                 className="w-full"
               >
                 Login / Signup
               </Button>
             ) : (
               <>
-                <p className="text-sm text-gray-700 truncate">{email}</p>
+                <p className="text-sm text-gray-700 truncate">
+                  {`${user?.first_name ?? ""} ${user?.last_name ?? ""}`}
+                </p>
                 <Button
                   variant="flat"
                   color="danger"
                   onPress={logout}
-                  className="mt-2 w-full"
+                  size="sm"
+                  className="mt-2"
                 >
                   Logout
                 </Button>

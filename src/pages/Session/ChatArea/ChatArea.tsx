@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import { useAuth } from "../../../hooks/useAuth";
+import { useSSE } from "../../../hooks/useSSE";
 import {
   selectIsExpanded,
   setIsExpanded,
@@ -9,24 +10,19 @@ import {
 } from "../../../redux/slices/mapSlice";
 import type { Message } from "../../../types/Message";
 import type { PanelType } from "../../../types/PanelType";
+import type { SSEMessage } from "../../../types/SSEMessage";
 import FilePanel from "../Rightbar/FilePanel";
 import LLMSelectPanel from "../Rightbar/LLMSelectPanel";
 import Rightbar from "../Rightbar/Rightbar";
 import ToolsPanel from "../Rightbar/ToolsPanel";
 import UploadModal from "../Rightbar/Upload/Upload";
-import Disclaimer from "./Disclaimer";
+import ChatSection from "./ChatSection";
 import MapDrawer from "./MapDrawer/MapDrawer";
 import ToggleMapButton from "./MapDrawer/ToggleMapButton";
-import MessageWithTools from "./MessageWithTools";
-import MessageWithoutTools from "./MessageWithoutTools";
-import RunningTasks from "./RunningTasks";
-import type { SSEMessage } from "../../../types/SSEMessage";
-import { useSSE } from "../../../hooks/useSSE";
-import ChatSection from "./ChatSection";
 
 interface ChatAreaProps {
   messages: Message[];
-  hideToolCalls: boolean;
+  showToolCalls: boolean;
   isUploading: boolean;
   isStreaming: boolean;
   isLoading: boolean;
@@ -41,7 +37,7 @@ interface ChatAreaProps {
 
 const ChatArea: React.FC<ChatAreaProps> = ({
   messages,
-  hideToolCalls,
+  showToolCalls,
   setMessages,
   setUploadedFiles,
   onFilesUploaded,
@@ -187,7 +183,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
         <ToggleMapButton isMapExpanded={isMapExpanded} toggleMap={toggleMap} />
         {/* Map section */}
         <div
-          className="overflow-hidden relative"
+          className="relative"
           style={{
             height: `${currentMapHeight}%`,
             minHeight: isMapExpanded ? "10%" : "0%",
@@ -198,7 +194,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
 
           {isMapExpanded && (
             <div
-              className={`z-40 absolute bottom-0 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${
+              className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${
                 isDragging ? "bg-blue-300" : ""
               }`}
               onMouseDown={handleMouseDown}
@@ -211,7 +207,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
         {/* Chat section */}
         <ChatSection
           messages={messages}
-          hideToolCalls={hideToolCalls}
+          showToolCalls={showToolCalls}
           setMessages={setMessages}
           sessionId={sessionId}
           isDragging={isDragging}

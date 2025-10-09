@@ -81,10 +81,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
 
   const handleSSEMessage = useCallback(
     (msg: any) => {
-      if (
-        msg.type === "TASK_STATE" &&
-        msg.data.name === "convert_tif_to_cog"
-      ) {
+      if (msg.type === "TASK_STATE" && msg.data.name === "convert_tif_to_cog") {
         const filename = msg.data.filename;
 
         switch (msg.data.status) {
@@ -260,7 +257,10 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
           .map((q) => q.data)
           .filter(Boolean)
           .map((raster) => (
-            <GeoRasterLayer key={raster!.name} tifUrl={raster!.url} />
+            <GeoRasterLayer
+              key={raster!.name}
+              tifUrl={raster!.url}
+            />
           ))}
 
         {/* Vector Layers */}

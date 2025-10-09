@@ -1,15 +1,34 @@
 import { createContext } from "react";
-import type { Token } from "../types/Token";
+
+export type User = {
+  id: number;
+  email: string;
+  first_name: string;
+  last_name?: string;
+};
+
+export type TokenPair = {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_at: string;
+  refresh_expires_at: string;
+};
 
 export type AuthContextShape = {
-  token: Token | null;
-  email: string | null;
+  user: User | null;
+  tokens: TokenPair | null;
   isAuthenticated: boolean;
   isLoginOpen: boolean;
   openLogin: () => void;
   closeLogin: () => void;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string) => Promise<void>;
+  register: (
+    email: string,
+    password: string,
+    first_name: string,
+    last_name?: string
+  ) => Promise<void>;
   logout: () => void;
 };
 

@@ -1,13 +1,13 @@
-import React, { useRef, useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import type { Message } from "../../../types/Message";
+import Disclaimer from "./Disclaimer";
 import MessageWithTools from "./MessageWithTools";
 import MessageWithoutTools from "./MessageWithoutTools";
 import RunningTasks from "./RunningTasks";
-import Disclaimer from "./Disclaimer";
 
 interface ChatSectionProps {
   messages: Message[];
-  hideToolCalls: boolean;
+  showToolCalls: boolean;
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   sessionId?: string;
   isDragging: boolean;
@@ -16,7 +16,7 @@ interface ChatSectionProps {
 
 const ChatSection: React.FC<ChatSectionProps> = ({
   messages,
-  hideToolCalls,
+  showToolCalls,
   setMessages,
   sessionId,
   isDragging,
@@ -45,13 +45,10 @@ const ChatSection: React.FC<ChatSectionProps> = ({
       ) : (
         <div className="w-full max-w-6xl mx-auto space-y-5">
           {filteredMessages.map((msg) =>
-            hideToolCalls ? (
-              <MessageWithoutTools
-                key={msg.id || crypto.randomUUID()}
-                msg={msg}
-              />
+            showToolCalls ? (
+              <MessageWithTools key={msg.id || crypto.randomUUID()} msg={msg} />
             ) : (
-              <MessageWithTools
+              <MessageWithoutTools
                 key={msg.id || crypto.randomUUID()}
                 msg={msg}
               />

@@ -11,7 +11,6 @@ import type { UploadedFile } from "../../types/UploadedFile";
 import ChatArea from "./ChatArea/ChatArea";
 import InputBar from "./ChatArea/InputBar";
 import Leftbar from "./Leftbar/Leftbar";
-import TopBar from "./TopBar";
 
 export default function Session() {
   const { id: sessionId } = useParams<{ id: string }>();
@@ -36,8 +35,8 @@ export default function Session() {
     (() => void) | null
   >(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [hideToolCalls, setHideToolCalls] = useState<boolean>(() => {
-    const saved = localStorage.getItem("hideToolCalls");
+  const [showToolCalls, setShowToolCalls] = useState<boolean>(() => {
+    const saved = localStorage.getItem("showToolCalls");
     return saved ? JSON.parse(saved) : false;
   });
   const queryClient = useQueryClient();
@@ -65,8 +64,8 @@ export default function Session() {
   }, [sessionId, cancelStream]);
 
   useEffect(() => {
-    localStorage.setItem("hideToolCalls", JSON.stringify(hideToolCalls));
-  }, [hideToolCalls]);
+    localStorage.setItem("showToolCalls", JSON.stringify(showToolCalls));
+  }, [showToolCalls]);
 
   // Reset everything when authentication changes
   useEffect(() => {
@@ -262,7 +261,7 @@ export default function Session() {
       >
 
         <ChatArea
-          hideToolCalls={hideToolCalls}
+          showToolCalls={showToolCalls}
           messages={messages}
           setMessages={setMessages}
           isStreaming={isStreaming}
@@ -281,8 +280,8 @@ export default function Session() {
             }`}
         >
           <InputBar
-            hideToolCalls={hideToolCalls}
-            setHideToolCalls={setHideToolCalls}
+            showToolCalls={showToolCalls}
+            setShowToolCalls={setShowToolCalls}
             uploadedFiles={uploadedFiles}
             isUploading={isUploading}
             isStreaming={isStreaming}

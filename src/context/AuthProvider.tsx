@@ -2,14 +2,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../axios/Axios";
-import type { TokenPair } from "../types/Token";
-import { AuthContext } from "./AuthContext";
+import { AuthContext, type TokenPair, type User } from "./AuthContext";
 
 const STORAGE_KEY = "griidai.auth";
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
   const [tokens, setTokens] = useState<TokenPair | null>(null);
-  const [email, setEmail] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -20,20 +21,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         const parsed = JSON.parse(raw);
         setTokens(parsed.tokens ?? null);
-        setEmail(parsed.email ?? null);
+        setUser(parsed.user ?? null);
       } catch (err) {
         console.error("Failed to parse auth from localStorage", err);
       }
     }
   }, []);
 
-  const persist = (t: TokenPair | null, e: string | null) => {
-    setTokens(t);
-    setEmail(e);
-    if (t) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ tokens: t, email: e }));
-      localStorage.setItem("access_token", t.access_token || "");
-      localStorage.setItem("refresh_token", t.refresh_token || "");
+  const persist = (tokens: TokenPair | null, user: User | null) => {
+    setTokens(tokens);
+    setUser(user);
+    if (tokens && user) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ tokens, user }));
+      localStorage.setItem("access_token", tokens.access_token);
+      localStorage.setItem("refresh_token", tokens.refresh_token);
     } else {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem("access_token");
@@ -41,30 +42,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const login = async (username: string, password: string) => {
+  const login = async (email: string, password: string) => {
     const body = new URLSearchParams({
-      username,
+      username: email,
       password,
       grant_type: "password",
     });
-    const { data } = await api.post<TokenPair>("/auth/login", body, {
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    });
-    persist(data, username);
+    const { data } = await api.post<{ user: User; tokens: TokenPair }>(
+      "/auth/login",
+      body,
+      {
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      }
+    );
+    persist(data.tokens, data.user);
     setIsLoginOpen(false);
   };
 
-  const register = async (userEmail: string, password: string) => {
-    const { data } = await api.post<TokenPair>("/auth/register", {
-      email: userEmail,
-      password,
-    });
-    if (data?.access_token) {
-      persist(data, userEmail);
-      setIsLoginOpen(false);
-    } else {
-      await login(userEmail, password);
-    }
+  const register = async (
+    email: string,
+    password: string,
+    first_name: string,
+    last_name?: string
+  ) => {
+    const { data } = await api.post<{ user: User; tokens: TokenPair }>(
+      "/auth/register",
+      {
+        email,
+        password,
+        first_name,
+        last_name: last_name || undefined,
+      }
+    );
+
+    persist(data.tokens, data.user);
+    setIsLoginOpen(false);
   };
 
   const logout = () => {
@@ -75,8 +87,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const value = useMemo(
     () => ({
+      user,
       tokens,
-      email,
       isAuthenticated: !!tokens?.access_token,
       isLoginOpen,
       openLogin: () => setIsLoginOpen(true),
@@ -85,7 +97,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       register,
       logout,
     }),
-    [tokens, email, isLoginOpen]
+    [tokens, user, isLoginOpen]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,8 +1,8 @@
 import { useContext } from "react";
-import { AuthContext, type AuthContextShape } from "../context/AuthContext";
+import { AuthContext } from "../context/AuthContext";
 
-export const useAuth = (): AuthContextShape => {
-    const ctx = useContext(AuthContext);
-    if (!ctx) throw new Error("useAuth must be used within AuthProvider");
-    return ctx;
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth must be used within AuthProvider");
+  return context;
 };
