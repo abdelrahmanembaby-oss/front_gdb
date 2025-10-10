@@ -7,7 +7,6 @@ interface ToolsPanelProps {
 }
 
 const ToolsPanel: React.FC<ToolsPanelProps> = ({ togglePanel }) => {
-
   return (
     <div className="w-72 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
       {/* Header */}

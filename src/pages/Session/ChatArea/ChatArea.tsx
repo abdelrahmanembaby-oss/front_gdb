@@ -2,16 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import { useAuth } from "../../../hooks/useAuth";
-import { useSSE } from "../../../hooks/useSSE";
 import {
   selectIsExpanded,
   setIsExpanded,
   toggleExpanded,
 } from "../../../redux/slices/mapSlice";
-import { selectLeftbarCollapsed } from "../../../redux/slices/sessionSlice";
 import type { Message } from "../../../types/Message";
 import type { PanelType } from "../../../types/PanelType";
-import type { SSEMessage } from "../../../types/SSEMessage";
 import FilePanel from "../Rightbar/FilePanel";
 import LLMSelectPanel from "../Rightbar/LLMSelectPanel";
 import Rightbar from "../Rightbar/Rightbar";
@@ -129,48 +126,8 @@ const ChatArea: React.FC<ChatAreaProps> = ({
     dispatch(toggleExpanded());
   };
 
-  const filteredMessages = messages.filter(
-    (msg) => !msg.additional_kwargs?.is_task_update
-  );
-
   const currentMapHeight = isMapExpanded ? mapHeight : 0;
   const chatHeight = 100 - currentMapHeight;
-
-  const { subscribe } = useSSE();
-
-  const handleSSEMessage = useCallback(
-    (msg: SSEMessage) => {
-      const data = msg.data;
-      if (!data) return;
-
-      switch (msg.type) {
-        case "AGENT_RESPONSE":
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: crypto.randomUUID(),
-              type: "ai",
-              content: data.message,
-              isStreaming: false,
-              isAnalyzing: false,
-              additional_kwargs: {
-                created_at: new Date().toISOString(),
-              },
-            },
-          ]);
-          break;
-
-        default:
-          break;
-      }
-    },
-    [sessionId, setMessages]
-  );
-
-  useEffect(() => {
-    const unsubscribe = subscribe(handleSSEMessage);
-    return unsubscribe;
-  }, [subscribe, handleSSEMessage]);
 
   return (
     <div className={`flex w-full h-full overflow-hidden`}>
@@ -199,9 +156,8 @@ const ChatArea: React.FC<ChatAreaProps> = ({
 
               {isMapExpanded && (
                 <div
-                  className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${
-                    isDragging ? "bg-blue-300" : ""
-                  }`}
+                  className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${isDragging ? "bg-blue-300" : ""
+                    }`}
                   onMouseDown={handleMouseDown}
                 >
                   <div className="w-12 h-1 bg-gray-400 rounded-full group-hover:bg-gray-600 transition-colors duration-200"></div>

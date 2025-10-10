@@ -221,8 +221,11 @@ const InputBar: React.FC<InputBarProps> = ({
           value={text}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
+          autoFocus
           minRows={1}
-          placeholder="Enter your prompt (type 'file:' to search files)"
+          placeholder={`Enter your prompt ${
+            !!sessionId ? "(type 'file:' to search files)" : ""
+          }`}
           isDisabled={disableInputBar}
         />
 

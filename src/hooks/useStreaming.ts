@@ -113,6 +113,25 @@ export const useStreaming = ({
             setIsStreaming(false);
             return;
 
+          case "on_custom_event":
+            if (event.name === "agent_response") {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: crypto.randomUUID(),
+                  type: "ai",
+                  content: event.data.message,
+                  isStreaming: false,
+                  isAnalyzing: false,
+                  additional_kwargs: {
+                    created_at: new Date().toISOString(),
+                  },
+                },
+              ]);
+            }
+
+            return;
+
           case "on_tool_start":
             if (
               event.name &&
@@ -181,6 +200,7 @@ export const useStreaming = ({
             return;
 
           case "on_chat_model_stream":
+
             const content = event.data?.chunk?.content || "";
 
             if (currentMessageId) {

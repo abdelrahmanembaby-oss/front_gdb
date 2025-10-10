@@ -20,7 +20,7 @@ const GR: React.FC<GeoRasterLayerProps> = ({ url, onError }) => {
         const layer = new GeoRasterLayerForLeaflet({
           attribution: "GeoRaster",
           georaster,
-          opacity: 0.8,
+          opacity:1,
           resolution: 256,
           debugLevel: 0,
         });

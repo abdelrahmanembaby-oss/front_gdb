@@ -54,8 +54,16 @@ const LLMSelectPanel: React.FC<LLMSelectPanelProps> = ({ togglePanel }) => {
             key={model.value}
             onClick={() => handleSelect(model.value, !!model.disabled)}
             className={`relative flex justify-between items-center px-3 py-2 rounded transition-colors
-              ${selectedModel === model.value && !model.disabled ? "bg-blue-100 text-blue-800 font-medium" : ""}
-              ${model.disabled ? "text-gray-400 cursor-not-allowed" : "cursor-pointer hover:bg-gray-100 text-gray-800"}
+              ${
+                selectedModel === model.value && !model.disabled
+                  ? "bg-blue-100 text-blue-800 font-medium"
+                  : ""
+              }
+              ${
+                model.disabled
+                  ? "text-gray-400 cursor-not-allowed"
+                  : "cursor-pointer hover:bg-gray-100 text-gray-800"
+              }
             `}
           >
             {/* Name with truncation */}

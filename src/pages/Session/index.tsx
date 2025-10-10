@@ -159,8 +159,8 @@ export default function Session() {
         queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
           old
             ? old.map((s) =>
-              s.session_id === sid ? { ...s, name: data.name } : s
-            )
+                s.session_id === sid ? { ...s, name: data.name } : s
+              )
             : []
         );
       } catch (err) {
@@ -275,8 +275,9 @@ export default function Session() {
         />
 
         <div
-          className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-            }`}
+          className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
+            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+          }`}
         >
           <InputBar
             showToolCalls={showToolCalls}
