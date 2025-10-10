@@ -2,8 +2,8 @@ import type { UploadedFile } from "../types/UploadedFile";
 import { SUPPORTED_FORMATS } from "./data";
 
 const filterToPrimaryFiles = (fileList: UploadedFile[]) => {
-  const primaryExts = Object.values(SUPPORTED_FORMATS).map((fmt) =>
-    fmt.primaryExt.toLowerCase()
+  const primaryExts = Object.values(SUPPORTED_FORMATS).map(
+    (fmt) => fmt.primaryExt.toLowerCase()
   );
 
   const seenBaseNames = new Set<string>();
@@ -13,23 +13,24 @@ const filterToPrimaryFiles = (fileList: UploadedFile[]) => {
     const ext = "." + (lowerName.split(".").pop() || "");
     const baseName = lowerName.slice(0, -ext.length);
 
-    // If this format has a primary extension rule:
+    // Show primary files only once per base name
     if (primaryExts.includes(ext)) {
-      // If we've already added this base (to avoid duplicates)
-      if (seenBaseNames.has(baseName)) return false;
-      seenBaseNames.add(baseName);
+      if (seenBaseNames.has(file.name)) return false; // exact name check
+      seenBaseNames.add(file.name);
       return true;
     }
 
-    // For unknown formats — always show them
-    const isKnown = Object.values(SUPPORTED_FORMATS).some(
-      (fmt) =>
-        fmt.primaryExt === ext ||
-        fmt.required.includes(ext) ||
-        fmt.optional?.includes(ext)
-    );
+    // Check if file belongs to a known multi-file format (like .dbf/.shx)
+    const isKnown = Object.values(SUPPORTED_FORMATS).some((fmt) => {
+      const allKnown = [
+        fmt.primaryExt.toLowerCase(),
+        ...fmt.required.map((e) => e.toLowerCase()),
+        ...(fmt.optional?.map((e) => e.toLowerCase()) || []),
+      ];
+      return allKnown.includes(ext);
+    });
 
-    return !isKnown; // show if it's not part of known multi-file formats
+    return !isKnown; // show unknown files
   });
 };
 

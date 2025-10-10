@@ -8,6 +8,7 @@ import {
   setIsExpanded,
   toggleExpanded,
 } from "../../../redux/slices/mapSlice";
+import { selectLeftbarCollapsed } from "../../../redux/slices/sessionSlice";
 import type { Message } from "../../../types/Message";
 import type { PanelType } from "../../../types/PanelType";
 import type { SSEMessage } from "../../../types/SSEMessage";
@@ -51,7 +52,6 @@ const ChatArea: React.FC<ChatAreaProps> = ({
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const { isAuthenticated } = useAuth();
-
   const [activePanel, setActivePanel] = useState<PanelType>(null);
   const dispatch = useDispatch();
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -173,11 +173,11 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   }, [subscribe, handleSSEMessage]);
 
   return (
-    <div className="flex w-full h-full overflow-hidden">
+    <div className={`flex w-full h-full overflow-hidden`}>
       {/* Left main section (map + chat) */}
       <div
         ref={containerRef}
-        className="relative flex-1 flex flex-col overflow-hidden h-full"
+        className="relative w-full flex-1 flex flex-col overflow-hidden h-full"
       >
         {isAuthenticated && sessionId && (
           <>

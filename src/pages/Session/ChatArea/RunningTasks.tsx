@@ -1,14 +1,19 @@
 import { addToast } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { useParams } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 import BrandLoading from "../../../components/BrandLoading";
 import { useSessionTasks } from "../../../hooks/useSessionTasks";
 import { useSSE } from "../../../hooks/useSSE";
 import type { Message } from "../../../types/Message";
 import type { SSEMessage } from "../../../types/SSEMessage";
 import type { TaskDetails } from "../../../types/TaskDetails";
-import TaskInProgress from "./TaskInProgress";
+import {
+  startProcessing,
+  finishProcessing,
+  selectProcessingTasks,
+} from "../../../redux/slices/sessionSlice";
 
 interface RunningTasksProps {
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
@@ -19,11 +24,8 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
   const { data: tasks = [] } = useSessionTasks(sessionId);
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
-
-  // Track tasks that are in pre-agent state
-  const [processingTasks, setProcessingTasks] = useState<
-    Record<string, boolean>
-  >({});
+  const dispatch = useDispatch();
+  const processingTasks = useSelector(selectProcessingTasks);
 
   const handleSSEMessage = useCallback(
     (msg: SSEMessage) => {
@@ -33,6 +35,14 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
       switch (msg.type) {
         case "TASK_STATE":
           if (data.name !== "run_python_task") break;
+
+          if (!["PENDING", "PROGRESS", "RETRY"].includes(data.status)) {
+            dispatch(startProcessing(data.task_id));
+
+            setTimeout(() => {
+              dispatch(finishProcessing(data.task_id));
+            }, 30000);
+          }
 
           queryClient.setQueryData<TaskDetails[]>(
             ["session-tasks", sessionId, []],
@@ -55,37 +65,11 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
               color: "success",
               description: `Task ${data.task_id} has been successfully canceled.`,
             });
-            // Remove from processingTasks if it was there
-            setProcessingTasks((prev) => {
-              const copy = { ...prev };
-              delete copy[data.task_id];
-              return copy;
-            });
           }
           break;
 
-        case "PRE_AGENT_TASK_RESPONSE":
-          setProcessingTasks((prev) => ({
-            ...prev,
-            [data.task_id]: true,
-          }));
-
-          // Timeout in case AGENT_TASK_RESPONSE never comes
-          setTimeout(() => {
-            setProcessingTasks((prev) => {
-              const copy = { ...prev };
-              delete copy[data.task_id];
-              return copy;
-            });
-          }, 30000); // 30 seconds
-          break;
-
         case "AGENT_TASK_RESPONSE":
-          setProcessingTasks((prev) => {
-            const copy = { ...prev };
-            delete copy[data.task_id];
-            return copy;
-          });
+          dispatch(finishProcessing(data.task_id));
 
           setMessages((prev) => [
             ...prev,
@@ -107,7 +91,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
           break;
       }
     },
-    [sessionId, setMessages, queryClient]
+    [dispatch, sessionId, setMessages, queryClient]
   );
 
   useEffect(() => {
@@ -115,34 +99,47 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
     return unsubscribe;
   }, [subscribe, handleSSEMessage]);
 
-  const activeTasks = tasks.filter(
-    (t: TaskDetails) =>
+  const visibleTasks = tasks.filter(
+    (t) =>
       t.name === "run_python_task" &&
-      ["PENDING", "PROGRESS", "RETRY"].includes(t.status)
+      (["PENDING", "PROGRESS", "RETRY"].includes(t.status) ||
+        processingTasks[t.task_id])
   );
 
   return (
     <>
-      {Object.keys(processingTasks).map((taskId) => (
-        <div
-          key={taskId}
-          className="flex gap-3 items-center w-full max-w-md border rounded-xl p-4 shadow-sm mb-2
-               bg-yellow-50 border-yellow-200 text-yellow-800"
-        >
-          <BrandLoading />
-          <div className="text-sm">
-            <div className="font-medium">Processing Results</div>
-            <div className="text-gray-600 text-sm">
-              Execution complete. Generating response based on results…
+      {visibleTasks.map((task) => {
+        const isProcessingResults = processingTasks[task.task_id];
+
+        return (
+          <div
+            key={task.task_id}
+            className="flex justify-start transition-all duration-300 ease-in-out"
+          >
+            <div className="w-full max-w-md border rounded-xl p-4 shadow-sm bg-yellow-50 border-yellow-200 text-yellow-800 mb-2">
+              <div className="font-medium mb-2">Background Task</div>
+              {task.description && (
+                <div className="text-sm mb-2">
+                  <span className="font-semibold">Description:</span>{" "}
+                  {task.description}
+                </div>
+              )}
+              <div className="text-sm mb-3">
+                <span className="font-semibold">Status:</span>{" "}
+                {isProcessingResults ? "Processing results…" : task.status}
+              </div>
+              <div className="flex items-center gap-2 text-sm text-gray-600">
+                <BrandLoading />
+                <span>
+                  {isProcessingResults
+                    ? "Generating response based on results…"
+                    : "Please wait while this finishes…"}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
-      ))}
-
-      {/* Render active tasks */}
-      {activeTasks?.map((task) => (
-        <TaskInProgress key={task.task_id} task={task} />
-      ))}
+        );
+      })}
     </>
   );
 };

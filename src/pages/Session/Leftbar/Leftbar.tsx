@@ -1,4 +1,13 @@
-import { addToast, Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Skeleton } from "@heroui/react";
+import {
+  addToast,
+  Button,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+  Skeleton,
+} from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaPlus } from "react-icons/fa";
@@ -8,13 +17,18 @@ import api from "../../../axios/Axios";
 import { useAuth } from "../../../hooks/useAuth";
 import type { SessionInfo } from "../../../types/SessionInfo";
 import SessionCard from "./SessionCard";
+import { useDispatch, useSelector } from "react-redux";
+import {
+  selectLeftbarCollapsed,
+  toggleLeftbarCollapsed,
+} from "../../../redux/slices/sessionSlice";
 
 const Leftbar = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newName, setNewName] = useState<string>("");
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
+  const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
-
+  const dispatch = useDispatch();
   const navigate = useNavigate();
   const { id: currentSessionId } = useParams<{ id: string }>();
   const { isAuthenticated, openLogin, logout, user } = useAuth();
@@ -51,10 +65,10 @@ const Leftbar = () => {
       queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
         old
           ? old.map((s) =>
-            s.session_id === variables.session_id
-              ? { ...s, name: data.name }
-              : s
-          )
+              s.session_id === variables.session_id
+                ? { ...s, name: data.name }
+                : s
+            )
           : []
       );
       addToast({
@@ -115,8 +129,8 @@ const Leftbar = () => {
     deleteSession.mutate(session_id);
 
   const toggleCollapse = () => {
-    setIsCollapsed(!isCollapsed);
-    if (isCollapsed && editingId) {
+    dispatch(toggleLeftbarCollapsed());
+    if (leftbarCollapsed && editingId) {
       setEditingId(null);
       setNewName("");
     }
@@ -126,14 +140,14 @@ const Leftbar = () => {
     <>
       <aside
         className={`
-        ${isCollapsed ? "w-16" : "w-64"} 
+        ${leftbarCollapsed ? "w-16" : "w-64"} 
         relative h-screen bg-white border-r border-gray-200 
         transition-all duration-200 ease-in-out flex flex-col
       `}
       >
         {/* Top: Logo & Collapse - STICKY */}
         <div className="sticky top-0 bg-white border-b border-gray-200 px-3 py-3 flex items-center justify-between z-10">
-          {!isCollapsed && (
+          {!leftbarCollapsed && (
             <Link
               to="/"
               className="cursor-pointer flex items-center p-2 gap-1 rounded-lg hover:bg-gray-100 transition-colors duration-200 w-fit"
@@ -152,8 +166,9 @@ const Leftbar = () => {
             variant="light"
             size="sm"
             onPress={toggleCollapse}
-            className={`cursor-w-resize min-w-8 h-8 text-gray-600 hover:bg-gray-100 ${isCollapsed ? "mx-auto" : ""
-              }`}
+            className={`cursor-w-resize min-w-8 h-8 text-gray-600 hover:bg-gray-100 ${
+              leftbarCollapsed ? "mx-auto" : ""
+            }`}
           >
             <TbLayoutSidebar className="text-xl" />
           </Button>
@@ -169,14 +184,14 @@ const Leftbar = () => {
               onPress={() => !isAuthenticated && openLogin()}
               startContent={<FaPlus className="text-sm text-gray-600" />}
               variant="ghost"
-              isIconOnly={isCollapsed}
+              isIconOnly={leftbarCollapsed}
             >
-              {!isCollapsed && "New Chat"}
+              {!leftbarCollapsed && "New Chat"}
             </Button>
           </div>
 
           {/* Session History */}
-          {!isCollapsed && (
+          {!leftbarCollapsed && (
             <div className="px-3 pb-3">
               <p className="text-sm text-gray-600 font-semibold mb-3">
                 History
@@ -213,7 +228,7 @@ const Leftbar = () => {
         </div>
 
         {/* Bottom: User Card - STICKY */}
-        {!isCollapsed && (
+        {!leftbarCollapsed && (
           <div className="sticky bottom-0 border-t border-gray-200 bg-white z-10">
             <div className="p-3 flex items-center justify-between text-center">
               {!isAuthenticated ? (
@@ -261,9 +276,7 @@ const Leftbar = () => {
               continue.
             </ModalBody>
             <ModalFooter className="justify-end gap-2">
-              <Button onPress={cancelLogout}>
-                Cancel
-              </Button>
+              <Button onPress={cancelLogout}>Cancel</Button>
               <Button color="danger" onPress={confirmLogout}>
                 Logout
               </Button>

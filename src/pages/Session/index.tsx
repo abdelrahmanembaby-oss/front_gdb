@@ -1,10 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSelector } from "react-redux";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import Popup from "../../components/Popup";
 import { useAuth } from "../../hooks/useAuth";
 import { useStreaming } from "../../hooks/useStreaming";
+import { selectLeftbarCollapsed } from "../../redux/slices/sessionSlice";
 import type { Message } from "../../types/Message";
 import type { SessionInfo } from "../../types/SessionInfo";
 import type { UploadedFile } from "../../types/UploadedFile";
@@ -251,15 +253,12 @@ export default function Session() {
   }, [onContinueDuplicate]);
 
   const isLoading = isCreatingSession || !isSessionReady;
+  const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
 
   return (
-    <div className="app-container flex h-screen overflow-hidden relative">
+    <div className="flex h-screen w-screen overflow-hidden relative">
       <Leftbar />
-
-      <div
-        className={`main-panel relative flex flex-col flex-1 transition-all duration-300 `}
-      >
-
+      <div className="flex flex-col flex-1 overflow-hidden transition-all duration-300">
         <ChatArea
           showToolCalls={showToolCalls}
           messages={messages}
@@ -276,7 +275,7 @@ export default function Session() {
         />
 
         <div
-          className={`sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+          className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
             }`}
         >
           <InputBar

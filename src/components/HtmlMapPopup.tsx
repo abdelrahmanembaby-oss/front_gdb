@@ -7,11 +7,7 @@ interface HtmlMapPopupProps {
   onClose: () => void;
 }
 
-const HtmlMapPopup: React.FC<HtmlMapPopupProps> = ({
-  filename,
-  onClose,
-}) => {
-
+const HtmlMapPopup: React.FC<HtmlMapPopupProps> = ({ filename, onClose }) => {
   const { id: sessionId } = useParams<{ id: string }>();
 
   const [html, setHtml] = useState<string>("Loading map...");

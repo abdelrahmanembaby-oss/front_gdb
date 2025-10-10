@@ -28,7 +28,7 @@ const Rightbar: React.FC<RightbarProps> = ({
   const disableUploadButton = isLoading || isStreaming;
 
   return (
-    <aside className="w-14 h-full bg-white shadow-lg border-l border-gray-200 p-3 flex flex-col items-center gap-3">
+    <aside className="w-14 flex-shrink-0 h-full bg-white border-l border-gray-200 p-3 flex flex-col items-center gap-3">
       {isAuthenticated && sessionId && (
         <button
           onClick={() => togglePanel("files")}
