@@ -173,14 +173,11 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
           name: layer.name,
         };
       },
-      enabled: isExpanded,
+      enabled: isExpanded && !!sessionId,
       staleTime: Infinity,
       cacheTime: Infinity,
     })),
   });
-
-  // console.log(rasterQueries
-  //         .map((q) => q.data))
 
   const vectorQueries = useQueries({
     queries: vectorLayers.map((layer) => ({
@@ -191,7 +188,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         });
         return { name: layer.name, data: data[layer.name] };
       },
-      enabled: isExpanded,
+      enabled: isExpanded && !!sessionId,
       staleTime: Infinity,
       cacheTime: Infinity,
     })),
@@ -205,9 +202,9 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     vectorQueries.some((q) => q.isError);
 
   // Get active processing layers
-  const processingLayers = Object.entries(layerProgress).filter(
-    ([_, status]) => status.isProcessing
-  );
+  // const processingLayers = Object.entries(layerProgress).filter(
+  //   ([_, status]) => status.isProcessing
+  // );
 
   const renderDefaultMap = () => (
     <Map
@@ -257,10 +254,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
           .map((q) => q.data)
           .filter(Boolean)
           .map((raster) => (
-            <GeoRasterLayer
-              key={raster!.name}
-              tifUrl={raster!.url}
-            />
+            <GeoRasterLayer key={raster!.name} tifUrl={raster!.url} />
           ))}
 
         {/* Vector Layers */}

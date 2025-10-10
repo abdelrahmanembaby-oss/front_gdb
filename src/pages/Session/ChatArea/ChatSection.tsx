@@ -4,12 +4,12 @@ import Disclaimer from "./Disclaimer";
 import MessageWithTools from "./MessageWithTools";
 import MessageWithoutTools from "./MessageWithoutTools";
 import RunningTasks from "./RunningTasks";
+import { useParams } from "react-router-dom";
 
 interface ChatSectionProps {
   messages: Message[];
   showToolCalls: boolean;
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
-  sessionId?: string;
   isDragging: boolean;
   chatHeight: number;
 }
@@ -18,10 +18,11 @@ const ChatSection: React.FC<ChatSectionProps> = ({
   messages,
   showToolCalls,
   setMessages,
-  sessionId,
   isDragging,
   chatHeight,
 }) => {
+  const { id: sessionId } = useParams<{ id: string }>();
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -31,7 +32,7 @@ const ChatSection: React.FC<ChatSectionProps> = ({
   const filteredMessages = messages.filter(
     (msg) => !msg.additional_kwargs?.is_task_update
   );
-  
+
   return (
     <div
       className="overflow-y-auto px-4 sm:px-10 py-6 bg-white flex-1"

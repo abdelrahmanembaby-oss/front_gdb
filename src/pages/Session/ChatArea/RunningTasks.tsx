@@ -28,7 +28,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
   const handleSSEMessage = useCallback(
     (msg: SSEMessage) => {
       const data = msg.data;
-      if (!data || data.session_id !== sessionId) return;
+      if (!data) return;
 
       switch (msg.type) {
         case "TASK_STATE":

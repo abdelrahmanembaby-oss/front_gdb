@@ -101,11 +101,11 @@ export const useStreaming = ({
       prev.map((msg) =>
         msg.isStreaming || msg.isAnalyzing
           ? {
-            ...msg,
-            isStreaming: false,
-            isAnalyzing: false,
-            interrupted: true,
-          }
+              ...msg,
+              isStreaming: false,
+              isAnalyzing: false,
+              interrupted: true,
+            }
           : msg
       )
     );
@@ -131,11 +131,11 @@ export const useStreaming = ({
         prev.map((msg) =>
           msg.id === messageId
             ? {
-              ...msg,
-              tool_calls: [...(msg.tool_calls || []), toolCall],
-              isAnalyzing: true,
-              isStreaming: false,
-            }
+                ...msg,
+                tool_calls: [...(msg.tool_calls || []), toolCall],
+                isAnalyzing: true,
+                isStreaming: false,
+              }
             : msg
         )
       );
@@ -264,7 +264,7 @@ export const useStreaming = ({
           // If all tools are complete, reset for final response
           if (
             streamingStateRef.current.completedToolCount >=
-            streamingStateRef.current.expectedToolCount &&
+              streamingStateRef.current.expectedToolCount &&
             streamingStateRef.current.expectedToolCount > 0
           ) {
             currentMessageIdRef.current = null;
@@ -315,11 +315,11 @@ export const useStreaming = ({
               prev.map((msg) =>
                 msg.id === currentMessageId
                   ? {
-                    ...msg,
-                    content: msg.content + content,
-                    isStreaming: true,
-                    isAnalyzing: false,
-                  }
+                      ...msg,
+                      content: msg.content + content,
+                      isStreaming: true,
+                      isAnalyzing: false,
+                    }
                   : msg
               )
             );

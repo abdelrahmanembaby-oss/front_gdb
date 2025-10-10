@@ -23,6 +23,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../axios/Axios";
 import HtmlMapPopup from "../../../components/HtmlMapPopup";
+import { useAuth } from "../../../hooks/useAuth";
 import {
   selectSelectedLayers,
   setIsExpanded,
@@ -31,6 +32,7 @@ import {
 } from "../../../redux/slices/mapSlice";
 import type { PanelType } from "../../../types/PanelType";
 import type { UploadedFile } from "../../../types/UploadedFile";
+import filterToPrimaryFiles from "../../../utils/filterToPrimaryFiles";
 import TableModal from "./TableModal";
 
 const TABLE_FILE_EXTS = [
@@ -79,6 +81,8 @@ const FilePanel: React.FC<FilePanelProps> = ({
     useState<UploadedFile | null>(null);
   const [isTableModalOpen, setIsTableModalOpen] = useState(false);
 
+  const { isAuthenticated } = useAuth();
+
   // Map selection
   const [selectedHtmlFile, setSelectedHtmlFile] = useState<UploadedFile | null>(
     null
@@ -99,7 +103,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
       onFileListUpdate(res.data.files || []);
       return res.data.files || [];
     },
-    enabled: !!sessionId,
+    enabled: isAuthenticated && !!sessionId,
   });
 
   const fetchTempFiles = async (): Promise<UploadedFile[]> => {
@@ -113,7 +117,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
   const { data: tempFiles = [], isLoading: loadingTempFiles } = useQuery({
     queryKey: ["tempFiles", sessionId],
     queryFn: fetchTempFiles,
-    enabled: !!sessionId,
+    enabled: isAuthenticated && !!sessionId,
   });
 
   const triggerDownload = async (filename: string) => {
@@ -303,7 +307,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
                 onClick={() => triggerDownload(file.name)}
               >
                 {downloadProgress[file.name] &&
-                downloadProgress[file.name]! < 100
+                  downloadProgress[file.name]! < 100
                   ? `Downloading (${downloadProgress[file.name]}%)`
                   : "Download"}
               </DropdownItem>
@@ -355,7 +359,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
           <p className="text-gray-400">No files uploaded.</p>
         ) : (
           <ul className="space-y-2">
-            {files.map((f) => renderFileItem(f, false))}
+            {filterToPrimaryFiles(files).map((f) => renderFileItem(f, false))}
           </ul>
         )}
 
@@ -375,7 +379,9 @@ const FilePanel: React.FC<FilePanelProps> = ({
             <p className="text-gray-400 text-sm">No temporary files.</p>
           ) : (
             <ul className="space-y-2">
-              {tempFiles.map((f) => renderFileItem(f, true))}
+              {filterToPrimaryFiles(tempFiles).map((f) =>
+                renderFileItem(f, true)
+              )}
             </ul>
           )}
         </div>

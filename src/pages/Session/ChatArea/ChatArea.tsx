@@ -141,7 +141,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   const handleSSEMessage = useCallback(
     (msg: SSEMessage) => {
       const data = msg.data;
-      if (!data || data.session_id !== sessionId) return;
+      if (!data) return;
 
       switch (msg.type) {
         case "AGENT_RESPONSE":
@@ -179,36 +179,43 @@ const ChatArea: React.FC<ChatAreaProps> = ({
         ref={containerRef}
         className="relative flex-1 flex flex-col overflow-hidden h-full"
       >
-        {/* Floating toggle button */}
-        <ToggleMapButton isMapExpanded={isMapExpanded} toggleMap={toggleMap} />
-        {/* Map section */}
-        <div
-          className="relative"
-          style={{
-            height: `${currentMapHeight}%`,
-            minHeight: isMapExpanded ? "10%" : "0%",
-            transition: isDragging ? "none" : "height 0.3s ease-in-out",
-          }}
-        >
-          <MapDrawer isExpanded={isMapExpanded} />
-
-          {isMapExpanded && (
+        {isAuthenticated && sessionId && (
+          <>
+            {/* Floating toggle button */}
+            <ToggleMapButton
+              isMapExpanded={isMapExpanded}
+              toggleMap={toggleMap}
+            />
+            {/* Map section */}
             <div
-              className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${isDragging ? "bg-blue-300" : ""
-                }`}
-              onMouseDown={handleMouseDown}
+              className="relative"
+              style={{
+                height: `${currentMapHeight}%`,
+                minHeight: isMapExpanded ? "10%" : "0%",
+                transition: isDragging ? "none" : "height 0.3s ease-in-out",
+              }}
             >
-              <div className="w-12 h-1 bg-gray-400 rounded-full group-hover:bg-gray-600 transition-colors duration-200"></div>
+              <MapDrawer isExpanded={isMapExpanded} />
+
+              {isMapExpanded && (
+                <div
+                  className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${
+                    isDragging ? "bg-blue-300" : ""
+                  }`}
+                  onMouseDown={handleMouseDown}
+                >
+                  <div className="w-12 h-1 bg-gray-400 rounded-full group-hover:bg-gray-600 transition-colors duration-200"></div>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </>
+        )}
 
         {/* Chat section */}
         <ChatSection
           messages={messages}
           showToolCalls={showToolCalls}
           setMessages={setMessages}
-          sessionId={sessionId}
           isDragging={isDragging}
           chatHeight={chatHeight}
         />
