@@ -127,7 +127,8 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
                   </svg>
                 </button>
 
-                {toolCall.name === "schedule_python_task" && (
+                {(toolCall.name === "run_python_task" ||
+                  toolCall.name === "schedule_python_task") && (
                   <Dropdown>
                     <DropdownTrigger>
                       <button className="cursor-pointer ml-2 px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1">

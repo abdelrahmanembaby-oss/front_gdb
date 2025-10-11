@@ -45,7 +45,8 @@ const GR: React.FC<GeoRasterLayerProps> = ({ index, url, onError }) => {
       } catch (error) {
         console.error("Failed to load georaster:", error);
         onError?.(
-          `Failed to load raster: ${error instanceof Error ? error.message : "Unknown error"
+          `Failed to load raster: ${
+            error instanceof Error ? error.message : "Unknown error"
           }`
         );
       }

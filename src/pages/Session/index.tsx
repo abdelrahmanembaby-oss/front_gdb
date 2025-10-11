@@ -1,12 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSelector } from "react-redux";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import Popup from "../../components/Popup";
 import { useAuth } from "../../hooks/useAuth";
 import { useStreaming } from "../../hooks/useStreaming";
-import { selectLeftbarCollapsed } from "../../redux/slices/sessionSlice";
 import type { Message } from "../../types/Message";
 import type { SessionInfo } from "../../types/SessionInfo";
 import type { UploadedFile } from "../../types/UploadedFile";
@@ -253,7 +251,6 @@ export default function Session() {
   }, [onContinueDuplicate]);
 
   const isLoading = isCreatingSession || !isSessionReady;
-  const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
 
   return (
     <div className="flex h-screen w-screen overflow-hidden relative">
