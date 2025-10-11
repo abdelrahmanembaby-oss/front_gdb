@@ -1,7 +1,7 @@
-import { getCogMetadata } from "@geomatico/maplibre-cog-protocol";
 import bbox from "@turf/bbox";
-import { useMap } from "@vis.gl/react-maplibre";
+import { LatLngBounds } from "leaflet";
 import { useEffect, useRef } from "react";
+import { useMap } from "react-leaflet";
 
 interface AutoFitBoundsProps {
   mapReady: boolean;
@@ -20,8 +20,9 @@ const AutoFitBounds: React.FC<AutoFitBoundsProps> = ({
   rasterQueries,
   targetLayerName,
 }) => {
-  const { current: map } = useMap();
+  const map = useMap();
   const lastFittedLayer = useRef<string | null>(null);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     if (!map || !mapReady || !targetLayerName) {
@@ -42,14 +43,14 @@ const AutoFitBounds: React.FC<AutoFitBoundsProps> = ({
         if (vectorDataItem) {
           const geojson = vectorDataItem.data;
           const [minX, minY, maxX, maxY] = bbox(geojson);
-          map.fitBounds(
-            [
-              [minX, minY],
-              [maxX, maxY],
-            ],
-            { padding: 60, duration: 900, animate: true }
-          );
-          lastFittedLayer.current = targetLayerName;
+          const bounds = new LatLngBounds([minY, minX], [maxY, maxX]);
+
+          // Delay fitBounds by 600ms
+          timeoutRef.current = setTimeout(() => {
+            map.fitBounds(bounds, { padding: [60, 60] });
+            lastFittedLayer.current = targetLayerName;
+          }, 500);
+
           return;
         }
 
@@ -58,26 +59,22 @@ const AutoFitBounds: React.FC<AutoFitBoundsProps> = ({
           .map((q) => q.data)
           .find((d) => d && d.name === targetLayerName);
 
-        if (rasterDataItem) {
-          const metadata = await getCogMetadata(rasterDataItem.url);
-          if (metadata?.bbox?.length === 4) {
-            const [minLng, minLat, maxLng, maxLat] = metadata.bbox;
-            map.fitBounds(
-              [
-                [minLng, minLat],
-                [maxLng, maxLat],
-              ],
-              { padding: 60, duration: 900, animate: true }
-            );
-            lastFittedLayer.current = targetLayerName;
-          }
-        }
+        // Example placeholder if you handle raster metadata
+        // if (rasterDataItem) { ... }
       } catch (error) {
         console.error("AutoFitBounds error:", error);
       }
     };
 
     fitLayer();
+
+    // Cleanup on unmount or targetLayerName change
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+    };
   }, [map, mapReady, targetLayerName, vectorQueries, rasterQueries]);
 
   return null;

@@ -10,16 +10,12 @@ interface ChatSectionProps {
   messages: Message[];
   showToolCalls: boolean;
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
-  isDragging: boolean;
-  chatHeight: number;
 }
 
 const ChatSection: React.FC<ChatSectionProps> = ({
   messages,
   showToolCalls,
   setMessages,
-  isDragging,
-  chatHeight,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
 
@@ -34,25 +30,16 @@ const ChatSection: React.FC<ChatSectionProps> = ({
   );
 
   return (
-    <div
-      className="overflow-y-auto px-4 sm:px-10 py-6 bg-white flex-1"
-      style={{
-        height: isDragging ? undefined : `${chatHeight}%`,
-        transition: isDragging ? "none" : "height 0.3s ease-in-out",
-      }}
-    >
+    <div className="overflow-y-auto px-4 sm:px-10 py-6 bg-white flex-1">
       {messages.length === 0 || !sessionId ? (
         <Disclaimer />
       ) : (
         <div className="w-full max-w-6xl mx-auto space-y-5">
           {filteredMessages.map((msg) =>
             showToolCalls ? (
-              <MessageWithTools key={msg.id || crypto.randomUUID()} msg={msg} />
+              <MessageWithTools key={msg.id} msg={msg} />
             ) : (
-              <MessageWithoutTools
-                key={msg.id || crypto.randomUUID()}
-                msg={msg}
-              />
+              <MessageWithoutTools key={msg.id} msg={msg} />
             )
           )}
           <RunningTasks setMessages={setMessages} />

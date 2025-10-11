@@ -93,12 +93,5 @@ export const LLM_MODELS: LLMModel[] = [
 
 export const LAYER_Z_INDICES = {
   BASE_TILE: 1,
-  COUNTY_GEOM: 50,
-  YEAR_SCENARIO: {
-    base: 100,
-  },
-  ROADS: 200,
-  BUILDINGS: 300,
-  BUSINESSES: 400,
-  H3_INDICES: 500,
+  MAP_LAYER: 10,
 };

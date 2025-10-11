@@ -1,30 +1,29 @@
-import { cogProtocol } from "@geomatico/maplibre-cog-protocol";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import {
-  Layer,
-  Map,
-  NavigationControl,
-  Popup,
-  Source,
-} from "@vis.gl/react-maplibre";
-import maplibregl from "maplibre-gl";
+import L from "leaflet";
 import React, { useCallback, useEffect, useState } from "react";
+import {
+  GeoJSON,
+  MapContainer,
+  Popup,
+  TileLayer,
+  useMap,
+  useMapEvents,
+} from "react-leaflet";
 import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
-import GeoRasterLayer from "../../../../components/GeoRasterLayer";
+import GR from "../../../../components/GR";
 import { useSSE } from "../../../../hooks/useSSE";
 import {
   selectSelectedLayers,
   selectTargetLayerForFit,
 } from "../../../../redux/slices/mapSlice";
-import { mapColorPalette } from "../../../../utils/data";
+import { LAYER_Z_INDICES, mapColorPalette } from "../../../../utils/data";
 import AutoFitBounds from "./AutoFitBounds";
+import InvalidateSize from "./InvalidateSize";
 import LayerProgressPill from "./LayerProgressPill";
 import Legend from "./Legend";
 import Loading from "./Loading";
-
-maplibregl.addProtocol("cog", cogProtocol);
 
 const rasterExtensions = [
   ".tif",
@@ -51,18 +50,35 @@ interface LayerProgress {
   };
 }
 
+// Click Handler Component
+interface ClickHandlerProps {
+  onFeatureClick: (properties: any, lngLat: L.LatLng) => void;
+}
+
+const ClickHandler: React.FC<ClickHandlerProps> = ({ onFeatureClick }) => {
+  const map = useMap();
+  useMapEvents({
+    click: (e) => {
+      // For GeoJSON layers, we'll handle clicks via the GeoJSON component's eventHandlers
+      // This is just for clearing popup when clicking on empty space
+      onFeatureClick(null, e.latlng);
+    },
+  });
+
+  return null;
+};
+
 const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
   const [mapReady, setMapReady] = useState(false);
   const [layerProgress, setLayerProgress] = useState<LayerProgress>({});
-
-  const selectedLayers = useSelector(selectSelectedLayers);
-  const { id: sessionId } = useParams<{ id: string }>();
   const [popupInfo, setPopupInfo] = useState<{
     lng: number;
     lat: number;
     properties: any;
   } | null>(null);
 
+  const selectedLayers = useSelector(selectSelectedLayers);
+  const { id: sessionId } = useParams<{ id: string }>();
   const targetLayerForFit = useSelector(selectTargetLayerForFit);
   const { subscribe } = useSSE();
 
@@ -105,7 +121,6 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
                 message: "Ready",
               },
             }));
-            // Refetch the query for this layer
             queryClient.invalidateQueries({
               predicate: (query) => {
                 const key = query.queryKey as string[];
@@ -117,7 +132,6 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
               },
             });
 
-            // Clear banner after a brief moment
             setTimeout(() => {
               setLayerProgress((prev) => {
                 const newState = { ...prev };
@@ -201,128 +215,135 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     rasterQueries.some((q) => q.isError) ||
     vectorQueries.some((q) => q.isError);
 
-  // Get active processing layers
-  // const processingLayers = Object.entries(layerProgress).filter(
-  //   ([_, status]) => status.isProcessing
-  // );
-
-  const renderDefaultMap = () => (
-    <Map
-      initialViewState={{ longitude: 0, latitude: 0, zoom: 2 }}
-      style={{ width: "100%", height: "100%" }}
-      mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
-    >
-      <NavigationControl position="top-right" />
-    </Map>
-  );
-
-  useEffect(() => {
-    if (mapReady) {
-      setMapReady(false);
-    }
-  }, [isExpanded]);
-
-  if (!isExpanded || selectedLayers.length === 0) return renderDefaultMap();
   if (mapError) return <p className="text-red-500">Map loading failed</p>;
 
-  return (
-    <div className="relative w-full h-full">
-      <LayerProgressPill layerProgress={layerProgress} />
+  const handleFeatureClick = (properties: any, lngLat: L.LatLng) => {
+    if (properties) {
+      setPopupInfo({
+        lng: lngLat.lng,
+        lat: lngLat.lat,
+        properties,
+      });
+    } else {
+      setPopupInfo(null);
+    }
+  };
 
-      <Map
-        initialViewState={{ longitude: 0, latitude: 0, zoom: 2 }}
-        style={{ width: "100%", height: "100%" }}
-        onLoad={() => setMapReady(true)}
-        mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
-        onClick={(e) => {
-          const features = e.target.queryRenderedFeatures(e.point);
-          if (features.length > 0) {
-            setPopupInfo({
-              lng: e.lngLat.lng,
-              lat: e.lngLat.lat,
-              properties: features[0].properties,
-            });
-          } else {
-            setPopupInfo(null);
-          }
+  return (
+    <div id="map-container" className="relative w-full h-full">
+      {isExpanded && <LayerProgressPill layerProgress={layerProgress} />}
+
+      <MapContainer
+        className="map"
+        center={[0, 0]}
+        zoom={2}
+        scrollWheelZoom={true}
+        whenReady={() => {
+          setMapReady(true);
         }}
       >
-        <NavigationControl position="top-right" />
+        <TileLayer
+          zIndex={LAYER_Z_INDICES.BASE_TILE}
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        />
 
         {/* Raster Layers */}
-        {rasterQueries
-          .map((q) => q.data)
-          .filter(Boolean)
-          .map((raster) => (
-            <GeoRasterLayer key={raster!.name} tifUrl={raster!.url} />
-          ))}
+        {rasterQueries.map((q, queryIndex) => {
+          if (!q.data) return null;
+          return (
+            <GR
+              key={`raster-${q.data.name}`}
+              index={queryIndex}
+              url={q.data.url}
+            />
+          );
+        })}
 
         {/* Vector Layers */}
         {vectorQueries
           .map((q) => q.data)
           .filter(Boolean)
           .map((layerData, index) => {
-            const filename = layerData!.name;
             const geojson = layerData!.data;
-
             if (!geojson) return null;
 
-            const layerId = filename.replace(/\W+/g, "_");
             const color = getColorForLayer(index);
 
             return (
-              <Source
-                key={layerId}
-                id={`${layerId}_src`}
-                type="geojson"
+              <GeoJSON
+                key={`vector-${layerData!.name}`}
                 data={geojson}
-              >
-                <Layer
-                  id={`${layerId}_fill`}
-                  type="fill"
-                  paint={{ "fill-color": color, "fill-opacity": 0.3 }}
-                  filter={["==", ["geometry-type"], "Polygon"]}
-                />
-                <Layer
-                  id={`${layerId}_line`}
-                  type="line"
-                  paint={{ "line-color": color, "line-width": 2 }}
-                  filter={["==", ["geometry-type"], "LineString"]}
-                />
-                <Layer
-                  id={`${layerId}_point`}
-                  type="circle"
-                  paint={{
-                    "circle-radius": 5,
-                    "circle-color": color,
-                    "circle-stroke-width": 1,
-                    "circle-stroke-color": "#fff",
-                  }}
-                  filter={["==", ["geometry-type"], "Point"]}
-                />
-              </Source>
+                style={(feature) => {
+                  const geometryType = feature?.geometry?.type;
+
+                  if (
+                    geometryType === "Polygon" ||
+                    geometryType === "MultiPolygon"
+                  ) {
+                    return {
+                      fillColor: color,
+                      fillOpacity: 0.3,
+                      color: color,
+                      weight: 2,
+                    };
+                  } else if (
+                    geometryType === "LineString" ||
+                    geometryType === "MultiLineString"
+                  ) {
+                    return {
+                      color: color,
+                      weight: 2,
+                    };
+                  }
+                  return {};
+                }}
+                pointToLayer={(feature, latlng) => {
+                  return L.circleMarker(latlng, {
+                    radius: 5,
+                    fillColor: color,
+                    color: "#fff",
+                    weight: 1,
+                    opacity: 1,
+                    fillOpacity: 0.8,
+                  });
+                }}
+                eventHandlers={{
+                  click: (e) => {
+                    L.DomEvent.stopPropagation(e);
+                    if (e.propagatedFrom?.feature?.properties) {
+                      handleFeatureClick(
+                        e.propagatedFrom.feature.properties,
+                        e.latlng
+                      );
+                    }
+                  },
+                }}
+              />
             );
           })}
 
         {/* Popup */}
         {popupInfo && (
           <Popup
-            longitude={popupInfo.lng}
-            latitude={popupInfo.lat}
-            closeButton
-            closeOnClick
+            position={[popupInfo.lat, popupInfo.lng]}
             onClose={() => setPopupInfo(null)}
-            anchor="top"
+            closeButton={true}
+            autoClose={false}
+            closeOnClick={false}
           >
-            <div className="max-w-[220px] p-2 rounded bg-white/95 text-sm">
+            <div className="max-w-[220px] p-2 text-sm">
               {Object.entries(popupInfo.properties).map(([k, v]) => (
-                <div key={k}>
-                  <strong>{k}:</strong> {String(v)}
+                <div key={k} className="mb-1">
+                  <strong className="text-gray-700">{k}:</strong>{" "}
+                  <span className="text-gray-900">{String(v)}</span>
                 </div>
               ))}
             </div>
           </Popup>
         )}
+
+        <ClickHandler onFeatureClick={handleFeatureClick} />
 
         <AutoFitBounds
           vectorQueries={vectorQueries}
@@ -330,7 +351,8 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
           rasterQueries={rasterQueries}
           targetLayerName={targetLayerForFit}
         />
-      </Map>
+        <InvalidateSize />
+      </MapContainer>
 
       {/* Loading overlay */}
       {isLoading && <Loading />}

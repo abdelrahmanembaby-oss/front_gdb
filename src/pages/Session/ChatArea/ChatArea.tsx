@@ -149,7 +149,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
               style={{
                 height: `${currentMapHeight}%`,
                 minHeight: isMapExpanded ? "10%" : "0%",
-                transition: isDragging ? "none" : "height 0.3s ease-in-out",
+                transition: isDragging ? "none" : "height 0.2s ease-in-out",
               }}
             >
               <MapDrawer isExpanded={isMapExpanded} />
