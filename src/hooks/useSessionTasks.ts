@@ -4,10 +4,11 @@ import type { TaskDetails } from "../types/TaskDetails";
 
 export const useSessionTasks = (
   sessionId: string | undefined,
-  states: string[] = []
+  states: string[] = [],
+  isToolcall: boolean = true // default to true
 ) => {
   return useQuery({
-    queryKey: ["session-tasks", sessionId, states],
+    queryKey: ["session-tasks", sessionId, states, isToolcall],
     queryFn: async (): Promise<TaskDetails[]> => {
       if (!sessionId) return [];
 
@@ -16,9 +17,11 @@ export const useSessionTasks = (
       const res = await api.get<TaskDetails[]>("/tasks", {
         params: {
           session_id: sessionId,
+          is_toolcall: isToolcall, // include is_toolcall in request
           ...(stateParam ? { states: stateParam } : {}),
         },
       });
+
       return res.data;
     },
     enabled: !!sessionId,

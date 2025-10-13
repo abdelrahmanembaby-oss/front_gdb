@@ -3,6 +3,7 @@ import { createContext } from "react";
 export type MessageHandler = (msg: any) => void;
 
 export type SSEContextType = {
+  isConnected: boolean;
   subscribe: (handler: MessageHandler) => () => void;
 };
 

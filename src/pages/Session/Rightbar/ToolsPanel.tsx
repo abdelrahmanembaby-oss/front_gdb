@@ -1,6 +1,7 @@
 import React from "react";
 import { FiX } from "react-icons/fi";
 import type { PanelType } from "../../../types/PanelType";
+import { workflows } from "../../../utils/data";
 
 interface ToolsPanelProps {
   togglePanel: (panel: PanelType | null) => void;
@@ -24,9 +25,8 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({ togglePanel }) => {
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
         {/* Geospatial Tools Section */}
         <div>
-          <h3 className="text-md font-semibold mb-2">Geo-Engineering Tools </h3>
+          <h3 className="text-md font-semibold mb-2">Geo-Engineering Tools</h3>
           <div className="border border-gray-200 rounded-lg h-24 flex items-center justify-center text-gray-400">
-            {/* Dummy content */}
             No tools yet
           </div>
         </div>
@@ -34,9 +34,14 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({ togglePanel }) => {
         {/* Workflows Section */}
         <div>
           <h3 className="text-md font-semibold mb-2">Workflow Tools</h3>
-          <div className="border border-gray-200 rounded-lg h-24 flex items-center justify-center text-gray-400">
-            {/* Dummy content */}
-            No tools yet
+          <div className="space-y-2">
+            {workflows.map((workflow) => {
+              return (
+                <button className="w-full text-left p-2 border border-gray-200 rounded-lg hover:bg-gray-50">
+                  {workflow}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

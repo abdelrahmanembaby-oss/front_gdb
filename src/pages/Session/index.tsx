@@ -11,18 +11,15 @@ import type { UploadedFile } from "../../types/UploadedFile";
 import ChatArea from "./ChatArea/ChatArea";
 import InputBar from "./ChatArea/InputBar";
 import Leftbar from "./Leftbar/Leftbar";
+import { useSSE } from "../../hooks/useSSE";
 
 export default function Session() {
   const { id: sessionId } = useParams<{ id: string }>();
-
+  const { isConnected } = useSSE();
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-
-  // Get initial message from navigation state
-  const initialMessage: string | undefined = (location.state as any)
-    ?.initialMessage;
-
+  const queryClient = useQueryClient();
   // Core session state
   const [messages, setMessages] = useState<Message[]>([]);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
@@ -39,10 +36,16 @@ export default function Session() {
     const saved = localStorage.getItem("showToolCalls");
     return saved ? JSON.parse(saved) : false;
   });
-  const queryClient = useQueryClient();
-  const currentSessionIdRef = useRef<string | undefined>(sessionId);
 
-  function invalidateFileQueries() {
+  // Refs to track state
+  const currentSessionIdRef = useRef<string | undefined>(sessionId);
+  const initialMessageProcessedRef = useRef(false);
+  const pendingStreamRef = useRef<{
+    sessionId: string;
+    message: string;
+  } | null>(null);
+
+  const invalidateFileQueries = useCallback(() => {
     queryClient.invalidateQueries({
       predicate: (query) => {
         const key = query.queryKey as Array<string>;
@@ -51,23 +54,67 @@ export default function Session() {
         return sessionMatch && ["files", "tempFiles"].includes(rootKey);
       },
     });
-  }
+  }, [queryClient, sessionId]);
 
   const { streamResponse, isStreaming, cancelStream } = useStreaming({
     setMessages,
-    onComplete: () => invalidateFileQueries(),
+    onComplete: invalidateFileQueries,
   });
 
-  // When session changes, kill any old stream
+  // Trigger auto-naming for new sessions
+  const triggerAutoName = useCallback(
+    async (sid: string, prompt: string) => {
+      try {
+        const { data } = await api.post(`/session/${sid}/auto-name`, {
+          prompt,
+        });
+        queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
+          old
+            ? old.map((s) =>
+              s.session_id === sid ? { ...s, name: data.name } : s
+            )
+            : []
+        );
+      } catch (err) {
+        console.error("Auto-name failed:", err);
+      }
+    },
+    [queryClient]
+  );
+
+  // Execute pending stream when SSE connects
   useEffect(() => {
-    cancelStream();
+    if (!isConnected || !pendingStreamRef.current) return;
+
+    const { sessionId: sid, message } = pendingStreamRef.current;
+    pendingStreamRef.current = null;
+
+    const executeStream = async () => {
+      try {
+        triggerAutoName(sid, message);
+        await streamResponse(sid, message, true);
+        queryClient.invalidateQueries({ queryKey: ["sessions"] });
+      } catch (error) {
+        console.error("Pending stream error:", error);
+      }
+    };
+
+    executeStream();
+  }, [isConnected, streamResponse, triggerAutoName, queryClient]);
+
+  // Cancel stream when session changes
+  useEffect(() => {
+    if (currentSessionIdRef.current !== sessionId) {
+      cancelStream();
+    }
   }, [sessionId, cancelStream]);
 
+  // Persist showToolCalls preference
   useEffect(() => {
     localStorage.setItem("showToolCalls", JSON.stringify(showToolCalls));
   }, [showToolCalls]);
 
-  // Reset everything when authentication changes
+  // Reset state when authentication changes
   useEffect(() => {
     if (!isAuthenticated) {
       setMessages([]);
@@ -78,12 +125,17 @@ export default function Session() {
       setOnContinueDuplicate(null);
       setIsUploading(false);
       currentSessionIdRef.current = undefined;
+      initialMessageProcessedRef.current = false;
+      pendingStreamRef.current = null;
     }
   }, [isAuthenticated]);
 
-  // Handle session initialization
+  // Handle session initialization - runs once per session change
   useEffect(() => {
     if (!isAuthenticated) return;
+
+    // Get initial message once at mount
+    const initialMessage = (location.state as any)?.initialMessage;
 
     const initSession = async () => {
       // Session changed - reset state
@@ -93,6 +145,8 @@ export default function Session() {
         setIsSessionReady(false);
         setIsCreatingSession(false);
         currentSessionIdRef.current = sessionId;
+        initialMessageProcessedRef.current = false;
+        pendingStreamRef.current = null;
       }
 
       // No session - ready for new session creation
@@ -102,8 +156,10 @@ export default function Session() {
       }
 
       try {
-        // Handle initial message flow
-        if (initialMessage) {
+        // Handle initial message flow (new session just created)
+        if (initialMessage && !initialMessageProcessedRef.current) {
+          initialMessageProcessedRef.current = true;
+
           const humanMessage: Message = {
             id: crypto.randomUUID(),
             content: initialMessage,
@@ -114,20 +170,24 @@ export default function Session() {
           setMessages([humanMessage]);
           setIsSessionReady(true);
 
-          try {
-            triggerAutoName(sessionId, initialMessage);
-
-            await streamResponse(sessionId, initialMessage);
-
-            queryClient.invalidateQueries({ queryKey: ["sessions"] });
-          } catch (streamError) {
-            console.error("Stream error:", streamError);
+          // Queue the stream to wait for SSE connection
+          if (!isConnected) {
+            pendingStreamRef.current = { sessionId, message: initialMessage };
+          } else {
+            // SSE already connected, stream immediately
+            try {
+              triggerAutoName(sessionId, initialMessage);
+              await streamResponse(sessionId, initialMessage);
+              queryClient.invalidateQueries({ queryKey: ["sessions"] });
+            } catch (streamError) {
+              console.error("Stream error:", streamError);
+            }
           }
 
           // Clear navigation state
           window.history.replaceState({}, document.title);
-        } else {
-          // Load existing messages
+        } else if (!initialMessage || initialMessageProcessedRef.current) {
+          // Load existing messages (no initial message or already processed)
           const res = await api.get<{ messages: Message[] }>(
             "/agent/messages",
             {
@@ -145,28 +205,9 @@ export default function Session() {
     };
 
     initSession();
-  }, [sessionId, isAuthenticated, initialMessage]);
-
-  const triggerAutoName = useCallback(
-    async (sid: string, prompt: string) => {
-      try {
-        const { data } = await api.post(`/session/${sid}/auto-name`, {
-          prompt,
-        });
-
-        queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
-          old
-            ? old.map((s) =>
-                s.session_id === sid ? { ...s, name: data.name } : s
-              )
-            : []
-        );
-      } catch (err) {
-        console.error("Auto-name failed:", err);
-      }
-    },
-    [queryClient]
-  );
+    // Only depend on sessionId and isAuthenticated - stable values
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, isAuthenticated]);
 
   // Create new session and navigate
   const createNewSession = useCallback(
@@ -234,7 +275,7 @@ export default function Session() {
 
   const handleFilesUploaded = useCallback(() => {
     invalidateFileQueries();
-  }, []);
+  }, [invalidateFileQueries]);
 
   const handleDuplicateConfirm = useCallback(
     (message: string, onContinue: () => void) => {
@@ -272,9 +313,8 @@ export default function Session() {
         />
 
         <div
-          className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
-            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-          }`}
+          className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+            }`}
         >
           <InputBar
             showToolCalls={showToolCalls}

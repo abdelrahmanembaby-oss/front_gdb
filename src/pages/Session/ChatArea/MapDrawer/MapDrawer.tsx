@@ -9,7 +9,7 @@ import {
   useMap,
   useMapEvents,
 } from "react-leaflet";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import GR from "../../../../components/GR";
@@ -17,6 +17,7 @@ import { useSSE } from "../../../../hooks/useSSE";
 import {
   selectSelectedLayers,
   selectTargetLayerForFit,
+  setSelectedLayers,
 } from "../../../../redux/slices/mapSlice";
 import { LAYER_Z_INDICES, mapColorPalette } from "../../../../utils/data";
 import AutoFitBounds from "./AutoFitBounds";
@@ -76,7 +77,9 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     lat: number;
     properties: any;
   } | null>(null);
+  const [basemap, setBasemap] = useState<"osm" | "satellite">("osm");
 
+  const dispatch = useDispatch();
   const selectedLayers = useSelector(selectSelectedLayers);
   const { id: sessionId } = useParams<{ id: string }>();
   const targetLayerForFit = useSelector(selectTargetLayerForFit);
@@ -200,7 +203,11 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         const { data } = await api.get("/visualizations/to-geojson", {
           params: { filenames: layer.name, session_id: sessionId },
         });
-        return { name: layer.name, data: data[layer.name] };
+        return {
+          name: layer.name,
+          data: data[layer.name].geojson,
+          metadata: data[layer.name].metadata,
+        };
       },
       enabled: isExpanded && !!sessionId,
       staleTime: Infinity,
@@ -214,6 +221,10 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
   const mapError =
     rasterQueries.some((q) => q.isError) ||
     vectorQueries.some((q) => q.isError);
+
+  useEffect(() => {
+    dispatch(setSelectedLayers([]));
+  }, [sessionId]);
 
   if (mapError) return <p className="text-red-500">Map loading failed</p>;
 
@@ -232,7 +243,23 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
   return (
     <div id="map-container" className="relative w-full h-full">
       {isExpanded && <LayerProgressPill layerProgress={layerProgress} />}
-
+      {isExpanded && (
+        <div className="text-xs absolute top-2 right-2 z-50 bg-white p-2 rounded shadow">
+          <button
+            className={`px-2 py-1 ${basemap === "osm" ? "bg-gray-300" : ""}`}
+            onClick={() => setBasemap("osm")}
+          >
+            OSM
+          </button>
+          <button
+            className={`px-2 py-1 ml-1 ${basemap === "satellite" ? "bg-gray-300" : ""
+              }`}
+            onClick={() => setBasemap("satellite")}
+          >
+            Satellite
+          </button>
+        </div>
+      )}
       <MapContainer
         className="map"
         center={[0, 0]}
@@ -242,11 +269,20 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
           setMapReady(true);
         }}
       >
-        <TileLayer
-          zIndex={LAYER_Z_INDICES.BASE_TILE}
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+        {basemap === "osm" && (
+          <TileLayer
+            zIndex={LAYER_Z_INDICES.BASE_TILE}
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+        )}
+        {basemap === "satellite" && (
+          <TileLayer
+            zIndex={LAYER_Z_INDICES.BASE_TILE}
+            attribution="Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community"
+            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+          />
+        )}
 
         {/* Raster Layers */}
         {rasterQueries.map((q, queryIndex) => {
@@ -348,7 +384,6 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         <AutoFitBounds
           vectorQueries={vectorQueries}
           mapReady={mapReady}
-          rasterQueries={rasterQueries}
           targetLayerName={targetLayerForFit}
         />
         <InvalidateSize />

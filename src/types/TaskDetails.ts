@@ -1,9 +1,11 @@
 export type TaskDetails = {
-  name: string;
   task_id: string;
+  name: string;
   description: string;
-  session_id: string;
   status: string;
   result?: Record<string, unknown> | string | null;
-  meta?: Record<string, unknown> | null;
+  session_id: string;
+  message?: string;
+  details?: Record<string, unknown> | string | null;
+  toolcall_id?: string;
 };

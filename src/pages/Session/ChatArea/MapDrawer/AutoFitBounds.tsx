@@ -1,28 +1,31 @@
-import bbox from "@turf/bbox";
 import { LatLngBounds } from "leaflet";
 import { useEffect, useRef } from "react";
 import { useMap } from "react-leaflet";
 
+interface VectorQueryData {
+  name: string;
+  data: GeoJSON.FeatureCollection;
+  metadata: {
+    bounds: [number, number, number, number];
+    crs: string;
+    feature_count: number;
+  };
+}
+
 interface AutoFitBoundsProps {
   mapReady: boolean;
-  vectorQueries: Array<{
-    data?: { name: string; data: GeoJSON.FeatureCollection };
-  }>;
-  rasterQueries: Array<{
-    data?: { url: string; name: string };
-  }>;
+  vectorQueries: Array<{ data?: VectorQueryData | null }>;
   targetLayerName?: string | null;
 }
 
 const AutoFitBounds: React.FC<AutoFitBoundsProps> = ({
   mapReady,
   vectorQueries,
-  rasterQueries,
   targetLayerName,
 }) => {
   const map = useMap();
   const lastFittedLayer = useRef<string | null>(null);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const timeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!map || !mapReady || !targetLayerName) {
@@ -30,37 +33,26 @@ const AutoFitBounds: React.FC<AutoFitBoundsProps> = ({
       return;
     }
 
-    // Avoid re-fitting the same layer multiple times unnecessarily
     if (lastFittedLayer.current === targetLayerName) return;
 
     const fitLayer = async () => {
       try {
-        // --- VECTOR LAYERS ---
+        // Find target vector layer
         const vectorDataItem = vectorQueries
           .map((q) => q.data)
           .find((d) => d && d.name === targetLayerName);
 
-        if (vectorDataItem) {
-          const geojson = vectorDataItem.data;
-          const [minX, minY, maxX, maxY] = bbox(geojson);
+        if (vectorDataItem && vectorDataItem.metadata?.bounds) {
+          const [minX, minY, maxX, maxY] = vectorDataItem.metadata.bounds;
           const bounds = new LatLngBounds([minY, minX], [maxY, maxX]);
 
-          // Delay fitBounds by 600ms
           timeoutRef.current = setTimeout(() => {
-            map.fitBounds(bounds, { padding: [60, 60] });
+            map.fitBounds(bounds, { padding: [30, 30] });
             lastFittedLayer.current = targetLayerName;
           }, 500);
-
-          return;
         }
 
-        // --- RASTER LAYERS ---
-        const rasterDataItem = rasterQueries
-          .map((q) => q.data)
-          .find((d) => d && d.name === targetLayerName);
-
-        // Example placeholder if you handle raster metadata
-        // if (rasterDataItem) { ... }
+        // TODO: Raster layer bounds can be used similarly if raster metadata exists
       } catch (error) {
         console.error("AutoFitBounds error:", error);
       }
@@ -68,14 +60,13 @@ const AutoFitBounds: React.FC<AutoFitBoundsProps> = ({
 
     fitLayer();
 
-    // Cleanup on unmount or targetLayerName change
     return () => {
-      if (timeoutRef.current) {
+      if (timeoutRef.current !== null) {
         clearTimeout(timeoutRef.current);
         timeoutRef.current = null;
       }
     };
-  }, [map, mapReady, targetLayerName, vectorQueries, rasterQueries]);
+  }, [map, mapReady, targetLayerName, vectorQueries]);
 
   return null;
 };

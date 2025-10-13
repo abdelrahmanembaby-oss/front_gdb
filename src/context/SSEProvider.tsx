@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { type MessageHandler, SSEContext } from "./SSEContext";
 
@@ -7,7 +7,7 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const listenersRef = useRef<MessageHandler[]>([]);
   const { id: sessionId } = useParams<{ id: string }>();
-
+  const [isConnected, setIsConnected] = useState(false);
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string;
 
   // Subscribe helper
@@ -27,9 +27,11 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
 
     es.onopen = () => {
       console.log(`SSE connected for session ${sessionId}`);
+      setIsConnected(true);
     };
 
     es.onmessage = (event) => {
+      console.log(event);
       try {
         const data = JSON.parse(event.data);
         listenersRef.current.forEach((cb) => cb(data));
@@ -46,10 +48,13 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => {
       es.close();
       listenersRef.current = [];
+      setIsConnected(false);
     };
   }, [API_BASE_URL, sessionId]);
 
   return (
-    <SSEContext.Provider value={{ subscribe }}>{children}</SSEContext.Provider>
+    <SSEContext.Provider value={{ isConnected, subscribe }}>
+      {children}
+    </SSEContext.Provider>
   );
 };

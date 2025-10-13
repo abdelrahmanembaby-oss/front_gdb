@@ -61,10 +61,8 @@ const InputBar: React.FC<InputBarProps> = ({
     enabled: isAuthenticated && !!sessionId,
   });
 
-  const activeTasks = tasks.filter(
-    (t: TaskDetails) =>
-      t.name === "run_python_task" &&
-      ["PENDING", "PROGRESS", "RETRY"].includes(t.status)
+  const activeTasks = tasks.filter((t: TaskDetails) =>
+    ["PENDING", "PROGRESS", "RETRY"].includes(t.status)
   );
 
   const hasActiveTasks = activeTasks?.length > 0;
@@ -223,9 +221,8 @@ const InputBar: React.FC<InputBarProps> = ({
           onKeyDown={handleKeyDown}
           autoFocus
           minRows={1}
-          placeholder={`Enter your prompt ${
-            !!sessionId ? "(type 'file:' to search files)" : ""
-          }`}
+          placeholder={`Enter your prompt ${!!sessionId ? "(type 'file:' to search files)" : ""
+            }`}
           isDisabled={disableInputBar}
         />
 
@@ -303,10 +300,9 @@ const InputBar: React.FC<InputBarProps> = ({
                     className={`
                       px-4 py-3 cursor-pointer transition-all duration-150
                       flex items-center gap-3 group
-                      ${
-                        isSelected
-                          ? "bg-gradient-to-r from-blue-500 to-indigo-500 text-white"
-                          : "hover:bg-gray-50"
+                      ${isSelected
+                        ? "bg-gradient-to-r from-blue-500 to-indigo-500 text-white"
+                        : "hover:bg-gray-50"
                       }
                       border-b border-gray-100 last:border-b-0
                     `}
@@ -314,10 +310,9 @@ const InputBar: React.FC<InputBarProps> = ({
                     <FaFile
                       className={`
                         flex-shrink-0 transition-transform duration-150
-                        ${
-                          isSelected
-                            ? "text-white scale-110"
-                            : getFileIcon(displayName)
+                        ${isSelected
+                          ? "text-white scale-110"
+                          : getFileIcon(displayName)
                         }
                         ${!isSelected && "group-hover:scale-110"}
                       `}

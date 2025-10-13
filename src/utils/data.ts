@@ -95,3 +95,5 @@ export const LAYER_Z_INDICES = {
   BASE_TILE: 1,
   MAP_LAYER: 10,
 };
+
+export const workflows = ["SLR Depth Analysis"];

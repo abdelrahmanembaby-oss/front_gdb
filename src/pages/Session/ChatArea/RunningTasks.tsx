@@ -1,19 +1,19 @@
 import { addToast } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect } from "react";
-import { useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
+import { useParams } from "react-router-dom";
 import BrandLoading from "../../../components/BrandLoading";
 import { useSessionTasks } from "../../../hooks/useSessionTasks";
 import { useSSE } from "../../../hooks/useSSE";
+import {
+  finishProcessing,
+  selectProcessingTasks,
+  startProcessing,
+} from "../../../redux/slices/sessionSlice";
 import type { Message } from "../../../types/Message";
 import type { SSEMessage } from "../../../types/SSEMessage";
 import type { TaskDetails } from "../../../types/TaskDetails";
-import {
-  startProcessing,
-  finishProcessing,
-  selectProcessingTasks,
-} from "../../../redux/slices/sessionSlice";
 
 interface RunningTasksProps {
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
@@ -34,8 +34,6 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
 
       switch (msg.type) {
         case "TASK_STATE":
-          if (data.name !== "run_python_task") break;
-
           if (!["PENDING", "PROGRESS", "RETRY"].includes(data.status)) {
             dispatch(startProcessing(data.task_id));
 
@@ -45,15 +43,17 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
           }
 
           queryClient.setQueryData<TaskDetails[]>(
-            ["session-tasks", sessionId, []],
+            ["session-tasks", sessionId, [], true],
             (old = []) => {
               const idx = old.findIndex((t) => t.task_id === data.task_id);
               if (idx >= 0) {
                 const updated = [...old];
                 updated[idx] = { ...updated[idx], ...data };
                 return updated;
-              } else if (data.status === "PENDING") {
-                return [...old, data];
+              } else {
+                if (data.status === "PENDING") {
+                  return [...old, data];
+                }
               }
               return old;
             }
@@ -68,23 +68,8 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
           }
           break;
 
-        case "AGENT_TASK_RESPONSE":
+        case "AGENT_TASK_COMPLETED":
           dispatch(finishProcessing(data.task_id));
-
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: crypto.randomUUID(),
-              type: "ai",
-              content: data.message,
-              isStreaming: false,
-              isAnalyzing: false,
-              additional_kwargs: {
-                created_at: new Date().toISOString(),
-                task_id: data.task_id,
-              },
-            },
-          ]);
           break;
 
         default:
@@ -101,9 +86,8 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
 
   const visibleTasks = tasks.filter(
     (t) =>
-      t.name === "run_python_task" &&
-      (["PENDING", "PROGRESS", "RETRY"].includes(t.status) ||
-        processingTasks[t.task_id])
+      ["PENDING", "PROGRESS", "RETRY"].includes(t.status) ||
+      processingTasks[t.task_id]
   );
 
   return (
@@ -133,7 +117,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
                 <span>
                   {isProcessingResults
                     ? "Generating response based on results…"
-                    : "Please wait while this finishes…"}
+                    : task.message ?? "Please wait while this finishes…"}
                 </span>
               </div>
             </div>

@@ -8,7 +8,7 @@ import type {
   UseStreamingReturn,
 } from "../types/stream.types";
 import { genericStreamErrorMessage } from "../utils/data";
-import { useSSE } from "./useSSE"; // Adjust path as needed
+import { useSSE } from "./useSSE";
 
 export const useStreaming = ({
   setMessages,
@@ -27,40 +27,38 @@ export const useStreaming = ({
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
     }
+
     setMessages((prev) =>
       prev.map((msg) =>
         msg.isStreaming || msg.isAnalyzing
           ? {
-            ...msg,
-            isStreaming: false,
-            isAnalyzing: false,
-            interrupted: true,
-          }
+              ...msg,
+              isStreaming: false,
+              isAnalyzing: false,
+              interrupted: true,
+            }
           : msg
       )
     );
 
     setIsStreaming(false);
-    currentMessageIdRef.current = null;
   }, [setMessages]);
 
-  // Batch tool calls to prevent race conditions
+  // Add a tool call
   const addToolCall = useCallback(
     (messageId: string, toolCall: ToolCall) => {
-      if (pendingToolCallsRef.current.has(toolCall.id)) {
-        return;
-      }
+      if (pendingToolCallsRef.current.has(toolCall.id)) return;
       pendingToolCallsRef.current.add(toolCall.id);
 
       setMessages((prev) =>
         prev.map((msg) =>
           msg.id === messageId
             ? {
-              ...msg,
-              tool_calls: [...(msg.tool_calls || []), toolCall],
-              isAnalyzing: true,
-              isStreaming: false,
-            }
+                ...msg,
+                tool_calls: [...(msg.tool_calls || []), toolCall],
+                isAnalyzing: true,
+                isStreaming: false,
+              }
             : msg
         )
       );
@@ -71,14 +69,9 @@ export const useStreaming = ({
   // Handle SSE messages
   const handleSSEMessage = useCallback(
     (event: StreamEvent) => {
-      if (!isStreaming) return;
-
-      let currentMessageId = currentMessageIdRef.current;
-
       try {
         switch (event.event) {
           case "end":
-            // Stream finished
             setMessages((prev) =>
               prev.map((msg) => ({
                 ...msg,
@@ -87,49 +80,62 @@ export const useStreaming = ({
               }))
             );
             setIsStreaming(false);
-            currentMessageIdRef.current = null;
             onComplete?.();
             return;
 
           case "on_error":
             setMessages((prev) =>
-              prev.map((msg) => {
-                if (msg.id === currentMessageId && msg.content === "") {
-                  return {
-                    ...msg,
-                    content: `${event.data.message}`,
-                    isStreaming: false,
-                    isAnalyzing: false,
-                    additional_kwargs: { isError: true },
-                  };
-                } else if (msg.type === "ai") {
-                  return { ...msg, isStreaming: false, isAnalyzing: false };
-                }
-                return msg;
-              })
+              prev.map((msg) =>
+                msg.id === currentMessageIdRef.current && msg.content === ""
+                  ? {
+                      ...msg,
+                      content: `${event.data.message}`,
+                      isStreaming: false,
+                      isAnalyzing: false,
+                      additional_kwargs: { isError: true },
+                    }
+                  : msg.type === "ai"
+                  ? { ...msg, isStreaming: false, isAnalyzing: false }
+                  : msg
+              )
             );
-
             addToast({ title: "Streaming Error", color: "danger" });
             setIsStreaming(false);
             return;
 
           case "on_custom_event":
             if (event.name === "agent_response") {
+              // Treat as single-shot AI message
+              const customMsgId = crypto.randomUUID();
               setMessages((prev) => [
                 ...prev,
                 {
-                  id: crypto.randomUUID(),
+                  id: customMsgId,
                   type: "ai",
                   content: event.data.message,
                   isStreaming: false,
                   isAnalyzing: false,
-                  additional_kwargs: {
-                    created_at: new Date().toISOString(),
-                  },
+                  additional_kwargs: { created_at: new Date().toISOString() },
                 },
               ]);
-            }
 
+              // Prepare next streaming message for subsequent tokens
+              const newStreamingId = crypto.randomUUID();
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: newStreamingId,
+                  type: "ai",
+                  content: "",
+                  isStreaming: true,
+                  isAnalyzing: false,
+                  tool_calls: [],
+                  additional_kwargs: { created_at: new Date().toISOString() },
+                },
+              ]);
+
+              currentMessageIdRef.current = newStreamingId;
+            }
             return;
 
           case "on_tool_start":
@@ -137,7 +143,7 @@ export const useStreaming = ({
               event.name &&
               event.data?.input &&
               event.run_id &&
-              currentMessageId
+              currentMessageIdRef.current
             ) {
               const toolCallId = event.data.input.tool_call_id || event.run_id;
               const toolCall: ToolCall = {
@@ -145,11 +151,11 @@ export const useStreaming = ({
                 name: event.name,
                 args: event.data.input,
               };
-              addToolCall(currentMessageId, toolCall);
+              addToolCall(currentMessageIdRef.current, toolCall);
             } else {
               setMessages((prev) =>
                 prev.map((msg) =>
-                  msg.id === currentMessageId
+                  msg.id === currentMessageIdRef.current
                     ? { ...msg, isAnalyzing: true, isStreaming: false }
                     : msg
                 )
@@ -160,7 +166,6 @@ export const useStreaming = ({
           case "on_tool_end":
             const toolCallId = event.data.input.tool_call_id || event.run_id;
 
-            // Add tool output as a message
             if (event.run_id && event.data?.output && event.name) {
               const toolMessage: Message = {
                 id: crypto.randomUUID(),
@@ -173,7 +178,6 @@ export const useStreaming = ({
               setMessages((prev) => [...prev, toolMessage]);
             }
 
-            // Stop analyzing for messages tied to that tool call
             setMessages((prev) =>
               prev.map((msg) =>
                 msg.tool_calls?.some((tc) => tc.id === toolCallId)
@@ -182,12 +186,12 @@ export const useStreaming = ({
               )
             );
 
-            // Always prepare next AI message for the model’s resumed output
-            const newAiMessageId = crypto.randomUUID();
+            // Start a new streaming AI message
+            const nextAiId = crypto.randomUUID();
             setMessages((prev) => [
               ...prev,
               {
-                id: newAiMessageId,
+                id: nextAiId,
                 type: "ai",
                 content: "",
                 isStreaming: true,
@@ -196,23 +200,21 @@ export const useStreaming = ({
                 additional_kwargs: { created_at: new Date().toISOString() },
               },
             ]);
-            currentMessageIdRef.current = newAiMessageId;
+            currentMessageIdRef.current = nextAiId;
             return;
 
           case "on_chat_model_stream":
-
             const content = event.data?.chunk?.content || "";
-
-            if (currentMessageId) {
+            if (currentMessageIdRef.current) {
               setMessages((prev) =>
                 prev.map((msg) =>
-                  msg.id === currentMessageId
+                  msg.id === currentMessageIdRef.current
                     ? {
-                      ...msg,
-                      content: msg.content + content,
-                      isStreaming: true,
-                      isAnalyzing: false,
-                    }
+                        ...msg,
+                        content: msg.content + content,
+                        isStreaming: true,
+                        isAnalyzing: false,
+                      }
                     : msg
                 )
               );
@@ -223,7 +225,7 @@ export const useStreaming = ({
         console.warn("Failed to process stream event:", event, error);
       }
     },
-    [isStreaming, addToolCall, setMessages, onComplete]
+    [setMessages, addToolCall, onComplete]
   );
 
   // Subscribe to SSE messages
@@ -234,11 +236,11 @@ export const useStreaming = ({
 
   useEffect(() => {
     return () => {
-      cancelStream(); // auto-abort if component using hook unmounts
+      cancelStream(); // auto-abort on unmount
     };
   }, [cancelStream]);
 
-  const streamResponse = async (sessionId: string, query: string) => {
+  const streamResponse = async (sessionId: string, query: string, delay) => {
     if (isStreaming) cancelStream();
 
     setIsStreaming(true);
@@ -251,10 +253,10 @@ export const useStreaming = ({
         localStorage.getItem(`llm_model_${sessionId}`) || "openai"
       ).split("/")[0];
 
+      // Start a new streaming message
       const initialMessageId = crypto.randomUUID();
       currentMessageIdRef.current = initialMessageId;
 
-      // Initial thinking message
       setMessages((prev) => [
         ...prev,
         {
@@ -267,8 +269,11 @@ export const useStreaming = ({
         },
       ]);
 
-      // Make the API call to start streaming (the SSE will handle the response)
-      const response = await fetch(
+      if (delay) {
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+      }
+
+      await fetch(
         `${api.defaults.baseURL}/agent/stream?session_id=${sessionId}`,
         {
           method: "POST",
@@ -280,50 +285,31 @@ export const useStreaming = ({
           signal: abortControllerRef.current.signal,
         }
       );
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      // The streaming will now be handled by SSE, so we just wait or handle the response
     } catch (error) {
-      if ((error as any).name === "AbortError") {
-        console.log("Stream aborted");
-      } else {
+      if ((error as any).name === "AbortError") console.log("Stream aborted");
+      else {
         console.error("Streaming error:", error);
-        setMessages((prev) => {
-          // First stop any AI messages that were still streaming/analyzing
-          const cleaned = prev.map((msg) =>
+        setMessages((prev) => [
+          ...prev.map((msg) =>
             msg.type === "ai" && (msg.isStreaming || msg.isAnalyzing)
               ? { ...msg, isStreaming: false, isAnalyzing: false }
               : msg
-          );
-
-          // Then append the error message
-          return [
-            ...cleaned,
-            {
-              id: crypto.randomUUID(),
-              content: genericStreamErrorMessage,
-              type: "ai",
-              isStreaming: false,
-              isAnalyzing: false,
-              additional_kwargs: {
-                created_at: new Date().toISOString(),
-                isError: true,
-              },
+          ),
+          {
+            id: crypto.randomUUID(),
+            content: genericStreamErrorMessage,
+            type: "ai",
+            isStreaming: false,
+            isAnalyzing: false,
+            additional_kwargs: {
+              created_at: new Date().toISOString(),
+              isError: true,
             },
-          ];
-        });
-
-        addToast({
-          title: "Streaming Error",
-          color: "danger",
-        });
+          },
+        ]);
+        addToast({ title: "Streaming Error", color: "danger" });
       }
-
       setIsStreaming(false);
-      currentMessageIdRef.current = null;
     } finally {
       abortControllerRef.current = null;
     }
