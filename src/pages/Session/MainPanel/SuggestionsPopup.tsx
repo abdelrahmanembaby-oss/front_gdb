@@ -61,9 +61,10 @@ export const SuggestionsPopup: React.FC<SuggestionsPopupProps> = ({
                 className={`
                   px-4 py-3 cursor-pointer transition-all duration-150
                   flex items-center gap-3 group
-                  ${isSelected
-                    ? "bg-gradient-to-r from-blue-500 to-indigo-500 text-white"
-                    : "hover:bg-gray-50"
+                  ${
+                    isSelected
+                      ? "bg-gradient-to-r from-blue-500 to-indigo-500 text-white"
+                      : "hover:bg-gray-50"
                   }
                   border-b border-gray-100 last:border-b-0
                 `}

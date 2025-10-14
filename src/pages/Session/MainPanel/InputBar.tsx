@@ -227,8 +227,9 @@ const InputBar: React.FC<InputBarProps> = ({
           onKeyDown={handleKeyDown}
           autoFocus
           minRows={1}
-          placeholder={`Enter your prompt ${!!sessionId ? "(type 'file:' or 'workflow:' to search)" : ""
-            }`}
+          placeholder={`Enter your prompt ${
+            !!sessionId ? "(type 'file:' or 'workflow:' to search)" : ""
+          }`}
           isDisabled={disableInputBar}
         />
 

@@ -111,12 +111,12 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
                           {val === null || val === undefined || val === ""
                             ? "-"
                             : key === "geometry"
-                            ? typeof val === "string"
-                              ? val.match(/^\s*(\w+)/)?.[1] ?? "-"
-                              : "-"
-                            : typeof val === "string" && val.length > 300
-                            ? val.slice(0, 300) + "..."
-                            : String(val)}
+                              ? typeof val === "string"
+                                ? val.match(/^\s*(\w+)/)?.[1] ?? "-"
+                                : "-"
+                              : typeof val === "string" && val.length > 300
+                                ? val.slice(0, 300) + "..."
+                                : String(val)}
                         </td>
                       ))}
                     </tr>

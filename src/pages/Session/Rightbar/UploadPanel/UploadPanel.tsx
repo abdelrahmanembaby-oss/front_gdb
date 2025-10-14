@@ -2,7 +2,8 @@ import React from "react";
 import { FiX } from "react-icons/fi";
 import { useParams } from "react-router-dom";
 import { useUploadState } from "../../../../hooks/useUploadState";
-import { type UploadModalProps } from "../../../../types/upload.types";
+import { UploadTaskManager } from "../../../../services/UploadTaskManager";
+import { type UploadPanelProps } from "../../../../types/upload.types";
 import { SUPPORTED_FORMATS } from "../../../../utils/data";
 import {
   handleFileRenaming,
@@ -13,9 +14,8 @@ import { FileList } from "./FileList";
 import { FormatSelector } from "./FormatSelector";
 import { UploadProgress } from "./UploadProgress";
 import { UploadResults } from "./UploadResults";
-import { UploadTaskManager } from "../../../../services/UploadTaskManager";
 
-const UploadModal: React.FC<UploadModalProps> = ({
+const UploadPanel: React.FC<UploadPanelProps> = ({
   onFilesUploaded,
   onClose,
   existingFilenames,
@@ -196,4 +196,4 @@ const UploadModal: React.FC<UploadModalProps> = ({
   );
 };
 
-export default UploadModal;
+export default UploadPanel;

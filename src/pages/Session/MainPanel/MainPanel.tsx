@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
+import Popup from "../../../components/Popup";
 import { useAuth } from "../../../hooks/useAuth";
 import {
   selectIsExpanded,
@@ -11,18 +12,17 @@ import {
 import type { Message } from "../../../types/Message";
 import type { PanelType } from "../../../types/PanelType";
 import type { UploadedFile } from "../../../types/UploadedFile";
-import Popup from "../../../components/Popup";
 import FilePanel from "../Rightbar/FilePanel";
 import LLMSelectPanel from "../Rightbar/LLMSelectPanel";
 import Rightbar from "../Rightbar/Rightbar";
 import ToolsPanel from "../Rightbar/ToolsPanel";
-import UploadModal from "../Rightbar/Upload/Upload";
+import UploadPanel from "../Rightbar/UploadPanel/UploadPanel";
 import ChatSection from "./ChatSection";
 import InputBar from "./InputBar";
 import MapDrawer from "./MapDrawer/MapDrawer";
 import ToggleMapButton from "./MapDrawer/ToggleMapButton";
 
-interface ChatAreaProps {
+interface MainPanelProps {
   messages: Message[];
   isStreaming: boolean;
   isLoading: boolean;
@@ -32,30 +32,32 @@ interface ChatAreaProps {
   handleSendMessage: (text: string) => void;
 }
 
-const ChatArea: React.FC<ChatAreaProps> = ({
+const MainPanel: React.FC<MainPanelProps> = ({
   messages,
   setMessages,
   createNewSession,
   isLoading,
   isStreaming,
   cancelStream,
-  handleSendMessage
+  handleSendMessage,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
-  
-  // UI state managed in ChatArea
+
+  // UI state managed in MainPanel
   const [activePanel, setActivePanel] = useState<PanelType>(null);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [duplicatePopup, setDuplicatePopup] = useState<string | null>(null);
-  const [onContinueDuplicate, setOnContinueDuplicate] = useState<(() => void) | null>(null);
+  const [onContinueDuplicate, setOnContinueDuplicate] = useState<
+    (() => void) | null
+  >(null);
   const [showToolCalls, setShowToolCalls] = useState<boolean>(() => {
     const saved = localStorage.getItem("showToolCalls");
     return saved ? JSON.parse(saved) : false;
   });
-  
+
   // Map drawer state
   const dispatch = useDispatch();
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -210,9 +212,8 @@ const ChatArea: React.FC<ChatAreaProps> = ({
                   {isMapExpanded && (
                     <>
                       <div
-                        className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${
-                          isDragging ? "bg-blue-300" : ""
-                        }`}
+                        className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${isDragging ? "bg-blue-300" : ""
+                          }`}
                         onMouseDown={handleMouseDown}
                       >
                         <div className="w-12 h-1 bg-gray-400 rounded-full group-hover:bg-gray-600 transition-colors duration-200"></div>
@@ -239,7 +240,7 @@ const ChatArea: React.FC<ChatAreaProps> = ({
           )}
 
           {isAuthenticated && activePanel === "upload" && (
-            <UploadModal
+            <UploadPanel
               onFilesUploaded={handleFilesUploaded}
               onClose={() => togglePanel(null)}
               existingFilenames={uploadedFiles.map((f) => f.name)}
@@ -265,9 +266,8 @@ const ChatArea: React.FC<ChatAreaProps> = ({
         </div>
 
         <div
-          className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
-            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-          }`}
+          className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+            }`}
         >
           <InputBar
             showToolCalls={showToolCalls}
@@ -292,4 +292,4 @@ const ChatArea: React.FC<ChatAreaProps> = ({
   );
 };
 
-export default ChatArea;
+export default MainPanel;

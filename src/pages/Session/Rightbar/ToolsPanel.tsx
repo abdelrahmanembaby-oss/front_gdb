@@ -37,7 +37,10 @@ const ToolsPanel: React.FC<ToolsPanelProps> = ({ togglePanel }) => {
           <div className="space-y-2">
             {workflows.map((workflow, i) => {
               return (
-                <button key={i} className="w-full text-left p-2 border border-gray-200 rounded-lg hover:bg-gray-50">
+                <button
+                  key={i}
+                  className="w-full text-left p-2 border border-gray-200 rounded-lg hover:bg-gray-50"
+                >
                   {workflow}
                 </button>
               );

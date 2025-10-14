@@ -34,7 +34,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
 
       switch (msg.type) {
         case "TASK_STATE":
-          if (!["PENDING", "PROGRESS", "RETRY"].includes(data.status)) {
+          if (!["PENDING", "PROGRESS", "RETRY", "REVOKED"].includes(data.status)) {
             dispatch(startProcessing(data.task_id));
 
             setTimeout(() => {

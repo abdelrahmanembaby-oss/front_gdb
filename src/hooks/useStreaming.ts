@@ -1,7 +1,6 @@
 import { addToast } from "@heroui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "../axios";
-import api from "../axios/Axios";
 import type { Message, ToolCall } from "../types/Message";
 import type {
   StreamEvent,
@@ -33,11 +32,11 @@ export const useStreaming = ({
       prev.map((msg) =>
         msg.isStreaming || msg.isAnalyzing
           ? {
-              ...msg,
-              isStreaming: false,
-              isAnalyzing: false,
-              interrupted: true,
-            }
+            ...msg,
+            isStreaming: false,
+            isAnalyzing: false,
+            interrupted: true,
+          }
           : msg
       )
     );
@@ -55,11 +54,11 @@ export const useStreaming = ({
         prev.map((msg) =>
           msg.id === messageId
             ? {
-                ...msg,
-                tool_calls: [...(msg.tool_calls || []), toolCall],
-                isAnalyzing: true,
-                isStreaming: false,
-              }
+              ...msg,
+              tool_calls: [...(msg.tool_calls || []), toolCall],
+              isAnalyzing: true,
+              isStreaming: false,
+            }
             : msg
         )
       );
@@ -89,15 +88,15 @@ export const useStreaming = ({
               prev.map((msg) =>
                 msg.id === currentMessageIdRef.current && msg.content === ""
                   ? {
-                      ...msg,
-                      content: `${event.data.message}`,
-                      isStreaming: false,
-                      isAnalyzing: false,
-                      additional_kwargs: { isError: true },
-                    }
+                    ...msg,
+                    content: `${event.data.message}`,
+                    isStreaming: false,
+                    isAnalyzing: false,
+                    additional_kwargs: { isError: true },
+                  }
                   : msg.type === "ai"
-                  ? { ...msg, isStreaming: false, isAnalyzing: false }
-                  : msg
+                    ? { ...msg, isStreaming: false, isAnalyzing: false }
+                    : msg
               )
             );
             addToast({ title: "Streaming Error", color: "danger" });
@@ -211,11 +210,11 @@ export const useStreaming = ({
                 prev.map((msg) =>
                   msg.id === currentMessageIdRef.current
                     ? {
-                        ...msg,
-                        content: msg.content + content,
-                        isStreaming: true,
-                        isAnalyzing: false,
-                      }
+                      ...msg,
+                      content: msg.content + content,
+                      isStreaming: true,
+                      isAnalyzing: false,
+                    }
                     : msg
                 )
               );

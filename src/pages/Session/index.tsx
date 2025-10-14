@@ -7,8 +7,8 @@ import { useSSE } from "../../hooks/useSSE";
 import { useStreaming } from "../../hooks/useStreaming";
 import type { Message } from "../../types/Message";
 import type { SessionInfo } from "../../types/SessionInfo";
-import ChatArea from "./ChatArea/ChatArea";
 import Leftbar from "./Leftbar/Leftbar";
+import MainPanel from "./MainPanel/MainPanel";
 
 export default function Session() {
   const { id: sessionId } = useParams<{ id: string }>();
@@ -17,7 +17,7 @@ export default function Session() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  
+
   // Core session state
   const [messages, setMessages] = useState<Message[]>([]);
   const [isSessionReady, setIsSessionReady] = useState(false);
@@ -155,10 +155,10 @@ export default function Session() {
           setIsSessionReady(true);
 
           if (!isConnected) {
-            pendingStreamRef.current = { 
-              sessionId, 
+            pendingStreamRef.current = {
+              sessionId,
               message: initialMessage,
-              placeholderMessageId 
+              placeholderMessageId
             };
           } else {
             try {
@@ -259,7 +259,7 @@ export default function Session() {
   return (
     <div className="flex h-screen w-screen overflow-hidden relative">
       <Leftbar />
-      <ChatArea
+      <MainPanel
         messages={messages}
         setMessages={setMessages}
         isStreaming={isStreaming}

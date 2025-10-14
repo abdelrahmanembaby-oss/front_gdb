@@ -1,8 +1,8 @@
-import { FiCpu, FiFolder, FiPaperclip, FiSettings } from "react-icons/fi";
+import { FaTools } from "react-icons/fa";
+import { FiCpu, FiFolder, FiPaperclip } from "react-icons/fi";
 import { useParams } from "react-router-dom";
 import { useAuth } from "../../../hooks/useAuth";
 import type { PanelType } from "../../../types/PanelType";
-import { FaTools } from "react-icons/fa";
 
 interface RightbarProps {
   togglePanel: (panel: PanelType) => void;
@@ -32,11 +32,10 @@ const Rightbar: React.FC<RightbarProps> = ({
       {isAuthenticated && sessionId && (
         <button
           onClick={() => togglePanel("files")}
-          className={`${baseClasses} ${
-            activePanel === "files"
-              ? "bg-blue-600 text-white"
-              : "bg-slate-600 text-white hover:bg-gray-700"
-          }`}
+          className={`${baseClasses} ${activePanel === "files"
+            ? "bg-blue-600 text-white"
+            : "bg-slate-600 text-white hover:bg-gray-700"
+            }`}
           title="Show Uploaded Files"
         >
           <FiFolder size={16} />
@@ -50,13 +49,12 @@ const Rightbar: React.FC<RightbarProps> = ({
           }
           togglePanel("upload");
         }}
-        className={`${baseClasses} ${
-          disableUploadButton
-            ? "bg-gray-400 text-gray-200 cursor-not-allowed"
-            : activePanel === "upload"
+        className={`${baseClasses} ${disableUploadButton
+          ? "bg-gray-400 text-gray-200 cursor-not-allowed"
+          : activePanel === "upload"
             ? "bg-blue-600 text-white"
             : "bg-slate-600 text-white hover:bg-gray-700"
-        }`}
+          }`}
         title="Open Upload Panel"
         disabled={disableUploadButton}
       >
@@ -65,11 +63,10 @@ const Rightbar: React.FC<RightbarProps> = ({
       {isAuthenticated && sessionId && (
         <button
           onClick={() => togglePanel("library")}
-          className={`${baseClasses} ${
-            activePanel === "library"
-              ? "bg-blue-600 text-white"
-              : "bg-slate-600 text-white hover:bg-gray-700"
-          }`}
+          className={`${baseClasses} ${activePanel === "library"
+            ? "bg-blue-600 text-white"
+            : "bg-slate-600 text-white hover:bg-gray-700"
+            }`}
           title="Tools Library"
         >
           <FaTools size={16} />
@@ -78,11 +75,10 @@ const Rightbar: React.FC<RightbarProps> = ({
       {isAuthenticated && sessionId && (
         <button
           onClick={() => togglePanel("llm_select")}
-          className={`${baseClasses} ${
-            activePanel === "llm_select"
-              ? "bg-blue-600 text-white"
-              : "bg-slate-600 text-white hover:bg-gray-700"
-          }`}
+          className={`${baseClasses} ${activePanel === "llm_select"
+            ? "bg-blue-600 text-white"
+            : "bg-slate-600 text-white hover:bg-gray-700"
+            }`}
           title="Select LLM Model"
         >
           <FiCpu size={16} />
