@@ -7,7 +7,7 @@ import {
   MapContainer,
   Popup,
   TileLayer,
-  useMapEvents
+  useMapEvents,
 } from "react-leaflet";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
@@ -216,15 +216,10 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
   const isLoading =
     rasterQueries.some((q) => q.isLoading) ||
     vectorQueries.some((q) => q.isLoading);
-  const mapError =
-    rasterQueries.some((q) => q.isError) ||
-    vectorQueries.some((q) => q.isError);
 
   useEffect(() => {
     dispatch(setSelectedLayers([]));
   }, [sessionId]);
-
-  if (mapError) return <p className="text-red-500">Map loading failed</p>;
 
   const handleFeatureClick = (properties: any, lngLat: L.LatLng) => {
     if (properties) {

@@ -101,7 +101,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
             className="flex justify-start transition-all duration-300 ease-in-out"
           >
             <div className="w-full max-w-md border rounded-xl p-4 shadow-sm bg-yellow-50 border-yellow-200 text-yellow-800 mb-2">
-              <div className="font-medium mb-2">Background Task</div>
+              <div className="font-medium mb-2">Task In Progress</div>
               {task.description && (
                 <div className="text-sm mb-2">
                   <span className="font-semibold">Description:</span>{" "}
