@@ -13,6 +13,7 @@ import { FileList } from "./FileList";
 import { FormatSelector } from "./FormatSelector";
 import { UploadProgress } from "./UploadProgress";
 import { UploadResults } from "./UploadResults";
+import { UploadTaskManager } from "../../../../services/UploadTaskManager";
 
 const UploadModal: React.FC<UploadModalProps> = ({
   onFilesUploaded,
@@ -22,7 +23,6 @@ const UploadModal: React.FC<UploadModalProps> = ({
   setIsUploading,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
-
   const {
     mgr,
     selectedFormat,
@@ -48,7 +48,7 @@ const UploadModal: React.FC<UploadModalProps> = ({
 
   const handlePanelClose = () => {
     const state = mgr.getState(sessionId);
-    if (state.phase === "done" || state.phase === "failed") {
+    if (state.phase === "done" || state.phase === "failed" || state.phase === "canceled") {
       mgr.clear(sessionId);
       resetLocalState();
     }
@@ -87,27 +87,20 @@ const UploadModal: React.FC<UploadModalProps> = ({
     if (completed.length === 0) {
       setCompleteGroups([]);
       setIncompleteGroups(failed);
-
-      // Compute missing extensions
       const providedExts = filesToUpload.map(f =>
         f.name.slice(f.name.lastIndexOf(".")).toLowerCase()
       );
-      const missing = requiredFiles.filter(
-        ext => !providedExts.includes(ext.toLowerCase())
-      );
+      const missing = requiredFiles.filter(ext => !providedExts.includes(ext.toLowerCase()));
       setMissingExts(missing);
       return;
     }
 
     setCompleteGroups(completed);
     setIncompleteGroups(failed);
-
     const providedExts = filesToUpload.map(f =>
       f.name.slice(f.name.lastIndexOf(".")).toLowerCase()
     );
-    const missing = requiredFiles.filter(
-      ext => !providedExts.includes(ext.toLowerCase())
-    );
+    const missing = requiredFiles.filter(ext => !providedExts.includes(ext.toLowerCase()));
     setMissingExts(missing);
 
     const validFiles = filesToUpload.filter((file) => {
@@ -115,16 +108,8 @@ const UploadModal: React.FC<UploadModalProps> = ({
       return completed.includes(baseName);
     });
 
-    mgr.startUpload(
-      sessionId,
-      validFiles,
-      primaryExt,
-      selectedFormat,
-      completed,
-      onFilesUploaded
-    );
+    mgr.startUpload(sessionId, validFiles, primaryExt, selectedFormat, completed, onFilesUploaded);
   };
-
 
   const handleUpload = () => {
     const { renamedFiles, renameMessages } = handleFileRenaming(
@@ -148,7 +133,6 @@ const UploadModal: React.FC<UploadModalProps> = ({
     <div className="w-88 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
       <div className="flex justify-between items-center p-4 border-b border-gray-200">
         <h2 className="text-lg font-semibold">File Upload</h2>
-
         <button
           onClick={handlePanelClose}
           className="cursor-pointer text-gray-500 text-xl hover:text-gray-700"
@@ -175,16 +159,27 @@ const UploadModal: React.FC<UploadModalProps> = ({
 
             <FileList files={files} missingExts={missingExts} />
 
-            <button
-              onClick={handleUpload}
-              disabled={busy}
-              className={`cursor-pointer mt-4 w-full px-4 py-2 rounded text-white ${busy
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-black hover:bg-gray-800"
-                }`}
-            >
-              {busy ? "Uploading…" : "Upload"}
-            </button>
+            <div className="flex gap-2 mt-4">
+              <button
+                onClick={handleUpload}
+                disabled={busy || phase === "uploading"}
+                className={`flex-1 cursor-pointer px-4 py-2 rounded text-white ${busy || phase === "uploading"
+                  ? "bg-gray-400 cursor-not-allowed"
+                  : "bg-black hover:bg-gray-800"
+                  }`}
+              >
+                {busy || phase === "uploading" ? "Uploading…" : "Upload"}
+              </button>
+
+              {phase === "uploading" && (
+                <button
+                  onClick={() => UploadTaskManager.instance.cancelUpload(sessionId)}
+                  className="flex-1 px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
 
             <UploadProgress uploadPct={uploadPct} phase={phase} />
           </>

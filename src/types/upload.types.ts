@@ -6,7 +6,7 @@ export interface UploadModalProps {
     setIsUploading: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
-export type UploadPhase = "idle" | "uploading" | "processing" | "done" | "failed";
+export type UploadPhase = "idle" | "uploading" | "processing" | "done" | "failed" | "canceled";
 
 export interface PersistedUploadState {
     phase: UploadPhase;

@@ -11,7 +11,7 @@ export const UploadResults: React.FC<UploadResultsProps> = ({
   if (phase === "done" && completeGroups.length > 0) {
     return (
       <div className="mt-3 text-sm">
-        <p className="font-medium text-green-700">✅ Upload complete:</p>
+        <p className="font-medium text-green-700">Upload complete:</p>
         <ul className="list-disc list-inside text-green-700">
           {completeGroups.map((group, idx) => (
             <li key={idx}>{group}</li>
@@ -19,7 +19,7 @@ export const UploadResults: React.FC<UploadResultsProps> = ({
         </ul>
         {uploadDurationMs !== null && (
           <p className="mt-2 text-gray-600">
-            ⏱️ <span className="font-medium">Total time:</span>{" "}
+            <span className="font-medium">Total time:</span>{" "}
             <span className="font-medium">{formatMs(uploadDurationMs)}</span>
           </p>
         )}
@@ -30,7 +30,7 @@ export const UploadResults: React.FC<UploadResultsProps> = ({
   if (phase === "failed") {
     return (
       <div className="mt-3 text-sm">
-        <p className="font-medium text-red-700">❌ Upload failed</p>
+        <p className="font-medium text-red-700">Upload failed</p>
         {incompleteGroups.length > 0 && (
           <ul className="list-disc list-inside text-red-700">
             {incompleteGroups.map((group, idx) => (
@@ -38,6 +38,14 @@ export const UploadResults: React.FC<UploadResultsProps> = ({
             ))}
           </ul>
         )}
+      </div>
+    );
+  }
+
+  if (phase === "canceled") {
+    return (
+      <div className="mt-3 text-sm">
+        <p className="font-medium text-yellow-700">Upload canceled</p>
       </div>
     );
   }

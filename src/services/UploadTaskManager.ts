@@ -5,13 +5,13 @@ type Listener = (state: PersistedUploadState) => void;
 
 export class UploadTaskManager {
   private static _instance: UploadTaskManager;
-
   static get instance() {
     if (!this._instance) this._instance = new UploadTaskManager();
     return this._instance;
   }
 
   private inFlight = new Map<string, Promise<void>>();
+  private controllers = new Map<string, AbortController>();
   private listeners = new Map<string, Set<Listener>>();
   private startedAt = new Map<string, number>();
 
@@ -30,9 +30,7 @@ export class UploadTaskManager {
       uploadMs: null,
       totalMs: null,
     };
-
     if (!raw) return base;
-
     try {
       const parsed = JSON.parse(raw) as Partial<PersistedUploadState>;
       return { ...base, ...parsed };
@@ -64,6 +62,7 @@ export class UploadTaskManager {
   clear(sessionId: string) {
     this.inFlight.delete(sessionId);
     this.startedAt.delete(sessionId);
+    this.controllers.delete(sessionId);
     sessionStorage.removeItem(this.key(sessionId));
 
     const base: PersistedUploadState = {
@@ -87,9 +86,7 @@ export class UploadTaskManager {
     completedGroups: string[],
     onFilesUploaded: () => void
   ) {
-    if (this.inFlight.has(sessionId)) {
-      return this.inFlight.get(sessionId)!;
-    }
+    if (this.inFlight.has(sessionId)) return this.inFlight.get(sessionId)!;
 
     const t0 = performance.now();
     this.startedAt.set(sessionId, t0);
@@ -107,6 +104,9 @@ export class UploadTaskManager {
     formData.append("primary_ext", primaryExt);
     files.forEach((f) => formData.append("files", f));
 
+    const controller = new AbortController();
+    this.controllers.set(sessionId, controller);
+
     let networkMs: number | null = null;
 
     const uploadPromise = (async () => {
@@ -116,33 +116,42 @@ export class UploadTaskManager {
           onUploadProgress: (e) => {
             if (!e.total) return;
             const pct = Math.round((e.loaded / e.total) * 100);
-
             if (pct === 100 && networkMs === null) {
               networkMs = performance.now() - t0;
             }
-
             this.setState(sessionId, {
               uploadPct: pct,
               phase: pct < 100 ? "uploading" : "processing",
               uploadMs: networkMs ?? null,
             });
           },
+          signal: controller.signal,
           headers: { Accept: "application/json" },
         });
 
         const totalMs = performance.now() - t0;
         this.setState(sessionId, { phase: "done", totalMs });
         onFilesUploaded();
-      } catch {
-        const totalMs = performance.now() - t0;
-        this.setState(sessionId, { phase: "failed", totalMs });
+      } catch (err) {
+        if ((err as any).name === "CanceledError" || (err as any).message === "canceled") {
+          this.setState(sessionId, { phase: "canceled" });
+        } else {
+          const totalMs = performance.now() - t0;
+          this.setState(sessionId, { phase: "failed", totalMs });
+        }
       } finally {
         this.inFlight.delete(sessionId);
         this.startedAt.delete(sessionId);
+        this.controllers.delete(sessionId);
       }
     })();
 
     this.inFlight.set(sessionId, uploadPromise);
     return uploadPromise;
+  }
+
+  cancelUpload(sessionId: string) {
+    const controller = this.controllers.get(sessionId);
+    if (controller) controller.abort();
   }
 }

@@ -3,11 +3,11 @@ import L from "leaflet";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   GeoJSON,
+  LayersControl,
   MapContainer,
   Popup,
   TileLayer,
-  useMap,
-  useMapEvents,
+  useMapEvents
 } from "react-leaflet";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
@@ -19,7 +19,7 @@ import {
   selectTargetLayerForFit,
   setSelectedLayers,
 } from "../../../../redux/slices/mapSlice";
-import { LAYER_Z_INDICES, mapColorPalette } from "../../../../utils/data";
+import { mapColorPalette } from "../../../../utils/data";
 import AutoFitBounds from "./AutoFitBounds";
 import InvalidateSize from "./InvalidateSize";
 import LayerProgressPill from "./LayerProgressPill";
@@ -57,7 +57,6 @@ interface ClickHandlerProps {
 }
 
 const ClickHandler: React.FC<ClickHandlerProps> = ({ onFeatureClick }) => {
-  const map = useMap();
   useMapEvents({
     click: (e) => {
       // For GeoJSON layers, we'll handle clicks via the GeoJSON component's eventHandlers
@@ -77,7 +76,6 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     lat: number;
     properties: any;
   } | null>(null);
-  const [basemap, setBasemap] = useState<"osm" | "satellite">("osm");
 
   const dispatch = useDispatch();
   const selectedLayers = useSelector(selectSelectedLayers);
@@ -239,27 +237,10 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
       setPopupInfo(null);
     }
   };
-
+  const { BaseLayer } = LayersControl;
   return (
     <div id="map-container" className="relative w-full h-full">
       {isExpanded && <LayerProgressPill layerProgress={layerProgress} />}
-      {isExpanded && (
-        <div className="text-xs absolute top-2 right-2 z-50 bg-white p-2 rounded shadow">
-          <button
-            className={`px-2 py-1 ${basemap === "osm" ? "bg-gray-300" : ""}`}
-            onClick={() => setBasemap("osm")}
-          >
-            OSM
-          </button>
-          <button
-            className={`px-2 py-1 ml-1 ${basemap === "satellite" ? "bg-gray-300" : ""
-              }`}
-            onClick={() => setBasemap("satellite")}
-          >
-            Satellite
-          </button>
-        </div>
-      )}
       <MapContainer
         className="map"
         center={[0, 0]}
@@ -269,20 +250,23 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
           setMapReady(true);
         }}
       >
-        {basemap === "osm" && (
-          <TileLayer
-            zIndex={LAYER_Z_INDICES.BASE_TILE}
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-        )}
-        {basemap === "satellite" && (
-          <TileLayer
-            zIndex={LAYER_Z_INDICES.BASE_TILE}
-            attribution="Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community"
-            url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-          />
-        )}
+        <LayersControl position="topright">
+          <BaseLayer name="OpenStreetMap" checked>
+            <TileLayer
+              attribution="&copy; OpenStreetMap contributors"
+              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              zIndex={1}
+            />
+          </BaseLayer>
+
+          <BaseLayer name="Satellite">
+            <TileLayer
+              attribution="Tiles &copy; Esri"
+              url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+              zIndex={1}
+            />
+          </BaseLayer>
+        </LayersControl>
 
         {/* Raster Layers */}
         {rasterQueries.map((q, queryIndex) => {

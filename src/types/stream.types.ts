@@ -70,8 +70,12 @@ export interface UseStreamingProps {
   onComplete?: () => void;
 }
 
-export interface UseStreamingReturn {
-  streamResponse: (sessionId: string, query: string) => Promise<void>;
+export type UseStreamingReturn = {
+  streamResponse: (
+    sessionId: string,
+    query: string,
+    existingPlaceholderId?: string
+  ) => Promise<void>;
   isStreaming: boolean;
   cancelStream: () => void;
-}
+};

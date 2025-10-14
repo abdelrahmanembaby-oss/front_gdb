@@ -1,5 +1,6 @@
 import { addToast } from "@heroui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import axios from "../axios";
 import api from "../axios/Axios";
 import type { Message, ToolCall } from "../types/Message";
 import type {
@@ -239,8 +240,11 @@ export const useStreaming = ({
       cancelStream(); // auto-abort on unmount
     };
   }, [cancelStream]);
-
-  const streamResponse = async (sessionId: string, query: string, delay) => {
+  const streamResponse = async (
+    sessionId: string,
+    query: string,
+    existingPlaceholderId?: string
+  ) => {
     if (isStreaming) cancelStream();
 
     setIsStreaming(true);
@@ -248,45 +252,42 @@ export const useStreaming = ({
     pendingToolCallsRef.current.clear();
 
     try {
-      const token = localStorage.getItem("access_token");
       const provider = (
         localStorage.getItem(`llm_model_${sessionId}`) || "openai"
       ).split("/")[0];
 
-      // Start a new streaming message
-      const initialMessageId = crypto.randomUUID();
-      currentMessageIdRef.current = initialMessageId;
+      // Either reuse existing placeholder or create new one
+      if (existingPlaceholderId) {
+        currentMessageIdRef.current = existingPlaceholderId;
+      } else {
+        const initialMessageId = crypto.randomUUID();
+        currentMessageIdRef.current = initialMessageId;
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: initialMessageId,
-          type: "ai",
-          content: "",
-          isStreaming: true,
-          isAnalyzing: false,
-          additional_kwargs: { created_at: new Date().toISOString() },
-        },
-      ]);
-
-      if (delay) {
-        await new Promise((resolve) => setTimeout(resolve, 2500));
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: initialMessageId,
+            type: "ai",
+            content: "",
+            isStreaming: true,
+            isAnalyzing: false,
+            additional_kwargs: { created_at: new Date().toISOString() },
+          },
+        ]);
       }
 
-      await fetch(
-        `${api.defaults.baseURL}/agent/stream?session_id=${sessionId}`,
+      await axios.post(
+        `/agent/stream`,
+        { query, llm_provider: provider },
         {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
+          params: {
+            session_id: sessionId,
           },
-          body: JSON.stringify({ query, llm_provider: provider }),
           signal: abortControllerRef.current.signal,
         }
       );
-    } catch (error) {
-      if ((error as any).name === "AbortError") console.log("Stream aborted");
+    } catch (error: any) {
+      if (error.name === "CanceledError") console.log("Stream aborted");
       else {
         console.error("Streaming error:", error);
         setMessages((prev) => [

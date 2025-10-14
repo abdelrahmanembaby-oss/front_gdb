@@ -27,13 +27,16 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
 
     es.onopen = () => {
       console.log(`SSE connected for session ${sessionId}`);
-      setIsConnected(true);
     };
 
     es.onmessage = (event) => {
-      console.log(event);
       try {
         const data = JSON.parse(event.data);
+
+        if (data.type === "connected") {
+          setIsConnected(true);
+          return;
+        }
         listenersRef.current.forEach((cb) => cb(data));
       } catch (err) {
         console.error("Failed to parse SSE message:", err);
@@ -42,7 +45,7 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
 
     es.onerror = (err) => {
       console.error("SSE error:", err);
-      // EventSource auto-reconnects
+      setIsConnected(false);
     };
 
     return () => {

@@ -32,9 +32,9 @@ const LayerProgressPill: React.FC<LayerProgressPillProps> = ({
   const avgProgress = count > 0 ? Math.round(total / count) : null;
 
   return (
-    <div className="absolute top-4 right-4 z-10 bg-white/90 backdrop-blur-sm shadow-sm rounded-full px-2 py-1 flex items-center gap-1 text-xs border border-gray-200">
-      <FiLoader className="animate-spin text-blue-500" size={12} />
-      <span className="text-gray-700">
+    <div className="bg-[#006fee] absolute top-4 right-4 z-10 backdrop-blur-sm shadow-sm rounded-full px-2 py-1 flex items-center gap-1 text-xs border border-gray-200">
+      <FiLoader className="animate-spin text-white" size={12} />
+      <span className="text-white">
         Processing rasters{avgProgress !== null ? ` (${avgProgress}%)` : ""}
       </span>
     </div>
