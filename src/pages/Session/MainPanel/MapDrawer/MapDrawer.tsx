@@ -6,7 +6,7 @@ import {
   LayersControl,
   MapContainer,
   Popup,
-  TileLayer
+  TileLayer,
 } from "react-leaflet";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
@@ -50,7 +50,6 @@ interface LayerProgress {
     message: string;
   };
 }
-
 
 const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
   const [mapReady, setMapReady] = useState(false);
@@ -172,9 +171,10 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
           name: layer.name,
         };
       },
-      enabled: isExpanded && !!sessionId,
+      enabled: isExpanded && !!sessionId && selectedLayers.some(l => l.name === layer.name),
       staleTime: Infinity,
       cacheTime: Infinity,
+      gcTime: Infinity,
     })),
   });
 
@@ -182,7 +182,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     queries: vectorLayers.map((layer) => ({
       queryKey: ["vector", layer.name, sessionId],
       queryFn: async () => {
-        const { data } = await api.get("/visualizations/to-geojson", {
+        const { data } = await api.get("/files/to-geojson", {
           params: { filenames: layer.name, session_id: sessionId },
         });
         return {
@@ -191,9 +191,10 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
           metadata: data[layer.name].metadata,
         };
       },
-      enabled: isExpanded && !!sessionId,
+      enabled: isExpanded && !!sessionId && selectedLayers.some(l => l.name === layer.name),
       staleTime: Infinity,
       cacheTime: Infinity,
+      gcTime: Infinity,
     })),
   });
 
@@ -247,9 +248,16 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
           </BaseLayer>
         </LayersControl>
 
-        {/* Raster Layers */}
+        {/* Raster Layers - only render SELECTED ones */}
         {rasterQueries.map((q, queryIndex) => {
           if (!q.data) return null;
+
+          // Only render if layer is in selectedLayers
+          const isSelected = selectedLayers.some(
+            (l) => l.name === q.data.name
+          );
+          if (!isSelected) return null;
+
           return (
             <GR
               key={`raster-${q.data.name}`}
@@ -259,13 +267,19 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
           );
         })}
 
-        {/* Vector Layers */}
+        {/* Vector Layers - only render SELECTED ones */}
         {vectorQueries
           .map((q) => q.data)
           .filter(Boolean)
           .map((layerData, index) => {
             const geojson = layerData!.data;
             if (!geojson) return null;
+
+            // Only render if layer is in selectedLayers
+            const isSelected = selectedLayers.some(
+              (l) => l.name === layerData!.name
+            );
+            if (!isSelected) return null;
 
             const color = getColorForLayer(index);
 

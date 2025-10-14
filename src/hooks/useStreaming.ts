@@ -137,7 +137,7 @@ export const useStreaming = ({
             return;
 
           case "on_custom_event":
-            if (event.name === "agent_response") {
+            if (event.name === "custom_response") {
               // Single-shot AI message
               setMessages((prev) => [
                 ...prev,
@@ -268,9 +268,13 @@ export const useStreaming = ({
     pendingToolCallsRef.current.clear();
 
     try {
-      const provider = (
-        localStorage.getItem(`llm_model_${sessionId}`) || "openai"
-      ).split("/")[0];
+      // const provider = (
+      //   localStorage.getItem(`llm_model_${sessionId}`) || "openai"
+      // ).split(":")[0];
+
+      // const model = (
+      //   localStorage.getItem(`llm_model_${sessionId}`) || "gpt-4.1"
+      // ).split(":")[1];
 
       if (existingPlaceholderId) {
         currentMessageIdRef.current = existingPlaceholderId;
@@ -282,7 +286,9 @@ export const useStreaming = ({
 
       await axios.post(
         `/agent/stream`,
-        { query, llm_provider: provider },
+        // { query, llm_provider: provider, llm_model: model },
+        { query, },
+
         {
           params: { session_id: sessionId },
           signal: abortControllerRef.current.signal,

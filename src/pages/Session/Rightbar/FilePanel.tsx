@@ -167,14 +167,23 @@ const FilePanel: React.FC<FilePanelProps> = ({
     }
   };
 
-  // --- Delete ---
   const handleDelete = async (filename: string, isTemp = false) => {
     try {
       await api.delete("/files", {
         params: { session_id: sessionId, filename },
       });
 
-      // Remove from files list
+      // First, update selected layers state
+      const wasSelected = selectedLayers.some((f) => f.name === filename);
+      if (wasSelected) {
+        const newSelectedLayers = selectedLayers.filter(
+          (f) => f.name !== filename
+        );
+        dispatch(setSelectedLayers(newSelectedLayers));
+        dispatch(setIsExpanded(!!newSelectedLayers.length));
+      }
+
+      // Then update file lists
       if (isTemp) {
         queryClient.setQueryData<UploadedFile[]>(
           ["tempFiles", sessionId],
@@ -191,25 +200,16 @@ const FilePanel: React.FC<FilePanelProps> = ({
         );
       }
 
-      // Remove from selectedLayers
-      const newSelectedLayers = selectedLayers.filter(
-        (f) => f.name !== filename
-      );
-      if (newSelectedLayers.length !== selectedLayers.length) {
-        dispatch(setSelectedLayers(newSelectedLayers));
-        dispatch(setIsExpanded(!!newSelectedLayers.length));
-
-        // Remove associated map queries for this session
-        queryClient.removeQueries({
-          predicate: (query) => {
-            const key = query.queryKey as string[];
-            const typeMatch = key[0] === "raster" || key[0] === "vector";
-            const nameMatch = key[1] === filename;
-            const sessionMatch = key[2] === sessionId;
-            return typeMatch && nameMatch && sessionMatch;
-          },
-        });
-      }
+      // NOW remove associated queries (only on delete)
+      queryClient.removeQueries({
+        predicate: (query) => {
+          const key = query.queryKey as string[];
+          const typeMatch = key[0] === "raster" || key[0] === "vector";
+          const nameMatch = key[1] === filename;
+          const sessionMatch = key[2] === sessionId;
+          return typeMatch && nameMatch && sessionMatch;
+        },
+      });
 
       addToast({ title: "File Deleted", color: "success" });
       setDownloadProgress((prev) => {
@@ -219,6 +219,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
       });
     } catch (err) {
       console.error(err);
+      addToast({ title: "Failed to delete file", color: "danger" });
     }
   };
 
@@ -226,6 +227,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
     setSelectedTableFile(file);
     setIsTableModalOpen(true);
   };
+
   const closeTableModal = () => {
     setSelectedTableFile(null);
     setIsTableModalOpen(false);
@@ -269,7 +271,11 @@ const FilePanel: React.FC<FilePanelProps> = ({
                 onClick={() => toggleSelection(file)}
                 className="text-gray-500 hover:text-blue-600"
               >
-                {selectedLayers.includes(file) ? <FaEye /> : <FaEyeSlash />}
+                {selectedLayers.some((f) => f.name === file.name) ? (
+                  <FaEye />
+                ) : (
+                  <FaEyeSlash />
+                )}
               </button>
             )}
             <span className="text-blue-600 text-sm break-all">

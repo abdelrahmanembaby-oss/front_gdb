@@ -16,13 +16,17 @@ const LLMSelectPanel: React.FC<LLMSelectPanelProps> = ({ togglePanel }) => {
     LLM_MODELS[0].value
   );
 
-  // Load saved model from localStorage on mount
   useEffect(() => {
     if (sessionId) {
       const saved = localStorage.getItem(`llm_model_${sessionId}`);
-      if (saved) setSelectedModel(saved);
+      // Check if saved value exists in LLM_MODELS
+      const exists = LLM_MODELS.some((model) => model.value === saved);
+      if (saved && exists) {
+        setSelectedModel(saved);
+      }
     }
   }, [sessionId]);
+
 
   const handleSelect = (modelValue: string, disabled: boolean) => {
     if (disabled) return; // prevent selecting disabled models
@@ -54,15 +58,13 @@ const LLMSelectPanel: React.FC<LLMSelectPanelProps> = ({ togglePanel }) => {
             key={model.value}
             onClick={() => handleSelect(model.value, !!model.disabled)}
             className={`relative flex justify-between items-center px-3 py-2 rounded transition-colors
-              ${
-                selectedModel === model.value && !model.disabled
-                  ? "bg-blue-100 text-blue-800 font-medium"
-                  : ""
+              ${selectedModel === model.value && !model.disabled
+                ? "bg-blue-100 text-blue-800 font-medium"
+                : ""
               }
-              ${
-                model.disabled
-                  ? "text-gray-400 cursor-not-allowed"
-                  : "cursor-pointer hover:bg-gray-100 text-gray-800"
+              ${model.disabled
+                ? "text-gray-400 cursor-not-allowed"
+                : "cursor-pointer hover:bg-gray-100 text-gray-800"
               }
             `}
           >

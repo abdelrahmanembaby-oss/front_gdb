@@ -25,7 +25,7 @@ const Rightbar: React.FC<RightbarProps> = ({
   const { id: sessionId } = useParams<{ id: string }>();
   const { isAuthenticated } = useAuth();
 
-  const disableUploadButton = isLoading || isStreaming;
+  const disableUploadButton = isLoading || isStreaming || !isAuthenticated;
 
   return (
     <aside className="w-14 flex-shrink-0 h-full bg-white border-l border-gray-200 p-3 flex flex-col items-center gap-3">
@@ -33,8 +33,8 @@ const Rightbar: React.FC<RightbarProps> = ({
         <button
           onClick={() => togglePanel("files")}
           className={`${baseClasses} ${activePanel === "files"
-              ? "bg-blue-600 text-white"
-              : "bg-slate-600 text-white hover:bg-gray-700"
+            ? "bg-blue-600 text-white"
+            : "bg-slate-600 text-white hover:bg-gray-700"
             }`}
           title="Show Uploaded Files"
         >
@@ -50,10 +50,10 @@ const Rightbar: React.FC<RightbarProps> = ({
           togglePanel("upload");
         }}
         className={`${baseClasses} ${disableUploadButton
-            ? "bg-gray-400 text-gray-200 cursor-not-allowed"
-            : activePanel === "upload"
-              ? "bg-blue-600 text-white"
-              : "bg-slate-600 text-white hover:bg-gray-700"
+          ? "bg-gray-400 text-gray-200 cursor-not-allowed"
+          : activePanel === "upload"
+            ? "bg-blue-600 text-white"
+            : "bg-slate-600 text-white hover:bg-gray-700"
           }`}
         title="Open Upload Panel"
         disabled={disableUploadButton}
@@ -64,8 +64,8 @@ const Rightbar: React.FC<RightbarProps> = ({
         <button
           onClick={() => togglePanel("library")}
           className={`${baseClasses} ${activePanel === "library"
-              ? "bg-blue-600 text-white"
-              : "bg-slate-600 text-white hover:bg-gray-700"
+            ? "bg-blue-600 text-white"
+            : "bg-slate-600 text-white hover:bg-gray-700"
             }`}
           title="Tools Library"
         >
@@ -76,8 +76,8 @@ const Rightbar: React.FC<RightbarProps> = ({
         <button
           onClick={() => togglePanel("llm_select")}
           className={`${baseClasses} ${activePanel === "llm_select"
-              ? "bg-blue-600 text-white"
-              : "bg-slate-600 text-white hover:bg-gray-700"
+            ? "bg-blue-600 text-white"
+            : "bg-slate-600 text-white hover:bg-gray-700"
             }`}
           title="Select LLM Model"
         >

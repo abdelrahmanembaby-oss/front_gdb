@@ -71,19 +71,19 @@ export const mapColorPalette = [
 
 export const LLM_MODELS: LLMModel[] = [
   {
-    value: "openai/gpt-4.1",
+    value: "openai:gpt-4.1",
     display: "GPT 4.1",
     provider: "openai",
     disabled: false,
   },
   {
-    value: "google/gemini-2.5-pro",
+    value: "google_genai:gemini-2.5-pro",
     display: "Gemini 2.5 Pro",
-    provider: "google",
+    provider: "google_genai",
     disabled: true,
   },
   {
-    value: "ollama/gpt-oss-20b",
+    value: "ollama:gpt-oss-20b",
     display: "GPT OSS 20B",
     provider: "ollama",
     isLocal: true,

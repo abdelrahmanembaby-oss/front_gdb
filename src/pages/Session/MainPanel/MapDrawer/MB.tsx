@@ -183,7 +183,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     queries: vectorLayers.map((layer) => ({
       queryKey: ["vector", layer.name, sessionId],
       queryFn: async () => {
-        const { data } = await api.get("/visualizations/to-geojson", {
+        const { data } = await api.get("/files/to-geojson", {
           params: { filenames: layer.name, session_id: sessionId },
         });
         return { name: layer.name, data: data[layer.name] };
