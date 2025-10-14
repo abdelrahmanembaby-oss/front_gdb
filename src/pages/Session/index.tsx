@@ -71,13 +71,17 @@ export default function Session() {
   useEffect(() => {
     if (!isConnected || !pendingStreamRef.current) return;
 
-    const { sessionId: sid, message, placeholderMessageId } = pendingStreamRef.current;
+    const {
+      sessionId: sid,
+      message,
+      placeholderMessageId,
+    } = pendingStreamRef.current;
     pendingStreamRef.current = null;
 
     const executeStream = async () => {
       try {
         triggerAutoName(sid, message);
-        await streamResponse(sid, message, placeholderMessageId);
+        await streamResponse(message, placeholderMessageId);
         queryClient.invalidateQueries({ queryKey: ["sessions"] });
       } catch (error) {
         console.error("Pending stream error:", error);
@@ -158,12 +162,12 @@ export default function Session() {
             pendingStreamRef.current = {
               sessionId,
               message: initialMessage,
-              placeholderMessageId
+              placeholderMessageId,
             };
           } else {
             try {
               triggerAutoName(sessionId, initialMessage);
-              await streamResponse(sessionId, initialMessage, placeholderMessageId);
+              await streamResponse(initialMessage, placeholderMessageId);
               queryClient.invalidateQueries({ queryKey: ["sessions"] });
             } catch (streamError) {
               console.error("Stream error:", streamError);
@@ -239,7 +243,7 @@ export default function Session() {
         };
 
         setMessages((prev) => [...prev, humanMessage]);
-        await streamResponse(sessionId, text, undefined);
+        await streamResponse(text, undefined);
       } catch (error) {
         console.error("Send message error:", error);
       }

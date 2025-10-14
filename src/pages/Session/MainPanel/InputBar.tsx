@@ -1,6 +1,6 @@
 import { Button, Switch, Textarea } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { FaStop } from "react-icons/fa";
 import { FiSend } from "react-icons/fi";
@@ -227,9 +227,8 @@ const InputBar: React.FC<InputBarProps> = ({
           onKeyDown={handleKeyDown}
           autoFocus
           minRows={1}
-          placeholder={`Enter your prompt ${
-            !!sessionId ? "(type 'file:' or 'workflow:' to search)" : ""
-          }`}
+          placeholder={`Enter your prompt ${!!sessionId ? "(type 'file:' or 'workflow:' to search)" : ""
+            }`}
           isDisabled={disableInputBar}
         />
 

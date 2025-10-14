@@ -6,8 +6,7 @@ import {
   LayersControl,
   MapContainer,
   Popup,
-  TileLayer,
-  useMapEvents,
+  TileLayer
 } from "react-leaflet";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
@@ -21,11 +20,11 @@ import {
 } from "../../../../redux/slices/mapSlice";
 import { mapColorPalette } from "../../../../utils/data";
 import AutoFitBounds from "./AutoFitBounds";
+import ClickHandler from "./ClickHandler";
 import InvalidateSize from "./InvalidateSize";
 import LayerProgressPill from "./LayerProgressPill";
 import Legend from "./Legend";
 import Loading from "./Loading";
-import ClickHandler from "./ClickHandler";
 
 const rasterExtensions = [
   ".tif",

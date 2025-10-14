@@ -33,8 +33,8 @@ const Rightbar: React.FC<RightbarProps> = ({
         <button
           onClick={() => togglePanel("files")}
           className={`${baseClasses} ${activePanel === "files"
-            ? "bg-blue-600 text-white"
-            : "bg-slate-600 text-white hover:bg-gray-700"
+              ? "bg-blue-600 text-white"
+              : "bg-slate-600 text-white hover:bg-gray-700"
             }`}
           title="Show Uploaded Files"
         >
@@ -50,10 +50,10 @@ const Rightbar: React.FC<RightbarProps> = ({
           togglePanel("upload");
         }}
         className={`${baseClasses} ${disableUploadButton
-          ? "bg-gray-400 text-gray-200 cursor-not-allowed"
-          : activePanel === "upload"
-            ? "bg-blue-600 text-white"
-            : "bg-slate-600 text-white hover:bg-gray-700"
+            ? "bg-gray-400 text-gray-200 cursor-not-allowed"
+            : activePanel === "upload"
+              ? "bg-blue-600 text-white"
+              : "bg-slate-600 text-white hover:bg-gray-700"
           }`}
         title="Open Upload Panel"
         disabled={disableUploadButton}
@@ -64,8 +64,8 @@ const Rightbar: React.FC<RightbarProps> = ({
         <button
           onClick={() => togglePanel("library")}
           className={`${baseClasses} ${activePanel === "library"
-            ? "bg-blue-600 text-white"
-            : "bg-slate-600 text-white hover:bg-gray-700"
+              ? "bg-blue-600 text-white"
+              : "bg-slate-600 text-white hover:bg-gray-700"
             }`}
           title="Tools Library"
         >
@@ -76,8 +76,8 @@ const Rightbar: React.FC<RightbarProps> = ({
         <button
           onClick={() => togglePanel("llm_select")}
           className={`${baseClasses} ${activePanel === "llm_select"
-            ? "bg-blue-600 text-white"
-            : "bg-slate-600 text-white hover:bg-gray-700"
+              ? "bg-blue-600 text-white"
+              : "bg-slate-600 text-white hover:bg-gray-700"
             }`}
           title="Select LLM Model"
         >

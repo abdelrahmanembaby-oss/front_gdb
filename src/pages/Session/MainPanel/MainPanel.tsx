@@ -212,8 +212,9 @@ const MainPanel: React.FC<MainPanelProps> = ({
                   {isMapExpanded && (
                     <>
                       <div
-                        className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${isDragging ? "bg-blue-300" : ""
-                          }`}
+                        className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${
+                          isDragging ? "bg-blue-300" : ""
+                        }`}
                         onMouseDown={handleMouseDown}
                       >
                         <div className="w-12 h-1 bg-gray-400 rounded-full group-hover:bg-gray-600 transition-colors duration-200"></div>
@@ -266,10 +267,12 @@ const MainPanel: React.FC<MainPanelProps> = ({
         </div>
 
         <div
-          className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-            }`}
+          className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
+            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+          }`}
         >
           <InputBar
+            key={sessionId}
             showToolCalls={showToolCalls}
             setShowToolCalls={setShowToolCalls}
             isUploading={isUploading}

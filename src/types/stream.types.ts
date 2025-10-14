@@ -72,7 +72,6 @@ export interface UseStreamingProps {
 
 export type UseStreamingReturn = {
   streamResponse: (
-    sessionId: string,
     query: string,
     existingPlaceholderId?: string
   ) => Promise<void>;

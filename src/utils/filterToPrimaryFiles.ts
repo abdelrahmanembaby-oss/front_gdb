@@ -2,8 +2,8 @@ import type { UploadedFile } from "../types/UploadedFile";
 import { SUPPORTED_FORMATS } from "./data";
 
 const filterToPrimaryFiles = (fileList: UploadedFile[]) => {
-  const primaryExts = Object.values(SUPPORTED_FORMATS).map(
-    (fmt) => fmt.primaryExt.toLowerCase()
+  const primaryExts = Object.values(SUPPORTED_FORMATS).map((fmt) =>
+    fmt.primaryExt.toLowerCase()
   );
 
   const seenBaseNames = new Set<string>();
