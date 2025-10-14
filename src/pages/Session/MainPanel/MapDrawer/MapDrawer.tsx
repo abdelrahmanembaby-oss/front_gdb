@@ -25,6 +25,7 @@ import InvalidateSize from "./InvalidateSize";
 import LayerProgressPill from "./LayerProgressPill";
 import Legend from "./Legend";
 import Loading from "./Loading";
+import ClickHandler from "./ClickHandler";
 
 const rasterExtensions = [
   ".tif",
@@ -51,22 +52,6 @@ interface LayerProgress {
   };
 }
 
-// Click Handler Component
-interface ClickHandlerProps {
-  onFeatureClick: (properties: any, lngLat: L.LatLng) => void;
-}
-
-const ClickHandler: React.FC<ClickHandlerProps> = ({ onFeatureClick }) => {
-  useMapEvents({
-    click: (e) => {
-      // For GeoJSON layers, we'll handle clicks via the GeoJSON component's eventHandlers
-      // This is just for clearing popup when clicking on empty space
-      onFeatureClick(null, e.latlng);
-    },
-  });
-
-  return null;
-};
 
 const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
   const [mapReady, setMapReady] = useState(false);

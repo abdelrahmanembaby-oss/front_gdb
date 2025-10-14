@@ -105,7 +105,7 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
               <div className="flex items-center justify-between bg-gray-50 px-3 py-2 border-b border-gray-200">
                 <button
                   onClick={() => toggleToolCall(toolCall.id)}
-                  className="flex-1 text-left text-xs font-medium text-gray-700 flex items-center gap-2"
+                  className="cursor-pointer flex-1 text-left text-xs font-medium text-gray-700 flex items-center gap-2"
                 >
                   <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                     🔧 {toolCall.name}
