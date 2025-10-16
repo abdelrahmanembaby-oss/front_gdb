@@ -268,13 +268,13 @@ export const useStreaming = ({
     pendingToolCallsRef.current.clear();
 
     try {
-      // const provider = (
-      //   localStorage.getItem(`llm_model_${sessionId}`) || "openai"
-      // ).split(":")[0];
+      const provider = (
+        localStorage.getItem(`llm_model_${sessionId}`) || "openai"
+      ).split(":")[0];
 
-      // const model = (
-      //   localStorage.getItem(`llm_model_${sessionId}`) || "gpt-4.1"
-      // ).split(":")[1];
+      const model = (
+        localStorage.getItem(`llm_model_${sessionId}`) || "gpt-4.1"
+      ).split(":")[1];
 
       if (existingPlaceholderId) {
         currentMessageIdRef.current = existingPlaceholderId;
@@ -286,9 +286,7 @@ export const useStreaming = ({
 
       await axios.post(
         `/agent/stream`,
-        // { query, llm_provider: provider, llm_model: model },
-        { query, },
-
+        { query, llm_provider: provider, llm_model: model },
         {
           params: { session_id: sessionId },
           signal: abortControllerRef.current.signal,

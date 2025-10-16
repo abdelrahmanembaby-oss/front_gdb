@@ -1,17 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useParams } from "react-router-dom";
-import Popup from "../../../components/Popup";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+
+import api from "../../../axios/Axios";
 import { useAuth } from "../../../hooks/useAuth";
-import {
-  selectIsExpanded,
-  setIsExpanded,
-  toggleExpanded,
-} from "../../../redux/slices/mapSlice";
-import type { Message } from "../../../types/Message";
-import type { PanelType } from "../../../types/PanelType";
-import type { UploadedFile } from "../../../types/UploadedFile";
+import { useSSE } from "../../../hooks/useSSE";
+import { useStreaming } from "../../../hooks/useStreaming";
+
+import Popup from "../../../components/Popup";
+
 import FilePanel from "../Rightbar/FilePanel";
 import LLMSelectPanel from "../Rightbar/LLMSelectPanel";
 import Rightbar from "../Rightbar/Rightbar";
@@ -19,33 +17,38 @@ import ToolsPanel from "../Rightbar/ToolsPanel";
 import UploadPanel from "../Rightbar/UploadPanel/UploadPanel";
 import ChatSection from "./ChatSection";
 import InputBar from "./InputBar";
-import MapDrawer from "./MapDrawer/MapDrawer";
-import ToggleMapButton from "./MapDrawer/ToggleMapButton";
 
-interface MainPanelProps {
-  messages: Message[];
-  isStreaming: boolean;
-  isLoading: boolean;
-  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
-  createNewSession: (text: string) => Promise<void>;
-  cancelStream: () => void;
-  handleSendMessage: (text: string) => void;
-}
+import MapDrawer from "./MapSection/MapDrawer";
+import ToggleMapButton from "./MapSection/ToggleMapButton";
 
-const MainPanel: React.FC<MainPanelProps> = ({
-  messages,
-  setMessages,
-  createNewSession,
-  isLoading,
-  isStreaming,
-  cancelStream,
-  handleSendMessage,
-}) => {
+import {
+  selectIsExpanded,
+  setIsExpanded,
+  toggleExpanded,
+} from "../../../redux/slices/mapSlice";
+
+import type { Message } from "../../../types/Message";
+import type { PanelType } from "../../../types/PanelType";
+import type { SessionInfo } from "../../../types/SessionInfo";
+import type { UploadedFile } from "../../../types/UploadedFile";
+
+export default function MainPanel() {
   const { id: sessionId } = useParams<{ id: string }>();
-  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
+  const { isAuthenticated } = useAuth();
+  const { isConnected } = useSSE();
+  const dispatch = useDispatch();
+  const isMapExpanded = useSelector(selectIsExpanded);
 
-  // UI state managed in MainPanel
+  // ------------------------
+  // Session & Message state
+  // ------------------------
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [isSessionReady, setIsSessionReady] = useState(false);
+  const [isCreatingSession, setIsCreatingSession] = useState(false);
+
   const [activePanel, setActivePanel] = useState<PanelType>(null);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isUploading, setIsUploading] = useState(false);
@@ -58,24 +61,52 @@ const MainPanel: React.FC<MainPanelProps> = ({
     return saved ? JSON.parse(saved) : false;
   });
 
-  // Map drawer state
-  const dispatch = useDispatch();
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const isMapExpanded = useSelector(selectIsExpanded);
+
+  // Map state
   const [mapHeight, setMapHeight] = useState(60);
   const [isDragging, setIsDragging] = useState(false);
   const [dragStartY, setDragStartY] = useState(0);
   const [dragStartHeight, setDragStartHeight] = useState(60);
 
-  // Persist showToolCalls preference
+  // Refs
+  const currentSessionIdRef = useRef<string | undefined>(sessionId);
+  const initialMessageProcessedRef = useRef(false);
+  const pendingStreamRef = useRef<{
+    sessionId: string;
+    message: string;
+    placeholderMessageId: string;
+  } | null>(null);
+
+  const { streamResponse, isStreaming, cancelStream } = useStreaming({
+    setMessages,
+    onComplete: () => {
+      queryClient.invalidateQueries({
+        predicate: (query) => {
+          const key = query.queryKey as Array<string>;
+          const rootKey = key[0];
+          const sessionMatch = key[1] === sessionId;
+          return sessionMatch && ["files", "tempFiles"].includes(rootKey);
+        },
+      });
+    },
+  });
+
+  // Persist showToolCalls
   useEffect(() => {
     localStorage.setItem("showToolCalls", JSON.stringify(showToolCalls));
   }, [showToolCalls]);
 
-  // Reset UI state when authentication changes
+  // Reset UI when auth changes
   useEffect(() => {
     if (!isAuthenticated) {
+      setMessages([]);
+      setIsSessionReady(false);
+      setIsCreatingSession(false);
+      currentSessionIdRef.current = undefined;
+      initialMessageProcessedRef.current = false;
+      pendingStreamRef.current = null;
       setUploadedFiles([]);
       setIsUploading(false);
       setDuplicatePopup(null);
@@ -84,6 +115,9 @@ const MainPanel: React.FC<MainPanelProps> = ({
     }
   }, [isAuthenticated]);
 
+  // ------------------------
+  // File upload handling
+  // ------------------------
   const invalidateFileQueries = useCallback(() => {
     queryClient.invalidateQueries({
       predicate: (query) => {
@@ -113,14 +147,204 @@ const MainPanel: React.FC<MainPanelProps> = ({
     setOnContinueDuplicate(null);
   }, [onContinueDuplicate]);
 
-  const togglePanel = (panel: PanelType) => {
-    setActivePanel((prev) => (prev === panel ? null : panel));
-  };
+  // ------------------------
+  // Session initialization & streaming
+  // ------------------------
+  const triggerAutoName = useCallback(
+    async (sid: string, prompt: string) => {
+      try {
+        const { data } = await api.post(`/session/${sid}/auto-name`, {
+          prompt,
+        });
+        queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
+          old
+            ? old.map((s) =>
+              s.session_id === sid ? { ...s, name: data.name } : s
+            )
+            : []
+        );
+      } catch (err) {
+        console.error("Auto-name failed:", err);
+      }
+    },
+    [queryClient]
+  );
 
+  // Execute pending stream when SSE connects
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    if (!isConnected || !pendingStreamRef.current) return;
 
+    const {
+      sessionId: sid,
+      message,
+      placeholderMessageId,
+    } = pendingStreamRef.current;
+    pendingStreamRef.current = null;
+
+    const executeStream = async () => {
+      try {
+        triggerAutoName(sid, message);
+        await streamResponse(message, placeholderMessageId);
+        queryClient.invalidateQueries({ queryKey: ["sessions"] });
+      } catch (error) {
+        console.error("Pending stream error:", error);
+      }
+    };
+
+    executeStream();
+  }, [isConnected, streamResponse, triggerAutoName, queryClient]);
+
+  // Cancel stream if session changes
+  useEffect(() => {
+    if (currentSessionIdRef.current !== sessionId) {
+      cancelStream();
+    }
+  }, [sessionId, cancelStream]);
+
+  // ------------------------
+  // Handle initial session messages
+  // ------------------------
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const initialMessage = (location.state as any)?.initialMessage;
+
+    const initSession = async () => {
+      if (currentSessionIdRef.current !== sessionId) {
+        setMessages([]);
+        setIsSessionReady(false);
+        setIsCreatingSession(false);
+        currentSessionIdRef.current = sessionId;
+        initialMessageProcessedRef.current = false;
+        pendingStreamRef.current = null;
+      }
+
+      if (!sessionId) {
+        setIsSessionReady(true);
+        return;
+      }
+
+      try {
+        if (initialMessage && !initialMessageProcessedRef.current) {
+          initialMessageProcessedRef.current = true;
+
+          const humanMessage: Message = {
+            id: crypto.randomUUID(),
+            content: initialMessage,
+            additional_kwargs: { created_at: new Date().toISOString() },
+            type: "human",
+          };
+
+          const placeholderMessageId = crypto.randomUUID();
+          const placeholderMessage: Message = {
+            id: placeholderMessageId,
+            content: "",
+            type: "ai",
+            isStreaming: true,
+            isAnalyzing: false,
+            additional_kwargs: { created_at: new Date().toISOString() },
+          };
+
+          setMessages([humanMessage, placeholderMessage]);
+          setIsSessionReady(true);
+
+          if (!isConnected) {
+            pendingStreamRef.current = {
+              sessionId,
+              message: initialMessage,
+              placeholderMessageId,
+            };
+          } else {
+            await triggerAutoName(sessionId, initialMessage);
+            await streamResponse(initialMessage, placeholderMessageId);
+            queryClient.invalidateQueries({ queryKey: ["sessions"] });
+          }
+
+          window.history.replaceState({}, document.title);
+        } else {
+          const res = await api.get<{ messages: Message[] }>(
+            "/agent/messages",
+            { params: { session_id: sessionId } }
+          );
+          setMessages(res.data.messages || []);
+          setIsSessionReady(true);
+        }
+      } catch (error) {
+        console.error("Session initialization error:", error);
+        setIsSessionReady(true);
+      }
+    };
+
+    initSession();
+  }, [sessionId, isAuthenticated]);
+
+  // ------------------------
+  // Message sending
+  // ------------------------
+  const createNewSession = useCallback(
+    async (text: string) => {
+      if (isCreatingSession) return;
+      setIsCreatingSession(true);
+
+      try {
+        const res = await api.post("/session");
+        const newSession = res.data;
+
+        queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
+          old ? [newSession, ...old] : [newSession]
+        );
+
+        navigate(`/session/${newSession.session_id}`, {
+          state: { initialMessage: text },
+          replace: true,
+        });
+      } catch (error) {
+        console.error("Failed to create session:", error);
+        setIsCreatingSession(false);
+      }
+    },
+    [navigate, isCreatingSession, queryClient]
+  );
+
+  const handleSendMessage = useCallback(
+    async (text: string) => {
+      if (!text.trim() || isStreaming || isCreatingSession || !isSessionReady)
+        return;
+
+      try {
+        if (!sessionId) {
+          await createNewSession(text);
+          return;
+        }
+
+        const humanMessage: Message = {
+          id: crypto.randomUUID(),
+          content: text,
+          additional_kwargs: { created_at: new Date().toISOString() },
+          type: "human",
+        };
+
+        setMessages((prev) => [...prev, humanMessage]);
+        await streamResponse(text, undefined);
+      } catch (error) {
+        console.error("Send message error:", error);
+      }
+    },
+    [
+      sessionId,
+      isStreaming,
+      isCreatingSession,
+      isSessionReady,
+      streamResponse,
+      createNewSession,
+    ]
+  );
+
+  const isLoading = isCreatingSession || !isSessionReady;
+
+  // ------------------------
+  // Map dragging
+  // ------------------------
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault();
@@ -140,12 +364,11 @@ const MainPanel: React.FC<MainPanelProps> = ({
       if (!isDragging || !containerRef.current) return;
 
       requestAnimationFrame(() => {
-        if (!containerRef.current) return;
+        const containerRect = containerRef.current?.getBoundingClientRect();
+        if (!containerRect) return;
 
-        const containerRect = containerRef.current.getBoundingClientRect();
         const deltaY = e.clientY - dragStartY;
-        const containerHeight = containerRect.height;
-        const deltaPercent = (deltaY / containerHeight) * 100;
+        const deltaPercent = (deltaY / containerRect.height) * 100;
 
         let newHeight = dragStartHeight + deltaPercent;
         newHeight = Math.max(10, Math.min(90, newHeight));
@@ -156,9 +379,7 @@ const MainPanel: React.FC<MainPanelProps> = ({
     [isDragging, dragStartY, dragStartHeight]
   );
 
-  const handleMouseUp = useCallback(() => {
-    setIsDragging(false);
-  }, []);
+  const handleMouseUp = useCallback(() => setIsDragging(false), []);
 
   useEffect(() => {
     if (isDragging) {
@@ -176,16 +397,17 @@ const MainPanel: React.FC<MainPanelProps> = ({
     }
   }, [isDragging, handleMouseMove, handleMouseUp]);
 
-  const toggleMap = () => {
-    dispatch(toggleExpanded());
+  const togglePanel = (panel: PanelType) => {
+    setActivePanel((prev) => (prev === panel ? null : panel));
   };
 
+  const toggleMap = () => dispatch(toggleExpanded());
   const currentMapHeight = isMapExpanded ? mapHeight : 0;
 
   return (
     <>
       <div className="flex flex-col flex-1 overflow-hidden transition-all duration-300">
-        <div className={`flex w-full h-full overflow-hidden`}>
+        <div className="flex w-full h-full overflow-hidden">
           {/* Left main section (map + chat) */}
           <div
             ref={containerRef}
@@ -193,12 +415,11 @@ const MainPanel: React.FC<MainPanelProps> = ({
           >
             {isAuthenticated && sessionId && (
               <>
-                {/* Floating toggle button */}
                 <ToggleMapButton
                   isMapExpanded={isMapExpanded}
                   toggleMap={toggleMap}
                 />
-                {/* Map section */}
+
                 <div
                   className="relative"
                   style={{
@@ -210,29 +431,27 @@ const MainPanel: React.FC<MainPanelProps> = ({
                   <MapDrawer isExpanded={isMapExpanded} />
 
                   {isMapExpanded && (
-                    <>
-                      <div
-                        className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${
-                          isDragging ? "bg-blue-300" : ""
+                    <div
+                      className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${isDragging ? "bg-blue-300" : ""
                         }`}
-                        onMouseDown={handleMouseDown}
-                      >
-                        <div className="w-12 h-1 bg-gray-400 rounded-full group-hover:bg-gray-600 transition-colors duration-200"></div>
-                      </div>
-                    </>
+                      onMouseDown={handleMouseDown}
+                    >
+                      <div className="w-12 h-1 bg-gray-400 rounded-full group-hover:bg-gray-600 transition-colors duration-200"></div>
+                    </div>
                   )}
                 </div>
               </>
             )}
 
-            {/* Chat section */}
             <ChatSection
               messages={messages}
               showToolCalls={showToolCalls}
               setMessages={setMessages}
+              isLoading={isStreaming}
             />
           </div>
 
+          {/* Right panels */}
           {isAuthenticated && sessionId && activePanel === "files" && (
             <FilePanel
               onFileListUpdate={setUploadedFiles}
@@ -249,9 +468,11 @@ const MainPanel: React.FC<MainPanelProps> = ({
               setIsUploading={setIsUploading}
             />
           )}
+
           {isAuthenticated && activePanel === "library" && (
             <ToolsPanel togglePanel={togglePanel} />
           )}
+
           {isAuthenticated && activePanel === "llm_select" && (
             <LLMSelectPanel togglePanel={togglePanel} />
           )}
@@ -266,22 +487,18 @@ const MainPanel: React.FC<MainPanelProps> = ({
           />
         </div>
 
-        <div
-          className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
-            !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-          }`}
-        >
-          <InputBar
-            key={sessionId}
-            showToolCalls={showToolCalls}
-            setShowToolCalls={setShowToolCalls}
-            isUploading={isUploading}
-            isStreaming={isStreaming}
-            isLoading={isLoading}
-            onSend={handleSendMessage}
-            cancelStream={cancelStream}
-          />
-        </div>
+        {/* Input bar */}
+
+        <InputBar
+          key={sessionId}
+          showToolCalls={showToolCalls}
+          setShowToolCalls={setShowToolCalls}
+          isUploading={isUploading}
+          isStreaming={isStreaming}
+          isLoading={isLoading}
+          onSend={handleSendMessage}
+          cancelStream={cancelStream}
+        />
       </div>
 
       {duplicatePopup && (
@@ -293,6 +510,4 @@ const MainPanel: React.FC<MainPanelProps> = ({
       )}
     </>
   );
-};
-
-export default MainPanel;
+}

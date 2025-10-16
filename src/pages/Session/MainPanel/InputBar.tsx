@@ -1,6 +1,6 @@
 import { Button, Switch, Textarea } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { FaStop } from "react-icons/fa";
 import { FiSend } from "react-icons/fi";
@@ -209,78 +209,83 @@ const InputBar: React.FC<InputBarProps> = ({
   };
 
   return (
-    <div className="w-full p-4 border-gray-300 bg-white relative">
-      <div className="flex justify-between items-center gap-3">
-        <Switch
-          isSelected={showToolCalls}
-          onValueChange={setShowToolCalls}
-          size="sm"
-          color="primary"
-        >
-          <p className="text-xs">Behind Prompt</p>
-        </Switch>
-
-        <Textarea
-          ref={textareaRef}
-          value={text}
-          onChange={handleInputChange}
-          onKeyDown={handleKeyDown}
-          autoFocus
-          minRows={1}
-          placeholder={`Enter your prompt ${!!sessionId ? "(type 'file:' or 'workflow:' to search)" : ""
-            }`}
-          isDisabled={disableInputBar}
-        />
-
-        {isStreaming || hasActiveTasks ? (
-          <Button
-            isDisabled={stopTasksMutation.isPending}
-            onPress={() => {
-              if (isStreaming) cancelStream();
-              if (hasActiveTasks) stopTasksMutation.mutate();
-            }}
-            isIconOnly
-            aria-label="Stop"
-            color="default"
+    <div
+      className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+        }`}
+    >
+      <div className="w-full p-4 border-gray-300 bg-white relative">
+        <div className="flex justify-between items-center gap-3">
+          <Switch
+            isSelected={showToolCalls}
+            onValueChange={setShowToolCalls}
+            size="sm"
+            color="primary"
           >
-            {stopTasksMutation.isPending ? (
-              <AiOutlineLoading3Quarters className="h-5 w-5 animate-spin" />
-            ) : (
-              <FaStop className="h-5 w-5" />
-            )}
-          </Button>
-        ) : (
-          <Button
-            isDisabled={disableSendButton}
-            onPress={handleSendClick}
-            isIconOnly
-            aria-label="Send"
-            color="default"
-          >
-            <FiSend className="h-5 w-5" />
-          </Button>
+            <p className="text-xs">Behind the Prompt</p>
+          </Switch>
+
+          <Textarea
+            ref={textareaRef}
+            value={text}
+            onChange={handleInputChange}
+            onKeyDown={handleKeyDown}
+            autoFocus
+            minRows={1}
+            placeholder={`Enter your prompt ${!!sessionId ? "(type 'file:' or 'workflow:' to search)" : ""
+              }`}
+            isDisabled={disableInputBar}
+          />
+
+          {isStreaming || hasActiveTasks ? (
+            <Button
+              isDisabled={stopTasksMutation.isPending}
+              onPress={() => {
+                if (isStreaming) cancelStream();
+                if (hasActiveTasks) stopTasksMutation.mutate();
+              }}
+              isIconOnly
+              aria-label="Stop"
+              color="default"
+            >
+              {stopTasksMutation.isPending ? (
+                <AiOutlineLoading3Quarters className="h-5 w-5 animate-spin" />
+              ) : (
+                <FaStop className="h-5 w-5" />
+              )}
+            </Button>
+          ) : (
+            <Button
+              isDisabled={disableSendButton}
+              onPress={handleSendClick}
+              isIconOnly
+              aria-label="Send"
+              color="default"
+            >
+              <FiSend className="h-5 w-5" />
+            </Button>
+          )}
+        </div>
+
+        {/* Suggestions Popups */}
+        {showFileSuggestions && fileSuggestions.length > 0 && (
+          <SuggestionsPopup
+            suggestions={fileSuggestions}
+            selectedIndex={fileSelectedIndex}
+            onSelect={(item) => handleSuggestionSelect(item, "file")}
+            onClose={() => setShowFileSuggestions(false)}
+            getItemIcon={getFileIcon}
+          />
+        )}
+
+        {showWorkflowSuggestions && workflowSuggestions.length > 0 && (
+          <SuggestionsPopup
+            suggestions={workflowSuggestions}
+            selectedIndex={workflowSelectedIndex}
+            onSelect={(item) => handleSuggestionSelect(item, "workflow")}
+            onClose={() => setShowWorkflowSuggestions(false)}
+          />
         )}
       </div>
-
-      {/* Suggestions Popups */}
-      {showFileSuggestions && fileSuggestions.length > 0 && (
-        <SuggestionsPopup
-          suggestions={fileSuggestions}
-          selectedIndex={fileSelectedIndex}
-          onSelect={(item) => handleSuggestionSelect(item, "file")}
-          onClose={() => setShowFileSuggestions(false)}
-          getItemIcon={getFileIcon}
-        />
-      )}
-
-      {showWorkflowSuggestions && workflowSuggestions.length > 0 && (
-        <SuggestionsPopup
-          suggestions={workflowSuggestions}
-          selectedIndex={workflowSelectedIndex}
-          onSelect={(item) => handleSuggestionSelect(item, "workflow")}
-          onClose={() => setShowWorkflowSuggestions(false)}
-        />
-      )}
     </div>
   );
 };

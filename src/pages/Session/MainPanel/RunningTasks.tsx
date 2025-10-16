@@ -110,7 +110,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
               )}
               <div className="text-sm mb-3">
                 <span className="font-semibold">Status:</span>{" "}
-                {isProcessingResults ? "Processing results…" : task.status}
+                {task.status}
               </div>
               <div className="flex items-center gap-2 text-sm text-gray-600">
                 <BrandLoading />

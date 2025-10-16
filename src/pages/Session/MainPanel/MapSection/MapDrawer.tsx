@@ -16,11 +16,12 @@ import { useSSE } from "../../../../hooks/useSSE";
 import {
   selectSelectedLayers,
   selectTargetLayerForFit,
+  setIsExpanded,
   setSelectedLayers,
 } from "../../../../redux/slices/mapSlice";
 import { mapColorPalette } from "../../../../utils/data";
 import AutoFitBounds from "./AutoFitBounds";
-import ClickHandler from "./ClickHandler";
+import EventHandler from "./EventHandler";
 import InvalidateSize from "./InvalidateSize";
 import LayerProgressPill from "./LayerProgressPill";
 import Legend from "./Legend";
@@ -171,7 +172,10 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
           name: layer.name,
         };
       },
-      enabled: isExpanded && !!sessionId && selectedLayers.some(l => l.name === layer.name),
+      enabled:
+        isExpanded &&
+        !!sessionId &&
+        selectedLayers.some((l) => l.name === layer.name),
       staleTime: Infinity,
       cacheTime: Infinity,
       gcTime: Infinity,
@@ -191,7 +195,10 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
           metadata: data[layer.name].metadata,
         };
       },
-      enabled: isExpanded && !!sessionId && selectedLayers.some(l => l.name === layer.name),
+      enabled:
+        isExpanded &&
+        !!sessionId &&
+        selectedLayers.some((l) => l.name === layer.name),
       staleTime: Infinity,
       cacheTime: Infinity,
       gcTime: Infinity,
@@ -204,7 +211,9 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
 
   useEffect(() => {
     dispatch(setSelectedLayers([]));
-  }, [sessionId]);
+    dispatch(setIsExpanded(false));
+    setLayerProgress({});
+  }, [sessionId, dispatch]);
 
   const handleFeatureClick = (properties: any, lngLat: L.LatLng) => {
     if (properties) {
@@ -218,6 +227,9 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     }
   };
   const { BaseLayer } = LayersControl;
+
+  const entries = Object.entries(popupInfo?.properties ?? {}).slice(0, 5);
+
   return (
     <div id="map-container" className="relative w-full h-full">
       {isExpanded && <LayerProgressPill layerProgress={layerProgress} />}
@@ -249,29 +261,37 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         </LayersControl>
 
         {/* Raster Layers - only render SELECTED ones */}
-        {rasterQueries.map((q, queryIndex) => {
-          if (!q.data) return null;
+        {rasterQueries
+          .map((q) => q.data)
+          .filter(Boolean)
+          .map((layerData) => {
+            if (!layerData) return null;
 
-          // Only render if layer is in selectedLayers
-          const isSelected = selectedLayers.some(
-            (l) => l.name === q.data.name
-          );
-          if (!isSelected) return null;
+            // Only render if layer is in selectedLayers
+            const isSelected = selectedLayers.some(
+              (l) => l.name === layerData.name
+            );
+            if (!isSelected) return null;
 
-          return (
-            <GR
-              key={`raster-${q.data.name}`}
-              index={queryIndex}
-              url={q.data.url}
-            />
-          );
-        })}
+            // Find the actual index in selectedLayers for consistent coloring
+            const layerIndex = selectedLayers.findIndex(
+              (l) => l.name === layerData.name
+            );
+
+            return (
+              <GR
+                key={`raster-${layerData.name}`}
+                index={layerIndex}
+                url={layerData.url}
+              />
+            );
+          })}
 
         {/* Vector Layers - only render SELECTED ones */}
         {vectorQueries
           .map((q) => q.data)
           .filter(Boolean)
-          .map((layerData, index) => {
+          .map((layerData) => {
             const geojson = layerData!.data;
             if (!geojson) return null;
 
@@ -281,7 +301,11 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
             );
             if (!isSelected) return null;
 
-            const color = getColorForLayer(index);
+            // Find the actual index in selectedLayers for consistent coloring
+            const colorIndex = selectedLayers.findIndex(
+              (l) => l.name === layerData!.name
+            );
+            const color = getColorForLayer(colorIndex);
 
             return (
               <GeoJSON
@@ -340,23 +364,24 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         {popupInfo && (
           <Popup
             position={[popupInfo.lat, popupInfo.lng]}
-            onClose={() => setPopupInfo(null)}
             closeButton={true}
             autoClose={false}
             closeOnClick={false}
+            onPopupClose={() => setPopupInfo(null)}
           >
-            <div className="max-w-[220px] p-2 text-sm">
-              {Object.entries(popupInfo.properties).map(([k, v]) => (
-                <div key={k} className="mb-1">
-                  <strong className="text-gray-700">{k}:</strong>{" "}
-                  <span className="text-gray-900">{String(v)}</span>
-                </div>
-              ))}
-            </div>
+            {entries.map(([k, v]) => (
+              <div key={k} className="mb-1">
+                <strong className="text-gray-700">{k}:</strong>{" "}
+                <span className="text-gray-900">{String(v)}</span>
+              </div>
+            ))}
+            {Object.keys(popupInfo.properties).length > 5 && (
+              <div className="text-sm text-gray-500">…and more</div>
+            )}
           </Popup>
         )}
 
-        <ClickHandler onFeatureClick={handleFeatureClick} />
+        <EventHandler onFeatureClick={handleFeatureClick} />
 
         <AutoFitBounds
           vectorQueries={vectorQueries}
@@ -372,6 +397,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         vectorQueries={vectorQueries}
         rasterQueries={rasterQueries}
         getColorForLayer={getColorForLayer}
+        selectedLayers={selectedLayers}
       />
     </div>
   );

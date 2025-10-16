@@ -40,7 +40,11 @@ api.interceptors.response.use(
     const originalRequest = error.config;
     const refreshToken = localStorage.getItem("refresh_token");
 
-    if (error.response?.status === 401 && refreshToken && !originalRequest._retry) {
+    if (
+      error.response?.status === 401 &&
+      refreshToken &&
+      !originalRequest._retry
+    ) {
       if (isRefreshing) {
         return new Promise(function (resolve, reject) {
           failedQueue.push({ resolve, reject });
@@ -64,7 +68,8 @@ api.interceptors.response.use(
         localStorage.setItem("refresh_token", data.refresh_token);
 
         processQueue(null, data.access_token);
-        originalRequest.headers["Authorization"] = "Bearer " + data.access_token;
+        originalRequest.headers["Authorization"] =
+          "Bearer " + data.access_token;
 
         return api(originalRequest);
       } catch (err) {

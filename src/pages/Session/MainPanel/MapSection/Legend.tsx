@@ -7,12 +7,14 @@ interface LegendProps {
     data?: { name: string; data: GeoJSON.FeatureCollection };
   }>;
   rasterQueries: Array<{ data?: { url: string; name: string } }>;
+  selectedLayers: any[];
   getColorForLayer: (index: number) => string;
 }
 
 const Legend: React.FC<LegendProps> = ({
   vectorQueries,
   rasterQueries,
+  selectedLayers,
   getColorForLayer,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
@@ -58,20 +60,25 @@ const Legend: React.FC<LegendProps> = ({
         }`}
       >
         {/* Vector Layers */}
-        {vectorItems.map((v, i) => (
-          <div key={v.name} className="mb-1.5 flex items-center gap-1.5">
-            <div
-              className="w-3 h-3 inline-block flex-shrink-0"
-              style={{ backgroundColor: getColorForLayer(i) }}
-            />
-            <div
-              className="font-medium text-xs truncate"
-              title={stripExtension(v.name)}
-            >
-              {stripExtension(v.name)}
+        {vectorItems.map((v) => {
+          // Find the index of this layer in selectedLayers for consistent coloring
+          const colorIndex = selectedLayers.findIndex(l => l.name === v.name);
+          
+          return (
+            <div key={v.name} className="mb-1.5 flex items-center gap-1.5">
+              <div
+                className="w-3 h-3 inline-block flex-shrink-0"
+                style={{ backgroundColor: getColorForLayer(colorIndex) }}
+              />
+              <div
+                className="font-medium text-xs truncate"
+                title={stripExtension(v.name)}
+              >
+                {stripExtension(v.name)}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
 
         {/* Raster Layers */}
         {rasterItems.map((r, i) => (

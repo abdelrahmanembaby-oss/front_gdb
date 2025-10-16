@@ -39,7 +39,7 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
     // Case 3: AI streaming content (not analyzing)
     if (msg.type === "ai" && msg.isStreaming && msg.content) {
       return (
-        <div className="relative">
+        <div className="relative space-y-3">
           <MarkdownRenderer>{msg.content}</MarkdownRenderer>
         </div>
       );
@@ -86,20 +86,18 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
 
   return (
     <div
-      className={`flex items-end ${
-        msg.type === "human" ? "justify-end pr-6" : "justify-start"
-      }`}
+      className={`flex items-end ${msg.type === "human" ? "justify-end pr-6" : "justify-start"
+        }`}
     >
       <div
         className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
               w-fit max-w-2xl min-w-[9rem]
-              ${
-                msg.type === "human"
-                  ? "bg-blue-50 text-gray-900 rounded-br-none"
-                  : msg.type === "tool"
-                  ? "bg-green-50 text-gray-900 rounded-bl-none"
-                  : "bg-gray-100 text-gray-900 rounded-bl-none"
-              }`}
+              ${msg.type === "human"
+            ? "bg-blue-50 text-gray-900 rounded-br-none"
+            : msg.type === "tool"
+              ? "bg-green-50 text-gray-900 rounded-bl-none"
+              : "bg-gray-100 text-gray-900 rounded-bl-none"
+          }`}
       >
         {messageContent}
         <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">

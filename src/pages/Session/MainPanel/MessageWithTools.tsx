@@ -111,9 +111,8 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
                     🔧 {toolCall.name}
                   </span>
                   <svg
-                    className={`w-4 h-4 transition-transform ${
-                      isExpanded ? "rotate-180" : ""
-                    }`}
+                    className={`w-4 h-4 transition-transform ${isExpanded ? "rotate-180" : ""
+                      }`}
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -127,40 +126,40 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
                   </svg>
                 </button>
 
-                {(toolCall.name === "run_python_task" ||
+                {(toolCall.name === "run_python" ||
                   toolCall.name === "schedule_python_task") && (
-                  <Dropdown>
-                    <DropdownTrigger>
-                      <button className="cursor-pointer ml-2 px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1">
-                        <FaSave /> Save
-                      </button>
-                    </DropdownTrigger>
-                    <DropdownMenu aria-label="Save options">
-                      <DropdownItem
-                        key="save-tool"
-                        onClick={() =>
-                          saveCodeMutation.mutate({
-                            toolCall,
-                            type: "tool",
-                          })
-                        }
-                      >
-                        Save as Tool
-                      </DropdownItem>
-                      <DropdownItem
-                        key="save-workflow"
-                        onClick={() =>
-                          saveCodeMutation.mutate({
-                            toolCall,
-                            type: "workflow",
-                          })
-                        }
-                      >
-                        Save as Workflow
-                      </DropdownItem>
-                    </DropdownMenu>
-                  </Dropdown>
-                )}
+                    <Dropdown>
+                      <DropdownTrigger>
+                        <button className="cursor-pointer ml-2 px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1">
+                          <FaSave /> Save
+                        </button>
+                      </DropdownTrigger>
+                      <DropdownMenu aria-label="Save options">
+                        <DropdownItem
+                          key="save-tool"
+                          onClick={() =>
+                            saveCodeMutation.mutate({
+                              toolCall,
+                              type: "tool",
+                            })
+                          }
+                        >
+                          Save as Tool
+                        </DropdownItem>
+                        <DropdownItem
+                          key="save-workflow"
+                          onClick={() =>
+                            saveCodeMutation.mutate({
+                              toolCall,
+                              type: "workflow",
+                            })
+                          }
+                        >
+                          Save as Workflow
+                        </DropdownItem>
+                      </DropdownMenu>
+                    </Dropdown>
+                  )}
               </div>
 
               {isExpanded && (
@@ -249,12 +248,12 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
           <pre className="bg-white p-2 rounded border text-xs overflow-x-auto whitespace-pre-wrap max-w-full">
             {typeof msg.content === "string"
               ? (() => {
-                  try {
-                    return JSON.stringify(JSON.parse(msg.content), null, 2);
-                  } catch {
-                    return msg.content;
-                  }
-                })()
+                try {
+                  return JSON.stringify(JSON.parse(msg.content), null, 2);
+                } catch {
+                  return msg.content;
+                }
+              })()
               : JSON.stringify(msg.content, null, 2)}
           </pre>
         </div>
@@ -291,22 +290,20 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
 
   return (
     <div
-      className={`flex items-end ${
-        msg.type === "human" ? "justify-end pr-6" : "justify-start"
-      }`}
+      className={`flex items-end ${msg.type === "human" ? "justify-end pr-6" : "justify-start"
+        }`}
     >
       <div
         className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
         w-fit max-w-2xl min-w-[9rem]
-        ${
-          msg.additional_kwargs?.isError
+        ${msg.additional_kwargs?.isError
             ? "bg-red-50 text-red-800 border border-red-200"
             : msg.type === "human"
-            ? "bg-blue-50 text-gray-900 rounded-br-none"
-            : msg.type === "tool"
-            ? "bg-green-50 text-gray-900 rounded-bl-none"
-            : "bg-gray-100 text-gray-900 rounded-bl-none"
-        }`}
+              ? "bg-blue-50 text-gray-900 rounded-br-none"
+              : msg.type === "tool"
+                ? "bg-green-50 text-gray-900 rounded-bl-none"
+                : "bg-gray-100 text-gray-900 rounded-bl-none"
+          }`}
       >
         {renderMessageContent()}
         <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">

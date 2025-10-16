@@ -149,7 +149,7 @@ const Leftbar = () => {
       setNewName("");
     }
   };
-
+console.log("yo mam")
   return (
     <aside
       className={`
