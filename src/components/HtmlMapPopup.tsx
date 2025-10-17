@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import api from "../axios/Axios";
 import { useParams } from "react-router-dom";
+import { getBasename } from "../utils/files";
 
 interface HtmlMapPopupProps {
   filename: string;
@@ -40,7 +41,7 @@ const HtmlMapPopup: React.FC<HtmlMapPopupProps> = ({ filename, onClose }) => {
           ❌
         </button>
         <h3 className="text-md font-semibold mb-4">
-          Map: {filename.split("/").pop()}
+          Map: {getBasename(filename)}
         </h3>
         <div
           className="border rounded p-4 max-h-[80vh] w-full overflow-auto"

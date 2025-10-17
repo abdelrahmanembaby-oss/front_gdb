@@ -11,7 +11,6 @@ const filterToPrimaryFiles = (fileList: UploadedFile[]) => {
   return fileList.filter((file) => {
     const lowerName = file.name.toLowerCase();
     const ext = "." + (lowerName.split(".").pop() || "");
-    const baseName = lowerName.slice(0, -ext.length);
 
     // Show primary files only once per base name
     if (primaryExts.includes(ext)) {

@@ -1,16 +1,22 @@
-import { createSelector, createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import {
+  createSelector,
+  createSlice,
+  type PayloadAction,
+} from "@reduxjs/toolkit";
 import { LLM_MODELS } from "../../utils/data";
 import type { RootState } from "../store";
 
 interface SessionSlice {
   selectedModel: string;
   leftbarCollapsed: boolean;
-  processingTasks: Record<string, boolean>; // NEW
+  isUploading: boolean;
+  processingTasks: Record<string, boolean>;
 }
 
 const initialState: SessionSlice = {
   selectedModel: LLM_MODELS[0].value,
   leftbarCollapsed: false,
+  isUploading: false,
   processingTasks: {},
 };
 
@@ -33,6 +39,9 @@ const sessionSlice = createSlice({
     finishProcessing: (state, action: PayloadAction<string>) => {
       delete state.processingTasks[action.payload];
     },
+    setIsUploading: (state, action: PayloadAction<boolean>) => {
+      state.isUploading = action.payload;
+    },
   },
 });
 
@@ -42,6 +51,7 @@ export const {
   toggleLeftbarCollapsed,
   startProcessing,
   finishProcessing,
+  setIsUploading,
 } = sessionSlice.actions;
 
 // --- Selectors ---
@@ -60,6 +70,11 @@ export const selectLeftbarCollapsed = createSelector(
 export const selectProcessingTasks = createSelector(
   [selectSessionSlice],
   (sessionSlice) => sessionSlice.processingTasks
+);
+
+export const selectIsUploading = createSelector(
+  [selectSessionSlice],
+  (sessionSlice) => sessionSlice.isUploading
 );
 
 export default sessionSlice.reducer;

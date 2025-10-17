@@ -3,7 +3,6 @@ export interface UploadPanelProps {
   onClose: () => void;
   existingFilenames: string[];
   onDuplicateDetected: (message: string, onContinue: () => void) => void;
-  setIsUploading: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 export type UploadPhase =

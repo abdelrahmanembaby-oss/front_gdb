@@ -2,22 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-
 import api from "../../../axios/Axios";
 import { useAuth } from "../../../hooks/useAuth";
 import { useSSE } from "../../../hooks/useSSE";
 import { useStreaming } from "../../../hooks/useStreaming";
-
-import Popup from "../../../components/Popup";
-
-import FilePanel from "../Rightbar/FilePanel";
-import LLMSelectPanel from "../Rightbar/LLMSelectPanel";
 import Rightbar from "../Rightbar/Rightbar";
-import ToolsPanel from "../Rightbar/ToolsPanel";
-import UploadPanel from "../Rightbar/UploadPanel/UploadPanel";
-import ChatSection from "./ChatSection";
-import InputBar from "./InputBar";
-
+import ChatSection from "./ChatSection/ChatSection";
+import InputBar from "./InputBar/InputBar";
 import MapDrawer from "./MapSection/MapDrawer";
 import ToggleMapButton from "./MapSection/ToggleMapButton";
 
@@ -26,11 +17,9 @@ import {
   setIsExpanded,
   toggleExpanded,
 } from "../../../redux/slices/mapSlice";
-
 import type { Message } from "../../../types/Message";
 import type { PanelType } from "../../../types/PanelType";
 import type { SessionInfo } from "../../../types/SessionInfo";
-import type { UploadedFile } from "../../../types/UploadedFile";
 
 export default function MainPanel() {
   const { id: sessionId } = useParams<{ id: string }>();
@@ -50,18 +39,12 @@ export default function MainPanel() {
   const [isCreatingSession, setIsCreatingSession] = useState(false);
 
   const [activePanel, setActivePanel] = useState<PanelType>(null);
-  const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
-  const [isUploading, setIsUploading] = useState(false);
-  const [duplicatePopup, setDuplicatePopup] = useState<string | null>(null);
-  const [onContinueDuplicate, setOnContinueDuplicate] = useState<
-    (() => void) | null
-  >(null);
+  const [shouldScrollUp, setShouldScrollUp] = useState(false);
   const [showToolCalls, setShowToolCalls] = useState<boolean>(() => {
     const saved = localStorage.getItem("showToolCalls");
     return saved ? JSON.parse(saved) : false;
   });
 
-  const bottomRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   // Map state
@@ -107,45 +90,10 @@ export default function MainPanel() {
       currentSessionIdRef.current = undefined;
       initialMessageProcessedRef.current = false;
       pendingStreamRef.current = null;
-      setUploadedFiles([]);
-      setIsUploading(false);
-      setDuplicatePopup(null);
-      setOnContinueDuplicate(null);
+
       setActivePanel(null);
     }
   }, [isAuthenticated]);
-
-  // ------------------------
-  // File upload handling
-  // ------------------------
-  const invalidateFileQueries = useCallback(() => {
-    queryClient.invalidateQueries({
-      predicate: (query) => {
-        const key = query.queryKey as Array<string>;
-        const rootKey = key[0];
-        const sessionMatch = key[1] === sessionId;
-        return sessionMatch && ["files", "tempFiles"].includes(rootKey);
-      },
-    });
-  }, [queryClient, sessionId]);
-
-  const handleFilesUploaded = useCallback(() => {
-    invalidateFileQueries();
-  }, [invalidateFileQueries]);
-
-  const handleDuplicateConfirm = useCallback(
-    (message: string, onContinue: () => void) => {
-      setDuplicatePopup(message);
-      setOnContinueDuplicate(() => onContinue);
-    },
-    []
-  );
-
-  const handleContinueUpload = useCallback(() => {
-    if (onContinueDuplicate) onContinueDuplicate();
-    setDuplicatePopup(null);
-    setOnContinueDuplicate(null);
-  }, [onContinueDuplicate]);
 
   // ------------------------
   // Session initialization & streaming
@@ -325,6 +273,11 @@ export default function MainPanel() {
         };
 
         setMessages((prev) => [...prev, humanMessage]);
+
+        // Trigger scroll up to create space
+        setShouldScrollUp(true);
+        setTimeout(() => setShouldScrollUp(false), 100); // Reset after trigger
+
         await streamResponse(text, undefined);
       } catch (error) {
         console.error("Send message error:", error);
@@ -339,7 +292,6 @@ export default function MainPanel() {
       createNewSession,
     ]
   );
-
   const isLoading = isCreatingSession || !isSessionReady;
 
   // ------------------------
@@ -447,35 +399,9 @@ export default function MainPanel() {
               messages={messages}
               showToolCalls={showToolCalls}
               setMessages={setMessages}
-              isLoading={isStreaming}
+              shouldScrollUp={shouldScrollUp}
             />
           </div>
-
-          {/* Right panels */}
-          {isAuthenticated && sessionId && activePanel === "files" && (
-            <FilePanel
-              onFileListUpdate={setUploadedFiles}
-              togglePanel={togglePanel}
-            />
-          )}
-
-          {isAuthenticated && activePanel === "upload" && (
-            <UploadPanel
-              onFilesUploaded={handleFilesUploaded}
-              onClose={() => togglePanel(null)}
-              existingFilenames={uploadedFiles.map((f) => f.name)}
-              onDuplicateDetected={handleDuplicateConfirm}
-              setIsUploading={setIsUploading}
-            />
-          )}
-
-          {isAuthenticated && activePanel === "library" && (
-            <ToolsPanel togglePanel={togglePanel} />
-          )}
-
-          {isAuthenticated && activePanel === "llm_select" && (
-            <LLMSelectPanel togglePanel={togglePanel} />
-          )}
 
           <Rightbar
             activePanel={activePanel}
@@ -483,31 +409,19 @@ export default function MainPanel() {
             createNewSession={createNewSession}
             isLoading={isLoading}
             isStreaming={isStreaming}
-            isUploading={isUploading}
           />
         </div>
-
-        {/* Input bar */}
 
         <InputBar
           key={sessionId}
           showToolCalls={showToolCalls}
           setShowToolCalls={setShowToolCalls}
-          isUploading={isUploading}
           isStreaming={isStreaming}
           isLoading={isLoading}
           onSend={handleSendMessage}
           cancelStream={cancelStream}
         />
       </div>
-
-      {duplicatePopup && (
-        <Popup
-          message={duplicatePopup}
-          onConfirm={handleContinueUpload}
-          onCancel={() => setDuplicatePopup(null)}
-        />
-      )}
     </>
   );
 }

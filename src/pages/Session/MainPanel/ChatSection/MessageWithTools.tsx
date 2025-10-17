@@ -8,14 +8,14 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaSave } from "react-icons/fa";
-import api from "../../../axios/Axios";
-import BrandLoading from "../../../components/BrandLoading";
-import { CodeBlock } from "../../../components/CodeBlock";
-import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
-import ThreeDotsLoading from "../../../components/ThreeDotsLoading";
-import type { Message, ToolCall } from "../../../types/Message";
-import { toolCallArgsToHide } from "../../../utils/data";
-import formatJSON from "../../../utils/formatJSON";
+import api from "../../../../axios/Axios";
+import BrandLoading from "../../../../components/BrandLoading";
+import { CodeBlock } from "../../../../components/CodeBlock";
+import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
+import ThreeDotsLoading from "../../../../components/ThreeDotsLoading";
+import type { Message, ToolCall } from "../../../../types/Message";
+import { toolCallArgsToHide } from "../../../../utils/data";
+import formatJSON from "../../../../utils/formatJSON";
 
 type MessageWithToolsProps = {
   msg: Message;

@@ -61,28 +61,25 @@ export const SuggestionsPopup: React.FC<SuggestionsPopupProps> = ({
                 className={`
                   px-4 py-3 cursor-pointer transition-all duration-150
                   flex items-center gap-3 group
-                  ${
-                    isSelected
-                      ? "bg-gradient-to-r from-blue-500 to-indigo-500 text-white"
-                      : "hover:bg-gray-50"
+                  ${isSelected
+                    ? "bg-gradient-to-r from-blue-500 to-indigo-500 text-white"
+                    : "hover:bg-gray-50"
                   }
                   border-b border-gray-100 last:border-b-0
                 `}
               >
                 <FaFile
-                  className={`flex-shrink-0 ${
-                    isSelected
-                      ? "text-white scale-110"
-                      : getItemIcon
+                  className={`flex-shrink-0 ${isSelected
+                    ? "text-white scale-110"
+                    : getItemIcon
                       ? getItemIcon(item)
                       : "text-gray-400"
-                  }`}
+                    }`}
                 />
                 <div className="flex-1 min-w-0">
                   <p
-                    className={`text-sm font-medium truncate ${
-                      isSelected ? "text-white" : "text-gray-900"
-                    }`}
+                    className={`text-sm font-medium truncate ${isSelected ? "text-white" : "text-gray-900"
+                      }`}
                   >
                     {item}
                   </p>

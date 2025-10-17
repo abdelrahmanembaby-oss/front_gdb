@@ -1,7 +1,7 @@
 import React from "react";
 import { FiX } from "react-icons/fi";
-import type { PanelType } from "../../../types/PanelType";
-import { workflows } from "../../../utils/data";
+import type { PanelType } from "../../../../types/PanelType";
+import { workflows } from "../../../../utils/data";
 
 interface ToolsPanelProps {
   togglePanel: (panel: PanelType | null) => void;

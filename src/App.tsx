@@ -1,9 +1,10 @@
-import { Suspense } from "react";
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import LoginModal from "./components/Login";
-import { SSEProvider } from "./context/SSEProvider";
-import DevDashboard from "./pages/DevDashboard";
+import { SSEProvider } from "./context/SSEContext/SSEProvider";
 import Session from "./pages/Session";
+
+const DevDashboard = lazy(() => import("./pages/DevDashboard"));
 
 const App = () => {
   return (
@@ -27,14 +28,7 @@ const App = () => {
               </SSEProvider>
             }
           />
-          <Route
-            path="/devdashboard"
-            element={
-              <SSEProvider>
-                <DevDashboard />
-              </SSEProvider>
-            }
-          />
+          <Route path="/devdashboard" element={<DevDashboard />} />
         </Routes>
       </Suspense>
       <LoginModal />

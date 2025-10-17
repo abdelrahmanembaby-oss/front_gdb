@@ -1,9 +1,9 @@
 import React, { useEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
-import type { Message } from "../../../types/Message";
+import type { Message } from "../../../../types/Message";
 import Disclaimer from "./Disclaimer";
-import MessageWithTools from "./MessageWithTools";
 import MessageWithoutTools from "./MessageWithoutTools";
+import MessageWithTools from "./MessageWithTools";
 import RunningTasks from "./RunningTasks";
 
 interface ChatSectionProps {

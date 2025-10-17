@@ -23,6 +23,7 @@ import AutoFitBounds from "./AutoFitBounds";
 import LayerProgressPill from "./LayerProgressPill";
 import Legend from "./Legend";
 import Loading from "./Loading";
+import { getBasename } from "../../../../utils/files";
 
 maplibregl.addProtocol("cog", cogProtocol);
 
@@ -91,7 +92,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
               [filename]: {
                 isProcessing: true,
                 progress: msg.data.progress ?? 0,
-                message: `Converting ${filename.split("/").pop()}`,
+                message: `Converting ${getBasename(filename)}`,
               },
             }));
             break;
@@ -133,7 +134,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
               [filename]: {
                 isProcessing: false,
                 progress: null,
-                message: `Failed: ${filename.split("/").pop()}`,
+                message: `Failed: ${getBasename(filename)}`,
               },
             }));
             break;
@@ -162,7 +163,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
             [layer.name]: {
               isProcessing: true,
               progress: 0,
-              message: `Preparing ${layer.name.split("/").pop()}`,
+              message: `Preparing ${getBasename(layer.name)}`,
             },
           }));
           return null;
@@ -323,7 +324,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
             </div>
           </Popup>
         )}
-{/* 
+        {/* 
         <AutoFitBounds
           vectorQueries={vectorQueries}
           mapReady={mapReady}

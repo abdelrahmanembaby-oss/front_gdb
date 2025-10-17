@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../axios/Axios";
+import api from "../../axios/Axios";
 import { AuthContext, type TokenPair, type User } from "./AuthContext";
 
 const STORAGE_KEY = "griidai.auth";

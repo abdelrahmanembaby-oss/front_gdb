@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { SSEContext } from "../context/SSEContext";
+import { SSEContext } from "../context/SSEContext/SSEContext";
 
 export function useSSE() {
   const context = useContext(SSEContext);

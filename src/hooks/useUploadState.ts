@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
+import { useDispatch } from "react-redux";
+import { setIsUploading } from "../redux/slices/sessionSlice";
 import { UploadTaskManager } from "../services/UploadTaskManager";
 import {
   type PersistedUploadState,
   type UploadPhase,
 } from "../types/upload.types";
 import { SUPPORTED_FORMATS } from "../utils/data";
+import { useParams } from "react-router-dom";
 
-export const useUploadState = (
-  sessionId: string,
-  setIsUploading: React.Dispatch<React.SetStateAction<boolean>>
-) => {
+export const useUploadState = () => {
+  const { id: sessionId } = useParams<{ id: string }>();
+
   const mgr = useMemo(() => UploadTaskManager.instance, []);
   const [selectedFormat, setSelectedFormat] = useState("");
   const [primaryExt, setPrimaryExt] = useState("");
@@ -21,11 +23,11 @@ export const useUploadState = (
   const [uploadDurationMs, setUploadDurationMs] = useState<number | null>(null);
   const [phase, setPhase] = useState<UploadPhase>("idle");
   const [uploadPct, setUploadPct] = useState(0);
-
+  const dispatch = useDispatch();
   const busy = phase === "uploading" || phase === "processing";
 
   useEffect(() => {
-    setIsUploading(busy);
+    dispatch(setIsUploading(busy));
   }, [busy, setIsUploading]);
 
   useEffect(() => {
@@ -75,7 +77,7 @@ export const useUploadState = (
     setUploadDurationMs(null);
     setPhase("idle");
     setUploadPct(0);
-    setIsUploading(false);
+    dispatch(setIsUploading(false));
   };
 
   return {

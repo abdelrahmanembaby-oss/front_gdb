@@ -1,4 +1,5 @@
 import type { FormatConfig } from "../types/upload.types";
+import { getBasename } from "./files";
 
 export const formatMs = (ms: number): string => {
   const s = ms / 1000;
@@ -124,7 +125,7 @@ export const handleFileRenaming = (
 
   const existingBaseNames = new Set(
     existingFilenames
-      .map((name) => name.split("/").pop()?.split(".")[0].toLowerCase())
+      .map((name) => getBasename(name)?.split(".")[0].toLowerCase())
       .filter(Boolean) as string[]
   );
 

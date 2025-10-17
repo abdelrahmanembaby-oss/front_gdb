@@ -3,17 +3,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import BrandLoading from "../../../components/BrandLoading";
-import { useSessionTasks } from "../../../hooks/useSessionTasks";
-import { useSSE } from "../../../hooks/useSSE";
+import BrandLoading from "../../../../components/BrandLoading";
+import { useSessionTasks } from "../../../../hooks/useSessionTasks";
+import { useSSE } from "../../../../hooks/useSSE";
 import {
   finishProcessing,
   selectProcessingTasks,
   startProcessing,
-} from "../../../redux/slices/sessionSlice";
-import type { Message } from "../../../types/Message";
-import type { SSEMessage } from "../../../types/SSEMessage";
-import type { TaskDetails } from "../../../types/TaskDetails";
+} from "../../../../redux/slices/sessionSlice";
+import type { Message } from "../../../../types/Message";
+import type { SSEMessage } from "../../../../types/SSEMessage";
+import type { TaskDetails } from "../../../../types/TaskDetails";
 
 interface RunningTasksProps {
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;

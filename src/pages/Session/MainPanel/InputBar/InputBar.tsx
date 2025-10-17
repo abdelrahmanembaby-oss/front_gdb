@@ -4,13 +4,16 @@ import { useRef, useState } from "react";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { FaStop } from "react-icons/fa";
 import { FiSend } from "react-icons/fi";
+import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import api from "../../../axios/Axios";
-import { useAuth } from "../../../hooks/useAuth";
-import { useSessionTasks } from "../../../hooks/useSessionTasks";
-import { useSSE } from "../../../hooks/useSSE";
-import type { TaskDetails } from "../../../types/TaskDetails";
-import { workflows } from "../../../utils/data";
+import api from "../../../../axios/Axios";
+import { useAuth } from "../../../../hooks/useAuth";
+import { useSessionTasks } from "../../../../hooks/useSessionTasks";
+import { useSSE } from "../../../../hooks/useSSE";
+import { selectIsUploading } from "../../../../redux/slices/sessionSlice";
+import type { TaskDetails } from "../../../../types/TaskDetails";
+import { workflows } from "../../../../utils/data";
+import { getBasename } from "../../../../utils/files";
 import { SuggestionsPopup } from "./SuggestionsPopup";
 
 export interface UploadedFile {
@@ -21,7 +24,6 @@ export interface UploadedFile {
 interface InputBarProps {
   showToolCalls: boolean;
   setShowToolCalls: React.Dispatch<React.SetStateAction<boolean>>;
-  isUploading: boolean;
   isStreaming: boolean;
   isLoading: boolean;
   onSend: (text: string) => void;
@@ -31,7 +33,6 @@ interface InputBarProps {
 const InputBar: React.FC<InputBarProps> = ({
   showToolCalls,
   setShowToolCalls,
-  isUploading,
   isStreaming,
   isLoading,
   onSend,
@@ -42,7 +43,7 @@ const InputBar: React.FC<InputBarProps> = ({
   const [fileSuggestions, setFileSuggestions] = useState<string[]>([]);
   const [showFileSuggestions, setShowFileSuggestions] = useState(false);
   const [fileSelectedIndex, setFileSelectedIndex] = useState(0);
-
+  const isUploading = useSelector(selectIsUploading)
   const [workflowSuggestions, setWorkflowSuggestions] = useState<string[]>([]);
   const [showWorkflowSuggestions, setShowWorkflowSuggestions] = useState(false);
   const [workflowSelectedIndex, setWorkflowSelectedIndex] = useState(0);
@@ -92,7 +93,7 @@ const InputBar: React.FC<InputBarProps> = ({
     isLoading || isUploading || isStreaming || hasActiveTasks;
 
   const getFileIcon = (filename: string) => {
-    const ext = filename.split(".").pop()?.toLowerCase();
+    const ext = getBasename(filename)?.toLowerCase();
     const colors: Record<string, string> = {
       pdf: "text-red-500",
       doc: "text-blue-500",

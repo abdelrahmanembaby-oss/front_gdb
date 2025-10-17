@@ -53,17 +53,16 @@ const Legend: React.FC<LegendProps> = ({
 
       {/* Content */}
       <div
-        className={`transition-all duration-150 ease-in-out ${
-          collapsed
+        className={`transition-all duration-150 ease-in-out ${collapsed
             ? "max-h-0 p-0 opacity-0"
             : "max-h-[450px] p-2.5 opacity-100"
-        }`}
+          }`}
       >
         {/* Vector Layers */}
         {vectorItems.map((v) => {
           // Find the index of this layer in selectedLayers for consistent coloring
-          const colorIndex = selectedLayers.findIndex(l => l.name === v.name);
-          
+          const colorIndex = selectedLayers.findIndex((l) => l.name === v.name);
+
           return (
             <div key={v.name} className="mb-1.5 flex items-center gap-1.5">
               <div

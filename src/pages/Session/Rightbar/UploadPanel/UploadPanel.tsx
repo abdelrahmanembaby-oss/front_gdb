@@ -20,7 +20,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
   onClose,
   existingFilenames,
   onDuplicateDetected,
-  setIsUploading,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const {
@@ -44,11 +43,15 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
     uploadPct,
     busy,
     resetLocalState,
-  } = useUploadState(sessionId, setIsUploading);
+  } = useUploadState();
 
   const handlePanelClose = () => {
     const state = mgr.getState(sessionId);
-    if (state.phase === "done" || state.phase === "failed" || state.phase === "canceled") {
+    if (
+      state.phase === "done" ||
+      state.phase === "failed" ||
+      state.phase === "canceled"
+    ) {
       mgr.clear(sessionId);
       resetLocalState();
     }
@@ -82,25 +85,32 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
       return;
     }
 
-    const { completed, failed } = validateFileGroups(filesToUpload, requiredFiles);
+    const { completed, failed } = validateFileGroups(
+      filesToUpload,
+      requiredFiles
+    );
 
     if (completed.length === 0) {
       setCompleteGroups([]);
       setIncompleteGroups(failed);
-      const providedExts = filesToUpload.map(f =>
+      const providedExts = filesToUpload.map((f) =>
         f.name.slice(f.name.lastIndexOf(".")).toLowerCase()
       );
-      const missing = requiredFiles.filter(ext => !providedExts.includes(ext.toLowerCase()));
+      const missing = requiredFiles.filter(
+        (ext) => !providedExts.includes(ext.toLowerCase())
+      );
       setMissingExts(missing);
       return;
     }
 
     setCompleteGroups(completed);
     setIncompleteGroups(failed);
-    const providedExts = filesToUpload.map(f =>
+    const providedExts = filesToUpload.map((f) =>
       f.name.slice(f.name.lastIndexOf(".")).toLowerCase()
     );
-    const missing = requiredFiles.filter(ext => !providedExts.includes(ext.toLowerCase()));
+    const missing = requiredFiles.filter(
+      (ext) => !providedExts.includes(ext.toLowerCase())
+    );
     setMissingExts(missing);
 
     const validFiles = filesToUpload.filter((file) => {
@@ -108,7 +118,14 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
       return completed.includes(baseName);
     });
 
-    mgr.startUpload(sessionId, validFiles, primaryExt, selectedFormat, completed, onFilesUploaded);
+    mgr.startUpload(
+      sessionId,
+      validFiles,
+      primaryExt,
+      selectedFormat,
+      completed,
+      onFilesUploaded
+    );
   };
 
   const handleUpload = () => {
@@ -164,8 +181,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
                 onClick={handleUpload}
                 disabled={busy || phase === "uploading"}
                 className={`flex-1 cursor-pointer px-4 py-2 rounded text-white ${busy || phase === "uploading"
-                  ? "bg-gray-400 cursor-not-allowed"
-                  : "bg-black hover:bg-gray-800"
+                    ? "bg-gray-400 cursor-not-allowed"
+                    : "bg-black hover:bg-gray-800"
                   }`}
               >
                 {busy || phase === "uploading" ? "Uploading…" : "Upload"}
@@ -173,7 +190,9 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
 
               {phase === "uploading" && (
                 <button
-                  onClick={() => UploadTaskManager.instance.cancelUpload(sessionId)}
+                  onClick={() =>
+                    UploadTaskManager.instance.cancelUpload(sessionId)
+                  }
                   className="flex-1 px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700"
                 >
                   Cancel

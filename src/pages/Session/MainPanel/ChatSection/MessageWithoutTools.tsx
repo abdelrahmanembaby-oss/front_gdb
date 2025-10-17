@@ -1,6 +1,6 @@
-import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
-import ThreeDotsLoading from "../../../components/ThreeDotsLoading";
-import type { Message } from "../../../types/Message";
+import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
+import ThreeDotsLoading from "../../../../components/ThreeDotsLoading";
+import type { Message } from "../../../../types/Message";
 
 type MessageWithoutToolsProps = {
   msg: Message;

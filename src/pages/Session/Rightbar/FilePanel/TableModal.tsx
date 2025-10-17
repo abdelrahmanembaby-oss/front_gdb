@@ -10,8 +10,9 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import React, { useState } from "react";
 import { useParams } from "react-router-dom";
-import api from "../../../axios/Axios";
-import type { UploadedFile } from "../../../types/UploadedFile";
+import api from "../../../../axios/Axios";
+import type { UploadedFile } from "../../../../types/UploadedFile";
+import { getBasename } from "../../../../utils/files";
 
 interface TableModalProps {
   file: UploadedFile | null;
@@ -57,12 +58,17 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
     enabled: !!file && isOpen,
   });
 
+  const handleClose = () => {
+    setPage(1);
+    onClose();
+  };
+
   return (
-    <Modal scrollBehavior="inside" isOpen={isOpen} onClose={onClose}>
+    <Modal scrollBehavior="inside" isOpen={isOpen} onClose={handleClose}>
       <ModalContent className="max-w-5xl w-full p-3">
         <ModalHeader>
           <h3 className="text-md font-semibold">
-            Table View: {file?.name.split("/").pop()}
+            Table View: {getBasename(file?.name)}
           </h3>
         </ModalHeader>
         <ModalBody>

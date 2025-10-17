@@ -80,7 +80,7 @@ export const LLM_MODELS: LLMModel[] = [
     value: "google_genai:gemini-2.5-pro",
     display: "Gemini 2.5 Pro",
     provider: "google_genai",
-    disabled: true,
+    disabled: false,
   },
   {
     value: "ollama:gpt-oss-20b",
@@ -97,3 +97,29 @@ export const LAYER_Z_INDICES = {
 };
 
 export const workflows = ["SLR Depth Analysis"];
+
+export const TABLE_FILE_EXTS = [
+  ".csv",
+  ".geojson",
+  ".shp",
+  ".gpkg",
+  ".kml",
+  ".xyz",
+  ".parquet",
+  ".nc",
+  ".zarr",
+];
+
+export const MAP_FILE_EXTS = [
+  ".geojson",
+  ".shp",
+  ".gpkg",
+  ".kml",
+  ".xyz",
+  ".nc",
+  ".tif",
+  ".tiff",
+  ".jp2",
+  ".img",
+  ".zarr",
+];
