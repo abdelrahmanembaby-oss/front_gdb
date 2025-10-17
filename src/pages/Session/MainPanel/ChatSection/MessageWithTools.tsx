@@ -49,16 +49,14 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
 
       if (!code) throw new Error("No code found in tool call");
 
-      const endpoint =
-        type === "tool"
-          ? "/dev/python-tool-codes"
-          : "/dev/python-workflow-codes";
-
-      const { data } = await api.post(endpoint, {
+      // Unified endpoint
+      const { data } = await api.post("/dev/python-codes", {
         toolcall_id: toolCall.id,
         code,
         description,
+        type,
       });
+
       return data;
     },
     onSuccess: (_, { type }) => {
@@ -126,40 +124,39 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
                   </svg>
                 </button>
 
-                {(toolCall.name === "run_python" ||
-                  toolCall.name === "schedule_python_task") && (
-                    <Dropdown>
-                      <DropdownTrigger>
-                        <button className="cursor-pointer ml-2 px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1">
-                          <FaSave /> Save
-                        </button>
-                      </DropdownTrigger>
-                      <DropdownMenu aria-label="Save options">
-                        <DropdownItem
-                          key="save-tool"
-                          onClick={() =>
-                            saveCodeMutation.mutate({
-                              toolCall,
-                              type: "tool",
-                            })
-                          }
-                        >
-                          Save as Tool
-                        </DropdownItem>
-                        <DropdownItem
-                          key="save-workflow"
-                          onClick={() =>
-                            saveCodeMutation.mutate({
-                              toolCall,
-                              type: "workflow",
-                            })
-                          }
-                        >
-                          Save as Workflow
-                        </DropdownItem>
-                      </DropdownMenu>
-                    </Dropdown>
-                  )}
+                {toolCall.name === "run_python" && (
+                  <Dropdown>
+                    <DropdownTrigger>
+                      <button className="cursor-pointer ml-2 px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1">
+                        <FaSave /> Save
+                      </button>
+                    </DropdownTrigger>
+                    <DropdownMenu aria-label="Save options">
+                      <DropdownItem
+                        key="save-tool"
+                        onClick={() =>
+                          saveCodeMutation.mutate({
+                            toolCall,
+                            type: "tool",
+                          })
+                        }
+                      >
+                        Save as Tool
+                      </DropdownItem>
+                      <DropdownItem
+                        key="save-workflow"
+                        onClick={() =>
+                          saveCodeMutation.mutate({
+                            toolCall,
+                            type: "workflow",
+                          })
+                        }
+                      >
+                        Save as Workflow
+                      </DropdownItem>
+                    </DropdownMenu>
+                  </Dropdown>
+                )}
               </div>
 
               {isExpanded && (

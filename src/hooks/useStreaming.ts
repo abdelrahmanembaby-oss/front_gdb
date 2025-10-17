@@ -1,7 +1,7 @@
 import { addToast } from "@heroui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import axios from "../axios";
+import api from "../axios/Axios";
 import type { Message, ToolCall } from "../types/Message";
 import type {
   StreamEvent,
@@ -25,6 +25,10 @@ export const useStreaming = ({
 
   // Cancel any ongoing stream
   const cancelStream = useCallback(() => {
+    api.post(`/agent/stream/abort`, null, {
+      params: { session_id: sessionId },
+    });
+
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
@@ -44,7 +48,7 @@ export const useStreaming = ({
     );
 
     setIsStreaming(false);
-  }, [setMessages]);
+  }, [setMessages, sessionId]);
 
   // Keep a ref of the session to detect changes
   const sessionRef = useRef(sessionId);
@@ -284,7 +288,7 @@ export const useStreaming = ({
         currentMessageIdRef.current = initialMsg.id;
       }
 
-      await axios.post(
+      await api.post(
         `/agent/stream`,
         { query, llm_provider: provider, llm_model: model },
         {

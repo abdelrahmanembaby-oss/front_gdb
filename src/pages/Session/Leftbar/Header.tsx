@@ -28,9 +28,8 @@ const LeftbarHeader = ({ leftbarCollapsed, toggleCollapse }: LeftbarHeaderProps)
         variant="light"
         size="sm"
         onPress={toggleCollapse}
-        className={`cursor-w-resize min-w-8 h-8 text-gray-600 hover:bg-gray-100 ${
-          leftbarCollapsed ? "mx-auto" : ""
-        }`}
+        className={`cursor-w-resize min-w-8 h-8 text-gray-600 hover:bg-gray-100 ${leftbarCollapsed ? "mx-auto" : ""
+          }`}
       >
         <TbLayoutSidebar className="text-xl" />
       </Button>

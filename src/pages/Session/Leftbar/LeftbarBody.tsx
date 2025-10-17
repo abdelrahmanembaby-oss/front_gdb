@@ -56,10 +56,10 @@ const LeftbarBody = ({
           <div className="space-y-2 flex-1">
             {isFetching
               ? [1, 2, 3].map((i) => (
-                  <Skeleton key={i} className="rounded-lg h-9 bg-default-300" />
-                ))
+                <Skeleton key={i} className="rounded-lg h-9 bg-default-300" />
+              ))
               : sessions.length > 0
-              ? sessions.map((s) => (
+                ? sessions.map((s) => (
                   <SessionCard
                     key={s.session_id}
                     session={s}
@@ -68,9 +68,9 @@ const LeftbarBody = ({
                     handleDeleteSession={handleDeleteSession}
                   />
                 ))
-              : (
-                <p className="text-sm text-gray-500">No sessions yet.</p>
-              )}
+                : (
+                  <p className="text-sm text-gray-500">No sessions yet.</p>
+                )}
           </div>
         </div>
       )}
