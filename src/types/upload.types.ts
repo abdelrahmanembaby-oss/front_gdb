@@ -2,7 +2,6 @@ export interface UploadPanelProps {
   onFilesUploaded: () => void;
   onClose: () => void;
   existingFilenames: string[];
-  onDuplicateDetected: (message: string, onContinue: () => void) => void;
 }
 
 export type UploadPhase =

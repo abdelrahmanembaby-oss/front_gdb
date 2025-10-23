@@ -4,7 +4,6 @@ import { FiX } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
-import HtmlMapPopup from "../../../../components/HtmlMapPopup";
 import { useAuth } from "../../../../hooks/useAuth";
 import {
   selectSelectedLayers,
@@ -31,15 +30,13 @@ const FilePanel: React.FC<FilePanelProps> = ({
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const selectedLayers = useSelector(selectSelectedLayers);
+
   const dispatch = useDispatch();
   const { isAuthenticated } = useAuth();
 
   const [selectedTableFile, setSelectedTableFile] =
     useState<UploadedFile | null>(null);
   const [isTableModalOpen, setIsTableModalOpen] = useState(false);
-  const [selectedHtmlFile, setSelectedHtmlFile] = useState<UploadedFile | null>(
-    null
-  );
 
   const { downloadProgress, triggerDownload, clearProgress } =
     useFileDownload();
@@ -132,7 +129,6 @@ const FilePanel: React.FC<FilePanelProps> = ({
           downloadProgress={downloadProgress}
           onToggleSelection={toggleSelection}
           onViewTable={handleViewTable}
-          onViewMap={setSelectedHtmlFile}
           onMakePermanent={handleMakePermanent}
           onDownload={(filename) => triggerDownload(filename, sessionId)}
           onDelete={handleDelete}
@@ -150,7 +146,6 @@ const FilePanel: React.FC<FilePanelProps> = ({
             downloadProgress={downloadProgress}
             onToggleSelection={toggleSelection}
             onViewTable={handleViewTable}
-            onViewMap={setSelectedHtmlFile}
             onMakePermanent={handleMakePermanent}
             onDownload={(filename) => triggerDownload(filename, sessionId)}
             onDelete={handleDelete}
@@ -163,13 +158,6 @@ const FilePanel: React.FC<FilePanelProps> = ({
         isOpen={isTableModalOpen}
         onClose={closeTableModal}
       />
-
-      {selectedHtmlFile && (
-        <HtmlMapPopup
-          filename={selectedHtmlFile.name}
-          onClose={() => setSelectedHtmlFile(null)}
-        />
-      )}
     </div>
   );
 };

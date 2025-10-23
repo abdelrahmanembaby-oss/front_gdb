@@ -25,11 +25,10 @@ export const useStreaming = ({
 
   // Cancel any ongoing stream
   const cancelStream = useCallback(() => {
-    api.post(`/agent/stream/abort`, null, {
-      params: { session_id: sessionId },
-    });
-
-    if (abortControllerRef.current) {
+    if (abortControllerRef.current && sessionId) {
+      api.post(`/agent/stream/abort`, null, {
+        params: { session_id: sessionId },
+      });
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
     }

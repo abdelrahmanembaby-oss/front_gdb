@@ -1,6 +1,6 @@
 import { Button, Skeleton } from "@heroui/react";
-import { FaPlus } from "react-icons/fa";
 import { useQuery } from "@tanstack/react-query";
+import { FaPlus } from "react-icons/fa";
 import { Link } from "react-router-dom";
 import api from "../../../axios/Axios";
 import { useAuth } from "../../../hooks/useAuth";
@@ -31,6 +31,7 @@ const LeftbarBody = ({
       return res.data;
     },
     enabled: isAuthenticated,
+    staleTime: 60 * 1000,
   });
 
   return (

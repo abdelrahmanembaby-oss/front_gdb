@@ -18,10 +18,8 @@ interface FileItemActionsProps {
   file: UploadedFile;
   isTemp: boolean;
   isTableFile: boolean;
-  isHtmlMapFile: boolean;
   downloadProgress: number | null;
   onViewTable: () => void;
-  onViewMap: () => void;
   onMakePermanent: () => void;
   onDownload: () => void;
   onDelete: () => void;
@@ -31,10 +29,8 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
   file,
   isTemp,
   isTableFile,
-  isHtmlMapFile,
   downloadProgress,
   onViewTable,
-  onViewMap,
   onMakePermanent,
   onDownload,
   onDelete,
@@ -54,16 +50,6 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
             onClick={onViewTable}
           >
             View Table
-          </DropdownItem>
-        )}
-
-        {isTemp && isHtmlMapFile && (
-          <DropdownItem
-            startContent={<FaMap />}
-            key={`${file.name}-view-map`}
-            onClick={onViewMap}
-          >
-            View Map
           </DropdownItem>
         )}
 

@@ -1,12 +1,24 @@
-import { Button } from "@heroui/react";
+import {
+  Button,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+} from "@heroui/react";
+import { useState } from "react";
 import { useAuth } from "../../../hooks/useAuth";
+const UserCard = () => {
+  const { isAuthenticated, openLogin, user, logout } = useAuth();
 
-interface UserCardProps {
-  onLogoutClick: () => void;
-}
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
-const UserCard = ({ onLogoutClick }: UserCardProps) => {
-  const { isAuthenticated, openLogin, user } = useAuth();
+  const handleLogoutClick = () => setIsLogoutModalOpen(true);
+  const confirmLogout = () => {
+    logout();
+    setIsLogoutModalOpen(false);
+  };
+  const cancelLogout = () => setIsLogoutModalOpen(false);
 
   return (
     <div className="sticky bottom-0 border-t border-gray-200 bg-white z-10">
@@ -29,7 +41,7 @@ const UserCard = ({ onLogoutClick }: UserCardProps) => {
             <Button
               variant="flat"
               color="danger"
-              onPress={onLogoutClick}
+              onPress={handleLogoutClick}
               size="sm"
               className="mt-2"
             >
@@ -38,6 +50,29 @@ const UserCard = ({ onLogoutClick }: UserCardProps) => {
           </>
         )}
       </div>
+
+      {/* Logout Confirmation Modal */}
+      <Modal
+        isOpen={isLogoutModalOpen}
+        onClose={cancelLogout}
+        scrollBehavior="inside"
+      >
+        <ModalContent className="max-w-sm w-full p-3">
+          <ModalHeader>
+            <h3 className="text-md font-semibold">Confirm Logout</h3>
+          </ModalHeader>
+          <ModalBody>
+            Are you sure you want to logout? You will need to login again to
+            continue.
+          </ModalBody>
+          <ModalFooter className="justify-end gap-2">
+            <Button onPress={cancelLogout}>Cancel</Button>
+            <Button color="danger" onPress={confirmLogout}>
+              Logout
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </div>
   );
 };

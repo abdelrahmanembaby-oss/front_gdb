@@ -1,14 +1,12 @@
-import React from "react";
+import React, { useState } from "react";
 import { FiX } from "react-icons/fi";
 import { useParams } from "react-router-dom";
+import Popup from "../../../../components/Popup";
 import { useUploadState } from "../../../../hooks/useUploadState";
 import { UploadTaskManager } from "../../../../services/UploadTaskManager";
 import { type UploadPanelProps } from "../../../../types/upload.types";
 import { SUPPORTED_FORMATS } from "../../../../utils/data";
-import {
-  handleFileRenaming,
-  validateFileGroups,
-} from "../../../../utils/uploadUtils";
+import { handleFileRenaming, validateFileGroups } from "../../../../utils/uploadUtils";
 import { FileInput } from "./FileInput";
 import { FileList } from "./FileList";
 import { FormatSelector } from "./FormatSelector";
@@ -19,7 +17,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
   onFilesUploaded,
   onClose,
   existingFilenames,
-  onDuplicateDetected,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const {
@@ -45,13 +42,18 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
     resetLocalState,
   } = useUploadState();
 
+  const [duplicatePopup, setDuplicatePopup] = useState<string | null>(null);
+  const [onContinueDuplicate, setOnContinueDuplicate] = useState<(() => void) | null>(null);
+
+  const handleContinueUpload = () => {
+    if (onContinueDuplicate) onContinueDuplicate();
+    setDuplicatePopup(null);
+    setOnContinueDuplicate(null);
+  };
+
   const handlePanelClose = () => {
     const state = mgr.getState(sessionId);
-    if (
-      state.phase === "done" ||
-      state.phase === "failed" ||
-      state.phase === "canceled"
-    ) {
+    if (state.phase === "done" || state.phase === "failed" || state.phase === "canceled") {
       mgr.clear(sessionId);
       resetLocalState();
     }
@@ -85,32 +87,21 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
       return;
     }
 
-    const { completed, failed } = validateFileGroups(
-      filesToUpload,
-      requiredFiles
-    );
+    const { completed, failed } = validateFileGroups(filesToUpload, requiredFiles);
 
     if (completed.length === 0) {
       setCompleteGroups([]);
       setIncompleteGroups(failed);
-      const providedExts = filesToUpload.map((f) =>
-        f.name.slice(f.name.lastIndexOf(".")).toLowerCase()
-      );
-      const missing = requiredFiles.filter(
-        (ext) => !providedExts.includes(ext.toLowerCase())
-      );
+      const providedExts = filesToUpload.map((f) => f.name.slice(f.name.lastIndexOf(".")).toLowerCase());
+      const missing = requiredFiles.filter((ext) => !providedExts.includes(ext.toLowerCase()));
       setMissingExts(missing);
       return;
     }
 
     setCompleteGroups(completed);
     setIncompleteGroups(failed);
-    const providedExts = filesToUpload.map((f) =>
-      f.name.slice(f.name.lastIndexOf(".")).toLowerCase()
-    );
-    const missing = requiredFiles.filter(
-      (ext) => !providedExts.includes(ext.toLowerCase())
-    );
+    const providedExts = filesToUpload.map((f) => f.name.slice(f.name.lastIndexOf(".")).toLowerCase());
+    const missing = requiredFiles.filter((ext) => !providedExts.includes(ext.toLowerCase()));
     setMissingExts(missing);
 
     const validFiles = filesToUpload.filter((file) => {
@@ -118,21 +109,11 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
       return completed.includes(baseName);
     });
 
-    mgr.startUpload(
-      sessionId,
-      validFiles,
-      primaryExt,
-      selectedFormat,
-      completed,
-      onFilesUploaded
-    );
+    mgr.startUpload(sessionId, validFiles, primaryExt, selectedFormat, completed, onFilesUploaded);
   };
 
   const handleUpload = () => {
-    const { renamedFiles, renameMessages } = handleFileRenaming(
-      files,
-      existingFilenames
-    );
+    const { renamedFiles, renameMessages } = handleFileRenaming(files, existingFilenames);
 
     if (renameMessages.length > 0) {
       const message =
@@ -140,7 +121,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
         `${renameMessages.join("\n")}\n\n` +
         `They will be saved with these new names. Do you want to continue?`;
       const proceed = () => validateAndStart(renamedFiles);
-      onDuplicateDetected(message, proceed);
+      setDuplicatePopup(message);
+      setOnContinueDuplicate(() => proceed);
     } else {
       validateAndStart(renamedFiles);
     }
@@ -181,8 +163,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
                 onClick={handleUpload}
                 disabled={busy || phase === "uploading"}
                 className={`flex-1 cursor-pointer px-4 py-2 rounded text-white ${busy || phase === "uploading"
-                    ? "bg-gray-400 cursor-not-allowed"
-                    : "bg-black hover:bg-gray-800"
+                  ? "bg-gray-400 cursor-not-allowed"
+                  : "bg-black hover:bg-gray-800"
                   }`}
               >
                 {busy || phase === "uploading" ? "Uploading…" : "Upload"}
@@ -190,9 +172,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
 
               {phase === "uploading" && (
                 <button
-                  onClick={() =>
-                    UploadTaskManager.instance.cancelUpload(sessionId)
-                  }
+                  onClick={() => UploadTaskManager.instance.cancelUpload(sessionId)}
                   className="flex-1 px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700"
                 >
                   Cancel
@@ -211,6 +191,10 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
           uploadDurationMs={uploadDurationMs}
         />
       </div>
+
+      {duplicatePopup && (
+        <Popup message={duplicatePopup} onConfirm={handleContinueUpload} onCancel={() => setDuplicatePopup(null)} />
+      )}
     </div>
   );
 };

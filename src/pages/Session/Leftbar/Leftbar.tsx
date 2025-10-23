@@ -8,7 +8,7 @@ import {
   ModalFooter,
   ModalHeader,
 } from "@heroui/react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
@@ -27,26 +27,15 @@ const Leftbar = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newName, setNewName] = useState<string>("");
   const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
-  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { id: currentSessionId } = useParams<{ id: string }>();
-  const { isAuthenticated, openLogin, logout, user } = useAuth();
+  const { logout } = useAuth();
   const queryClient = useQueryClient();
   const [renameModalOpen, setRenameModalOpen] = useState(false);
   const [selectedSession, setSelectedSession] = useState<SessionInfo | null>(
     null
   );
-  // Fetch sessions
-  const { data: sessions = [], isFetching } = useQuery<SessionInfo[]>({
-    queryKey: ["sessions"],
-    queryFn: async () => {
-      if (!isAuthenticated) return [];
-      const res = await api.get<SessionInfo[]>("/session");
-      return res.data;
-    },
-    enabled: isAuthenticated,
-  });
 
   // Mutation: rename session
   const renameSession = useMutation({
@@ -131,12 +120,6 @@ const Leftbar = () => {
     setNewName("");
   };
 
-  const handleLogoutClick = () => setIsLogoutModalOpen(true);
-  const confirmLogout = () => {
-    logout();
-    setIsLogoutModalOpen(false);
-  };
-  const cancelLogout = () => setIsLogoutModalOpen(false);
   const handleSessionClick = (id: string) => navigate(`/session/${id}`);
 
   const handleDeleteSession = (session_id: string) =>
@@ -154,7 +137,7 @@ const Leftbar = () => {
     <aside
       className={`
         ${leftbarCollapsed ? "w-16" : "w-64"} 
-        relative h-screen bg-white border-r border-gray-200 
+        relative h-full bg-white border-r border-gray-200 
         transition-all duration-200 ease-in-out flex flex-col
       `}
     >
@@ -172,31 +155,7 @@ const Leftbar = () => {
         />
       )}
 
-      {/* Bottom: User Card - STICKY */}
-      {!leftbarCollapsed && <UserCard onLogoutClick={handleLogoutClick} />}
-
-      {/* Logout Confirmation Modal */}
-      <Modal
-        isOpen={isLogoutModalOpen}
-        onClose={cancelLogout}
-        scrollBehavior="inside"
-      >
-        <ModalContent className="max-w-sm w-full p-3">
-          <ModalHeader>
-            <h3 className="text-md font-semibold">Confirm Logout</h3>
-          </ModalHeader>
-          <ModalBody>
-            Are you sure you want to logout? You will need to login again to
-            continue.
-          </ModalBody>
-          <ModalFooter className="justify-end gap-2">
-            <Button onPress={cancelLogout}>Cancel</Button>
-            <Button color="danger" onPress={confirmLogout}>
-              Logout
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+      {!leftbarCollapsed && <UserCard />}
 
       {/* Rename Session Modal */}
       <Modal

@@ -12,7 +12,6 @@ interface FileItemProps {
   downloadProgress: number | null;
   onToggleSelection: () => void;
   onViewTable: () => void;
-  onViewMap: () => void;
   onMakePermanent: () => void;
   onDownload: () => void;
   onDelete: () => void;
@@ -25,7 +24,6 @@ export const FileItem: React.FC<FileItemProps> = ({
   downloadProgress,
   onToggleSelection,
   onViewTable,
-  onViewMap,
   onMakePermanent,
   onDownload,
   onDelete,
@@ -33,7 +31,6 @@ export const FileItem: React.FC<FileItemProps> = ({
   const ext = "." + (file.name.split(".").pop() || "");
   const isTableFile = TABLE_FILE_EXTS.includes(ext);
   const isMapFile = MAP_FILE_EXTS.includes(ext);
-  const isHtmlMapFile = ext === ".html" && file.name.startsWith("maps/");
 
   return (
     <li className="bg-gray-50 p-2 rounded-md border border-gray-200">
@@ -56,10 +53,8 @@ export const FileItem: React.FC<FileItemProps> = ({
           file={file}
           isTemp={isTemp}
           isTableFile={isTableFile}
-          isHtmlMapFile={isHtmlMapFile}
           downloadProgress={downloadProgress}
           onViewTable={onViewTable}
-          onViewMap={onViewMap}
           onMakePermanent={onMakePermanent}
           onDownload={onDownload}
           onDelete={onDelete}

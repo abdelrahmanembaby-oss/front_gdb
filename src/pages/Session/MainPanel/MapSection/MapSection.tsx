@@ -5,12 +5,14 @@ import ToggleMapButton from "./ToggleMapButton";
 
 import { useParams } from "react-router-dom";
 import { useAuth } from "../../../../hooks/useAuth";
-import {
-  toggleExpanded
-} from "../../../../redux/slices/mapSlice";
+import { toggleExpanded } from "../../../../redux/slices/mapSlice";
 
-
-export default function MapSection({ currentMapHeight, isDragging, handleMouseDown, isMapExpanded }) {
+export default function MapSection({
+  currentMapHeight,
+  isDragging,
+  handleMouseDown,
+  isMapExpanded,
+}) {
   const dispatch = useDispatch();
   const { id: sessionId } = useParams<{ id: string }>();
   const { isAuthenticated } = useAuth();
@@ -23,10 +25,7 @@ export default function MapSection({ currentMapHeight, isDragging, handleMouseDo
 
   return (
     <>
-      <ToggleMapButton
-        isMapExpanded={isMapExpanded}
-        toggleMap={toggleMap}
-      />
+      <ToggleMapButton isMapExpanded={isMapExpanded} toggleMap={toggleMap} />
 
       {isMapExpanded && (
         <div

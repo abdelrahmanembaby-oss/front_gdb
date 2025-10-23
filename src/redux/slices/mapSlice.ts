@@ -3,11 +3,11 @@ import {
   createSlice,
   type PayloadAction,
 } from "@reduxjs/toolkit";
-import type { UploadedFile } from "../../types/UploadedFile";
 import type { RootState } from "../store";
+import type { MapLayer } from "../../types/map.types";
 
 interface MapSlice {
-  selectedLayers: UploadedFile[];
+  selectedLayers: MapLayer[];
   isExpanded: boolean;
   targetLayerForFit: string | null;
 }
@@ -22,15 +22,17 @@ const mapSlice = createSlice({
   name: "map",
   initialState,
   reducers: {
-    setSelectedLayers: (state, action: PayloadAction<UploadedFile[]>) => {
+    setSelectedLayers: (state, action: PayloadAction<MapLayer[]>) => {
       state.selectedLayers = action.payload;
     },
-    addLayer: (state, action: PayloadAction<UploadedFile>) => {
+    addLayer: (state, action: PayloadAction<MapLayer>) => {
+      // Add layer if it doesn't exist
       if (!state.selectedLayers.some((f) => f.name === action.payload.name)) {
         state.selectedLayers.push(action.payload);
       }
     },
-    removeLayer: (state, action: PayloadAction<UploadedFile>) => {
+    removeLayer: (state, action: PayloadAction<MapLayer>) => {
+      // Remove layer by name
       state.selectedLayers = state.selectedLayers.filter(
         (layer) => layer.name !== action.payload.name
       );
@@ -44,6 +46,11 @@ const mapSlice = createSlice({
     setTargetLayerForFit: (state, action: PayloadAction<string | null>) => {
       state.targetLayerForFit = action.payload;
     },
+    clearLayers: (state) => {
+      state.selectedLayers = [];
+      state.targetLayerForFit = null;
+      state.isExpanded = false;
+    },
   },
 });
 
@@ -54,8 +61,10 @@ export const {
   setIsExpanded,
   toggleExpanded,
   setTargetLayerForFit,
+  clearLayers,
 } = mapSlice.actions;
 
+// Selectors
 export const selectMapSlice = (state: RootState) => state.map;
 
 export const selectSelectedLayers = createSelector(
@@ -71,6 +80,22 @@ export const selectIsExpanded = createSelector(
 export const selectTargetLayerForFit = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.targetLayerForFit
+);
+
+// Optional selectors for specific types
+export const selectThematicLayers = createSelector(
+  [selectSelectedLayers],
+  (layers) => layers.filter((l) => l.layerType === "thematic")
+);
+
+export const selectRasterLayers = createSelector(
+  [selectSelectedLayers],
+  (layers) => layers.filter((l) => l.layerType === "raster")
+);
+
+export const selectVectorLayers = createSelector(
+  [selectSelectedLayers],
+  (layers) => layers.filter((l) => l.layerType === "vector")
 );
 
 export default mapSlice.reducer;

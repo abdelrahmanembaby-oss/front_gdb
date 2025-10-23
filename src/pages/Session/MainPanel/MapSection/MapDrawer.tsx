@@ -20,13 +20,13 @@ import {
   setSelectedLayers,
 } from "../../../../redux/slices/mapSlice";
 import { mapColorPalette } from "../../../../utils/data";
+import { getBasename } from "../../../../utils/files";
 import AutoFitBounds from "./AutoFitBounds";
 import EventHandler from "./EventHandler";
 import InvalidateSize from "./InvalidateSize";
 import LayerProgressPill from "./LayerProgressPill";
 import Legend from "./Legend";
 import Loading from "./Loading";
-import { getBasename } from "../../../../utils/files";
 
 const rasterExtensions = [
   ".tif",
@@ -76,7 +76,13 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     rasterExtensions.some((ext) => l.name.toLowerCase().endsWith(ext))
   );
   const vectorLayers = selectedLayers.filter(
-    (l) => !rasterExtensions.some((ext) => l.name.toLowerCase().endsWith(ext))
+    (l) =>
+      !rasterExtensions.some((ext) => l.name.toLowerCase().endsWith(ext)) &&
+      !(l.layerType === "thematic" && l.mapConfig)
+  );
+
+  const thematicLayers = selectedLayers.filter(
+    (l: any) => l.layerType === "thematic" && l.mapConfig
   );
 
   const queryClient = useQueryClient();
@@ -360,6 +366,62 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
               />
             );
           })}
+
+        {/* Thematic Layers */}
+        {thematicLayers.map((layer) => {
+          if (!layer.mapConfig) return;
+          const geojson = layer.mapConfig.geojson;
+          const styleConfig = layer.mapConfig.styleConfig;
+          const column = layer.mapConfig.column;
+
+          return (
+            <GeoJSON
+              key={`thematic-${layer.name}`}
+              data={geojson}
+              style={(feature) => {
+                const val = feature?.properties[column];
+                if (styleConfig.type === "categorical") {
+                  return {
+                    fillColor: styleConfig.colorMap[val] || "#cccccc",
+                    weight: 1,
+                    color: "#000",
+                    fillOpacity: 0.7,
+                  };
+                } else if (
+                  styleConfig.type === "binned" ||
+                  styleConfig.type === "gradient"
+                ) {
+                  const idx =
+                    styleConfig.type === "binned"
+                      ? styleConfig.bins.findIndex(
+                        (b: number, i: number) =>
+                          val >= b && val < (styleConfig.bins[i + 1] ?? b)
+                      )
+                      : 0;
+                  return {
+                    fillColor: styleConfig.colors[idx] || "#cccccc",
+                    weight: 1,
+                    color: "#000",
+                    fillOpacity: 0.7,
+                  };
+                }
+                return {};
+              }}
+              onEachFeature={(feature, layerLeaflet) => {
+                if (!layer.mapConfig) return;
+                if (layer.mapConfig.tooltipFields) {
+                  const tooltipContent = layer.mapConfig.tooltipFields
+                    .map(
+                      (f: string) =>
+                        `<strong>${f}:</strong> ${feature.properties[f] ?? "-"}`
+                    )
+                    .join("<br/>");
+                  layerLeaflet.bindTooltip(tooltipContent);
+                }
+              }}
+            />
+          );
+        })}
 
         {/* Popup */}
         {popupInfo && (
