@@ -15,7 +15,7 @@ import ToolsPanel from "./ToolsPanel/ToolsPanel";
 import UploadPanel from "./UploadPanel/UploadPanel";
 
 interface RightbarProps {
-  togglePanel: (panel: PanelType) => void;
+  togglePanel: (panel: PanelType | null) => void;
   activePanel: PanelType | null;
   createNewSession: (text: string) => Promise<void>;
   isStreaming: boolean;
@@ -71,10 +71,7 @@ const Rightbar: React.FC<RightbarProps> = ({
     <>
       {/* Right panels */}
       {isAuthenticated && sessionId && activePanel === "files" && (
-        <FilePanel
-          onFileListUpdate={setUploadedFiles}
-          togglePanel={togglePanel}
-        />
+        <FilePanel onFileListUpdate={setUploadedFiles} togglePanel={togglePanel} />
       )}
 
       {isAuthenticated && sessionId && activePanel === "thematic_maps" && (
@@ -92,6 +89,7 @@ const Rightbar: React.FC<RightbarProps> = ({
       {isAuthenticated && activePanel === "library" && (
         <ToolsPanel togglePanel={togglePanel} />
       )}
+
       {isAuthenticated && activePanel === "llm_select" && (
         <LLMSelectPanel togglePanel={togglePanel} />
       )}
@@ -101,8 +99,8 @@ const Rightbar: React.FC<RightbarProps> = ({
           <button
             onClick={() => togglePanel("files")}
             className={`${baseClasses} ${activePanel === "files"
-                ? "bg-blue-600 text-white"
-                : "bg-slate-600 text-white hover:bg-gray-700"
+              ? "bg-blue-600 text-white"
+              : "bg-slate-600 text-white hover:bg-gray-700"
               }`}
             title="Show Uploaded Files"
           >
@@ -114,14 +112,15 @@ const Rightbar: React.FC<RightbarProps> = ({
           <button
             onClick={() => togglePanel("thematic_maps")}
             className={`${baseClasses} ${activePanel === "thematic_maps"
-                ? "bg-blue-600 text-white"
-                : "bg-slate-600 text-white hover:bg-gray-700"
+              ? "bg-blue-600 text-white"
+              : "bg-slate-600 text-white hover:bg-gray-700"
               }`}
             title="Show Thematic Maps"
           >
             <FiMap size={16} />
           </button>
         )}
+
         <button
           onClick={async () => {
             if (disableUploadButton) return;
@@ -129,41 +128,45 @@ const Rightbar: React.FC<RightbarProps> = ({
             togglePanel("upload");
           }}
           className={`${baseClasses} ${disableUploadButton
-              ? "bg-gray-400 text-gray-200 cursor-not-allowed"
-              : activePanel === "upload"
-                ? "bg-blue-600 text-white"
-                : "bg-slate-600 text-white hover:bg-gray-700"
+            ? "bg-gray-400 text-gray-200 cursor-not-allowed"
+            : activePanel === "upload"
+              ? "bg-blue-600 text-white"
+              : "bg-slate-600 text-white hover:bg-gray-700"
             }`}
           title="Open Upload Panel"
           disabled={disableUploadButton}
         >
           <FiPaperclip size={16} />
         </button>
+
         {isAuthenticated && sessionId && (
           <button
             onClick={() => togglePanel("library")}
             className={`${baseClasses} ${activePanel === "library"
-                ? "bg-blue-600 text-white"
-                : "bg-slate-600 text-white hover:bg-gray-700"
+              ? "bg-blue-600 text-white"
+              : "bg-slate-600 text-white hover:bg-gray-700"
               }`}
             title="Tools Library"
           >
             <FaTools size={16} />
           </button>
         )}
+
         {isAuthenticated && sessionId && (
           <button
             onClick={() => togglePanel("llm_select")}
             className={`${baseClasses} ${activePanel === "llm_select"
-                ? "bg-blue-600 text-white"
-                : "bg-slate-600 text-white hover:bg-gray-700"
+              ? "bg-blue-600 text-white"
+              : "bg-slate-600 text-white hover:bg-gray-700"
               }`}
             title="Select LLM Model"
           >
             <FiCpu size={16} />
           </button>
         )}
+
       </aside>
+
     </>
   );
 };

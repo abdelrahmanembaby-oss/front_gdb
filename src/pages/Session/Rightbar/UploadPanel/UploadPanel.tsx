@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { FiX } from "react-icons/fi";
 import { useParams } from "react-router-dom";
-import Popup from "../../../../components/Popup";
 import { useUploadState } from "../../../../hooks/useUploadState";
 import { UploadTaskManager } from "../../../../services/UploadTaskManager";
 import { type UploadPanelProps } from "../../../../types/upload.types";
@@ -16,6 +15,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
   onFilesUploaded,
   onClose,
   existingFilenames,
+  onDuplicateDetected,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const {
@@ -69,7 +69,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
         const names = files.map((f) => (f && (f as any).name ? (f as any).name : ""));
         localStorage.setItem(storageKey, JSON.stringify(names));
       }
-    } catch {}
+    } catch { }
   }, [files, storageKey]);
 
   const handlePanelClose = () => {
@@ -78,7 +78,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
       if (state && (state.phase === "failed" || state.phase === "canceled")) {
         mgr.clear(sessionId);
       }
-    } catch {}
+    } catch { }
     onClose();
   };
 
@@ -99,7 +99,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
     setRepNames({});
     try {
       localStorage.removeItem(storageKey);
-    } catch {}
+    } catch { }
   };
 
   const handleFileChange = (selectedFiles: File[]) => {
@@ -112,7 +112,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
     try {
       const nameList = selectedFiles.map((f) => (f as any).name || "");
       localStorage.setItem(storageKey, JSON.stringify(nameList));
-    } catch {}
+    } catch { }
   };
 
   const rawBasename = (name: string) => name.replace(/\.[^.]+$/, "");
@@ -292,10 +292,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({
           </div>
         )}
       </div>
-
-      {duplicatePopup && (
-        <Popup message={duplicatePopup} onConfirm={handleContinueUpload} onCancel={() => setDuplicatePopup(null)} />
-      )}
     </div>
   );
 };

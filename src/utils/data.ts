@@ -97,6 +97,7 @@ export const LAYER_Z_INDICES = {
 };
 
 export const workflows = ["SLR Depth Analysis"];
+export const tools = ["SLR Depth Analysis"];
 
 export const TABLE_FILE_EXTS = [
   ".csv",

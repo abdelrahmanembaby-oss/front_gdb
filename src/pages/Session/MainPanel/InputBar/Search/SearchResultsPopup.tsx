@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { FaFile } from "react-icons/fa";
 import { IoMdClose } from "react-icons/io";
 
-interface SuggestionsPopupProps {
+interface SearchResultsPopupProps {
   suggestions: string[];
   selectedIndex: number;
   onSelect: (item: string) => void;
@@ -11,7 +11,7 @@ interface SuggestionsPopupProps {
   getItemIcon?: (item: string) => string;
 }
 
-export const SuggestionsPopup: React.FC<SuggestionsPopupProps> = ({
+export const SearchResultsPopup: React.FC<SearchResultsPopupProps> = ({
   suggestions,
   selectedIndex,
   onSelect,

@@ -18,6 +18,7 @@ import { FileList } from "./FileList";
 import { useFileDownload } from "./hooks/useFileDownload";
 import { useFileOperations } from "./hooks/useFileOperations";
 import TableModal from "./TableModal";
+import TemporaryFilesHeader from "./TemporaryFilesHeader";
 
 interface FilePanelProps {
   onFileListUpdate: (files: UploadedFile[]) => void;
@@ -135,9 +136,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
         />
 
         <div className="mt-6">
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">
-            Temporary Files
-          </h3>
+          <TemporaryFilesHeader />
           <FileList
             files={filterToPrimaryFiles(tempFiles)}
             isLoading={loadingTempFiles}

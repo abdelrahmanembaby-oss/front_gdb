@@ -12,9 +12,9 @@ import { useSessionTasks } from "../../../../hooks/useSessionTasks";
 import { useSSE } from "../../../../hooks/useSSE";
 import { selectIsUploading } from "../../../../redux/slices/sessionSlice";
 import type { TaskDetails } from "../../../../types/TaskDetails";
-import { workflows } from "../../../../utils/data";
+import { tools, workflows } from "../../../../utils/data";
 import { getBasename } from "../../../../utils/files";
-import { SuggestionsPopup } from "./SuggestionsPopup";
+import { SearchResultsPopup } from "./Search/SearchResultsPopup";
 
 export interface UploadedFile {
   name: string;
@@ -41,12 +41,18 @@ const InputBar: React.FC<InputBarProps> = ({
   const { id: sessionId } = useParams<{ id: string }>();
   const [text, setText] = useState("");
   const [fileSuggestions, setFileSuggestions] = useState<string[]>([]);
-  const [showFileSuggestions, setShowFileSuggestions] = useState(false);
-  const [fileSelectedIndex, setFileSelectedIndex] = useState(0);
-  const isUploading = useSelector(selectIsUploading)
   const [workflowSuggestions, setWorkflowSuggestions] = useState<string[]>([]);
+  const [toolSuggestions, setToolSuggestions] = useState<string[]>([]);
+
+  const [showFileSuggestions, setShowFileSuggestions] = useState(false);
   const [showWorkflowSuggestions, setShowWorkflowSuggestions] = useState(false);
+  const [showToolSuggestions, setShowToolSuggestions] = useState(false);
+
+  const [fileSelectedIndex, setFileSelectedIndex] = useState(0);
   const [workflowSelectedIndex, setWorkflowSelectedIndex] = useState(0);
+  const [toolSelectedIndex, setToolSelectedIndex] = useState(0);
+
+  const isUploading = useSelector(selectIsUploading);
   const { isConnected } = useSSE();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { data: tasks = [] } = useSessionTasks(sessionId);
@@ -116,6 +122,7 @@ const InputBar: React.FC<InputBarProps> = ({
 
     const fileMatch = value.match(/\b(file):\s*(\S*)$/i);
     const workflowMatch = value.match(/\b(workflow):\s*(\S*)$/i);
+    const toolMatch = value.match(/\b(tool):\s*(\S*)$/i);
 
     if (fileMatch) {
       const query = fileMatch[2].toLowerCase();
@@ -138,15 +145,29 @@ const InputBar: React.FC<InputBarProps> = ({
     } else {
       setShowWorkflowSuggestions(false);
     }
+
+    if (toolMatch) {
+      const query = toolMatch[2].toLowerCase();
+      const filtered = tools.filter((t) => t.toLowerCase().includes(query));
+      setToolSuggestions(filtered);
+      setShowToolSuggestions(filtered.length > 0);
+    } else {
+      setShowToolSuggestions(false);
+    }
   };
 
-  const handleSuggestionSelect = (item: string, type: "file" | "workflow") => {
-    const regex =
-      type === "file" ? /\b(file):\s*\S*$/i : /\b(workflow):\s*\S*$/i;
+  const handleSuggestionSelect = (
+    item: string,
+    type: "file" | "workflow" | "tool"
+  ) => {
+    const regex = new RegExp(`\\b(${type}):\\s*\\S*$`, "i");
     const newText = text.replace(regex, `${type}:${item} `);
     setText(newText);
+
     if (type === "file") setShowFileSuggestions(false);
-    else setShowWorkflowSuggestions(false);
+    else if (type === "workflow") setShowWorkflowSuggestions(false);
+    else setShowToolSuggestions(false);
+
     textareaRef.current?.focus();
   };
 
@@ -155,18 +176,32 @@ const InputBar: React.FC<InputBarProps> = ({
       showFileSuggestions && fileSuggestions.length > 0;
     const isWorkflowSuggestionsActive =
       showWorkflowSuggestions && workflowSuggestions.length > 0;
+    const isToolSuggestionsActive =
+      showToolSuggestions && toolSuggestions.length > 0;
 
-    if (isFileSuggestionsActive || isWorkflowSuggestionsActive) {
-      const activeSuggestions = isFileSuggestionsActive
-        ? fileSuggestions
-        : workflowSuggestions;
-      const selectedIndex = isFileSuggestionsActive
-        ? fileSelectedIndex
-        : workflowSelectedIndex;
-      const setSelectedIndex = isFileSuggestionsActive
-        ? setFileSelectedIndex
-        : setWorkflowSelectedIndex;
+    const activeSuggestions = isFileSuggestionsActive
+      ? fileSuggestions
+      : isWorkflowSuggestionsActive
+        ? workflowSuggestions
+        : toolSuggestions;
 
+    const selectedIndex = isFileSuggestionsActive
+      ? fileSelectedIndex
+      : isWorkflowSuggestionsActive
+        ? workflowSelectedIndex
+        : toolSelectedIndex;
+
+    const setSelectedIndex = isFileSuggestionsActive
+      ? setFileSelectedIndex
+      : isWorkflowSuggestionsActive
+        ? setWorkflowSelectedIndex
+        : setToolSelectedIndex;
+
+    if (
+      isFileSuggestionsActive ||
+      isWorkflowSuggestionsActive ||
+      isToolSuggestionsActive
+    ) {
       switch (e.key) {
         case "ArrowDown":
           e.preventDefault();
@@ -186,15 +221,18 @@ const InputBar: React.FC<InputBarProps> = ({
           break;
         case "Enter":
           e.preventDefault();
-          handleSuggestionSelect(
-            activeSuggestions[selectedIndex],
-            isFileSuggestionsActive ? "file" : "workflow"
-          );
+          const type = isFileSuggestionsActive
+            ? "file"
+            : isWorkflowSuggestionsActive
+              ? "workflow"
+              : "tool";
+          handleSuggestionSelect(activeSuggestions[selectedIndex], type);
           break;
         case "Escape":
           e.preventDefault();
-          if (isFileSuggestionsActive) setShowFileSuggestions(false);
-          if (isWorkflowSuggestionsActive) setShowWorkflowSuggestions(false);
+          setShowFileSuggestions(false);
+          setShowWorkflowSuggestions(false);
+          setShowToolSuggestions(false);
           break;
       }
     } else if (e.key === "Enter" && !e.shiftKey && !disableSendButton) {
@@ -232,7 +270,9 @@ const InputBar: React.FC<InputBarProps> = ({
             onKeyDown={handleKeyDown}
             autoFocus
             minRows={1}
-            placeholder={`Enter your prompt ${!!sessionId ? "(type 'file:' or 'workflow:' to search)" : ""
+            placeholder={`Enter your prompt ${!!sessionId
+              ? "(type 'file:', 'workflow:' or 'tool:' to search)"
+              : ""
               }`}
             isDisabled={disableInputBar}
           />
@@ -269,7 +309,7 @@ const InputBar: React.FC<InputBarProps> = ({
 
         {/* Suggestions Popups */}
         {showFileSuggestions && fileSuggestions.length > 0 && (
-          <SuggestionsPopup
+          <SearchResultsPopup
             suggestions={fileSuggestions}
             selectedIndex={fileSelectedIndex}
             onSelect={(item) => handleSuggestionSelect(item, "file")}
@@ -279,11 +319,20 @@ const InputBar: React.FC<InputBarProps> = ({
         )}
 
         {showWorkflowSuggestions && workflowSuggestions.length > 0 && (
-          <SuggestionsPopup
+          <SearchResultsPopup
             suggestions={workflowSuggestions}
             selectedIndex={workflowSelectedIndex}
             onSelect={(item) => handleSuggestionSelect(item, "workflow")}
             onClose={() => setShowWorkflowSuggestions(false)}
+          />
+        )}
+
+        {showToolSuggestions && toolSuggestions.length > 0 && (
+          <SearchResultsPopup
+            suggestions={toolSuggestions}
+            selectedIndex={toolSelectedIndex}
+            onSelect={(item) => handleSuggestionSelect(item, "tool")}
+            onClose={() => setShowToolSuggestions(false)}
           />
         )}
       </div>

@@ -21,7 +21,11 @@ export default function DevDashboard() {
   const [pageSize] = useState(10);
   const [codeType, setCodeType] = useState<"tool" | "workflow">("tool");
 
-  const { data, isLoading, isError } = useQuery({
+  const {
+    data,
+    isError,
+    isFetching,
+  } = useQuery({
     queryKey: ["python-codes", codeType, page, pageSize],
     queryFn: async () => {
       const res = await api.get<{ items: PythonCode[]; total: number }>(
@@ -36,7 +40,7 @@ export default function DevDashboard() {
       );
       return res.data;
     },
-    enabled: !!codeType,
+    keepPreviousData: true, // Keeps old data while new data loads
   });
 
   const handleCodeTypeChange = (type: "tool" | "workflow") => {
@@ -44,36 +48,18 @@ export default function DevDashboard() {
     setPage(1);
   };
 
-  if (isLoading)
-    return (
-      <div className="min-h-screen bg-slate-50 p-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="mb-8">
-            <Skeleton className="h-10 w-64 rounded-lg mb-2" />
-            <Skeleton className="h-4 w-96 rounded-lg" />
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            {[...Array(3)].map((_, i) => (
-              <Skeleton key={i} className="h-32 rounded-lg" />
-            ))}
-          </div>
-          <div className="space-y-4">
-            {[...Array(5)].map((_, i) => (
-              <Skeleton key={i} className="h-48 rounded-lg" />
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-
   if (isError)
     return (
       <div className="min-h-screen bg-slate-50 p-8 flex items-center justify-center">
         <Card className="max-w-md border border-red-200">
           <CardBody className="text-center p-8">
             <div className="text-red-600 text-5xl mb-4">⚠️</div>
-            <h2 className="text-xl font-bold text-slate-800 mb-2">Failed to Load Data</h2>
-            <p className="text-slate-600">Unable to fetch Python {codeType} codes</p>
+            <h2 className="text-xl font-bold text-slate-800 mb-2">
+              Failed to Load Data
+            </h2>
+            <p className="text-slate-600">
+              Unable to fetch Python {codeType} codes
+            </p>
           </CardBody>
         </Card>
       </div>
@@ -98,10 +84,40 @@ export default function DevDashboard() {
         />
 
         {/* Code Cards Grid */}
-        <div className="space-y-6">
-          {data?.items.map((entry, idx) => (
-            <CodeCard key={entry.id} entry={entry} index={idx} />
-          ))}
+        <div className="space-y-6 relative">
+          {/* Overlay loader (smooth) */}
+          {isFetching && (
+            <div className="absolute inset-0 bg-white/60 flex flex-col gap-4 justify-center items-center backdrop-blur-sm rounded-lg z-10">
+              {[...Array(3)].map((_, i) => (
+                <Skeleton key={i} className="h-40 w-full rounded-lg max-w-3xl" />
+              ))}
+            </div>
+          )}
+
+          {!isFetching &&
+            data?.items.map((entry, idx) => (
+              <CodeCard key={entry.id} entry={entry} index={idx} />
+            ))}
+
+          {data?.items.length === 0 && !isFetching && (
+            <Card className="shadow-sm border border-slate-200">
+              <CardBody className="text-center p-12">
+                <div className="text-slate-300 mb-4 flex justify-center">
+                  {codeType === "tool" ? (
+                    <FaCode size={64} />
+                  ) : (
+                    <FaProjectDiagram size={64} />
+                  )}
+                </div>
+                <h3 className="text-xl font-semibold text-slate-700 mb-2">
+                  No {codeType}s found
+                </h3>
+                <p className="text-slate-500">
+                  Start by creating your first {codeType}
+                </p>
+              </CardBody>
+            </Card>
+          )}
         </div>
 
         {/* Pagination */}
@@ -122,33 +138,7 @@ export default function DevDashboard() {
             </Card>
           </div>
         )}
-
-        {/* Empty State */}
-        {data?.items.length === 0 && (
-          <Card className="shadow-sm border border-slate-200">
-            <CardBody className="text-center p-12">
-              <div className="text-slate-300 mb-4 flex justify-center">
-                {codeType === "tool" ? <FaCode size={64} /> : <FaProjectDiagram size={64} />}
-              </div>
-              <h3 className="text-xl font-semibold text-slate-700 mb-2">No {codeType}s found</h3>
-              <p className="text-slate-500">Start by creating your first {codeType}</p>
-            </CardBody>
-          </Card>
-        )}
       </div>
-
-      <style>{`
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-      `}</style>
     </div>
   );
 }

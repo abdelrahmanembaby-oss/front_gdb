@@ -1,5 +1,5 @@
-import { Select, SelectItem } from "@heroui/react";
-import { FaCode, FaProjectDiagram } from "react-icons/fa";
+import { Button, Link, Select, SelectItem } from "@heroui/react";
+import { FaCode, FaHome, FaProjectDiagram } from "react-icons/fa";
 
 interface DashboardHeaderProps {
   codeType: "tool" | "workflow";
@@ -7,15 +7,30 @@ interface DashboardHeaderProps {
 }
 
 export default function DashboardHeader({ codeType, onCodeTypeChange }: DashboardHeaderProps) {
+
   return (
     <div className="mb-8">
       <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-4xl font-bold text-slate-800 mb-2">
-            Developer Dashboard
-          </h1>
-          <p className="text-slate-600">Manage and monitor your Python code repository</p>
+        <div className="flex items-center gap-4">
+          <Button
+            startContent={<FaHome />}
+            href="/"
+            variant="flat"
+            className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+            as={Link}
+          >
+            Home
+          </Button>
+          <div>
+            <h1 className="text-4xl font-bold text-slate-800 mb-2">
+              Developer Dashboard
+            </h1>
+            <p className="text-slate-600">
+              Manage and monitor your Python code repository
+            </p>
+          </div>
         </div>
+
         <Select
           size="lg"
           label="Code Type"
@@ -36,7 +51,8 @@ export default function DashboardHeader({ codeType, onCodeTypeChange }: Dashboar
           }}
           className="w-[200px]"
           classNames={{
-            trigger: "bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all",
+            trigger:
+              "bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all",
           }}
         >
           <SelectItem key="tool">
