@@ -46,28 +46,6 @@ export const SUPPORTED_FORMATS: Record<
   XYZ: { primaryExt: ".xyz", required: [], isDirectory: true },
 };
 
-export const mapColorPalette = [
-  "#1f77b4",
-  "#ff7f0e",
-  "#2ca02c",
-  "#d62728",
-  "#9467bd",
-  "#8c564b",
-  "#e377c2",
-  "#7f7f7f",
-  "#bcbd22",
-  "#17becf",
-  "#393b79",
-  "#637939",
-  "#8c6d31",
-  "#843c39",
-  "#7b4173",
-  "#3182bd",
-  "#e6550d",
-  "#31a354",
-  "#756bb1",
-  "#636363",
-];
 
 export const LLM_MODELS: LLMModel[] = [
   {
@@ -121,6 +99,16 @@ export const MAP_FILE_EXTS = [
   ".tif",
   ".tiff",
   ".jp2",
+  ".img",
+  ".zarr",
+];
+
+export const rasterExtensions = [
+  ".tif",
+  ".tiff",
+  ".jp2",
+  ".grb",
+  ".grb2",
   ".img",
   ".zarr",
 ];

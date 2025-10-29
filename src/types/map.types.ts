@@ -1,7 +1,7 @@
 export interface MapConfig {
+  id: string;
   dataset: string;
   name: string;
-  config_filename: string;
   column: string;
   styleConfig: any;
   geojson: any;

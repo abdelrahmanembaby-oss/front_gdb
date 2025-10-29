@@ -6,12 +6,13 @@ import {
     setIsExpanded,
     setSelectedLayers,
 } from "../../../../../redux/slices/mapSlice";
+import type { MapLayer } from "../../../../../types/map.types";
 import type { UploadedFile } from "../../../../../types/UploadedFile";
 import { getBasename } from "../../../../../utils/files";
 
 export const useFileOperations = (
     sessionId: string | undefined,
-    selectedLayers: UploadedFile[],
+    selectedLayers: MapLayer[],
     onFileListUpdate: (files: UploadedFile[]) => void
 ) => {
     const queryClient = useQueryClient();

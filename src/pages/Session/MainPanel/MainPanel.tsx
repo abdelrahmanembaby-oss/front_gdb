@@ -70,7 +70,7 @@ export default function MainPanel() {
           const key = query.queryKey as Array<string>;
           const rootKey = key[0];
           const sessionMatch = key[1] === sessionId;
-          return sessionMatch && ["files", "tempFiles"].includes(rootKey);
+          return sessionMatch && ["files", "tempFiles", "thematicMaps"].includes(rootKey);
         },
       });
     },

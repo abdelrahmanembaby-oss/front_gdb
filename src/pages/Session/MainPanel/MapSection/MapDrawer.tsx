@@ -1,13 +1,7 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import L from "leaflet";
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  GeoJSON,
-  LayersControl,
-  MapContainer,
-  Popup,
-  TileLayer,
-} from "react-leaflet";
+import { LayersControl, MapContainer, Popup, TileLayer } from "react-leaflet";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -19,7 +13,7 @@ import {
   setIsExpanded,
   setSelectedLayers,
 } from "../../../../redux/slices/mapSlice";
-import { mapColorPalette } from "../../../../utils/data";
+import { getColorForLayer } from "../../../../utils/colors";
 import { getBasename } from "../../../../utils/files";
 import AutoFitBounds from "./AutoFitBounds";
 import EventHandler from "./EventHandler";
@@ -27,19 +21,8 @@ import InvalidateSize from "./InvalidateSize";
 import LayerProgressPill from "./LayerProgressPill";
 import Legend from "./Legend";
 import Loading from "./Loading";
-
-const rasterExtensions = [
-  ".tif",
-  ".tiff",
-  ".jp2",
-  ".grb",
-  ".grb2",
-  ".img",
-  ".zarr",
-];
-
-const getColorForLayer = (index: number) =>
-  mapColorPalette[index % mapColorPalette.length];
+import ThematicLayer from "./ThematicLayer";
+import VectorLayer from "./VectorLayer";
 
 interface MapDrawerProps {
   isExpanded: boolean;
@@ -72,15 +55,8 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     ? new URL(import.meta.env.VITE_API_BASE_URL).origin
     : "";
 
-  const rasterLayers = selectedLayers.filter((l) =>
-    rasterExtensions.some((ext) => l.name.toLowerCase().endsWith(ext))
-  );
-  const vectorLayers = selectedLayers.filter(
-    (l) =>
-      !rasterExtensions.some((ext) => l.name.toLowerCase().endsWith(ext)) &&
-      !(l.layerType === "thematic" && l.mapConfig)
-  );
-
+  const rasterLayers = selectedLayers.filter((l) => l.layerType === "raster");
+  const vectorLayers = selectedLayers.filter((l) => l.layerType === "vector");
   const thematicLayers = selectedLayers.filter(
     (l: any) => l.layerType === "thematic" && l.mapConfig
   );
@@ -234,7 +210,6 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     }
   };
   const { BaseLayer } = LayersControl;
-
   const entries = Object.entries(popupInfo?.properties ?? {}).slice(0, 5);
 
   return (
@@ -298,130 +273,19 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         {vectorQueries
           .map((q) => q.data)
           .filter(Boolean)
-          .map((layerData) => {
-            const geojson = layerData!.data;
-            if (!geojson) return null;
-
-            // Only render if layer is in selectedLayers
-            const isSelected = selectedLayers.some(
-              (l) => l.name === layerData!.name
-            );
-            if (!isSelected) return null;
-
-            // Find the actual index in selectedLayers for consistent coloring
-            const colorIndex = selectedLayers.findIndex(
-              (l) => l.name === layerData!.name
-            );
-            const color = getColorForLayer(colorIndex);
-
-            return (
-              <GeoJSON
-                key={`vector-${layerData!.name}`}
-                data={geojson}
-                style={(feature) => {
-                  const geometryType = feature?.geometry?.type;
-
-                  if (
-                    geometryType === "Polygon" ||
-                    geometryType === "MultiPolygon"
-                  ) {
-                    return {
-                      fillColor: color,
-                      fillOpacity: 0.3,
-                      color: color,
-                      weight: 2,
-                    };
-                  } else if (
-                    geometryType === "LineString" ||
-                    geometryType === "MultiLineString"
-                  ) {
-                    return {
-                      color: color,
-                      weight: 2,
-                    };
-                  }
-                  return {};
-                }}
-                pointToLayer={(feature, latlng) => {
-                  return L.circleMarker(latlng, {
-                    radius: 5,
-                    fillColor: color,
-                    color: "#fff",
-                    weight: 1,
-                    opacity: 1,
-                    fillOpacity: 0.8,
-                  });
-                }}
-                eventHandlers={{
-                  click: (e) => {
-                    L.DomEvent.stopPropagation(e);
-                    if (e.propagatedFrom?.feature?.properties) {
-                      handleFeatureClick(
-                        e.propagatedFrom.feature.properties,
-                        e.latlng
-                      );
-                    }
-                  },
-                }}
-              />
-            );
-          })}
+          .map((layerData) => (
+            <VectorLayer
+              key={`vector-${layerData!.name}`}
+              layerData={layerData!}
+              selectedLayers={selectedLayers}
+              onFeatureClick={handleFeatureClick}
+            />
+          ))}
 
         {/* Thematic Layers */}
-        {thematicLayers.map((layer) => {
-          if (!layer.mapConfig) return;
-          const geojson = layer.mapConfig.geojson;
-          const styleConfig = layer.mapConfig.styleConfig;
-          const column = layer.mapConfig.column;
-
-          return (
-            <GeoJSON
-              key={`thematic-${layer.name}`}
-              data={geojson}
-              style={(feature) => {
-                const val = feature?.properties[column];
-                if (styleConfig.type === "categorical") {
-                  return {
-                    fillColor: styleConfig.colorMap[val] || "#cccccc",
-                    weight: 1,
-                    color: "#000",
-                    fillOpacity: 0.7,
-                  };
-                } else if (
-                  styleConfig.type === "binned" ||
-                  styleConfig.type === "gradient"
-                ) {
-                  const idx =
-                    styleConfig.type === "binned"
-                      ? styleConfig.bins.findIndex(
-                        (b: number, i: number) =>
-                          val >= b && val < (styleConfig.bins[i + 1] ?? b)
-                      )
-                      : 0;
-                  return {
-                    fillColor: styleConfig.colors[idx] || "#cccccc",
-                    weight: 1,
-                    color: "#000",
-                    fillOpacity: 0.7,
-                  };
-                }
-                return {};
-              }}
-              onEachFeature={(feature, layerLeaflet) => {
-                if (!layer.mapConfig) return;
-                if (layer.mapConfig.tooltipFields) {
-                  const tooltipContent = layer.mapConfig.tooltipFields
-                    .map(
-                      (f: string) =>
-                        `<strong>${f}:</strong> ${feature.properties[f] ?? "-"}`
-                    )
-                    .join("<br/>");
-                  layerLeaflet.bindTooltip(tooltipContent);
-                }
-              }}
-            />
-          );
-        })}
+        {thematicLayers.map((layer) => (
+          <ThematicLayer key={`thematic-${layer.name}`} layer={layer} />
+        ))}
 
         {/* Popup */}
         {popupInfo && (
@@ -448,9 +312,11 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
 
         <AutoFitBounds
           vectorQueries={vectorQueries}
+          thematicLayers={thematicLayers}
           mapReady={mapReady}
-          targetLayerName={targetLayerForFit}
+          targetLayerForFit={targetLayerForFit}
         />
+
         <InvalidateSize />
       </MapContainer>
 

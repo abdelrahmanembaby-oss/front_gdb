@@ -3,13 +3,18 @@ import {
   createSlice,
   type PayloadAction,
 } from "@reduxjs/toolkit";
-import type { RootState } from "../store";
 import type { MapLayer } from "../../types/map.types";
+import type { RootState } from "../store";
+
+interface TargetLayerForFit {
+  name: string;
+  layerType?: "vector" | "raster" | "thematic";
+}
 
 interface MapSlice {
   selectedLayers: MapLayer[];
   isExpanded: boolean;
-  targetLayerForFit: string | null;
+  targetLayerForFit: TargetLayerForFit | null;
 }
 
 const initialState: MapSlice = {
@@ -26,26 +31,36 @@ const mapSlice = createSlice({
       state.selectedLayers = action.payload;
     },
     addLayer: (state, action: PayloadAction<MapLayer>) => {
-      // Add layer if it doesn't exist
-      if (!state.selectedLayers.some((f) => f.name === action.payload.name)) {
+      const { name, layerType } = action.payload;
+      if (!state.selectedLayers.some(
+        (f) => f.name === name && f.layerType === layerType
+      )) {
         state.selectedLayers.push(action.payload);
       }
     },
+
     removeLayer: (state, action: PayloadAction<MapLayer>) => {
-      // Remove layer by name
+      const { name, layerType } = action.payload;
       state.selectedLayers = state.selectedLayers.filter(
-        (layer) => layer.name !== action.payload.name
+        (layer) => !(layer.name === name && layer.layerType === layerType)
       );
     },
     setIsExpanded: (state, action: PayloadAction<boolean>) => {
       state.isExpanded = action.payload;
     },
+
     toggleExpanded: (state) => {
       state.isExpanded = !state.isExpanded;
     },
-    setTargetLayerForFit: (state, action: PayloadAction<string | null>) => {
+
+    // ✅ Fixed: accept { name, layerType } or null
+    setTargetLayerForFit: (
+      state,
+      action: PayloadAction<TargetLayerForFit | null>
+    ) => {
       state.targetLayerForFit = action.payload;
     },
+
     clearLayers: (state) => {
       state.selectedLayers = [];
       state.targetLayerForFit = null;
