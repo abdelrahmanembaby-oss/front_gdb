@@ -1,36 +1,110 @@
+import rasterGrid from "@/assets/images/grid.svg";
+import api from "@/axios/Axios";
+import {
+  selectIsExpanded,
+  selectSelectedLayers,
+} from "@/redux/slices/mapSlice";
+import { getColorForLayer } from "@/utils/colors";
+import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaChevronDown, FaChevronUp } from "react-icons/fa";
-import rasterGrid from "../../../../assets/images/grid.svg";
+import { useSelector } from "react-redux";
+import { useParams } from "react-router-dom";
 
-interface LegendProps {
-  vectorQueries: Array<{
-    data?: { name: string; data: GeoJSON.FeatureCollection };
-  }>;
-  rasterQueries: Array<{ data?: { url: string; name: string } }>;
-  selectedLayers: any[];
-  getColorForLayer: (index: number) => string;
-}
-
-const Legend: React.FC<LegendProps> = ({
-  vectorQueries,
-  rasterQueries,
-  selectedLayers,
-  getColorForLayer,
-}) => {
+const Legend: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
+  const selectedLayers = useSelector(selectSelectedLayers);
+  const isExpanded = useSelector(selectIsExpanded);
+  const { id: sessionId } = useParams<{ id: string }>();
+
+  const vectorLayers = selectedLayers.filter((l) => l.layerType === "vector");
+  const rasterLayers = selectedLayers.filter((l) => l.layerType === "raster");
+
+  const BACKEND_URL = import.meta.env?.VITE_API_BASE_URL
+    ? new URL(import.meta.env.VITE_API_BASE_URL).origin
+    : "";
+
+  // Vector queries (cached, won't duplicate)
+  const vectorQueries = useQueries({
+    queries: vectorLayers.map((layer) => ({
+      queryKey: ["vector", layer.name, sessionId],
+      queryFn: async () => {
+        try {
+          const res = await api.get("/visualizations/pmtiles", {
+            params: { filename: layer.name, session_id: sessionId },
+          });
+
+          if (res.data.is_processing) {
+            return null;
+          }
+
+          const url = `${BACKEND_URL}${res.data.url}`;
+          const pmtilesUrl = url.startsWith("pmtiles://")
+            ? url
+            : `pmtiles://${url}`;
+
+          return {
+            name: layer.name,
+            url: pmtilesUrl,
+          };
+        } catch (err) {
+          return null;
+        }
+      },
+      enabled:
+        isExpanded &&
+        !!sessionId &&
+        selectedLayers.some((l) => l.name === layer.name),
+      staleTime: Infinity,
+      cacheTime: Infinity,
+      gcTime: Infinity,
+    })),
+  });
+
+  // Raster queries (cached, won't duplicate)
+  const rasterQueries = useQueries({
+    queries: rasterLayers.map((layer) => ({
+      queryKey: ["raster", layer.name, sessionId],
+      queryFn: async () => {
+        try {
+          const res = await api.get("/visualizations/cog", {
+            params: { filename: layer.name, session_id: sessionId },
+          });
+
+          if (res.data.is_processing) {
+            return null;
+          }
+
+          return {
+            filePath: res.data.file_path,
+            name: layer.name,
+          };
+        } catch (err) {
+          return null;
+        }
+      },
+      enabled:
+        isExpanded &&
+        !!sessionId &&
+        selectedLayers.some((l) => l.name === layer.name),
+      staleTime: Infinity,
+      cacheTime: Infinity,
+      gcTime: Infinity,
+    })),
+  });
 
   const stripExtension = (filename: string) =>
     filename.replace(/\.[^/.]+$/, "");
 
   const vectorItems = vectorQueries
     .map((q) => q.data)
-    .filter(Boolean)
-    .map((d) => ({ name: d!.name }));
+    .filter((d): d is { name: string; url: string } => d !== null && d !== undefined)
+    .map((d) => ({ name: d.name }));
 
   const rasterItems = rasterQueries
     .map((q) => q.data)
-    .filter(Boolean)
-    .map((d) => ({ name: d!.name }));
+    .filter((d): d is { name: string; filePath: string } => d !== null && d !== undefined)
+    .map((d) => ({ name: d.name }));
 
   const thematicItems = selectedLayers
     .filter((l) => l.layerType === "thematic" && l.mapConfig)
@@ -40,10 +114,12 @@ const Legend: React.FC<LegendProps> = ({
     vectorItems.length > 0 ||
     rasterItems.length > 0 ||
     thematicItems.length > 0;
+
   if (!hasContent) return null;
 
   return (
     <div className="z-20 absolute bottom-4 left-4 bg-white/90 rounded-md shadow-md w-[200px] overflow-hidden text-sm">
+      {/* Header */}
       <div
         className="flex justify-between items-center px-3 py-1.5 cursor-pointer select-none"
         onClick={() => setCollapsed((prev) => !prev)}
@@ -57,15 +133,16 @@ const Legend: React.FC<LegendProps> = ({
       </div>
 
       <div
-        className={`transition-all duration-150 ease-in-out ${
-          collapsed
-            ? "max-h-0 p-0 opacity-0"
-            : "max-h-50 overflow-y-auto p-2.5 opacity-100"
-        }`}
+        className={`transition-all duration-150 ease-in-out ${collapsed
+          ? "max-h-0 p-0 opacity-0"
+          : "max-h-50 overflow-y-auto p-2.5 opacity-100"
+          }`}
       >
         {/* Vector Layers */}
         {vectorItems.map((v) => {
-          const colorIndex = selectedLayers.findIndex((l) => l.name === v.name);
+          const colorIndex = selectedLayers.findIndex(
+            (l) => l.name === v.name
+          );
           return (
             <div key={v.name} className="mb-1.5 flex items-center gap-1.5">
               <div
@@ -99,60 +176,79 @@ const Legend: React.FC<LegendProps> = ({
           </div>
         ))}
 
-        {/* Thematic Layers */}
+        {/* Thematic (MapLibre) Layers */}
         {thematicItems.map((t) => {
-          const { styleConfig, column } = t.mapConfig;
+          const { legend } = t.mapConfig || {};
+          if (!legend) return null;
+
           return (
             <div key={t.name} className="mb-2">
               <div className="font-semibold text-xs mb-1 truncate">
                 {stripExtension(t.name)}
               </div>
 
-              {/* Categorical */}
-              {styleConfig.type === "categorical" &&
-                Object.entries(styleConfig.colorMap).map(
-                  ([category, color]) => (
+              {/* Categorical legend */}
+              {legend.type === "categorical" &&
+                Array.isArray(legend.items) &&
+                legend.items.map((item: any) => (
+                  <div
+                    key={item.label}
+                    className="flex items-center mb-1 gap-1.5"
+                  >
+                    <span
+                      className="w-3 h-3 inline-block"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <span className="text-xs truncate">{item.label}</span>
+                  </div>
+                ))}
+
+              {/* Binned legend */}
+              {legend.type === "binned" &&
+                Array.isArray(legend.items) &&
+                legend.items.map(
+                  (item: { range: number[]; color: string }, idx: number) => (
                     <div
-                      key={category}
+                      key={idx}
                       className="flex items-center mb-1 gap-1.5"
                     >
                       <span
                         className="w-3 h-3 inline-block"
-                        style={{ backgroundColor: color }}
+                        style={{ backgroundColor: item.color }}
                       />
-                      <span className="text-xs truncate">{category}</span>
+                      <span className="text-xs truncate">
+                        {item.range[0].toFixed(2)} –{" "}
+                        {item.range[1].toFixed(2)}
+                      </span>
                     </div>
                   )
                 )}
 
-              {/* Binned / Gradient */}
-              {(styleConfig.type === "binned" ||
-                styleConfig.type === "gradient") &&
-                styleConfig.colors.map((color: string, idx: number) => {
-                  let label = "";
-                  if (styleConfig.type === "binned") {
-                    const binStart = styleConfig.bins[idx];
-                    const binEnd = styleConfig.bins[idx + 1];
-                    if (binEnd !== undefined)
-                      label = `${binStart.toFixed(2)} – ${binEnd.toFixed(2)}`;
-                  } else if (styleConfig.type === "gradient") {
-                    const { min, max } = styleConfig;
-                    const step = (max - min) / styleConfig.colors.length;
-                    label = `${(min + step * idx).toFixed(2)} – ${(
-                      min +
-                      step * (idx + 1)
-                    ).toFixed(2)}`;
-                  }
-                  return (
-                    <div key={idx} className="flex items-center mb-1 gap-1.5">
-                      <span
-                        className="w-3 h-3 inline-block"
-                        style={{ backgroundColor: color }}
-                      />
-                      <span className="text-xs truncate">{label}</span>
-                    </div>
-                  );
-                })}
+              {/* Gradient legend */}
+              {legend.type === "gradient" && legend.colors && (
+                <div className="flex flex-col gap-1">
+                  <div
+                    className="h-3 w-full rounded"
+                    style={{
+                      background: `linear-gradient(to right, ${legend.colors.join(
+                        ","
+                      )})`,
+                    }}
+                  />
+                  <div className="flex justify-between text-[10px] text-gray-600">
+                    <span>
+                      {typeof legend.min === "number"
+                        ? legend.min.toFixed(2)
+                        : legend.min}
+                    </span>
+                    <span>
+                      {typeof legend.max === "number"
+                        ? legend.max.toFixed(2)
+                        : legend.max}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}

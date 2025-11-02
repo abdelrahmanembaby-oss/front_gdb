@@ -1,6 +1,6 @@
-import loadingGif from "../../../../assets/images/techgx-loading.gif";
+import loadingGif from "../assets/images/techgx-loading.gif";
 
-const Loading = () => {
+const LoadingOverlay = () => {
   return (
     <div className="z-20 absolute inset-0 flex justify-center items-center pointer-events-none">
       <div className="h-12">
@@ -14,4 +14,4 @@ const Loading = () => {
   );
 };
 
-export default Loading;
+export default LoadingOverlay;

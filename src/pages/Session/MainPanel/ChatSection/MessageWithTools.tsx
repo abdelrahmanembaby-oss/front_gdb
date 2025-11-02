@@ -26,6 +26,13 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
     new Set()
   );
 
+  const isTemporaryWarning = msg.additional_kwargs?.is_temporary_warning;
+
+  const appendTemporaryWarning = (content?: string) => {
+    if (!isTemporaryWarning || !content) return content;
+    return `${content}\n\n<span style="color: red;">⚠️ Temporary files are deleted every day at midnight (US/Eastern). If needed, make them permanent to avoid losing files.</span>`;
+  };
+
   const toggleToolCall = (toolCallId: string) => {
     setExpandedToolCalls((prev) => {
       const newSet = new Set(prev);
@@ -207,7 +214,7 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
     if (msg.isAnalyzing) {
       return (
         <div className="space-y-3">
-          {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
+          {msg.content && <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>}
           <div className="flex items-center gap-2">
             <BrandLoading />
           </div>
@@ -219,7 +226,7 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
     if (msg.isStreaming) {
       return (
         <div className="space-y-3">
-          {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
+          {msg.content && <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>}
           {renderToolCalls(msg.tool_calls)}
         </div>
       );
@@ -227,7 +234,7 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
 
     return (
       <div className="space-y-3">
-        {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
+        {msg.content && <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>}
         {renderToolCalls(msg.tool_calls)}
       </div>
     );
@@ -268,7 +275,7 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
       default:
         return (
           <div className="space-y-3">
-            {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
+            {msg.content && <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>}
             {renderToolCalls(msg.tool_calls)}
           </div>
         );
@@ -280,6 +287,7 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
     const date = createdAt ? new Date(createdAt) : new Date();
     return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
+
 
   if (!msg.content && !(msg.isStreaming || msg.tool_calls?.length)) {
     return null;

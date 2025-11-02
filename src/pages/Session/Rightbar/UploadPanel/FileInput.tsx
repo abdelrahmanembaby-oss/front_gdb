@@ -21,9 +21,17 @@ export const FileInput: React.FC<FileInputProps> = ({
 
   return (
     <div>
-      <p className="text-sm text-gray-700 mb-2">
-        Required files: <strong>{requiredFiles.join(", ")}</strong>
-      </p>
+      {!isZarr && (
+        <p className="text-sm text-gray-700 mb-2">
+          Required files: <strong>{requiredFiles.join(", ")}</strong>
+        </p>
+      )}
+
+      {isZarr && (
+        <p className="text-sm text-gray-700 mb-2">
+          Select a <strong>.zarr</strong> folder (directory upload)
+        </p>
+      )}
 
       {!isZarr && (
         <input

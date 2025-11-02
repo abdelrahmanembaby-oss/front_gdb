@@ -1,27 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
-import React, { useState } from "react";
-import { FiX } from "react-icons/fi";
-import { useDispatch, useSelector } from "react-redux";
-import { useParams } from "react-router-dom";
-import api from "../../../../axios/Axios";
-import { useAuth } from "../../../../hooks/useAuth";
-import {
-  addLayer,
-  removeLayer,
-  selectSelectedLayers,
-  setIsExpanded,
-  setTargetLayerForFit,
-} from "../../../../redux/slices/mapSlice";
-import type { MapLayer } from "../../../../types/map.types";
-import type { PanelType } from "../../../../types/PanelType";
-import type { UploadedFile } from "../../../../types/UploadedFile";
-import { rasterExtensions } from "../../../../utils/data";
-import filterToPrimaryFiles from "../../../../utils/filterToPrimaryFiles";
-import { FileList } from "./FileList";
-import { useFileDownload } from "./hooks/useFileDownload";
-import { useFileOperations } from "./hooks/useFileOperations";
-import TableModal from "./TableModal";
-import TemporaryFilesHeader from "./TemporaryFilesHeader";
 import {
   Button,
   Modal,
@@ -30,16 +6,24 @@ import {
   ModalFooter,
   ModalHeader,
 } from "@heroui/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import React, { useState } from "react";
+import { FiX } from "react-icons/fi";
+import { useDispatch, useSelector } from "react-redux";
+import { useParams } from "react-router-dom";
+import api from "../../../../axios/Axios";
+import { useAuth } from "../../../../hooks/useAuth";
+import { selectSelectedLayers } from "../../../../redux/slices/mapSlice";
+import { setActivePanel } from "../../../../redux/slices/sessionSlice";
+import type { UploadedFile } from "../../../../types/UploadedFile";
+import { filterToPrimaryFiles } from "../../../../utils/files";
+import { FileList } from "./FileList";
+import { useFileDownload } from "./hooks/useFileDownload";
+import { useFileOperations } from "./hooks/useFileOperations";
+import TableModal from "./TableModal";
+import TemporayFiles from "./TemporayFiles/TemporayFiles";
 
-interface FilePanelProps {
-  onFileListUpdate: (files: UploadedFile[]) => void;
-  togglePanel: (panel: PanelType) => void;
-}
-
-const FilePanel: React.FC<FilePanelProps> = ({
-  onFileListUpdate,
-  togglePanel,
-}) => {
+const FilePanel = () => {
   const { id: sessionId } = useParams<{ id: string }>();
   const selectedLayers = useSelector(selectSelectedLayers);
 
@@ -62,8 +46,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
 
   const { handleDelete: deleteFile, handleMakePermanent } = useFileOperations(
     sessionId,
-    selectedLayers,
-    onFileListUpdate
+    selectedLayers
   );
 
   const {
@@ -77,55 +60,18 @@ const FilePanel: React.FC<FilePanelProps> = ({
       const res = await api.get("/files", {
         params: { session_id: sessionId },
       });
-      onFileListUpdate(res.data.files || []);
       return res.data.files || [];
     },
     enabled: isAuthenticated && !!sessionId,
   });
-
-  const { data: tempFiles = [], isLoading: loadingTempFiles } = useQuery({
-    queryKey: ["tempFiles", sessionId],
-    queryFn: async () => {
-      if (!sessionId) return [];
-      const { data } = await api.get("/files/tmp", {
-        params: { session_id: sessionId },
-      });
-      return data?.files || [];
-    },
-    enabled: isAuthenticated && !!sessionId,
-  });
-
-  const toggleSelection = (file: UploadedFile) => {
-    const isRaster = rasterExtensions.some((ext) =>
-      file.name.toLowerCase().endsWith(ext)
-    );
-
-    const layerType: MapLayer["layerType"] = isRaster ? "raster" : "vector";
-
-    const isCurrentlySelected = selectedLayers.some(
-      (f) => f.name === file.name && f.layerType === layerType
-    );
-
-    if (isCurrentlySelected) {
-      dispatch(removeLayer({ name: file.name, layerType }));
-      dispatch(setTargetLayerForFit(null));
-    } else {
-      dispatch(addLayer({ name: file.name, layerType }));
-      dispatch(setIsExpanded(true));
-      dispatch(
-        setTargetLayerForFit({
-          name: file.name,
-          layerType,
-        })
-      );
-    }
-  };
 
   // 🔸 Open delete confirmation modal
   const openDeleteModal = (filename: string, isTemp: boolean) => {
     setFileToDelete({ filename, isTemp });
     setDeleteModalOpen(true);
   };
+
+  const queryClient = useQueryClient();
 
   // 🔸 Confirm deletion
   const confirmDelete = async () => {
@@ -134,6 +80,15 @@ const FilePanel: React.FC<FilePanelProps> = ({
     clearProgress(fileToDelete.filename);
     setDeleteModalOpen(false);
     setFileToDelete(null);
+    queryClient.invalidateQueries({
+      predicate: (query) => {
+        const key = query.queryKey as Array<string>;
+        const rootKey = key[0];
+        const sessionMatch = key[1] === sessionId;
+        const fileMatch = key[2] === fileToDelete.filename;
+        return sessionMatch && fileMatch && ["cog-bounds"].includes(rootKey);
+      },
+    });
   };
 
   // 🔸 Cancel deletion
@@ -158,7 +113,7 @@ const FilePanel: React.FC<FilePanelProps> = ({
         <div className="flex justify-between items-center p-4 border-b border-gray-200">
           <h2 className="text-lg font-semibold">Data Catalog</h2>
           <button
-            onClick={() => togglePanel(null)}
+            onClick={() => dispatch(setActivePanel(null))}
             className="cursor-pointer text-gray-500 text-xl hover:text-gray-700"
           >
             <FiX />
@@ -169,30 +124,18 @@ const FilePanel: React.FC<FilePanelProps> = ({
           <FileList
             files={filterToPrimaryFiles(files)}
             isLoading={isLoading || isFetching}
-            selectedLayers={selectedLayers}
             downloadProgress={downloadProgress}
-            onToggleSelection={toggleSelection}
+            onViewTable={handleViewTable}
+            onDownload={(filename) => triggerDownload(filename, sessionId)}
+            onDelete={openDeleteModal}
+          />
+
+          <TemporayFiles
             onViewTable={handleViewTable}
             onMakePermanent={handleMakePermanent}
             onDownload={(filename) => triggerDownload(filename, sessionId)}
-            onDelete={openDeleteModal} // 🔸 Hook into delete confirmation
+            onDelete={openDeleteModal}
           />
-
-          <div className="mt-6">
-            <TemporaryFilesHeader />
-            <FileList
-              files={filterToPrimaryFiles(tempFiles)}
-              isLoading={loadingTempFiles}
-              isTemp={true}
-              selectedLayers={selectedLayers}
-              downloadProgress={downloadProgress}
-              onToggleSelection={toggleSelection}
-              onViewTable={handleViewTable}
-              onMakePermanent={handleMakePermanent}
-              onDownload={(filename) => triggerDownload(filename, sessionId)}
-              onDelete={openDeleteModal} // 🔸 Hook into delete confirmation
-            />
-          </div>
         </div>
 
         <TableModal
@@ -201,10 +144,9 @@ const FilePanel: React.FC<FilePanelProps> = ({
           onClose={closeTableModal}
         />
       </div>
-
       {/* 🧱 Delete Confirmation Modal */}
-      <Modal isOpen={deleteModalOpen} onClose={cancelDelete}>
-        <ModalContent className="max-w-sm w-full p-3">
+      <Modal size="md" isOpen={deleteModalOpen} onClose={cancelDelete}>
+        <ModalContent className="w-full p-3">
           <ModalHeader>
             <h3 className="text-md font-semibold">Confirm Deletion</h3>
           </ModalHeader>

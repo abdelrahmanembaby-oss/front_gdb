@@ -1,26 +1,27 @@
+import api from "@/axios/Axios";
+import { useAuth } from "@/hooks/useAuth";
+import { selectLeftbarCollapsed } from "@/redux/slices/sessionSlice";
+import type { SessionInfo } from "@/types/SessionInfo";
 import { Button, Skeleton } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { FaPlus } from "react-icons/fa";
+import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
-import api from "../../../axios/Axios";
-import { useAuth } from "../../../hooks/useAuth";
-import type { SessionInfo } from "../../../types/SessionInfo";
 import SessionCard from "./SessionCard";
 
 interface LeftbarBodyProps {
-  leftbarCollapsed: boolean;
   handleSessionClick: (id: string) => void;
   handleRenameClick: (session: SessionInfo) => void;
   handleDeleteSession: (id: string) => void;
 }
 
 const LeftbarBody = ({
-  leftbarCollapsed,
   handleSessionClick,
   handleRenameClick,
   handleDeleteSession,
 }: LeftbarBodyProps) => {
   const { isAuthenticated, openLogin } = useAuth();
+  const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
 
   // Fetch sessions
   const { data: sessions = [], isFetching } = useQuery<SessionInfo[]>({

@@ -1,13 +1,16 @@
 import { Button } from "@heroui/react";
 import { TbLayoutSidebar } from "react-icons/tb";
 import { Link } from "react-router-dom";
+import { selectLeftbarCollapsed } from "@/redux/slices/sessionSlice";
+import { useSelector } from "react-redux";
 
 interface LeftbarHeaderProps {
-  leftbarCollapsed: boolean;
   toggleCollapse: () => void;
 }
 
-const LeftbarHeader = ({ leftbarCollapsed, toggleCollapse }: LeftbarHeaderProps) => {
+const LeftbarHeader = ({ toggleCollapse }: LeftbarHeaderProps) => {
+  const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
+
   return (
     <div className="sticky top-0 bg-white border-b border-gray-200 px-3 py-3 flex items-center justify-between z-10">
       {!leftbarCollapsed && (

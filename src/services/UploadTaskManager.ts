@@ -14,34 +14,25 @@ export class UploadTaskManager {
   private controllers = new Map<string, AbortController>();
   private listeners = new Map<string, Set<Listener>>();
   private startedAt = new Map<string, number>();
+  private states = new Map<string, PersistedUploadState>(); // ✅ replaces sessionStorage
 
-  private key(sessionId: string) {
-    return `upload_state:${sessionId}`;
-  }
+  private defaultState: PersistedUploadState = {
+    phase: "idle",
+    uploadPct: 0,
+    selectedFormat: null,
+    primaryExt: null,
+    completedGroups: [],
+    uploadMs: null,
+    totalMs: null,
+  };
 
   getState(sessionId: string): PersistedUploadState {
-    const raw = sessionStorage.getItem(this.key(sessionId));
-    const base: PersistedUploadState = {
-      phase: "idle",
-      uploadPct: 0,
-      selectedFormat: null,
-      primaryExt: null,
-      completedGroups: [],
-      uploadMs: null,
-      totalMs: null,
-    };
-    if (!raw) return base;
-    try {
-      const parsed = JSON.parse(raw) as Partial<PersistedUploadState>;
-      return { ...base, ...parsed };
-    } catch {
-      return base;
-    }
+    return this.states.get(sessionId) ?? { ...this.defaultState };
   }
 
   private setState(sessionId: string, patch: Partial<PersistedUploadState>) {
     const next = { ...this.getState(sessionId), ...patch };
-    sessionStorage.setItem(this.key(sessionId), JSON.stringify(next));
+    this.states.set(sessionId, next);
     this.listeners.get(sessionId)?.forEach((cb) => cb(next));
   }
 
@@ -63,19 +54,9 @@ export class UploadTaskManager {
     this.inFlight.delete(sessionId);
     this.startedAt.delete(sessionId);
     this.controllers.delete(sessionId);
-    sessionStorage.removeItem(this.key(sessionId));
+    this.states.delete(sessionId);
 
-    const base: PersistedUploadState = {
-      phase: "idle",
-      uploadPct: 0,
-      selectedFormat: null,
-      primaryExt: null,
-      completedGroups: [],
-      uploadMs: null,
-      totalMs: null,
-    };
-
-    this.listeners.get(sessionId)?.forEach((cb) => cb(base));
+    this.listeners.get(sessionId)?.forEach((cb) => cb({ ...this.defaultState }));
   }
 
   async startUpload(

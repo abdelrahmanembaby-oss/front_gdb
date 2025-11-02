@@ -1,30 +1,26 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  selectActivePanel,
+  setActivePanel,
+  setIsUploading,
+} from "@/redux/slices/sessionSlice";
+import { useEffect } from "react";
 import { FaTools } from "react-icons/fa";
-import { FiCpu, FiFolder, FiMap, FiPaperclip } from "react-icons/fi";
-import { useDispatch } from "react-redux";
+import { FiCpu, FiFolder, FiPaperclip } from "react-icons/fi";
+import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import { useAuth } from "../../../hooks/useAuth";
-import { setIsUploading } from "../../../redux/slices/sessionSlice";
-import type { PanelType } from "../../../types/PanelType";
-import type { UploadedFile } from "../../../types/UploadedFile";
 import FilePanel from "./FilePanel/FilePanel";
 import LLMSelectPanel from "./LLMSelectPanel/LLMSelectPanel";
-import ThematicMaps from "./ThematicMaps/ThematicMaps";
 import ToolsPanel from "./ToolsPanel/ToolsPanel";
 import UploadPanel from "./UploadPanel/UploadPanel";
 
 interface RightbarProps {
-  togglePanel: (panel: PanelType | null) => void;
-  activePanel: PanelType | null;
   createNewSession: (text: string) => Promise<void>;
   isStreaming: boolean;
   isLoading: boolean;
 }
 
 const Rightbar: React.FC<RightbarProps> = ({
-  togglePanel,
-  activePanel,
   createNewSession,
   isLoading,
   isStreaming,
@@ -33,71 +29,40 @@ const Rightbar: React.FC<RightbarProps> = ({
     "cursor-pointer w-9 h-9 rounded-full shadow flex items-center justify-center transition-colors";
   const { id: sessionId } = useParams<{ id: string }>();
   const { isAuthenticated } = useAuth();
-  const queryClient = useQueryClient();
-  const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
 
+  const activePanel = useSelector(selectActivePanel);
   const dispatch = useDispatch();
 
   // Reset UI when auth changes
   useEffect(() => {
     if (!isAuthenticated) {
-      setUploadedFiles([]);
       dispatch(setIsUploading(false));
     }
   }, [isAuthenticated]);
 
-  useEffect(() => {
-    togglePanel(null);
-  }, [sessionId]);
-
   const disableUploadButton = isLoading || isStreaming || !isAuthenticated;
-
-  const invalidateFileQueries = useCallback(() => {
-    queryClient.invalidateQueries({
-      predicate: (query) => {
-        const key = query.queryKey as Array<string>;
-        const rootKey = key[0];
-        const sessionMatch = key[1] === sessionId;
-        return sessionMatch && ["files", "tempFiles"].includes(rootKey);
-      },
-    });
-  }, [queryClient, sessionId]);
-
-  const handleFilesUploaded = useCallback(() => {
-    invalidateFileQueries();
-  }, [invalidateFileQueries]);
 
   return (
     <>
       {/* Right panels */}
       {isAuthenticated && sessionId && activePanel === "files" && (
-        <FilePanel onFileListUpdate={setUploadedFiles} togglePanel={togglePanel} />
-      )}
-
-      {isAuthenticated && sessionId && activePanel === "thematic_maps" && (
-        <ThematicMaps togglePanel={togglePanel} />
+        <FilePanel />
       )}
 
       {isAuthenticated && activePanel === "upload" && (
         <UploadPanel
-          onFilesUploaded={handleFilesUploaded}
-          onClose={() => togglePanel(null)}
-          existingFilenames={uploadedFiles.map((f) => f.name)}
+          onClose={() => dispatch(setActivePanel(null))}
         />
       )}
 
-      {isAuthenticated && activePanel === "library" && (
-        <ToolsPanel togglePanel={togglePanel} />
-      )}
+      {isAuthenticated && activePanel === "library" && <ToolsPanel />}
 
-      {isAuthenticated && activePanel === "llm_select" && (
-        <LLMSelectPanel togglePanel={togglePanel} />
-      )}
+      {isAuthenticated && activePanel === "llm_select" && <LLMSelectPanel />}
 
       <aside className="w-14 flex-shrink-0 h-full bg-white border-l border-gray-200 p-3 flex flex-col items-center gap-3">
         {isAuthenticated && sessionId && (
           <button
-            onClick={() => togglePanel("files")}
+            onClick={() => dispatch(setActivePanel("files"))}
             className={`${baseClasses} ${activePanel === "files"
               ? "bg-blue-600 text-white"
               : "bg-slate-600 text-white hover:bg-gray-700"
@@ -108,24 +73,11 @@ const Rightbar: React.FC<RightbarProps> = ({
           </button>
         )}
 
-        {isAuthenticated && sessionId && (
-          <button
-            onClick={() => togglePanel("thematic_maps")}
-            className={`${baseClasses} ${activePanel === "thematic_maps"
-              ? "bg-blue-600 text-white"
-              : "bg-slate-600 text-white hover:bg-gray-700"
-              }`}
-            title="Show Thematic Maps"
-          >
-            <FiMap size={16} />
-          </button>
-        )}
-
         <button
           onClick={async () => {
             if (disableUploadButton) return;
             if (!sessionId) await createNewSession("");
-            togglePanel("upload");
+            dispatch(setActivePanel("upload"));
           }}
           className={`${baseClasses} ${disableUploadButton
             ? "bg-gray-400 text-gray-200 cursor-not-allowed"
@@ -141,7 +93,7 @@ const Rightbar: React.FC<RightbarProps> = ({
 
         {isAuthenticated && sessionId && (
           <button
-            onClick={() => togglePanel("library")}
+            onClick={() => dispatch(setActivePanel("library"))}
             className={`${baseClasses} ${activePanel === "library"
               ? "bg-blue-600 text-white"
               : "bg-slate-600 text-white hover:bg-gray-700"
@@ -154,7 +106,7 @@ const Rightbar: React.FC<RightbarProps> = ({
 
         {isAuthenticated && sessionId && (
           <button
-            onClick={() => togglePanel("llm_select")}
+            onClick={() => dispatch(setActivePanel("llm_select"))}
             className={`${baseClasses} ${activePanel === "llm_select"
               ? "bg-blue-600 text-white"
               : "bg-slate-600 text-white hover:bg-gray-700"
@@ -164,9 +116,7 @@ const Rightbar: React.FC<RightbarProps> = ({
             <FiCpu size={16} />
           </button>
         )}
-
       </aside>
-
     </>
   );
 };

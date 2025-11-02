@@ -1,15 +1,7 @@
 import { Card, CardBody, Chip } from "@heroui/react";
 import { FaCalendarAlt, FaClock, FaCode, FaProjectDiagram } from "react-icons/fa";
 import { CodeBlock } from "../../components/CodeBlock";
-
-interface PythonCode {
-  id: string;
-  code: string;
-  description?: string;
-  type: "tool" | "workflow";
-  created_at?: string;
-  updated_at?: string;
-}
+import type { PythonCode } from "../../types/PythonCode";
 
 interface CodeCardProps {
   entry: PythonCode;

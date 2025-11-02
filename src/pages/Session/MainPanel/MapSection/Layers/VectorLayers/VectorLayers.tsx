@@ -1,0 +1,257 @@
+import api from "@/axios/Axios";
+import { useSSE } from "@/hooks/useSSE";
+import type { VectorLayerMetadata } from "@/redux/slices/mapSlice";
+import {
+  removeLayer,
+  removeLayerProgress,
+  selectIsExpanded,
+  selectSelectedLayers,
+  selectVectorLayersMetadata,
+  setVectorLayerMetadata,
+  updateLayerProgress,
+} from "@/redux/slices/mapSlice";
+import { getBasename } from "@/utils/files";
+import { addToast } from "@heroui/react";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { PMTiles } from "pmtiles";
+import React, { useCallback, useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { useParams } from "react-router-dom";
+import VectorLayer from "./VectorLayer";
+
+interface VectorData {
+  name: string;
+  url: string;
+}
+
+const VectorLayers: React.FC = () => {
+  const dispatch = useDispatch();
+  const selectedLayers = useSelector(selectSelectedLayers);
+  const isExpanded = useSelector(selectIsExpanded);
+  const vectorLayersMetadata = useSelector(selectVectorLayersMetadata);
+  const vectorLayers = selectedLayers.filter((l) => l.layerType === "vector");
+  const { id: sessionId } = useParams<{ id: string }>();
+  const { subscribe } = useSSE();
+  const queryClient = useQueryClient();
+
+  const BACKEND_URL = import.meta.env?.VITE_API_BASE_URL
+    ? new URL(import.meta.env.VITE_API_BASE_URL).origin
+    : "";
+
+  const fetchAndSetPMTilesMetadata = async (
+    url: string,
+    layerName: string
+  ): Promise<VectorLayerMetadata[]> => {
+    try {
+      const cleanUrl = url.startsWith("pmtiles://")
+        ? url.replace("pmtiles://", "")
+        : url;
+      const pmtiles = new PMTiles(cleanUrl);
+      const metadata: any = await pmtiles.getMetadata();
+
+      const vectorLayersFromMetadata = Array.isArray(metadata.vector_layers)
+        ? metadata.vector_layers
+        : [];
+
+      const tilestatsLayers = Array.isArray(metadata?.tilestats?.layers)
+        ? metadata.tilestats.layers
+        : [];
+
+      const idToGeometry = new Map<string, string>();
+      for (const l of tilestatsLayers) {
+        const id = l?.layer;
+        const geometry = l?.geometry;
+        if (id && typeof geometry === "string") {
+          idToGeometry.set(id, geometry);
+        }
+      }
+
+      let resolvedLayers: VectorLayerMetadata[] = [];
+      if (vectorLayersFromMetadata.length > 0) {
+        resolvedLayers = vectorLayersFromMetadata.map((l: any, idx: number) => {
+          const id = l?.id ?? l?.name ?? `layer-${idx}`;
+          const geometry =
+            idToGeometry.get(id) ?? l?.geometry ?? l?.geometry_type ?? "Point";
+          return { ...l, id, geometry };
+        });
+      } else if (tilestatsLayers.length > 0) {
+        resolvedLayers = tilestatsLayers.map((l: any, idx: number) => {
+          const id = l?.layer ?? `layer-${idx}`;
+          const geometry = l?.geometry ?? "Point";
+          return { id, geometry };
+        });
+      }
+
+      // Update Redux state with the metadata
+      dispatch(
+        setVectorLayerMetadata({
+          layerName,
+          metadata: resolvedLayers,
+        })
+      );
+
+      return resolvedLayers;
+    } catch (err) {
+      console.warn("Could not load PMTiles metadata:", err);
+      // Set empty array if metadata loading fails
+      dispatch(
+        setVectorLayerMetadata({
+          layerName,
+          metadata: [],
+        })
+      );
+      return [];
+    }
+  };
+
+  const handleSSEMessage = useCallback(async (msg: any) => {
+    if (msg.type !== "TASK_STATE") return;
+
+    const filename = msg.data.filename;
+
+    if (msg.data.name === "convert_to_pmtiles") {
+      switch (msg.data.status) {
+        case "PROGRESS":
+          dispatch(
+            updateLayerProgress({
+              filename,
+              progress: {
+                isProcessing: true,
+                progress: msg.data.progress ?? 0,
+                message: `Converting ${getBasename(filename)} to PMTiles`,
+              },
+            })
+          );
+          break;
+
+        case "SUCCESS":
+          dispatch(
+            updateLayerProgress({
+              filename,
+              progress: {
+                isProcessing: false,
+                progress: 100,
+                message: "Ready",
+              },
+            })
+          );
+
+          const url = `pmtiles://${BACKEND_URL}${msg.data.pmtiles_url}`;
+
+          await fetchAndSetPMTilesMetadata(url, filename);
+
+          queryClient.setQueryData(["vector", filename, sessionId], {
+            name: filename,
+            url,
+          });
+
+          setTimeout(() => {
+            dispatch(removeLayerProgress(filename));
+          }, 2000);
+          break;
+
+        case "FAILURE":
+          addToast({
+            title: `Failed to display ${filename}`,
+            color: "danger",
+          });
+          dispatch(
+            updateLayerProgress({
+              filename,
+              progress: {
+                isProcessing: false,
+                progress: null,
+                message: `Failed: ${getBasename(filename)}`,
+              },
+            })
+          );
+          dispatch(removeLayer({ name: filename, layerType: "vector" }));
+          break;
+      }
+    }
+  }, [queryClient, sessionId, dispatch, BACKEND_URL]);
+
+  useEffect(() => {
+    const unsubscribe = subscribe(handleSSEMessage);
+    return unsubscribe;
+  }, [subscribe, handleSSEMessage]);
+
+  // Vector queries using PMTiles endpoint
+  const vectorQueries = useQueries({
+    queries: vectorLayers.map((layer) => ({
+      queryKey: ["vector", layer.name, sessionId],
+      queryFn: async () => {
+        let res;
+        try {
+          res = await api.get("/visualizations/pmtiles", {
+            params: { filename: layer.name, session_id: sessionId },
+          });
+        } catch (err) {
+          res = await api.get("/visualizations/pmtiles", {
+            params: { filename: layer.name, session_id: sessionId },
+          });
+        }
+
+        if (res.data.is_processing) {
+          dispatch(
+            updateLayerProgress({
+              filename: layer.name,
+              progress: {
+                isProcessing: true,
+                progress: 0,
+                message: `Preparing ${getBasename(layer.name)}`,
+              },
+            })
+          );
+          return null;
+        }
+
+        const url = `${BACKEND_URL}${res.data.url}`;
+        const pmtilesUrl = url.startsWith("pmtiles://")
+          ? url
+          : `pmtiles://${url}`;
+
+        await fetchAndSetPMTilesMetadata(pmtilesUrl, layer.name);
+
+        return {
+          name: layer.name,
+          url: pmtilesUrl,
+        };
+      },
+      enabled:
+        isExpanded &&
+        !!sessionId &&
+        selectedLayers.some((l) => l.name === layer.name),
+      staleTime: Infinity,
+      cacheTime: Infinity,
+      gcTime: Infinity,
+    })),
+  });
+
+  const vectorData = vectorQueries
+    .map((q) => q.data)
+    .filter((d): d is VectorData => d !== null && d !== undefined);
+
+  return (
+    <>
+      {vectorData.map((layerData) => {
+        const layerIndex = selectedLayers.findIndex(
+          (l) => l.name === layerData.name
+        );
+        if (layerIndex === -1) return null;
+
+        const metadata = vectorLayersMetadata[layerData.name] || [];
+        return (
+          <VectorLayer
+            key={layerData.name}
+            layerData={layerData}
+            layerIndex={layerIndex}
+            metadata={metadata}
+          />
+        );
+      })}
+    </>
+  );
+};
+
+export default VectorLayers;

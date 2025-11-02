@@ -1,333 +1,132 @@
-import { useQueries, useQueryClient } from "@tanstack/react-query";
-import L from "leaflet";
-import React, { useCallback, useEffect, useState } from "react";
-import { LayersControl, MapContainer, Popup, TileLayer } from "react-leaflet";
-import { useDispatch, useSelector } from "react-redux";
-import { useParams } from "react-router-dom";
-import api from "../../../../axios/Axios";
-import GR from "../../../../components/GR";
-import { useSSE } from "../../../../hooks/useSSE";
 import {
+  selectLayerProgress,
   selectSelectedLayers,
-  selectTargetLayerForFit,
   setIsExpanded,
   setSelectedLayers,
-} from "../../../../redux/slices/mapSlice";
-import { getColorForLayer } from "../../../../utils/colors";
-import { getBasename } from "../../../../utils/files";
-import AutoFitBounds from "./AutoFitBounds";
-import EventHandler from "./EventHandler";
-import InvalidateSize from "./InvalidateSize";
+} from "@/redux/slices/mapSlice";
+import { cogProtocol } from "@geomatico/maplibre-cog-protocol";
+import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
+import maplibregl from "maplibre-gl";
+import { Protocol } from "pmtiles";
+import React, { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { useParams } from "react-router-dom";
+import BasemapToggle from "./BasemapToggle";
 import LayerProgressPill from "./LayerProgressPill";
+import RasterLayers from "./Layers/RasterLayers/RasterLayers";
+import ThematicLayers from "./Layers/ThematicLayers/ThematicLayers";
+import VectorLayers from "./Layers/VectorLayers/VectorLayers";
 import Legend from "./Legend";
-import Loading from "./Loading";
-import ThematicLayer from "./ThematicLayer";
-import VectorLayer from "./VectorLayer";
+import Popup from "./Popup";
 
 interface MapDrawerProps {
   isExpanded: boolean;
 }
 
-interface LayerProgress {
-  [filename: string]: {
-    isProcessing: boolean;
-    progress: number | null;
-    message: string;
-  };
-}
-
 const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
-  const [mapReady, setMapReady] = useState(false);
-  const [layerProgress, setLayerProgress] = useState<LayerProgress>({});
   const [popupInfo, setPopupInfo] = useState<{
     lng: number;
     lat: number;
     properties: any;
+    layer?: string;
   } | null>(null);
 
   const dispatch = useDispatch();
   const selectedLayers = useSelector(selectSelectedLayers);
+  const layerProgress = useSelector(selectLayerProgress);
   const { id: sessionId } = useParams<{ id: string }>();
-  const targetLayerForFit = useSelector(selectTargetLayerForFit);
-  const { subscribe } = useSSE();
 
-  const BACKEND_URL = import.meta.env?.VITE_API_BASE_URL
-    ? new URL(import.meta.env.VITE_API_BASE_URL).origin
-    : "";
-
-  const rasterLayers = selectedLayers.filter((l) => l.layerType === "raster");
-  const vectorLayers = selectedLayers.filter((l) => l.layerType === "vector");
   const thematicLayers = selectedLayers.filter(
-    (l: any) => l.layerType === "thematic" && l.mapConfig
+    (l) => l.layerType === "thematic"
   );
 
-  const queryClient = useQueryClient();
-
-  const handleSSEMessage = useCallback(
-    (msg: any) => {
-      if (msg.type === "TASK_STATE" && msg.data.name === "convert_tif_to_cog") {
-        const filename = msg.data.filename;
-
-        switch (msg.data.status) {
-          case "PROGRESS":
-            setLayerProgress((prev) => ({
-              ...prev,
-              [filename]: {
-                isProcessing: true,
-                progress: msg.data.progress ?? 0,
-                message: `Converting ${getBasename(filename)}`,
-              },
-            }));
-            break;
-
-          case "SUCCESS":
-            setLayerProgress((prev) => ({
-              ...prev,
-              [filename]: {
-                isProcessing: false,
-                progress: 100,
-                message: "Ready",
-              },
-            }));
-            queryClient.invalidateQueries({
-              predicate: (query) => {
-                const key = query.queryKey as string[];
-                return (
-                  key[0] === "raster" &&
-                  key[1] === filename &&
-                  key[2] === sessionId
-                );
-              },
-            });
-
-            setTimeout(() => {
-              setLayerProgress((prev) => {
-                const newState = { ...prev };
-                delete newState[filename];
-                return newState;
-              });
-            }, 2000);
-            break;
-
-          case "FAILURE":
-            setLayerProgress((prev) => ({
-              ...prev,
-              [filename]: {
-                isProcessing: false,
-                progress: null,
-                message: `Failed: ${getBasename(filename)}`,
-              },
-            }));
-            break;
-        }
-      }
-    },
-    [queryClient, sessionId]
-  );
-
+  // Initialize PMTiles protocol
   useEffect(() => {
-    const unsubscribe = subscribe(handleSSEMessage);
-    return unsubscribe;
-  }, [subscribe, handleSSEMessage]);
-
-  const rasterQueries = useQueries({
-    queries: rasterLayers.map((layer) => ({
-      queryKey: ["raster", layer.name, sessionId],
-      queryFn: async () => {
-        const res = await api.get("/visualizations/cog", {
-          params: { filename: layer.name, session_id: sessionId },
-        });
-        // Track processing state
-        if (res.data.is_processing) {
-          setLayerProgress((prev) => ({
-            ...prev,
-            [layer.name]: {
-              isProcessing: true,
-              progress: 0,
-              message: `Preparing ${getBasename(layer.name)}`,
-            },
-          }));
-          return null;
-        }
-
-        return {
-          url: `${BACKEND_URL}${res.data.url}`,
-          name: layer.name,
-        };
-      },
-      enabled:
-        isExpanded &&
-        !!sessionId &&
-        selectedLayers.some((l) => l.name === layer.name),
-      staleTime: Infinity,
-      cacheTime: Infinity,
-      gcTime: Infinity,
-    })),
-  });
-
-  const vectorQueries = useQueries({
-    queries: vectorLayers.map((layer) => ({
-      queryKey: ["vector", layer.name, sessionId],
-      queryFn: async () => {
-        const { data } = await api.get("/files/to-geojson", {
-          params: { filenames: layer.name, session_id: sessionId },
-        });
-        return {
-          name: layer.name,
-          data: data[layer.name].geojson,
-          metadata: data[layer.name].metadata,
-        };
-      },
-      enabled:
-        isExpanded &&
-        !!sessionId &&
-        selectedLayers.some((l) => l.name === layer.name),
-      staleTime: Infinity,
-      cacheTime: Infinity,
-      gcTime: Infinity,
-    })),
-  });
-
-  const isLoading =
-    rasterQueries.some((q) => q.isLoading) ||
-    vectorQueries.some((q) => q.isLoading);
+    const protocol = new Protocol();
+    maplibregl.addProtocol("pmtiles", protocol.tile);
+    maplibregl.addProtocol("cog", cogProtocol);
+    return () => {
+      maplibregl.removeProtocol("pmtiles");
+      maplibregl.removeProtocol("cog");
+    };
+  }, []);
 
   useEffect(() => {
     dispatch(setSelectedLayers([]));
     dispatch(setIsExpanded(false));
-    setLayerProgress({});
   }, [sessionId, dispatch]);
 
-  const handleFeatureClick = (properties: any, lngLat: L.LatLng) => {
-    if (properties) {
+  const handleFeatureClick = (e: any) => {
+    const map = e.target as maplibregl.Map;
+    if (!map) return;
+
+    // Query all visible features at the clicked point
+    const features = map.queryRenderedFeatures(e.point);
+
+    if (!features.length) {
+      setPopupInfo(null);
+      return;
+    }
+
+    // Pick the topmost feature
+    const feature = features[0];
+    const layerId = feature.layer?.id || "unknown";
+    const properties = feature.properties || {};
+
+    // Detect if it's a thematic (choropleth) layer
+    const thematicMatch = thematicLayers.find(
+      (l) =>
+        layerId.includes(l.name) ||
+        (l.mapConfig?.id && layerId.includes(l.mapConfig.id))
+    );
+
+    if (thematicMatch) {
+      // Special handling for thematic (choropleth) layers
+      const valueField =
+        thematicMatch.mapConfig?.column || Object.keys(properties)[0];
+      const value = properties[valueField];
+
       setPopupInfo({
-        lng: lngLat.lng,
-        lat: lngLat.lat,
-        properties,
+        lng: e.lngLat.lng,
+        lat: e.lngLat.lat,
+        properties: {
+          Layer: thematicMatch.name,
+          Value: value ?? "N/A",
+          Field: valueField,
+          ...properties,
+        },
+        layer: `${thematicMatch.name} (Thematic)`,
       });
     } else {
-      setPopupInfo(null);
+      // Default vector/raster popup
+      setPopupInfo({
+        lng: e.lngLat.lng,
+        lat: e.lngLat.lat,
+        properties,
+        layer: layerId,
+      });
     }
   };
-  const { BaseLayer } = LayersControl;
-  const entries = Object.entries(popupInfo?.properties ?? {}).slice(0, 5);
 
   return (
-    <div id="map-container" className="relative w-full h-full">
+    <div className="relative w-full h-full">
       {isExpanded && <LayerProgressPill layerProgress={layerProgress} />}
-      <MapContainer
-        className="map"
-        center={[0, 0]}
-        zoom={2}
-        scrollWheelZoom={true}
-        whenReady={() => {
-          setMapReady(true);
-        }}
+
+      <ReactMap
+        initialViewState={{ longitude: 0, latitude: 0, zoom: 2 }}
+        style={{ width: "100%", height: "100%" }}
+        mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
+        onClick={handleFeatureClick}
       >
-        <LayersControl position="topright">
-          <BaseLayer name="OpenStreetMap" checked>
-            <TileLayer
-              attribution="&copy; OpenStreetMap contributors"
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              zIndex={1}
-            />
-          </BaseLayer>
+        <NavigationControl position="top-right" />
+        <BasemapToggle />
+        <ThematicLayers />
+        <VectorLayers />
+        <RasterLayers />
+        <Popup popupInfo={popupInfo} onClose={() => setPopupInfo(null)} />
+      </ReactMap>
 
-          <BaseLayer name="Satellite">
-            <TileLayer
-              attribution="Tiles &copy; Esri"
-              url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-              zIndex={1}
-            />
-          </BaseLayer>
-        </LayersControl>
-
-        {/* Raster Layers - only render SELECTED ones */}
-        {rasterQueries
-          .map((q) => q.data)
-          .filter(Boolean)
-          .map((layerData) => {
-            if (!layerData) return null;
-
-            // Only render if layer is in selectedLayers
-            const isSelected = selectedLayers.some(
-              (l) => l.name === layerData.name
-            );
-            if (!isSelected) return null;
-
-            // Find the actual index in selectedLayers for consistent coloring
-            const layerIndex = selectedLayers.findIndex(
-              (l) => l.name === layerData.name
-            );
-
-            return (
-              <GR
-                key={`raster-${layerData.name}`}
-                index={layerIndex}
-                url={layerData.url}
-              />
-            );
-          })}
-
-        {/* Vector Layers - only render SELECTED ones */}
-        {vectorQueries
-          .map((q) => q.data)
-          .filter(Boolean)
-          .map((layerData) => (
-            <VectorLayer
-              key={`vector-${layerData!.name}`}
-              layerData={layerData!}
-              selectedLayers={selectedLayers}
-              onFeatureClick={handleFeatureClick}
-            />
-          ))}
-
-        {/* Thematic Layers */}
-        {thematicLayers.map((layer) => (
-          <ThematicLayer key={`thematic-${layer.name}`} layer={layer} />
-        ))}
-
-        {/* Popup */}
-        {popupInfo && (
-          <Popup
-            position={[popupInfo.lat, popupInfo.lng]}
-            closeButton={true}
-            autoClose={false}
-            closeOnClick={false}
-            onPopupClose={() => setPopupInfo(null)}
-          >
-            {entries.map(([k, v]) => (
-              <div key={k} className="mb-1">
-                <strong className="text-gray-700">{k}:</strong>{" "}
-                <span className="text-gray-900">{String(v)}</span>
-              </div>
-            ))}
-            {Object.keys(popupInfo.properties).length > 5 && (
-              <div className="text-sm text-gray-500">…and more</div>
-            )}
-          </Popup>
-        )}
-
-        <EventHandler onFeatureClick={handleFeatureClick} />
-
-        <AutoFitBounds
-          vectorQueries={vectorQueries}
-          thematicLayers={thematicLayers}
-          mapReady={mapReady}
-          targetLayerForFit={targetLayerForFit}
-        />
-
-        <InvalidateSize />
-      </MapContainer>
-
-      {/* Loading overlay */}
-      {isLoading && <Loading />}
-      <Legend
-        vectorQueries={vectorQueries}
-        rasterQueries={rasterQueries}
-        getColorForLayer={getColorForLayer}
-        selectedLayers={selectedLayers}
-      />
+      <Legend />
     </div>
   );
 };

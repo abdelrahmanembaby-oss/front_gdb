@@ -1,5 +1,11 @@
+import api from "@/axios/Axios";
 import {
-  addToast,
+  selectLeftbarCollapsed,
+  setActivePanel,
+  toggleLeftbarCollapsed,
+} from "@/redux/slices/sessionSlice";
+import type { SessionInfo } from "@/types/SessionInfo";
+import {
   Button,
   Input,
   Modal,
@@ -7,18 +13,12 @@ import {
   ModalContent,
   ModalFooter,
   ModalHeader,
+  addToast,
 } from "@heroui/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
-import api from "../../../axios/Axios";
-import { useAuth } from "../../../hooks/useAuth";
-import {
-  selectLeftbarCollapsed,
-  toggleLeftbarCollapsed,
-} from "../../../redux/slices/sessionSlice";
-import type { SessionInfo } from "../../../types/SessionInfo";
 import LeftbarHeader from "./Header";
 import LeftbarBody from "./LeftbarBody";
 import UserCard from "./UserCard";
@@ -30,12 +30,14 @@ const Leftbar = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { id: currentSessionId } = useParams<{ id: string }>();
-  const { logout } = useAuth();
+
   const queryClient = useQueryClient();
   const [renameModalOpen, setRenameModalOpen] = useState(false);
   const [selectedSession, setSelectedSession] = useState<SessionInfo | null>(
     null
   );
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [sessionToDelete, setSessionToDelete] = useState<string | null>(null);
 
   // Mutation: rename session
   const renameSession = useMutation({
@@ -85,8 +87,10 @@ const Leftbar = () => {
       );
 
       localStorage.removeItem(`llm_model_${deletedId}`);
+      localStorage.removeItem(`upload_filenames_${deletedId}`);
 
       if (currentSessionId === deletedId) {
+        dispatch(setActivePanel(null));
         navigate("/", { replace: true });
       }
 
@@ -120,10 +124,28 @@ const Leftbar = () => {
     setNewName("");
   };
 
-  const handleSessionClick = (id: string) => navigate(`/session/${id}`);
+  const handleSessionClick = (id: string) => {
+    dispatch(setActivePanel(null));
+    navigate(`/session/${id}`);
+  };
 
-  const handleDeleteSession = (session_id: string) =>
-    deleteSession.mutate(session_id);
+  const handleDeleteSession = (session_id: string) => {
+    setSessionToDelete(session_id);
+    setDeleteModalOpen(true);
+  };
+
+  const confirmDeleteSession = () => {
+    if (sessionToDelete) {
+      deleteSession.mutate(sessionToDelete);
+      setDeleteModalOpen(false);
+      setSessionToDelete(null);
+    }
+  };
+
+  const cancelDeleteSession = () => {
+    setDeleteModalOpen(false);
+    setSessionToDelete(null);
+  };
 
   const toggleCollapse = () => {
     dispatch(toggleLeftbarCollapsed());
@@ -141,14 +163,10 @@ const Leftbar = () => {
         transition-all duration-200 ease-in-out flex flex-col
       `}
     >
-      <LeftbarHeader
-        leftbarCollapsed={leftbarCollapsed}
-        toggleCollapse={toggleCollapse}
-      />
+      <LeftbarHeader toggleCollapse={toggleCollapse} />
 
       {!leftbarCollapsed && (
         <LeftbarBody
-          leftbarCollapsed={leftbarCollapsed}
           handleSessionClick={handleSessionClick}
           handleRenameClick={handleRenameClick}
           handleDeleteSession={handleDeleteSession}
@@ -162,8 +180,9 @@ const Leftbar = () => {
         isOpen={renameModalOpen}
         onClose={handleRenameCancel}
         scrollBehavior="inside"
+        size="md"
       >
-        <ModalContent className="max-w-sm w-full p-3">
+        <ModalContent className="w-full p-3">
           <ModalHeader>
             <h3 className="text-md font-semibold">Rename Session</h3>
           </ModalHeader>
@@ -186,6 +205,30 @@ const Leftbar = () => {
               isDisabled={!newName.trim()}
             >
               Save
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
+      {/* Delete Session Confirmation Modal */}
+      <Modal
+        isOpen={deleteModalOpen}
+        onClose={cancelDeleteSession}
+        scrollBehavior="inside"
+        size="md"
+      >
+        <ModalContent className="w-full p-3">
+          <ModalHeader>
+            <h3 className="text-md font-semibold">Confirm Deletion</h3>
+          </ModalHeader>
+          <ModalBody>
+            Are you sure you want to delete this session? This action cannot be
+            undone.
+          </ModalBody>
+          <ModalFooter className="justify-end gap-2">
+            <Button onPress={cancelDeleteSession}>Cancel</Button>
+            <Button color="danger" onPress={confirmDeleteSession}>
+              Delete
             </Button>
           </ModalFooter>
         </ModalContent>

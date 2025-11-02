@@ -3,5 +3,4 @@ export type PanelType =
   | "upload"
   | "library"
   | "llm_select"
-  | "thematic_maps"
   | null;

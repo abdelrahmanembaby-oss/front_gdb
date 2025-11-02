@@ -235,9 +235,13 @@ const InputBar: React.FC<InputBarProps> = ({
           setShowToolSuggestions(false);
           break;
       }
-    } else if (e.key === "Enter" && !e.shiftKey && !disableSendButton) {
+    } else if (e.key === "Enter" && !e.shiftKey) {
+      // ✅ Always prevent newline
       e.preventDefault();
-      handleSendClick();
+
+      if (!disableSendButton) {
+        handleSendClick();
+      }
     }
   };
 

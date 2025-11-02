@@ -8,17 +8,3 @@ ol {
   list-style: decimal;
   padding-left: 2rem;
 }
-
-.map {
-  outline: none;
-  height: 100%;
-  min-height: 100%;
-  width: 100%;
-  border: none;
-  z-index: 1;
-}
-
-.leaflet-container img.leaflet-tile {
-  /* See: https://bugs.chromium.org/p/chromium/issues/detail?id=600120 */
-  mix-blend-mode: plus-lighter !important;
-}

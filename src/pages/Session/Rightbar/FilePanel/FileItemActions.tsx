@@ -1,4 +1,3 @@
-import type { UploadedFile } from "@/types/UploadedFile";
 import {
   Dropdown,
   DropdownItem,
@@ -9,29 +8,25 @@ import React from "react";
 import {
   FaDownload,
   FaEllipsisH,
-  FaMap,
   FaTable,
-  FaTrash,
+  FaTrash
 } from "react-icons/fa";
+import type { UploadedFile } from "../../../../types/UploadedFile";
 
 interface FileItemActionsProps {
   file: UploadedFile;
-  isTemp: boolean;
   isTableFile: boolean;
   downloadProgress: number | null;
   onViewTable: () => void;
-  onMakePermanent: () => void;
   onDownload: () => void;
   onDelete: () => void;
 }
 
 export const FileItemActions: React.FC<FileItemActionsProps> = ({
   file,
-  isTemp,
   isTableFile,
   downloadProgress,
   onViewTable,
-  onMakePermanent,
   onDownload,
   onDelete,
 }) => {
@@ -39,27 +34,17 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
     <Dropdown>
       <DropdownTrigger>
         <button className="cursor-pointer p-1 text-gray-500 hover:text-gray-800">
-          <FaEllipsisH />
+          <FaEllipsisH size={13} />
         </button>
       </DropdownTrigger>
       <DropdownMenu aria-label="File actions">
-        {isTableFile && !isTemp && (
+        {isTableFile && (
           <DropdownItem
             key={`${file.name}-view-table`}
             startContent={<FaTable />}
             onClick={onViewTable}
           >
             View Table
-          </DropdownItem>
-        )}
-
-        {isTemp && (
-          <DropdownItem
-            startContent={<FaMap />}
-            key={`${file.name}-make-permanent`}
-            onClick={onMakePermanent}
-          >
-            Make Permanent
           </DropdownItem>
         )}
 

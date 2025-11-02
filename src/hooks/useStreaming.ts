@@ -140,7 +140,7 @@ export const useStreaming = ({
             return;
 
           case "on_custom_event":
-            if (event.name === "custom_response") {
+            if (event.data.type === "custom_response") {
               // Single-shot AI message
               setMessages((prev) => [
                 ...prev,
@@ -148,6 +148,7 @@ export const useStreaming = ({
                   content: event.data.message,
                   isStreaming: false,
                   isAnalyzing: false,
+                  additional_kwargs: event.data.additional_kwargs || {},
                 }),
               ]);
 
@@ -170,15 +171,14 @@ export const useStreaming = ({
             }
 
             if (
-              event.name &&
+              event.data.name &&
               event.data?.input &&
-              event.run_id &&
               currentMessageIdRef.current
             ) {
-              const toolCallId = event.data.input.tool_call_id || event.run_id;
+              const toolCallId = event.data.id;
               const toolCall: ToolCall = {
                 id: toolCallId,
-                name: event.name,
+                name: event.data.name,
                 args: event.data.input,
               };
               addToolCall(currentMessageIdRef.current, toolCall);
@@ -194,15 +194,15 @@ export const useStreaming = ({
             return;
 
           case "on_tool_end":
-            const toolCallId = event.data.input.tool_call_id || event.run_id;
+            const toolCallId = event.data.tool_call_id;
 
-            if (event.run_id && event.data?.output && event.name) {
+            if (event.data?.output) {
               const toolMsg: Message = {
                 id: crypto.randomUUID(),
                 type: "tool",
                 content: JSON.stringify(event.data.output),
                 tool_call_id: toolCallId,
-                name: event.name,
+                name: event.data?.name,
                 additional_kwargs: { created_at: new Date().toISOString() },
               };
               setMessages((prev) => [...prev, toolMsg]);
@@ -223,6 +223,7 @@ export const useStreaming = ({
             return;
 
           case "on_chat_model_stream":
+
             const chunk = event.data?.chunk?.content || "";
             if (!currentMessageIdRef.current && chunk) {
               const placeholder = createBaseMessage({ content: chunk });
@@ -242,6 +243,23 @@ export const useStreaming = ({
                 })
               );
             }
+            return;
+
+          case "on_analyst_meta":
+            const meta = event.data?.additional_kwargs || {};
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === currentMessageIdRef.current
+                  ? {
+                    ...msg,
+                    additional_kwargs: {
+                      ...(msg.additional_kwargs || {}),
+                      ...meta,
+                    },
+                  }
+                  : msg
+              )
+            );
             return;
         }
       } catch (error) {

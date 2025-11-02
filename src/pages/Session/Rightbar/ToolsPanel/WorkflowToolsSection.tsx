@@ -9,7 +9,7 @@ const WorkflowToolsSection: React.FC = () => {
         {workflows.map((workflow, i) => (
           <button
             key={i}
-            className="w-full text-left p-2 border border-gray-200 rounded-lg hover:bg-gray-50"
+            className="text-sm w-full text-left p-2 border border-gray-200 rounded-lg hover:bg-gray-50"
           >
             {workflow}
           </button>

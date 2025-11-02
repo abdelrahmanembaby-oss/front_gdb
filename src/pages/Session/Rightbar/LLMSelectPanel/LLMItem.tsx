@@ -29,7 +29,7 @@ export const LLMItem: React.FC<LLMItemProps> = ({
         ${disabled ? "text-gray-400 cursor-not-allowed" : "cursor-pointer hover:bg-gray-100 text-gray-800"}
       `}
     >
-      <span className="flex-1 truncate">{model.display}</span>
+      <span className="flex-1 truncate text-sm">{model.display}</span>
       <div className="flex items-center space-x-2 ml-2 flex-shrink-0">
         {model.isLocal && (
           <Chip size="sm" variant="bordered" color="default">

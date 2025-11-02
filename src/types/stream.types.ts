@@ -1,75 +1,116 @@
 import type { Message } from "./Message";
 
+/**
+ * Base event interface for all streaming events.
+ */
 export interface BaseStreamingEvent {
   event: string;
-  id?: string;
-  run_id?: string;
-  name?: string;
-  metadata?: {
-    langgraph_node?: string;
-    [key: string]: any;
-  };
 }
 
+/**
+ * Chat model streaming chunks (LLM token-level output).
+ */
 export interface ChatStreamEvent extends BaseStreamingEvent {
   event: "on_chat_model_stream";
   data: {
     chunk: {
       content: string;
-      type: string;
-      tool_call_chunks?: Array<{
-        name?: string;
-        args?: string;
-        id?: string;
-        index?: number;
-        type?: string;
-      }>;
-      [key: string]: any;
-    };
+    },
+    run_id: string;
+
   };
 }
 
+/**
+ * Tool execution started.
+ */
 export interface ToolStartEvent extends BaseStreamingEvent {
   event: "on_tool_start";
-  input: any;
-  data?: any;
-}
-
-export interface ToolEndEvent extends BaseStreamingEvent {
-  event: "on_tool_end";
   data: {
-    output: string;
+    id: string;
+    name: string;
     input: any;
   };
 }
 
-export interface EndEvent extends BaseStreamingEvent {
-  event: "end";
+/**
+ * Tool execution completed.
+ */
+export interface ToolEndEvent extends BaseStreamingEvent {
+  event: "on_tool_end";
+  data: {
+    name: string;
+    tool_call_id: string;
+    output: any;
+  };
 }
 
-export interface ErrorEvent extends BaseStreamingEvent {
-  event: "on_error";
-  data: Record<string, any>;
+/**
+ * Analyst (LLM node) metadata event.
+ * Carries additional_kwargs from the AIMessage.
+ */
+export interface AnalystMetaEvent extends BaseStreamingEvent {
+  event: "on_analyst_meta";
+  data: {
+    additional_kwargs: { [key: string]: any };
+  };
 }
 
+/**
+ * Custom or system message event (like task queued, small talk, etc.).
+ */
 export interface GenericEvent extends BaseStreamingEvent {
   event: "on_custom_event";
-  data: Record<string, any>;
+  data: {
+    type: string;
+    message: string;
+    additional_kwargs?: { [key: string]: any };
+  };
 }
 
+/**
+ * Streaming ended.
+ */
+export interface EndEvent extends BaseStreamingEvent {
+  event: "end";
+  data?: undefined;
+}
+
+/**
+ * Error during streaming.
+ */
+export interface ErrorEvent extends BaseStreamingEvent {
+  event: "on_error";
+  data: {
+    message: string;
+    code?: string;
+    [key: string]: any;
+  };
+}
+
+/**
+ * Unified event type.
+ */
 export type StreamEvent =
   | ChatStreamEvent
   | ToolStartEvent
   | ToolEndEvent
+  | AnalystMetaEvent
+  | GenericEvent
   | EndEvent
-  | ErrorEvent
-  | GenericEvent;
+  | ErrorEvent;
 
+/**
+ * Hook props for managing message streaming.
+ */
 export interface UseStreamingProps {
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   onComplete?: () => void;
 }
 
+/**
+ * Return type for the useStreaming hook.
+ */
 export type UseStreamingReturn = {
   streamResponse: (
     query: string,

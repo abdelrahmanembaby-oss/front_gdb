@@ -1,7 +1,5 @@
 export interface UploadPanelProps {
-  onFilesUploaded: () => void;
   onClose: () => void;
-  existingFilenames: string[];
 }
 
 export type UploadPhase =

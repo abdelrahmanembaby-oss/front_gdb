@@ -1,3 +1,4 @@
+import { useAuth } from "@/hooks/useAuth";
 import {
   Button,
   Modal,
@@ -7,7 +8,6 @@ import {
   ModalHeader,
 } from "@heroui/react";
 import { useState } from "react";
-import { useAuth } from "../../../hooks/useAuth";
 const UserCard = () => {
   const { isAuthenticated, openLogin, user, logout } = useAuth();
 
@@ -56,8 +56,9 @@ const UserCard = () => {
         isOpen={isLogoutModalOpen}
         onClose={cancelLogout}
         scrollBehavior="inside"
+        size="md"
       >
-        <ModalContent className="max-w-sm w-full p-3">
+        <ModalContent className="w-full p-3">
           <ModalHeader>
             <h3 className="text-md font-semibold">Confirm Logout</h3>
           </ModalHeader>

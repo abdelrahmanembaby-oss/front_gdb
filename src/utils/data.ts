@@ -1,3 +1,4 @@
+import type { BasemapOption } from "@/types/BasemapOption";
 import type { LLMModel } from "../types/LLMModel";
 
 export const toolCallArgsToHide = ["session_id", "toolcall_id"];
@@ -40,12 +41,11 @@ export const SUPPORTED_FORMATS: Record<
   GPKG: { primaryExt: ".gpkg", required: [], optional: [] },
   "Raster (GeoTIFF)": { primaryExt: ".tif", required: [], optional: [".tfw"] },
   NetCDF: { primaryExt: ".nc", required: [] },
-  ZARR: { primaryExt: ".zarr", required: [] },
+  ZARR: { primaryExt: ".zarr", required: [], isDirectory: true },
   Parquet: { primaryExt: ".parquet", required: [] },
   CSV: { primaryExt: ".csv", required: [] },
   XYZ: { primaryExt: ".xyz", required: [], isDirectory: true },
 };
-
 
 export const LLM_MODELS: LLMModel[] = [
   {
@@ -75,7 +75,7 @@ export const LAYER_Z_INDICES = {
 };
 
 export const workflows = ["SLR Depth Analysis"];
-export const tools = ["SLR Depth Analysis"];
+export const tools = [];
 
 export const TABLE_FILE_EXTS = [
   ".csv",
@@ -94,16 +94,12 @@ export const MAP_FILE_EXTS = [
   ".shp",
   ".gpkg",
   ".kml",
-  ".xyz",
-  ".nc",
   ".tif",
   ".tiff",
-  ".jp2",
-  ".img",
   ".zarr",
 ];
 
-export const rasterExtensions = [
+export const RASTER_FILE_EXTS = [
   ".tif",
   ".tiff",
   ".jp2",
@@ -111,4 +107,49 @@ export const rasterExtensions = [
   ".grb2",
   ".img",
   ".zarr",
+];
+
+export const VECTOR_FILE_EXTS = [
+  ".geojson",
+  ".shp",
+  ".gpkg",
+  ".kml",
+  ".kmz",
+  ".gml",
+];
+
+export const basemaps: BasemapOption[] = [
+  {
+    id: "light",
+    name: "Light",
+    styleUrl: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+  },
+  {
+    id: "satellite",
+    name: "Esri World Imagery",
+    // Esri doesn't provide a MapLibre JSON style, so we define a custom style JSON here:
+    styleUrl: JSON.stringify({
+      version: 8,
+      sources: {
+        "esri-world-imagery": {
+          type: "raster",
+          tiles: [
+            "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+          ],
+          tileSize: 256,
+          attribution:
+            "Tiles © Esri — Source: Esri, Earthstar Geographics, Maxar, and the GIS User Community",
+        },
+      },
+      layers: [
+        {
+          id: "esri-world-imagery",
+          type: "raster",
+          source: "esri-world-imagery",
+          minzoom: 0,
+          maxzoom: 22,
+        },
+      ],
+    }),
+  },
 ];

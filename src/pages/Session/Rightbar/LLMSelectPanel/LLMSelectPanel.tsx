@@ -1,17 +1,16 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { FiX } from "react-icons/fi";
+import { useDispatch } from "react-redux";
 import { useParams } from "react-router-dom";
-import type { PanelType } from "../../../../types/PanelType";
+import { setActivePanel } from "../../../../redux/slices/sessionSlice";
 import { LLM_MODELS } from "../../../../utils/data";
 import { LLMItem } from "./LLMItem";
 
-interface LLMSelectPanelProps {
-  togglePanel: (panel: PanelType | null) => void;
-}
 
-const LLMSelectPanel: React.FC<LLMSelectPanelProps> = ({ togglePanel }) => {
+const LLMSelectPanel = () => {
   const { id: sessionId } = useParams<{ id: string }>();
   const [selectedModel, setSelectedModel] = useState<string>(LLM_MODELS[0].value);
+  const dispatch = useDispatch();
 
   useEffect(() => {
     if (sessionId) {
@@ -32,7 +31,7 @@ const LLMSelectPanel: React.FC<LLMSelectPanelProps> = ({ togglePanel }) => {
       <div className="flex justify-between items-center p-4 border-b border-gray-200">
         <h2 className="text-lg font-semibold">Select LLM</h2>
         <button
-          onClick={() => togglePanel(null)}
+          onClick={() => dispatch(setActivePanel(null))}
           className="cursor-pointer text-gray-500 text-xl hover:text-gray-700"
         >
           <FiX />

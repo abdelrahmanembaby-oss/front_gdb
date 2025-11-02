@@ -19,73 +19,10 @@ export const getAcceptedFileTypes = (
   return [cfg.primaryExt, ...cfg.required, ...(cfg.optional || [])].join(",");
 };
 
-export const validateFileGroups = (
-  files: File[],
-  requiredFiles: string[]
-): { completed: string[]; failed: string[] } => {
-  const isZarr = requiredFiles.some((e) => e.toLowerCase() === ".zarr");
-
-  if (isZarr) {
-    const byStore = new Map<string, File[]>();
-
-    for (const f of files) {
-      const rel = (f as any).webkitRelativePath as string | undefined;
-      const store =
-        rel?.match(/(^|\/)([^/]+\.zarr)(?=\/)/)?.[2] ||
-        rel?.split("/")?.[0] ||
-        (f.name.toLowerCase().endsWith(".zarr") ? f.name : "");
-      if (!store) continue;
-      if (!byStore.has(store)) byStore.set(store, []);
-      byStore.get(store)!.push(f);
-    }
-
-    if (!byStore.size)
-      return { completed: [], failed: ["❌ No .zarr folder detected"] };
-
-    const completedBaseNames = new Set<string>();
-    const failedStores: string[] = [];
-
-    for (const [store, fs] of byStore.entries()) {
-      if (fs.length) {
-        fs.forEach((file) =>
-          completedBaseNames.add(
-            file.name.replace(/\.[^.]+$/, "").toLowerCase()
-          )
-        );
-      } else {
-        failedStores.push(`❌ Incomplete Zarr store: ${store}`);
-      }
-    }
-
-    return { completed: Array.from(completedBaseNames), failed: failedStores };
-  }
-
-  const groupedExts: Record<string, string[]> = {};
-  files.forEach((file) => {
-    const baseName = file.name.replace(/\.[^.]+$/, "").toLowerCase();
-    const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
-    if (!groupedExts[baseName]) groupedExts[baseName] = [];
-    groupedExts[baseName].push(ext);
-  });
-
-  const completed: string[] = [];
-  const failed: string[] = [];
-
-  Object.entries(groupedExts).forEach(([baseName, exts]) => {
-    const missing = requiredFiles.filter(
-      (ext) => !exts.includes(ext.toLowerCase())
-    );
-    if (missing.length === 0) completed.push(baseName);
-    else failed.push(`${baseName} (missing: ${missing.join(", ")})`);
-  });
-
-  return { completed, failed };
-};
-
 export const handleFileRenaming = (
   files: File[],
   existingFilenames: string[]
-): { renamedFiles: File[]; renameMessages: string[] } => {
+): { renamedFiles: File[]; renameMessages: string[]; renameMap?: Record<string, string> } => {
   const hasZarr =
     files.some(
       (f) =>
@@ -109,6 +46,7 @@ export const handleFileRenaming = (
 
     const existingSet = new Set(existingFilenames.map((n) => n.toLowerCase()));
     const renameMessages: string[] = [];
+    const renameMap: Record<string, string> = {};
 
     for (const [store] of byStore.entries()) {
       let newStore = store;
@@ -116,11 +54,30 @@ export const handleFileRenaming = (
       while (existingSet.has(newStore.toLowerCase())) {
         newStore = `${store.replace(/\.zarr$/i, "")} (${n++}).zarr`;
       }
-      if (newStore !== store) renameMessages.push(`${store} ➜ ${newStore}`);
+      if (newStore !== store) {
+        renameMessages.push(`${store} ➜ ${newStore}`);
+        renameMap[store.toLowerCase()] = newStore;
+      }
       existingSet.add(newStore.toLowerCase());
     }
 
-    return { renamedFiles: files, renameMessages };
+    // Store rename mapping on files as a custom property (since webkitRelativePath is read-only)
+    files.forEach((f) => {
+      const rel = (f as any).webkitRelativePath as string | undefined;
+      if (rel) {
+        const match = rel.match(/(^|\/)([^/]+\.zarr)(?=\/)/);
+        if (match) {
+          const originalStore = match[2] || "";
+          const newStore = renameMap[originalStore.toLowerCase()];
+          if (newStore) {
+            (f as any).__renamedFolderName = newStore;
+          }
+        }
+      }
+    });
+
+    // Keep original files unchanged - we'll use renameMap in grouping/matching logic
+    return { renamedFiles: files, renameMessages, renameMap };
   }
 
   const existingBaseNames = new Set(

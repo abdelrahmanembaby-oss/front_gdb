@@ -6,21 +6,35 @@ import {
 import type { MapLayer } from "../../types/map.types";
 import type { RootState } from "../store";
 
-interface TargetLayerForFit {
-  name: string;
-  layerType?: "vector" | "raster" | "thematic";
+
+interface LayerProgress {
+  [filename: string]: {
+    isProcessing: boolean;
+    progress: number | null;
+    message: string;
+  };
+}
+
+interface VectorLayerMetadata {
+  id: string;
+  geometry: string;
+  [key: string]: any;
 }
 
 interface MapSlice {
   selectedLayers: MapLayer[];
   isExpanded: boolean;
-  targetLayerForFit: TargetLayerForFit | null;
+  layerProgress: LayerProgress;
+  vectorLayersMetadata: {
+    [layerName: string]: VectorLayerMetadata[];
+  };
 }
 
 const initialState: MapSlice = {
   selectedLayers: [],
   isExpanded: false,
-  targetLayerForFit: null,
+  layerProgress: {},
+  vectorLayersMetadata: {},
 };
 
 const mapSlice = createSlice({
@@ -31,19 +45,39 @@ const mapSlice = createSlice({
       state.selectedLayers = action.payload;
     },
     addLayer: (state, action: PayloadAction<MapLayer>) => {
-      const { name, layerType } = action.payload;
-      if (!state.selectedLayers.some(
-        (f) => f.name === name && f.layerType === layerType
-      )) {
-        state.selectedLayers.push(action.payload);
+      const { name, layerType, mapConfig } = action.payload;
+
+      if (layerType === "thematic" && mapConfig?.id) {
+        // For thematic layers, check by mapConfig.id to allow multiple with same name
+        if (!state.selectedLayers.some(
+          (layer) => layer.layerType === "thematic" && layer.mapConfig?.id === mapConfig.id
+        )) {
+          state.selectedLayers.push(action.payload);
+        }
+      } else {
+        // For other layers, check by name and layerType
+        if (!state.selectedLayers.some(
+          (f) => f.name === name && f.layerType === layerType
+        )) {
+          state.selectedLayers.push(action.payload);
+        }
       }
     },
 
     removeLayer: (state, action: PayloadAction<MapLayer>) => {
-      const { name, layerType } = action.payload;
-      state.selectedLayers = state.selectedLayers.filter(
-        (layer) => !(layer.name === name && layer.layerType === layerType)
-      );
+      const { name, layerType, mapConfig } = action.payload;
+
+      if (layerType === "thematic" && mapConfig?.id) {
+        // Remove thematic layers based on mapConfig.id
+        state.selectedLayers = state.selectedLayers.filter(
+          (layer) => !(layer.layerType === "thematic" && layer.mapConfig?.id === mapConfig.id)
+        );
+      } else {
+        // Remove other layers based on name and layerType
+        state.selectedLayers = state.selectedLayers.filter(
+          (layer) => !(layer.name === name && layer.layerType === layerType)
+        );
+      }
     },
     setIsExpanded: (state, action: PayloadAction<boolean>) => {
       state.isExpanded = action.payload;
@@ -53,18 +87,43 @@ const mapSlice = createSlice({
       state.isExpanded = !state.isExpanded;
     },
 
-    // ✅ Fixed: accept { name, layerType } or null
-    setTargetLayerForFit: (
-      state,
-      action: PayloadAction<TargetLayerForFit | null>
-    ) => {
-      state.targetLayerForFit = action.payload;
-    },
-
     clearLayers: (state) => {
       state.selectedLayers = [];
-      state.targetLayerForFit = null;
       state.isExpanded = false;
+      state.layerProgress = {};
+      state.vectorLayersMetadata = {};
+    },
+    setLayerProgress: (state, action: PayloadAction<LayerProgress>) => {
+      state.layerProgress = action.payload;
+    },
+    updateLayerProgress: (
+      state,
+      action: PayloadAction<{
+        filename: string;
+        progress: {
+          isProcessing: boolean;
+          progress: number | null;
+          message: string;
+        };
+      }>
+    ) => {
+      state.layerProgress[action.payload.filename] = action.payload.progress;
+    },
+    removeLayerProgress: (state, action: PayloadAction<string>) => {
+      delete state.layerProgress[action.payload];
+    },
+    setVectorLayerMetadata: (
+      state,
+      action: PayloadAction<{
+        layerName: string;
+        metadata: VectorLayerMetadata[];
+      }>
+    ) => {
+      state.vectorLayersMetadata[action.payload.layerName] =
+        action.payload.metadata;
+    },
+    clearVectorLayerMetadata: (state) => {
+      state.vectorLayersMetadata = {};
     },
   },
 });
@@ -75,8 +134,12 @@ export const {
   removeLayer,
   setIsExpanded,
   toggleExpanded,
-  setTargetLayerForFit,
   clearLayers,
+  setLayerProgress,
+  updateLayerProgress,
+  removeLayerProgress,
+  setVectorLayerMetadata,
+  clearVectorLayerMetadata,
 } = mapSlice.actions;
 
 // Selectors
@@ -92,12 +155,6 @@ export const selectIsExpanded = createSelector(
   (mapSlice) => mapSlice.isExpanded
 );
 
-export const selectTargetLayerForFit = createSelector(
-  [selectMapSlice],
-  (mapSlice) => mapSlice.targetLayerForFit
-);
-
-// Optional selectors for specific types
 export const selectThematicLayers = createSelector(
   [selectSelectedLayers],
   (layers) => layers.filter((l) => l.layerType === "thematic")
@@ -112,5 +169,17 @@ export const selectVectorLayers = createSelector(
   [selectSelectedLayers],
   (layers) => layers.filter((l) => l.layerType === "vector")
 );
+
+export const selectLayerProgress = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.layerProgress
+);
+
+export const selectVectorLayersMetadata = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.vectorLayersMetadata
+);
+
+export type { LayerProgress, VectorLayerMetadata };
 
 export default mapSlice.reducer;

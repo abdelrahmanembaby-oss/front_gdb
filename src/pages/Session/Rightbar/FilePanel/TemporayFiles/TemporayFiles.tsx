@@ -1,0 +1,411 @@
+import {
+    addToast,
+    Button,
+    Dropdown,
+    DropdownItem,
+    DropdownMenu,
+    DropdownTrigger,
+    Modal,
+    ModalBody,
+    ModalContent,
+    ModalFooter,
+    ModalHeader,
+    Skeleton,
+} from "@heroui/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { AiOutlineFile } from "react-icons/ai";
+import { BsGrid3X3Gap } from "react-icons/bs";
+import {
+    FaDownload,
+    FaEllipsisH,
+    FaEye,
+    FaEyeSlash,
+    FaMap,
+    FaTrash
+} from "react-icons/fa";
+import { TbVectorTriangle } from "react-icons/tb";
+import { useDispatch, useSelector } from "react-redux";
+import { useParams } from "react-router-dom";
+import api from "../../../../../axios/Axios";
+import { useAuth } from "../../../../../hooks/useAuth";
+import {
+    addLayer,
+    removeLayer,
+    selectSelectedLayers,
+    setIsExpanded,
+} from "../../../../../redux/slices/mapSlice";
+import type { MapConfig } from "../../../../../types/map.types";
+import type { UploadedFile } from "../../../../../types/UploadedFile";
+import {
+    MAP_FILE_EXTS,
+    RASTER_FILE_EXTS,
+    TABLE_FILE_EXTS,
+    VECTOR_FILE_EXTS,
+} from "../../../../../utils/data";
+import { filterToPrimaryFiles, getBasename } from "../../../../../utils/files";
+import { useFileDownload } from "../hooks/useFileDownload";
+import TemporaryFilesHeader from "./TemporaryFilesHeader";
+
+interface TemporaryFilesProps {
+    onViewTable: (file: UploadedFile) => void;
+    onMakePermanent: (filename: string) => Promise<void>;
+    onDownload: (filename: string) => void;
+    onDelete: (filename: string, isTemp: boolean) => void;
+}
+
+type UnifiedItem =
+    | { type: "file"; data: UploadedFile }
+    | { type: "map"; data: MapConfig };
+
+const TemporayFiles: React.FC<TemporaryFilesProps> = ({
+    onViewTable,
+    onMakePermanent,
+    onDownload,
+    onDelete,
+}) => {
+    const { id: sessionId } = useParams<{ id: string }>();
+    const [mapDeleteModalOpen, setMapDeleteModalOpen] = useState(false);
+    const [mapToDelete, setMapToDelete] = useState<MapConfig | null>(null);
+    const queryClient = useQueryClient();
+    const { isAuthenticated } = useAuth();
+    const dispatch = useDispatch();
+
+    const { downloadProgress } = useFileDownload();
+    const selectedLayers = useSelector(selectSelectedLayers);
+
+    // Helper function to get file type icon
+    const getFileTypeIcon = (filename: string) => {
+        const isRasterFile = RASTER_FILE_EXTS.some((ext) =>
+            filename.toLowerCase().endsWith(ext)
+        );
+        const isVectorFile = VECTOR_FILE_EXTS.some((ext) =>
+            filename.toLowerCase().endsWith(ext)
+        );
+
+        if (isRasterFile) {
+            return <BsGrid3X3Gap size={14} className="text-purple-600" title="Raster" />;
+        }
+        if (isVectorFile) {
+            return <TbVectorTriangle size={14} className="text-green-600" title="Vector" />;
+        }
+        return <AiOutlineFile size={14} className="text-gray-500" title="File" />;
+    };
+
+    const { data: tempFiles = [], isLoading: loadingTempFiles } = useQuery({
+        queryKey: ["tempFiles", sessionId],
+        queryFn: async () => {
+            if (!sessionId) return [];
+            const { data } = await api.get("/files/tmp", {
+                params: { session_id: sessionId },
+            });
+            return data?.files || [];
+        },
+        enabled: isAuthenticated && !!sessionId,
+    });
+
+    const { data: mapConfigs = [], isLoading: loadingMapConfigs } = useQuery<
+        MapConfig[]
+    >({
+        queryKey: ["thematicMaps", sessionId],
+        queryFn: async () => {
+            if (!sessionId) return [];
+            const { data } = await api.get("/visualizations/maps/all-configs", {
+                params: { session_id: sessionId },
+            });
+            return data?.maps || [];
+        },
+        enabled: isAuthenticated && !!sessionId,
+    });
+
+    // Combine files and maps into a unified list
+    const unifiedItems: UnifiedItem[] = [
+        ...filterToPrimaryFiles(tempFiles).map((file) => ({
+            type: "file" as const,
+            data: file,
+        })),
+        ...mapConfigs.map((map) => ({ type: "map" as const, data: map })),
+    ];
+
+    const isLoading = loadingTempFiles || loadingMapConfigs;
+
+    const handleToggleFile = (file: UploadedFile) => {
+        const isRaster = RASTER_FILE_EXTS.some((ext) =>
+            file.name.toLowerCase().endsWith(ext)
+        );
+        const layerType = isRaster ? "raster" : "vector";
+        const isCurrentlySelected = selectedLayers.some(
+            (f) => f.name === file.name && f.layerType === layerType
+        );
+
+        if (isCurrentlySelected) {
+            dispatch(removeLayer({ name: file.name, layerType }));
+        } else {
+            dispatch(addLayer({ name: file.name, layerType }));
+            dispatch(setIsExpanded(true));
+        }
+    };
+
+    const handleToggleMap = (cfg: MapConfig) => {
+        const parsedGeojson =
+            typeof cfg.geojson === "string" ? JSON.parse(cfg.geojson) : cfg.geojson;
+
+        const mapLayer = {
+            name: cfg.dataset,
+            layerType: "thematic" as const,
+            mapConfig: { ...cfg, geojson: parsedGeojson },
+        };
+
+        // For thematic layers, check by mapConfig.id
+        const isSelected = selectedLayers.some(
+            (l) => l.layerType === "thematic" && l.mapConfig?.id === cfg.id
+        );
+
+        if (isSelected) {
+            dispatch(removeLayer(mapLayer));
+        } else {
+            dispatch(addLayer(mapLayer));
+            dispatch(setIsExpanded(true));
+        }
+    };
+
+    const openMapDeleteModal = (cfg: MapConfig) => {
+        setMapToDelete(cfg);
+        setMapDeleteModalOpen(true);
+    };
+
+    const confirmMapDelete = async () => {
+        if (!mapToDelete || !sessionId) return;
+        try {
+            await api.delete(`/visualizations/maps/config/${mapToDelete.id}`, {
+                params: { session_id: sessionId },
+            });
+            await queryClient.invalidateQueries({
+                queryKey: ["thematicMaps", sessionId],
+            });
+            setMapDeleteModalOpen(false);
+            // Convert MapConfig to MapLayer format for removeLayer
+            const parsedGeojson =
+                typeof mapToDelete.geojson === "string"
+                    ? JSON.parse(mapToDelete.geojson)
+                    : mapToDelete.geojson;
+            dispatch(
+                removeLayer({
+                    name: mapToDelete.dataset,
+                    layerType: "thematic",
+                    mapConfig: { ...mapToDelete, geojson: parsedGeojson },
+                })
+            );
+            setMapToDelete(null);
+            addToast({ title: "Map Deleted", color: "success" });
+        } catch (err) {
+            console.error("Failed to delete map config:", err);
+            addToast({
+                title: "Failed to delete map. Please try again.",
+                color: "danger",
+            });
+        }
+    };
+
+    const cancelMapDelete = () => {
+        setMapDeleteModalOpen(false);
+        setMapToDelete(null);
+    };
+
+    return (
+        <>
+            <div className="mt-6">
+                <TemporaryFilesHeader />
+
+                {isLoading ? (
+                    <ul className="space-y-2">
+                        {[1, 2, 3].map((i) => (
+                            <li
+                                key={i}
+                                className="bg-gray-50 p-2 rounded-md border border-gray-200"
+                            >
+                                <Skeleton className="h-5 w-48 rounded-md bg-default-300" />
+                            </li>
+                        ))}
+                    </ul>
+                ) : unifiedItems.length === 0 ? (
+                    <p className="text-gray-400 text-sm">No temporary files or maps.</p>
+                ) : (
+                    <ul className="space-y-2">
+                        {unifiedItems.map((item, idx) => {
+                            if (item.type === "file") {
+                                const file = item.data;
+                                const ext = "." + (file.name.split(".").pop() || "");
+                                const isTableFile = TABLE_FILE_EXTS.includes(ext);
+                                const isMapFile = MAP_FILE_EXTS.includes(ext);
+                                const isRaster = RASTER_FILE_EXTS.some((ext) =>
+                                    file.name.toLowerCase().endsWith(ext)
+                                );
+                                const layerType = isRaster ? "raster" : "vector";
+                                const isSelected = selectedLayers.some(
+                                    (f) => f.name === file.name && f.layerType === layerType
+                                );
+                                const progress = downloadProgress[file.name] ?? null;
+
+                                return (
+                                    <li
+                                        key={`file-${file.name}`}
+                                        className={`bg-gray-50 p-2 rounded-md border border-gray-200 ${isSelected
+                                            ? "bg-blue-50 border-blue-300"
+                                            : "hover:bg-gray-100"
+                                            }`}
+                                    >
+                                        <div className="flex justify-between items-center">
+                                            <div className="flex items-center space-x-2">
+                                                {isMapFile && (
+                                                    <button
+                                                        onClick={() => handleToggleFile(file)}
+                                                        className="cursor-pointer text-gray-500 hover:text-blue-600"
+                                                        title={isSelected ? "Hide layer" : "Show layer"}
+                                                    >
+                                                        {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
+                                                    </button>
+                                                )}
+                                                {getFileTypeIcon(file.name)}
+                                                <span className="text-blue-600 text-xs break-all">
+                                                    {getBasename(file.name)}
+                                                </span>
+                                            </div>
+
+                                            <Dropdown>
+                                                <DropdownTrigger>
+                                                    <button className="cursor-pointer p-1 text-gray-500 hover:text-gray-800">
+                                                        <FaEllipsisH size={13} />
+                                                    </button>
+                                                </DropdownTrigger>
+                                                <DropdownMenu aria-label="File actions">
+                                                    <DropdownItem
+                                                        startContent={<FaMap />}
+                                                        key={`${file.name}-make-permanent`}
+                                                        onClick={() => onMakePermanent(file.name)}
+                                                    >
+                                                        Make Permanent
+                                                    </DropdownItem>
+
+                                                    <DropdownItem
+                                                        key={`${file.name}-download`}
+                                                        startContent={<FaDownload />}
+                                                        onClick={() => onDownload(file.name)}
+                                                    >
+                                                        {progress && progress < 100
+                                                            ? `Downloading (${progress}%)`
+                                                            : "Download"}
+                                                    </DropdownItem>
+
+                                                    <DropdownItem
+                                                        key={`${file.name}-delete`}
+                                                        className="text-danger"
+                                                        startContent={<FaTrash />}
+                                                        onClick={() => onDelete(file.name, true)}
+                                                    >
+                                                        Delete
+                                                    </DropdownItem>
+                                                </DropdownMenu>
+                                            </Dropdown>
+                                        </div>
+
+                                        {progress != null && (
+                                            <div className="mt-2 w-full h-2 bg-gray-200 rounded">
+                                                <div
+                                                    className="h-2 bg-blue-500 rounded transition-all duration-300"
+                                                    style={{ width: `${progress}%` }}
+                                                />
+                                            </div>
+                                        )}
+                                    </li>
+                                );
+                            } else {
+                                // Map config item
+                                const cfg = item.data;
+                                // For thematic layers, check by mapConfig.id
+                                const isSelected = selectedLayers.some(
+                                    (l) => l.layerType === "thematic" && l.mapConfig?.id === cfg.id
+                                );
+
+                                return (
+                                    <li
+                                        key={`map-${cfg.id}`}
+                                        className={`bg-gray-50 p-2 rounded-md border border-gray-200 ${isSelected
+                                            ? "bg-blue-50 border-blue-300"
+                                            : "hover:bg-gray-100"
+                                            }`}
+                                    >
+                                        <div className="flex justify-between items-center">
+                                            <div className="flex items-center space-x-2">
+                                                <button
+                                                    onClick={() => handleToggleMap(cfg)}
+                                                    className="cursor-pointer text-gray-500 hover:text-blue-600"
+                                                    title={isSelected ? "Hide layer" : "Show layer"}
+                                                >
+                                                    {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
+                                                </button>
+
+                                                <FaMap size={14} className="text-blue-600" title="Thematic Map" />
+
+                                                <div>
+                                                    <p className="font-medium text-xs text-gray-800">
+                                                        {cfg.name}
+                                                    </p>
+                                                    <p className="text-xs text-gray-500">
+                                                        Dataset: {cfg.dataset}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <Dropdown>
+                                                <DropdownTrigger>
+                                                    <button className="cursor-pointer p-1 text-gray-500 hover:text-gray-800">
+                                                        <FaEllipsisH size={13} />
+                                                    </button>
+                                                </DropdownTrigger>
+                                                <DropdownMenu aria-label="Map actions">
+                                                    <DropdownItem
+                                                        key={`${cfg.id}-delete`}
+                                                        className="text-danger"
+                                                        startContent={<FaTrash />}
+                                                        onClick={() => openMapDeleteModal(cfg)}
+                                                    >
+                                                        Delete
+                                                    </DropdownItem>
+                                                </DropdownMenu>
+                                            </Dropdown>
+                                        </div>
+                                    </li>
+                                );
+                            }
+                        })}
+                    </ul>
+                )}
+            </div>
+
+            {/* Delete confirmation modal */}
+            <Modal
+
+                size="md"
+                isOpen={mapDeleteModalOpen} onClose={cancelMapDelete}>
+                <ModalContent className="w-full p-3">
+                    <ModalHeader>
+                        <h3 className="text-md font-semibold">Confirm Deletion</h3>
+                    </ModalHeader>
+                    <ModalBody>
+                        Are you sure you want to delete <strong>{mapToDelete?.name}</strong>
+                        ? This action cannot be undone.
+                    </ModalBody>
+                    <ModalFooter className="justify-end gap-2">
+                        <Button onPress={cancelMapDelete}>Cancel</Button>
+                        <Button color="danger" onPress={confirmMapDelete}>
+                            Delete
+                        </Button>
+                    </ModalFooter>
+                </ModalContent>
+            </Modal>
+        </>
+    );
+};
+
+export default TemporayFiles;

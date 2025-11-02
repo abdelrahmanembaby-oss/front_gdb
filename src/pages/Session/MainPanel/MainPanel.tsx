@@ -1,11 +1,11 @@
+import api from "@/axios/Axios";
+import { useAuth } from "@/hooks/useAuth";
+import { useSSE } from "@/hooks/useSSE";
+import { useStreaming } from "@/hooks/useStreaming";
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import api from "../../../axios/Axios";
-import { useAuth } from "../../../hooks/useAuth";
-import { useSSE } from "../../../hooks/useSSE";
-import { useStreaming } from "../../../hooks/useStreaming";
 import Rightbar from "../Rightbar/Rightbar";
 import ChatSection from "./ChatSection/ChatSection";
 import InputBar from "./InputBar/InputBar";
@@ -17,8 +17,8 @@ import {
   setIsExpanded,
   toggleExpanded,
 } from "../../../redux/slices/mapSlice";
+import { setActivePanel } from "../../../redux/slices/sessionSlice";
 import type { Message } from "../../../types/Message";
-import type { PanelType } from "../../../types/PanelType";
 import type { SessionInfo } from "../../../types/SessionInfo";
 
 export default function MainPanel() {
@@ -38,8 +38,6 @@ export default function MainPanel() {
   const [isSessionReady, setIsSessionReady] = useState(false);
   const [isCreatingSession, setIsCreatingSession] = useState(false);
 
-  const [activePanel, setActivePanel] = useState<PanelType>(null);
-  const [shouldScrollUp, setShouldScrollUp] = useState(false);
   const [showToolCalls, setShowToolCalls] = useState<boolean>(() => {
     const saved = localStorage.getItem("showToolCalls");
     return saved ? JSON.parse(saved) : false;
@@ -70,7 +68,10 @@ export default function MainPanel() {
           const key = query.queryKey as Array<string>;
           const rootKey = key[0];
           const sessionMatch = key[1] === sessionId;
-          return sessionMatch && ["files", "tempFiles", "thematicMaps"].includes(rootKey);
+          return (
+            sessionMatch &&
+            ["files", "tempFiles", "thematicMaps"].includes(rootKey)
+          );
         },
       });
     },
@@ -91,7 +92,7 @@ export default function MainPanel() {
       initialMessageProcessedRef.current = false;
       pendingStreamRef.current = null;
 
-      setActivePanel(null);
+      dispatch(setActivePanel(null));
     }
   }, [isAuthenticated]);
 
@@ -274,10 +275,6 @@ export default function MainPanel() {
 
         setMessages((prev) => [...prev, humanMessage]);
 
-        // Trigger scroll up to create space
-        setShouldScrollUp(true);
-        setTimeout(() => setShouldScrollUp(false), 100); // Reset after trigger
-
         await streamResponse(text, undefined);
       } catch (error) {
         console.error("Send message error:", error);
@@ -349,10 +346,6 @@ export default function MainPanel() {
     }
   }, [isDragging, handleMouseMove, handleMouseUp]);
 
-  const togglePanel = (panel: PanelType) => {
-    setActivePanel((prev) => (prev === panel ? null : panel));
-  };
-
   const toggleMap = () => dispatch(toggleExpanded());
   const currentMapHeight = isMapExpanded ? mapHeight : 0;
 
@@ -399,13 +392,10 @@ export default function MainPanel() {
               messages={messages}
               showToolCalls={showToolCalls}
               setMessages={setMessages}
-              shouldScrollUp={shouldScrollUp}
             />
           </div>
 
           <Rightbar
-            activePanel={activePanel}
-            togglePanel={togglePanel}
             createNewSession={createNewSession}
             isLoading={isLoading}
             isStreaming={isStreaming}

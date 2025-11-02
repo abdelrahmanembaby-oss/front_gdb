@@ -3,18 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaCode, FaProjectDiagram } from "react-icons/fa";
 import api from "../../axios/Axios";
+import type { PaginatedPythonCodeResponse } from "../../types/PythonCode";
 import CodeCard from "./CodeCard";
 import DashboardHeader from "./DashboardHeader";
 import StatsCards from "./StatsCards";
-
-interface PythonCode {
-  id: string;
-  code: string;
-  description?: string;
-  type: "tool" | "workflow";
-  created_at?: string;
-  updated_at?: string;
-}
 
 export default function DevDashboard() {
   const [page, setPage] = useState(1);
@@ -28,7 +20,7 @@ export default function DevDashboard() {
   } = useQuery({
     queryKey: ["python-codes", codeType, page, pageSize],
     queryFn: async () => {
-      const res = await api.get<{ items: PythonCode[]; total: number }>(
+      const res = await api.get<PaginatedPythonCodeResponse>(
         "/dev/python-codes",
         {
           params: {
@@ -40,7 +32,6 @@ export default function DevDashboard() {
       );
       return res.data;
     },
-    keepPreviousData: true, // Keeps old data while new data loads
   });
 
   const handleCodeTypeChange = (type: "tool" | "workflow") => {
@@ -69,6 +60,9 @@ export default function DevDashboard() {
 
   return (
     <div className="min-h-screen bg-slate-50 p-8">
+      <title>Developer Dashboard</title>
+      <meta name="robots" content="noindex, nofollow" />
+      <meta name="description" content="Internal tools dashboard for developers." />
       <div className="max-w-7xl mx-auto">
         <DashboardHeader
           codeType={codeType}

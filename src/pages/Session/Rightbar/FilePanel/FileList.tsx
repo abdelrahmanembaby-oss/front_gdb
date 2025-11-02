@@ -1,5 +1,7 @@
-import React from "react";
+import { selectSelectedLayers } from "@/redux/slices/mapSlice";
 import { Skeleton } from "@heroui/react";
+import React from "react";
+import { useSelector } from "react-redux";
 import type { UploadedFile } from "../../../../types/UploadedFile";
 import { FileItem } from "./FileItem";
 
@@ -7,11 +9,8 @@ interface FileListProps {
   files: UploadedFile[];
   isLoading: boolean;
   isTemp?: boolean;
-  selectedLayers: UploadedFile[];
   downloadProgress: Record<string, number | null>;
-  onToggleSelection: (file: UploadedFile) => void;
   onViewTable: (file: UploadedFile) => void;
-  onMakePermanent: (file: UploadedFile) => void;
   onDownload: (filename: string) => void;
   onDelete: (filename: string, isTemp: boolean) => void;
 }
@@ -20,14 +19,13 @@ export const FileList: React.FC<FileListProps> = ({
   files,
   isLoading,
   isTemp = false,
-  selectedLayers,
   downloadProgress,
-  onToggleSelection,
   onViewTable,
-  onMakePermanent,
   onDownload,
   onDelete,
 }) => {
+  const selectedLayers = useSelector(selectSelectedLayers);
+
   if (isLoading) {
     return (
       <ul className="space-y-2">
@@ -47,19 +45,15 @@ export const FileList: React.FC<FileListProps> = ({
       </p>
     );
   }
-
   return (
     <ul className="space-y-2">
       {files.map((file) => (
         <FileItem
           key={file.name}
           file={file}
-          isTemp={isTemp}
           isSelected={selectedLayers.some((f) => f.name === file.name)}
           downloadProgress={downloadProgress[file.name] ?? null}
-          onToggleSelection={() => onToggleSelection(file)}
           onViewTable={() => onViewTable(file)}
-          onMakePermanent={() => onMakePermanent(file)}
           onDownload={() => onDownload(file.name)}
           onDelete={() => onDelete(file.name, isTemp)}
         />

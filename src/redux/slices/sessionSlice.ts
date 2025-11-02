@@ -3,6 +3,7 @@ import {
   createSlice,
   type PayloadAction,
 } from "@reduxjs/toolkit";
+import type { PanelType } from "../../types/PanelType";
 import { LLM_MODELS } from "../../utils/data";
 import type { RootState } from "../store";
 
@@ -11,6 +12,7 @@ interface SessionSlice {
   leftbarCollapsed: boolean;
   isUploading: boolean;
   processingTasks: Record<string, boolean>;
+  activePanel: PanelType | null;
 }
 
 const initialState: SessionSlice = {
@@ -18,6 +20,7 @@ const initialState: SessionSlice = {
   leftbarCollapsed: false,
   isUploading: false,
   processingTasks: {},
+  activePanel: null,
 };
 
 const sessionSlice = createSlice({
@@ -42,6 +45,9 @@ const sessionSlice = createSlice({
     setIsUploading: (state, action: PayloadAction<boolean>) => {
       state.isUploading = action.payload;
     },
+    setActivePanel: (state, action: PayloadAction<PanelType | null>) => {
+      state.activePanel = state.activePanel === action.payload ? null : action.payload
+    },
   },
 });
 
@@ -52,6 +58,7 @@ export const {
   startProcessing,
   finishProcessing,
   setIsUploading,
+  setActivePanel
 } = sessionSlice.actions;
 
 // --- Selectors ---
@@ -75,6 +82,11 @@ export const selectProcessingTasks = createSelector(
 export const selectIsUploading = createSelector(
   [selectSessionSlice],
   (sessionSlice) => sessionSlice.isUploading
+);
+
+export const selectActivePanel = createSelector(
+  [selectSessionSlice],
+  (sessionSlice) => sessionSlice.activePanel
 );
 
 export default sessionSlice.reducer;

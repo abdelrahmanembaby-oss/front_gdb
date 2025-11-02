@@ -7,6 +7,13 @@ type MessageWithoutToolsProps = {
 };
 
 const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
+  const isTemporaryWarning = msg.additional_kwargs?.is_temporary_warning;
+
+  const appendTemporaryWarning = (content?: string) => {
+    if (!isTemporaryWarning || !content) return content;
+    return `${content}\n\n<span style="color: red;">⚠️ Temporary files are deleted every day at midnight (US/Eastern). If needed, make them permanent to avoid losing files.</span>`;
+  };
+
   const renderMessageContent = (msg: Message) => {
     // Case 1: AI is thinking (streaming, no content yet, not analyzing, no tool calls)
     if (
@@ -25,7 +32,7 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
         <div className="space-y-3">
           {msg.content && (
             <div className="relative">
-              <MarkdownRenderer>{msg.content}</MarkdownRenderer>
+              <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>
             </div>
           )}
           <div className="flex items-center gap-2">
@@ -40,7 +47,7 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
     if (msg.type === "ai" && msg.isStreaming && msg.content) {
       return (
         <div className="relative space-y-3">
-          <MarkdownRenderer>{msg.content}</MarkdownRenderer>
+          <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>
         </div>
       );
     }
@@ -53,7 +60,7 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
     // Default: just show the content (human or ai final message)
     return (
       <div className="space-y-3">
-        <MarkdownRenderer>{msg.content}</MarkdownRenderer>
+        <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>
       </div>
     );
   };
@@ -86,18 +93,20 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
 
   return (
     <div
-      className={`flex items-end ${msg.type === "human" ? "justify-end pr-6" : "justify-start"
-        }`}
+      className={`flex items-end ${
+        msg.type === "human" ? "justify-end pr-6" : "justify-start"
+      }`}
     >
       <div
         className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
               w-fit max-w-2xl min-w-[9rem]
-              ${msg.type === "human"
-            ? "bg-blue-50 text-gray-900 rounded-br-none"
-            : msg.type === "tool"
-              ? "bg-green-50 text-gray-900 rounded-bl-none"
-              : "bg-gray-100 text-gray-900 rounded-bl-none"
-          }`}
+              ${
+                msg.type === "human"
+                  ? "bg-blue-50 text-gray-900 rounded-br-none"
+                  : msg.type === "tool"
+                  ? "bg-green-50 text-gray-900 rounded-bl-none"
+                  : "bg-gray-100 text-gray-900 rounded-bl-none"
+              }`}
       >
         {messageContent}
         <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">
