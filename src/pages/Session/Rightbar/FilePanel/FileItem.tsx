@@ -5,16 +5,14 @@ import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { TbVectorTriangle } from "react-icons/tb";
 import { useDispatch, useSelector } from "react-redux";
 import { addLayer, removeLayer, selectSelectedLayers, setIsExpanded } from "../../../../redux/slices/mapSlice";
-import type { UploadedFile } from "../../../../types/UploadedFile";
+import type { SessionFile } from "../../../../types/UploadedFile";
 import type { MapLayer } from "../../../../types/map.types";
 import { MAP_FILE_EXTS, RASTER_FILE_EXTS, TABLE_FILE_EXTS, VECTOR_FILE_EXTS } from "../../../../utils/data";
 import { getBasename } from "../../../../utils/files";
 import { FileItemActions } from "./FileItemActions";
 
 interface FileItemProps {
-  file: UploadedFile;
-  isSelected?: boolean;
-  downloadProgress: number | null;
+  file: SessionFile;
   onViewTable: () => void;
   onDownload: () => void;
   onDelete: () => void;
@@ -22,8 +20,6 @@ interface FileItemProps {
 
 export const FileItem: React.FC<FileItemProps> = ({
   file,
-  isSelected = false,
-  downloadProgress,
   onViewTable,
   onDownload,
   onDelete,
@@ -35,7 +31,9 @@ export const FileItem: React.FC<FileItemProps> = ({
   const isVectorFile = VECTOR_FILE_EXTS.some((e) => file.name.toLowerCase().endsWith(e));
   const selectedLayers = useSelector(selectSelectedLayers);
   const dispatch = useDispatch();
+  const layerType: MapLayer["layerType"] = isRasterFile ? "raster" : "vector";
 
+  const isSelected = selectedLayers.some((f) => f.name === file.name && f.layerType === layerType);
   // Determine which icon to show
   const getFileTypeIcon = () => {
     if (isRasterFile) {
@@ -48,17 +46,10 @@ export const FileItem: React.FC<FileItemProps> = ({
   };
 
 
-  const toggleSelection = (file: UploadedFile) => {
-    const isRaster = RASTER_FILE_EXTS.some((ext) =>
-      file.name.toLowerCase().endsWith(ext)
-    );
-
-    const layerType: MapLayer["layerType"] = isRaster ? "raster" : "vector";
-
+  const toggleSelection = (file: SessionFile) => {
     const isCurrentlySelected = selectedLayers.some(
       (f) => f.name === file.name && f.layerType === layerType
     );
-
     if (isCurrentlySelected) {
       dispatch(removeLayer({ name: file.name, layerType }));
     } else {
@@ -89,21 +80,11 @@ export const FileItem: React.FC<FileItemProps> = ({
         <FileItemActions
           file={file}
           isTableFile={isTableFile}
-          downloadProgress={downloadProgress}
           onViewTable={onViewTable}
           onDownload={onDownload}
           onDelete={onDelete}
         />
       </div>
-
-      {downloadProgress != null && (
-        <div className="mt-2 w-full h-2 bg-gray-200 rounded">
-          <div
-            className="h-2 bg-blue-500 rounded transition-all duration-300"
-            style={{ width: `${downloadProgress}%` }}
-          />
-        </div>
-      )}
     </li>
   );
 };

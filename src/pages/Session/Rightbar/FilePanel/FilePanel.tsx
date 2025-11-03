@@ -1,4 +1,5 @@
 import {
+  addToast,
   Button,
   Modal,
   ModalBody,
@@ -7,7 +8,7 @@ import {
   ModalHeader,
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import React, { useState } from "react";
+import { useState } from "react";
 import { FiX } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
@@ -15,9 +16,10 @@ import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
 import { selectSelectedLayers } from "../../../../redux/slices/mapSlice";
 import { setActivePanel } from "../../../../redux/slices/sessionSlice";
-import type { UploadedFile } from "../../../../types/UploadedFile";
+import type { MapConfig } from "../../../../types/map.types";
+import type { SessionFile } from "../../../../types/UploadedFile";
 import { filterToPrimaryFiles } from "../../../../utils/files";
-import { FileList } from "./FileList";
+import { FileSection } from "./FileSection";
 import { useFileDownload } from "./hooks/useFileDownload";
 import { useFileOperations } from "./hooks/useFileOperations";
 import TableModal from "./TableModal";
@@ -31,17 +33,14 @@ const FilePanel = () => {
   const { isAuthenticated } = useAuth();
 
   const [selectedTableFile, setSelectedTableFile] =
-    useState<UploadedFile | null>(null);
+    useState<SessionFile | null>(null);
   const [isTableModalOpen, setIsTableModalOpen] = useState(false);
 
   // 🔹 Delete confirmation modal
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [fileToDelete, setFileToDelete] = useState<{
-    filename: string;
-    isTemp: boolean;
-  } | null>(null);
+  const [fileToDelete, setFileToDelete] = useState<SessionFile | null>(null);
 
-  const { downloadProgress, triggerDownload, clearProgress } =
+  const { triggerDownload } =
     useFileDownload();
 
   const { handleDelete: deleteFile, handleMakePermanent } = useFileOperations(
@@ -50,11 +49,11 @@ const FilePanel = () => {
   );
 
   const {
-    data: files = [],
+    data: allFiles = [],
     isLoading,
     isFetching,
-  } = useQuery<UploadedFile[]>({
-    queryKey: ["files", sessionId],
+  } = useQuery<SessionFile[]>({
+    queryKey: ["allFiles", sessionId],
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get("/files", {
@@ -65,9 +64,34 @@ const FilePanel = () => {
     enabled: isAuthenticated && !!sessionId,
   });
 
+  const {
+    data: allMapConfigs = [],
+    isLoading: isLoadingMaps,
+    isFetching: isFetchingMaps,
+  } = useQuery<MapConfig[]>({
+    queryKey: ["thematicMaps", sessionId],
+    queryFn: async () => {
+      if (!sessionId) return [];
+      const { data } = await api.get("/visualizations/maps/all-configs", {
+        params: { session_id: sessionId },
+      });
+      return data?.maps || [];
+    },
+    enabled: isAuthenticated && !!sessionId,
+  });
+  // Filter permanent (non-temp) files
+  const permanentFiles = allFiles.filter((file: SessionFile) => file.is_temp === false);
+
+  // Split permanent files by is_user_uploaded
+  const uploadedFiles = permanentFiles.filter((file: SessionFile) => file.is_user_uploaded === true);
+  const outputFiles = permanentFiles.filter((file: SessionFile) => file.is_user_uploaded === false);
+
+  // Split map configs by is_permanent
+  const permanentMapConfigs = allMapConfigs.filter((map: MapConfig) => map.is_permanent === true);
+  const tempMapConfigs = allMapConfigs.filter((map: MapConfig) => map.is_permanent === false);
   // 🔸 Open delete confirmation modal
-  const openDeleteModal = (filename: string, isTemp: boolean) => {
-    setFileToDelete({ filename, isTemp });
+  const openDeleteModal = (file: SessionFile) => {
+    setFileToDelete(file);
     setDeleteModalOpen(true);
   };
 
@@ -76,8 +100,7 @@ const FilePanel = () => {
   // 🔸 Confirm deletion
   const confirmDelete = async () => {
     if (!fileToDelete) return;
-    await deleteFile(fileToDelete.filename, fileToDelete.isTemp);
-    clearProgress(fileToDelete.filename);
+    await deleteFile(fileToDelete);
     setDeleteModalOpen(false);
     setFileToDelete(null);
     queryClient.invalidateQueries({
@@ -85,7 +108,7 @@ const FilePanel = () => {
         const key = query.queryKey as Array<string>;
         const rootKey = key[0];
         const sessionMatch = key[1] === sessionId;
-        const fileMatch = key[2] === fileToDelete.filename;
+        const fileMatch = key[2] === fileToDelete.name;
         return sessionMatch && fileMatch && ["cog-bounds"].includes(rootKey);
       },
     });
@@ -97,7 +120,7 @@ const FilePanel = () => {
     setFileToDelete(null);
   };
 
-  const handleViewTable = (file: UploadedFile) => {
+  const handleViewTable = (file: SessionFile) => {
     setSelectedTableFile(file);
     setIsTableModalOpen(true);
   };
@@ -105,6 +128,34 @@ const FilePanel = () => {
   const closeTableModal = () => {
     setSelectedTableFile(null);
     setIsTableModalOpen(false);
+  };
+
+  // 🔸 Make map config permanent
+  const handleMakeMapPermanent = async (mapConfig: MapConfig) => {
+    try {
+      // Call API to mark map config as permanent
+      await api.patch(
+        `/visualizations/maps/config/${mapConfig.id}/make-permanent`,
+        {},
+        { params: { session_id: sessionId } }
+      );
+
+      // Invalidate queries to refresh the list
+      await queryClient.invalidateQueries({
+        queryKey: ["thematicMaps", sessionId],
+      });
+
+      addToast({
+        title: `Map "${mapConfig.name}" made permanent`,
+        color: "success",
+      });
+    } catch (err) {
+      console.error("Failed to make map permanent:", err);
+      addToast({
+        title: `Failed to make map permanent`,
+        color: "danger",
+      });
+    }
   };
 
   return (
@@ -121,20 +172,35 @@ const FilePanel = () => {
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
-          <FileList
-            files={filterToPrimaryFiles(files)}
-            isLoading={isLoading || isFetching}
-            downloadProgress={downloadProgress}
+          {/* Uploaded Files Section */}
+          <FileSection
+            title="Uploaded Files"
+            files={filterToPrimaryFiles(uploadedFiles)}
+            mapConfigs={permanentMapConfigs}
+            isLoading={isLoading || isFetching || isLoadingMaps || isFetchingMaps}
             onViewTable={handleViewTable}
-            onDownload={(filename) => triggerDownload(filename, sessionId)}
+            onDownload={(file) => triggerDownload(file.name, sessionId)}
             onDelete={openDeleteModal}
           />
 
+          {/* Output Files Section */}
+          <FileSection
+            title="Output Files"
+            files={filterToPrimaryFiles(outputFiles)}
+            isLoading={isLoading || isFetching || isLoadingMaps || isFetchingMaps}
+            onViewTable={handleViewTable}
+            onDownload={(file) => triggerDownload(file.name, sessionId)}
+            onDelete={openDeleteModal}
+          />
+
+          {/* Temporary Files Section */}
           <TemporayFiles
             onViewTable={handleViewTable}
             onMakePermanent={handleMakePermanent}
-            onDownload={(filename) => triggerDownload(filename, sessionId)}
+            onDownload={(file) => triggerDownload(file.name, sessionId)}
             onDelete={openDeleteModal}
+            onMakeMapPermanent={handleMakeMapPermanent}
+            tempMapConfigs={tempMapConfigs}
           />
         </div>
 
@@ -152,7 +218,7 @@ const FilePanel = () => {
           </ModalHeader>
           <ModalBody>
             Are you sure you want to delete{" "}
-            <strong>{fileToDelete?.filename}</strong>? This action cannot be
+            <strong>{fileToDelete?.name}</strong>? This action cannot be
             undone.
           </ModalBody>
           <ModalFooter className="justify-end gap-2">

@@ -22,7 +22,8 @@ import {
     FaEye,
     FaEyeSlash,
     FaMap,
-    FaTrash
+    FaTable,
+    FaTrash,
 } from "react-icons/fa";
 import { TbVectorTriangle } from "react-icons/tb";
 import { useDispatch, useSelector } from "react-redux";
@@ -36,7 +37,7 @@ import {
     setIsExpanded,
 } from "../../../../../redux/slices/mapSlice";
 import type { MapConfig } from "../../../../../types/map.types";
-import type { UploadedFile } from "../../../../../types/UploadedFile";
+import type { SessionFile } from "../../../../../types/UploadedFile";
 import {
     MAP_FILE_EXTS,
     RASTER_FILE_EXTS,
@@ -44,18 +45,19 @@ import {
     VECTOR_FILE_EXTS,
 } from "../../../../../utils/data";
 import { filterToPrimaryFiles, getBasename } from "../../../../../utils/files";
-import { useFileDownload } from "../hooks/useFileDownload";
 import TemporaryFilesHeader from "./TemporaryFilesHeader";
 
 interface TemporaryFilesProps {
-    onViewTable: (file: UploadedFile) => void;
-    onMakePermanent: (filename: string) => Promise<void>;
-    onDownload: (filename: string) => void;
-    onDelete: (filename: string, isTemp: boolean) => void;
+    onViewTable: (file: SessionFile) => void;
+    onMakePermanent: (file: SessionFile) => Promise<void>;
+    onDownload: (file: SessionFile) => void;
+    onDelete: (file: SessionFile) => void;
+    onMakeMapPermanent?: (mapConfig: MapConfig) => Promise<void>;
+    tempMapConfigs?: MapConfig[];
 }
 
 type UnifiedItem =
-    | { type: "file"; data: UploadedFile }
+    | { type: "file"; data: SessionFile }
     | { type: "map"; data: MapConfig };
 
 const TemporayFiles: React.FC<TemporaryFilesProps> = ({
@@ -63,6 +65,8 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
     onMakePermanent,
     onDownload,
     onDelete,
+    onMakeMapPermanent,
+    tempMapConfigs = [],
 }) => {
     const { id: sessionId } = useParams<{ id: string }>();
     const [mapDeleteModalOpen, setMapDeleteModalOpen] = useState(false);
@@ -71,7 +75,6 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
     const { isAuthenticated } = useAuth();
     const dispatch = useDispatch();
 
-    const { downloadProgress } = useFileDownload();
     const selectedLayers = useSelector(selectSelectedLayers);
 
     // Helper function to get file type icon
@@ -84,19 +87,23 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
         );
 
         if (isRasterFile) {
-            return <BsGrid3X3Gap size={14} className="text-purple-600" title="Raster" />;
+            return (
+                <BsGrid3X3Gap size={14} className="text-purple-600" title="Raster" />
+            );
         }
         if (isVectorFile) {
-            return <TbVectorTriangle size={14} className="text-green-600" title="Vector" />;
+            return (
+                <TbVectorTriangle size={14} className="text-green-600" title="Vector" />
+            );
         }
         return <AiOutlineFile size={14} className="text-gray-500" title="File" />;
     };
 
-    const { data: tempFiles = [], isLoading: loadingTempFiles } = useQuery({
-        queryKey: ["tempFiles", sessionId],
+    const { data: allFiles = [], isLoading: loadingTempFiles } = useQuery({
+        queryKey: ["allFiles", sessionId],
         queryFn: async () => {
             if (!sessionId) return [];
-            const { data } = await api.get("/files/tmp", {
+            const { data } = await api.get("/files", {
                 params: { session_id: sessionId },
             });
             return data?.files || [];
@@ -104,19 +111,7 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
         enabled: isAuthenticated && !!sessionId,
     });
 
-    const { data: mapConfigs = [], isLoading: loadingMapConfigs } = useQuery<
-        MapConfig[]
-    >({
-        queryKey: ["thematicMaps", sessionId],
-        queryFn: async () => {
-            if (!sessionId) return [];
-            const { data } = await api.get("/visualizations/maps/all-configs", {
-                params: { session_id: sessionId },
-            });
-            return data?.maps || [];
-        },
-        enabled: isAuthenticated && !!sessionId,
-    });
+    const tempFiles = allFiles.filter((file: SessionFile) => file.is_temp === true);
 
     // Combine files and maps into a unified list
     const unifiedItems: UnifiedItem[] = [
@@ -124,12 +119,12 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
             type: "file" as const,
             data: file,
         })),
-        ...mapConfigs.map((map) => ({ type: "map" as const, data: map })),
+        ...tempMapConfigs.map((map) => ({ type: "map" as const, data: map })),
     ];
 
-    const isLoading = loadingTempFiles || loadingMapConfigs;
+    const isLoading = loadingTempFiles;
 
-    const handleToggleFile = (file: UploadedFile) => {
+    const handleToggleFile = (file: SessionFile) => {
         const isRaster = RASTER_FILE_EXTS.some((ext) =>
             file.name.toLowerCase().endsWith(ext)
         );
@@ -245,7 +240,6 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                                 const isSelected = selectedLayers.some(
                                     (f) => f.name === file.name && f.layerType === layerType
                                 );
-                                const progress = downloadProgress[file.name] ?? null;
 
                                 return (
                                     <li
@@ -263,7 +257,11 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                                                         className="cursor-pointer text-gray-500 hover:text-blue-600"
                                                         title={isSelected ? "Hide layer" : "Show layer"}
                                                     >
-                                                        {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
+                                                        {isSelected ? (
+                                                            <FaEye size={13} />
+                                                        ) : (
+                                                            <FaEyeSlash size={13} />
+                                                        )}
                                                     </button>
                                                 )}
                                                 {getFileTypeIcon(file.name)}
@@ -279,10 +277,20 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                                                     </button>
                                                 </DropdownTrigger>
                                                 <DropdownMenu aria-label="File actions">
+                                                    {isTableFile && (
+                                                        <DropdownItem
+                                                            key={`${file.name}-view-table`}
+                                                            startContent={<FaTable />}
+                                                            onClick={() => onViewTable(file)}
+                                                        >
+                                                            View Table
+                                                        </DropdownItem>
+                                                    )}
+
                                                     <DropdownItem
                                                         startContent={<FaMap />}
                                                         key={`${file.name}-make-permanent`}
-                                                        onClick={() => onMakePermanent(file.name)}
+                                                        onClick={() => onMakePermanent(file)}
                                                     >
                                                         Make Permanent
                                                     </DropdownItem>
@@ -290,33 +298,22 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                                                     <DropdownItem
                                                         key={`${file.name}-download`}
                                                         startContent={<FaDownload />}
-                                                        onClick={() => onDownload(file.name)}
+                                                        onClick={() => onDownload(file)}
                                                     >
-                                                        {progress && progress < 100
-                                                            ? `Downloading (${progress}%)`
-                                                            : "Download"}
+                                                        Download
                                                     </DropdownItem>
 
                                                     <DropdownItem
                                                         key={`${file.name}-delete`}
                                                         className="text-danger"
                                                         startContent={<FaTrash />}
-                                                        onClick={() => onDelete(file.name, true)}
+                                                        onClick={() => onDelete(file)}
                                                     >
                                                         Delete
                                                     </DropdownItem>
                                                 </DropdownMenu>
                                             </Dropdown>
                                         </div>
-
-                                        {progress != null && (
-                                            <div className="mt-2 w-full h-2 bg-gray-200 rounded">
-                                                <div
-                                                    className="h-2 bg-blue-500 rounded transition-all duration-300"
-                                                    style={{ width: `${progress}%` }}
-                                                />
-                                            </div>
-                                        )}
                                     </li>
                                 );
                             } else {
@@ -324,7 +321,8 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                                 const cfg = item.data;
                                 // For thematic layers, check by mapConfig.id
                                 const isSelected = selectedLayers.some(
-                                    (l) => l.layerType === "thematic" && l.mapConfig?.id === cfg.id
+                                    (l) =>
+                                        l.layerType === "thematic" && l.mapConfig?.id === cfg.id
                                 );
 
                                 return (
@@ -342,10 +340,18 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                                                     className="cursor-pointer text-gray-500 hover:text-blue-600"
                                                     title={isSelected ? "Hide layer" : "Show layer"}
                                                 >
-                                                    {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
+                                                    {isSelected ? (
+                                                        <FaEye size={13} />
+                                                    ) : (
+                                                        <FaEyeSlash size={13} />
+                                                    )}
                                                 </button>
 
-                                                <FaMap size={14} className="text-blue-600" title="Thematic Map" />
+                                                <FaMap
+                                                    size={14}
+                                                    className="text-blue-600"
+                                                    title="Thematic Map"
+                                                />
 
                                                 <div>
                                                     <p className="font-medium text-xs text-gray-800">
@@ -364,6 +370,16 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                                                     </button>
                                                 </DropdownTrigger>
                                                 <DropdownMenu aria-label="Map actions">
+                                                    {onMakeMapPermanent && (
+                                                        <DropdownItem
+                                                            key={`${cfg.id}-make-permanent`}
+                                                            startContent={<FaMap />}
+                                                            onClick={() => onMakeMapPermanent(cfg)}
+                                                        >
+                                                            Make Permanent
+                                                        </DropdownItem>
+                                                    )}
+
                                                     <DropdownItem
                                                         key={`${cfg.id}-delete`}
                                                         className="text-danger"
@@ -384,10 +400,7 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
             </div>
 
             {/* Delete confirmation modal */}
-            <Modal
-
-                size="md"
-                isOpen={mapDeleteModalOpen} onClose={cancelMapDelete}>
+            <Modal size="md" isOpen={mapDeleteModalOpen} onClose={cancelMapDelete}>
                 <ModalContent className="w-full p-3">
                     <ModalHeader>
                         <h3 className="text-md font-semibold">Confirm Deletion</h3>

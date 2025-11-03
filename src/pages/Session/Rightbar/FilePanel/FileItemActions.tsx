@@ -11,12 +11,11 @@ import {
   FaTable,
   FaTrash
 } from "react-icons/fa";
-import type { UploadedFile } from "../../../../types/UploadedFile";
+import type { SessionFile } from "../../../../types/UploadedFile";
 
 interface FileItemActionsProps {
-  file: UploadedFile;
+  file: SessionFile;
   isTableFile: boolean;
-  downloadProgress: number | null;
   onViewTable: () => void;
   onDownload: () => void;
   onDelete: () => void;
@@ -25,7 +24,6 @@ interface FileItemActionsProps {
 export const FileItemActions: React.FC<FileItemActionsProps> = ({
   file,
   isTableFile,
-  downloadProgress,
   onViewTable,
   onDownload,
   onDelete,
@@ -53,9 +51,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           startContent={<FaDownload />}
           onClick={onDownload}
         >
-          {downloadProgress && downloadProgress < 100
-            ? `Downloading (${downloadProgress}%)`
-            : "Download"}
+          Download
         </DropdownItem>
 
         <DropdownItem

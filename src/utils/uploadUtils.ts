@@ -80,9 +80,9 @@ export const handleFileRenaming = (
     return { renamedFiles: files, renameMessages, renameMap };
   }
 
-  const existingBaseNames = new Set(
+  const existingFilenamesSet = new Set(
     existingFilenames
-      .map((name) => getBasename(name)?.split(".")[0].toLowerCase())
+      .map((name) => getBasename(name)?.toLowerCase())
       .filter(Boolean) as string[]
   );
 
@@ -99,11 +99,29 @@ export const handleFileRenaming = (
   const renameMessages: string[] = [];
 
   Object.entries(fileGroups).forEach(([base, fileList]) => {
-    let newBase = base,
-      count = 1;
-    if (existingBaseNames.has(base.toLowerCase())) {
-      do newBase = `${base} (${count++})`;
-      while (existingBaseNames.has(newBase.toLowerCase()));
+    // Check if ANY file in this group already exists (with full filename including extension)
+    const hasConflict = fileList.some((f) => 
+      existingFilenamesSet.has(f.name.toLowerCase())
+    );
+    
+    if (hasConflict) {
+      let count = 1;
+      let newBase = `${base} (${count})`;
+      
+      // Find a base name that doesn't conflict with any existing file
+      // Start with (1) since we already know the base name conflicts
+      while (true) {
+        // Check if any file with this new base would conflict
+        const wouldConflict = fileList.some((f) => {
+          const ext = f.name.split(".").pop();
+          return existingFilenamesSet.has(`${newBase}.${ext}`.toLowerCase());
+        });
+        if (!wouldConflict) {
+          break;
+        }
+        count++;
+        newBase = `${base} (${count})`;
+      }
 
       renameMessages.push(
         ...fileList.map(
@@ -113,12 +131,16 @@ export const handleFileRenaming = (
 
       fileList.forEach((f) => {
         const ext = f.name.split(".").pop();
-        renamedFiles.push(new File([f], `${newBase}.${ext}`, { type: f.type }));
+        const newFileName = `${newBase}.${ext}`;
+        renamedFiles.push(new File([f], newFileName, { type: f.type }));
+        existingFilenamesSet.add(newFileName.toLowerCase());
       });
-
-      existingBaseNames.add(newBase.toLowerCase());
     } else {
       renamedFiles.push(...fileList);
+      // Add these filenames to the set to prevent conflicts with subsequent groups
+      fileList.forEach((f) => {
+        existingFilenamesSet.add(f.name.toLowerCase());
+      });
     }
   });
 

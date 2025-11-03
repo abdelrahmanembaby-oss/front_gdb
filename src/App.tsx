@@ -1,13 +1,14 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import LoadingOverlay from "./components/LoadingOverlay";
 import LoginModal from "./components/Login";
 import { SSEProvider } from "./context/SSEContext/SSEProvider";
 import Session from "./pages/Session";
-import LoadingOverlay from "./components/LoadingOverlay";
 
 const DevDashboard = lazy(() => import("./pages/DevDashboard"));
 
 const App = () => {
+
   return (
     <>
       <Suspense fallback={

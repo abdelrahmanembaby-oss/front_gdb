@@ -11,11 +11,11 @@ import { useQuery } from "@tanstack/react-query";
 import React, { useState } from "react";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
-import type { UploadedFile } from "../../../../types/UploadedFile";
+import type { SessionFile } from "../../../../types/UploadedFile";
 import { getBasename } from "../../../../utils/files";
 
 interface TableModalProps {
-  file: UploadedFile | null;
+  file: SessionFile | null;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -117,12 +117,12 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
                           {val === null || val === undefined || val === ""
                             ? "-"
                             : key === "geometry"
-                            ? typeof val === "string"
-                              ? val.match(/^\s*(\w+)/)?.[1] ?? "-"
-                              : "-"
-                            : typeof val === "string" && val.length > 300
-                            ? val.slice(0, 300) + "..."
-                            : String(val)}
+                              ? typeof val === "string"
+                                ? val.match(/^\s*(\w+)/)?.[1] ?? "-"
+                                : "-"
+                              : typeof val === "string" && val.length > 300
+                                ? val.slice(0, 300) + "..."
+                                : String(val)}
                         </td>
                       ))}
                     </tr>

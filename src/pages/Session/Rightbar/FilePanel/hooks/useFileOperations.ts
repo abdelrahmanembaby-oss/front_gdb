@@ -6,8 +6,8 @@ import {
   setIsExpanded,
   setSelectedLayers,
 } from "../../../../../redux/slices/mapSlice";
+import type { SessionFile } from "../../../../../types/UploadedFile";
 import type { MapLayer } from "../../../../../types/map.types";
-import type { UploadedFile } from "../../../../../types/UploadedFile";
 import { getBasename } from "../../../../../utils/files";
 
 export const useFileOperations = (
@@ -17,41 +17,28 @@ export const useFileOperations = (
   const queryClient = useQueryClient();
   const dispatch = useDispatch();
 
-  const handleDelete = async (filename: string, isTemp = false) => {
+  const handleDelete = async (file: SessionFile) => {
     try {
       await api.delete("/files", {
-        params: { session_id: sessionId, filename },
+        params: { session_id: sessionId, filename: file.name },
       });
 
-      const wasSelected = selectedLayers.some((f) => f.name === filename);
+      const wasSelected = selectedLayers.some((f) => f.name === file.name);
       if (wasSelected) {
         const newSelectedLayers = selectedLayers.filter(
-          (f) => f.name !== filename
+          (f) => f.name !== file.name
         );
         dispatch(setSelectedLayers(newSelectedLayers));
         dispatch(setIsExpanded(!!newSelectedLayers.length));
       }
 
-      if (isTemp) {
-        queryClient.setQueryData<UploadedFile[]>(
-          ["tempFiles", sessionId],
-          (old) => (old ? old.filter((f) => f.name !== filename) : [])
-        );
-      } else {
-        queryClient.setQueryData<UploadedFile[]>(
-          ["files", sessionId],
-          (old) => {
-            const updated = old?.filter((f) => f.name !== filename) || [];
-            return updated;
-          }
-        );
-      }
+      queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
 
       queryClient.removeQueries({
         predicate: (query) => {
           const key = query.queryKey as string[];
           const typeMatch = key[0] === "raster" || key[0] === "vector";
-          const nameMatch = key[1] === filename;
+          const nameMatch = key[1] === file.name;
           const sessionMatch = key[2] === sessionId;
           return typeMatch && nameMatch && sessionMatch;
         },
@@ -64,24 +51,23 @@ export const useFileOperations = (
     }
   };
 
-  const handleMakePermanent = async (file: UploadedFile) => {
+  const handleMakePermanent = async (file: SessionFile) => {
     try {
-      const res = await api.post(
-        "/files/tmp/move",
+      const res = await api.patch(
+        "/files/tmp/make-permanent",
         { filename: file.name },
         { params: { session_id: sessionId } }
       );
 
       const { moved, skipped } = res.data;
 
-      if (moved && moved.includes(file.name)) {
+      if (moved) {
         addToast({
           title: `${getBasename(file.name)} made permanent`,
           color: "success",
         });
 
-        queryClient.invalidateQueries({ queryKey: ["files", sessionId] });
-        queryClient.invalidateQueries({ queryKey: ["tempFiles", sessionId] });
+        queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
       }
 
       if (skipped && skipped.includes(file.name)) {

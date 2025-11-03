@@ -7,7 +7,6 @@ const ThematicLayers = () => {
   const thematicLayers = selectedLayers.filter(
     (l) => l.layerType === "thematic"
   );
-
   if (thematicLayers.length === 0) return null;
 
   return (

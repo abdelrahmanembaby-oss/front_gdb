@@ -8,15 +8,15 @@ import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
-import { useSessionTasks } from "../../../../hooks/useSessionTasks";
 import { useSSE } from "../../../../hooks/useSSE";
+import { useSessionTasks } from "../../../../hooks/useSessionTasks";
 import { selectIsUploading } from "../../../../redux/slices/sessionSlice";
 import type { TaskDetails } from "../../../../types/TaskDetails";
 import { tools, workflows } from "../../../../utils/data";
 import { getBasename } from "../../../../utils/files";
 import { SearchResultsPopup } from "./Search/SearchResultsPopup";
 
-export interface UploadedFile {
+export interface SessionFile {
   name: string;
   url: string;
 }
@@ -58,7 +58,7 @@ const InputBar: React.FC<InputBarProps> = ({
   const { data: tasks = [] } = useSessionTasks(sessionId);
   const { isAuthenticated } = useAuth();
 
-  const { data: uploadedFiles = [] } = useQuery<UploadedFile[]>({
+  const { data: uploadedFiles = [] } = useQuery<SessionFile[]>({
     queryKey: ["files", sessionId],
     queryFn: async () => {
       if (!sessionId) return [];

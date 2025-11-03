@@ -71,6 +71,8 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     // Pick the topmost feature
     const feature = features[0];
     const layerId = feature.layer?.id || "unknown";
+    const layerSource = feature.layer?.source || "unknown";
+
     const properties = feature.properties || {};
 
     // Detect if it's a thematic (choropleth) layer
@@ -103,7 +105,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         lng: e.lngLat.lng,
         lat: e.lngLat.lat,
         properties,
-        layer: layerId,
+        layer: layerSource,
       });
     }
   };

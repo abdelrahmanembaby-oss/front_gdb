@@ -1,30 +1,27 @@
-import { selectSelectedLayers } from "@/redux/slices/mapSlice";
 import { Skeleton } from "@heroui/react";
 import React from "react";
-import { useSelector } from "react-redux";
-import type { UploadedFile } from "../../../../types/UploadedFile";
+import type { MapConfig } from "../../../../types/map.types";
+import type { SessionFile } from "../../../../types/UploadedFile";
 import { FileItem } from "./FileItem";
+import { MapConfigItem } from "./MapConfigItem";
 
 interface FileListProps {
-  files: UploadedFile[];
+  files: SessionFile[];
+  mapConfigs?: MapConfig[];
   isLoading: boolean;
-  isTemp?: boolean;
-  downloadProgress: Record<string, number | null>;
-  onViewTable: (file: UploadedFile) => void;
-  onDownload: (filename: string) => void;
-  onDelete: (filename: string, isTemp: boolean) => void;
+  onViewTable: (file: SessionFile) => void;
+  onDownload: (file: SessionFile) => void;
+  onDelete: (file: SessionFile) => void;
 }
 
 export const FileList: React.FC<FileListProps> = ({
   files,
+  mapConfigs = [],
   isLoading,
-  isTemp = false,
-  downloadProgress,
   onViewTable,
   onDownload,
   onDelete,
 }) => {
-  const selectedLayers = useSelector(selectSelectedLayers);
 
   if (isLoading) {
     return (
@@ -38,10 +35,12 @@ export const FileList: React.FC<FileListProps> = ({
     );
   }
 
-  if (files.length === 0) {
+  const hasContent = files.length > 0 || mapConfigs.length > 0;
+
+  if (!hasContent) {
     return (
       <p className="text-gray-400 text-sm">
-        {isTemp ? "No temporary files." : "No files uploaded."}
+        No files uploaded.
       </p>
     );
   }
@@ -51,11 +50,15 @@ export const FileList: React.FC<FileListProps> = ({
         <FileItem
           key={file.name}
           file={file}
-          isSelected={selectedLayers.some((f) => f.name === file.name)}
-          downloadProgress={downloadProgress[file.name] ?? null}
           onViewTable={() => onViewTable(file)}
-          onDownload={() => onDownload(file.name)}
-          onDelete={() => onDelete(file.name, isTemp)}
+          onDownload={() => onDownload(file)}
+          onDelete={() => onDelete(file)}
+        />
+      ))}
+      {mapConfigs.map((mapConfig) => (
+        <MapConfigItem
+          key={`map-${mapConfig.id}`}
+          mapConfig={mapConfig}
         />
       ))}
     </ul>

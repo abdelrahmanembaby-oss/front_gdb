@@ -56,7 +56,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   metadata,
 }) => {
   const color = getColorForLayer(layerIndex);
-  const sourceId = `vector-${layerData.name}`;
+  const sourceId = `${layerData.name}`;
   const { current: map } = useMap();
 
   const isFittedRef = useRef(false);

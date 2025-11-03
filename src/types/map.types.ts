@@ -1,8 +1,10 @@
 export interface MapConfig {
   id: string;
   name: string;
+  filename: string;
   dataset: string;
   pmtiles_url: string;
+  is_permanent: boolean;
   column: string;
   legend: any;
   bounds: [[number, number], [number, number]];

@@ -1,4 +1,4 @@
-import type { UploadedFile } from "../types/UploadedFile";
+import type { SessionFile } from "../types/SessionFile";
 import { SUPPORTED_FORMATS } from "./data";
 
 export function getBasename(path?: string | null): string {
@@ -11,7 +11,7 @@ export function getBasename(path?: string | null): string {
 }
 
 
-export const filterToPrimaryFiles = (fileList: UploadedFile[]) => {
+export const filterToPrimaryFiles = (fileList: SessionFile[]) => {
     const primaryExts = Object.values(SUPPORTED_FORMATS).map((fmt) =>
         fmt.primaryExt.toLowerCase()
     );

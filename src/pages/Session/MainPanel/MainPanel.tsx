@@ -70,7 +70,7 @@ export default function MainPanel() {
           const sessionMatch = key[1] === sessionId;
           return (
             sessionMatch &&
-            ["files", "tempFiles", "thematicMaps"].includes(rootKey)
+            ["allFiles", "thematicMaps"].includes(rootKey)
           );
         },
       });

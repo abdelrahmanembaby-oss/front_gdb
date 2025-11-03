@@ -7,7 +7,7 @@ import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
 import { useUploadState } from "../../../../hooks/useUploadState";
 import { UploadTaskManager } from "../../../../services/UploadTaskManager";
-import type { UploadedFile } from "../../../../types/UploadedFile";
+import type { SessionFile } from "../../../../types/SessionFile";
 import { type UploadPanelProps } from "../../../../types/upload.types";
 import { SUPPORTED_FORMATS } from "../../../../utils/data";
 import { handleFileRenaming } from "../../../../utils/uploadUtils";
@@ -48,7 +48,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const storageKey = `upload_filenames_${sessionId}`;
   const { isAuthenticated } = useAuth();
 
-  const { data: existingFiles = [] } = useQuery<UploadedFile[]>({
+  const { data: existingFiles = [] } = useQuery<SessionFile[]>({
     queryKey: ["files", sessionId],
     queryFn: async () => {
       if (!sessionId) return [];
@@ -174,8 +174,10 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
       const key = raw.toLowerCase();
       if (!groups[key]) groups[key] = { files: [], exts: new Set(), displayNames: new Set(), isZarr: false };
       groups[key].files.push(f);
-      groups[key].exts.add(extOf(f.name));
-      groups[key].displayNames.add(raw);
+      const ext = extOf(f.name);
+      groups[key].exts.add(ext);
+      // Store full filename with extension for display (we'll filter to primary later)
+      groups[key].displayNames.add(f.name);
     });
     return groups;
   };
@@ -189,9 +191,21 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     Object.keys(groups).forEach((key) => {
       const group = groups[key];
       const isZarrGroup = group.isZarr === true;
-      
-      displayMap[key] = Array.from(group.displayNames);
-      
+
+      // For display: show only the primary file for non-ZARR, or folder name for ZARR
+      if (isZarrGroup) {
+        displayMap[key] = Array.from(group.displayNames);
+      } else {
+        // Filter to show only files with the primary extension
+        const allNames = Array.from(group.displayNames);
+        const primaryFiles = allNames.filter((name) => {
+          const ext = extOf(name);
+          return ext === primaryExt.toLowerCase();
+        });
+        // If we found primary files, show those; otherwise show all (fallback)
+        displayMap[key] = primaryFiles.length > 0 ? primaryFiles : allNames;
+      }
+
       // For ZARR folders, skip extension validation - just check if we have files
       if (isZarrGroup) {
         if (group.files.length > 0) {
@@ -222,7 +236,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
         const key = query.queryKey as Array<string>;
         const rootKey = key[0];
         const sessionMatch = key[1] === sessionId;
-        return sessionMatch && ["files", "tempFiles"].includes(rootKey);
+        return sessionMatch && ["allFiles"].includes(rootKey);
       },
     });
     try {
@@ -248,7 +262,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
       setMissingExts([]);
       return;
     }
-    
+
     // For ZARR, skip extension validation since it's a folder format
     const isZarrFormat = selectedFormat === "ZARR";
     if (!isZarrFormat) {
@@ -258,7 +272,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     } else {
       setMissingExts([]);
     }
-    
+
     try {
       mgr.startUpload(sessionId, filesToUpload, primaryExt, selectedFormat, completedKeys, onFilesUploaded);
     } catch {
@@ -294,7 +308,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     }
 
     const filesToUpload: File[] = [];
-    
+
     // For ZARR, match files by folder name (using renamed name if renameMap exists)
     if (isZarrFormat) {
       renamedFiles.forEach((f) => {
