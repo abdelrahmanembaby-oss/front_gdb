@@ -108,7 +108,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   }, [map, sourceId]);
 
   return (
-    <Source id={sourceId} type="vector" url={layerData.url}>
+    <Source minzoom={0} maxzoom={22} id={sourceId} type="vector" url={layerData.url}>
       {metadata.length > 0 ? (
         metadata.map((layerMeta) => {
           const layerId = `${sourceId}-${layerMeta.id}`;
@@ -117,6 +117,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
             <Layer
               key={layerId}
               id={layerId}
+              maxzoom={22}
               type={getLayerType(geomType)}
               source={sourceId}
               source-layer={layerMeta.id}

@@ -42,3 +42,7 @@ export const filterToPrimaryFiles = (fileList: SessionFile[]) => {
         return !isKnown; // show unknown files
     });
 };
+
+
+const stripExtension = (filename: string) =>
+    filename.replace(/\.[^/.]+$/, "");

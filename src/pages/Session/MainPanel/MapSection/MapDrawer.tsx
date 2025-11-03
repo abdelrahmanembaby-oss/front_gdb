@@ -63,13 +63,24 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     // Query all visible features at the clicked point
     const features = map.queryRenderedFeatures(e.point);
 
-    if (!features.length) {
+    // Filter out basemap features - only show popups for our custom layers
+    const customFeatures = features.filter((feature) => {
+      const source = feature.source;
+      // Exclude basemap sources (Carto and Esri basemaps)
+      return (
+        source &&
+        !source.startsWith("carto") &&
+        source !== "esri-world-imagery"
+      );
+    });
+
+    if (!customFeatures.length) {
       setPopupInfo(null);
       return;
     }
 
     // Pick the topmost feature
-    const feature = features[0];
+    const feature = customFeatures[0];
     const layerId = feature.layer?.id || "unknown";
     const layerSource = feature.layer?.source || "unknown";
 
@@ -125,6 +136,17 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         <ThematicLayers />
         <VectorLayers />
         <RasterLayers />
+        {/* <FlatGeobufSource
+          minZoom={0}
+          maxZoom={22}
+          id="counties"
+          url="http://localhost:8000/workspace/a85e4ddb-a97a-42a2-91fa-11c69728db0b/output_4326.fgb"
+          layerType="fill"
+          paint={{
+            "fill-color": "#0000FF",
+            "fill-opacity": 0.4,
+          }}
+        /> */}
         <Popup popupInfo={popupInfo} onClose={() => setPopupInfo(null)} />
       </ReactMap>
 

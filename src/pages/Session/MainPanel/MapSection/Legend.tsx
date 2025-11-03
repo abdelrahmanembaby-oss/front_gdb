@@ -5,6 +5,7 @@ import {
   selectSelectedLayers,
 } from "@/redux/slices/mapSlice";
 import { getColorForLayer } from "@/utils/colors";
+import { getBasename } from "@/utils/files";
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaChevronDown, FaChevronUp } from "react-icons/fa";
@@ -93,8 +94,7 @@ const Legend: React.FC = () => {
     })),
   });
 
-  const stripExtension = (filename: string) =>
-    filename.replace(/\.[^/.]+$/, "");
+ 
 
   const vectorItems = vectorQueries
     .map((q) => q.data)
@@ -151,9 +151,9 @@ const Legend: React.FC = () => {
               />
               <div
                 className="font-medium text-xs truncate"
-                title={stripExtension(v.name)}
+                title={getBasename(v.name)}
               >
-                {stripExtension(v.name)}
+                {getBasename(v.name)}
               </div>
             </div>
           );
@@ -169,9 +169,9 @@ const Legend: React.FC = () => {
             />
             <div
               className="font-medium text-xs truncate"
-              title={stripExtension(r.name)}
+              title={getBasename(r.name)}
             >
-              {stripExtension(r.name)}
+              {getBasename(r.name)}
             </div>
           </div>
         ))}
@@ -184,7 +184,7 @@ const Legend: React.FC = () => {
           return (
             <div key={t.name} className="mb-2">
               <div className="font-semibold text-xs mb-1 truncate">
-                {stripExtension(t.name)}
+                {getBasename(t.name)}
               </div>
 
               {/* Categorical legend */}

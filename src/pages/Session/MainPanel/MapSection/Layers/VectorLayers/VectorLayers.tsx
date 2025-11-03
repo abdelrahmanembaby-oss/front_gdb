@@ -82,7 +82,6 @@ const VectorLayers: React.FC = () => {
         });
       }
 
-      console.log(resolvedLayers)
       // Update Redux state with the metadata
       dispatch(
         setVectorLayerMetadata({
