@@ -109,7 +109,7 @@ const FilePanel = () => {
         const rootKey = key[0];
         const sessionMatch = key[1] === sessionId;
         const fileMatch = key[2] === fileToDelete.name;
-        return sessionMatch && fileMatch && ["cog-bounds"].includes(rootKey);
+        return sessionMatch && fileMatch && ["cog-info", "cog-statistics"].includes(rootKey);
       },
     });
   };
@@ -176,7 +176,6 @@ const FilePanel = () => {
           <FileSection
             title="Uploaded Files"
             files={filterToPrimaryFiles(uploadedFiles)}
-            mapConfigs={permanentMapConfigs}
             isLoading={isLoading || isFetching || isLoadingMaps || isFetchingMaps}
             onViewTable={handleViewTable}
             onDownload={(file) => triggerDownload(file.name, sessionId)}
@@ -187,6 +186,7 @@ const FilePanel = () => {
           <FileSection
             title="Output Files"
             files={filterToPrimaryFiles(outputFiles)}
+            mapConfigs={permanentMapConfigs}
             isLoading={isLoading || isFetching || isLoadingMaps || isFetchingMaps}
             onViewTable={handleViewTable}
             onDownload={(file) => triggerDownload(file.name, sessionId)}

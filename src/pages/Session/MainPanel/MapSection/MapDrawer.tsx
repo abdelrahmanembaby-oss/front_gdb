@@ -63,13 +63,24 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     // Query all visible features at the clicked point
     const features = map.queryRenderedFeatures(e.point);
 
-    if (!features.length) {
+    // Filter out basemap features - only show popups for our custom layers
+    const customFeatures = features.filter((feature) => {
+      const source = feature.source;
+      // Exclude basemap sources (Carto and Esri basemaps)
+      return (
+        source &&
+        !source.startsWith("carto") &&
+        source !== "esri-world-imagery"
+      );
+    });
+
+    if (!customFeatures.length) {
       setPopupInfo(null);
       return;
     }
 
     // Pick the topmost feature
-    const feature = features[0];
+    const feature = customFeatures[0];
     const layerId = feature.layer?.id || "unknown";
     const layerSource = feature.layer?.source || "unknown";
 
