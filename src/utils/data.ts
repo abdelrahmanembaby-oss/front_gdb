@@ -87,6 +87,7 @@ export const TABLE_FILE_EXTS = [
   ".parquet",
   ".nc",
   ".zarr",
+  ".fgb"
 ];
 
 export const MAP_FILE_EXTS = [
@@ -97,6 +98,8 @@ export const MAP_FILE_EXTS = [
   ".tif",
   ".tiff",
   ".zarr",
+  ".fgb"
+
 ];
 
 export const RASTER_FILE_EXTS = [
@@ -116,6 +119,7 @@ export const VECTOR_FILE_EXTS = [
   ".kml",
   ".kmz",
   ".gml",
+  ".fgb"
 ];
 
 export const basemaps: BasemapOption[] = [

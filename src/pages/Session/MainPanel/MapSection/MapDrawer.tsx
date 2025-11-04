@@ -136,6 +136,17 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         <ThematicLayers />
         <VectorLayers />
         <RasterLayers />
+        {/* <FlatGeobufSource
+          minZoom={0}
+          maxZoom={22}
+          id="counties"
+          url="http://localhost:8000/workspace/a85e4ddb-a97a-42a2-91fa-11c69728db0b/output_4326.fgb"
+          layerType="fill"
+          paint={{
+            "fill-color": "#0000FF",
+            "fill-opacity": 0.4,
+          }}
+        /> */}
         <Popup popupInfo={popupInfo} onClose={() => setPopupInfo(null)} />
       </ReactMap>
 

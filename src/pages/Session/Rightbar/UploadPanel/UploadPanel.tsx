@@ -350,8 +350,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const anyCompleted = completeGroups && completeGroups.length > 0;
   const anyFailed = incompleteGroups && incompleteGroups.length > 0;
   const uploadActuallyFinished =
-    phase === "done" ||
-    (typeof uploadPct === "number" && uploadPct >= 100);
+    phase === "done" 
 
   return (
     <div className="w-88 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
