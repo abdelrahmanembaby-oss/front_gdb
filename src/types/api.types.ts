@@ -1,0 +1,46 @@
+/**
+ * API and backend-related types
+ */
+
+export interface LLMModel {
+  value: string;
+  display: string;
+  provider: string;
+  isLocal?: boolean;
+  disabled?: boolean;
+}
+
+export type Token = {
+  access_token: string;
+  token_type: string;
+  expires_at?: string;
+};
+
+export interface PythonCode {
+  id: string;
+  code: string;
+  description: string | null;
+  type: "tool" | "workflow";
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface PaginatedPythonCodeResponse {
+  items: PythonCode[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export type TaskDetails = {
+  task_id: string;
+  name: string;
+  description: string;
+  status: string;
+  result?: Record<string, unknown> | string | null;
+  session_id: string;
+  message?: string;
+  details?: Record<string, unknown> | string | null;
+  toolcall_id?: string;
+};
+

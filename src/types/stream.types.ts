@@ -1,4 +1,4 @@
-import type { Message } from "./Message";
+import type { Message } from "./chat.types";
 
 /**
  * Base event interface for all streaming events.

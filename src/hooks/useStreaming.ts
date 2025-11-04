@@ -2,7 +2,7 @@ import { addToast } from "@heroui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import api from "../axios/Axios";
-import type { Message, ToolCall } from "../types/Message";
+import type { Message, ToolCall } from "../types/chat.types";
 import type {
   StreamEvent,
   UseStreamingProps,

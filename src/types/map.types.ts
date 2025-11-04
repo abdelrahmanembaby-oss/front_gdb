@@ -1,3 +1,7 @@
+/**
+ * Map-related types
+ */
+
 export interface MapConfig {
   id: string;
   name: string;
@@ -26,9 +30,14 @@ export interface MapConfig {
   };
 }
 
-
 export interface MapLayer {
   name: string;
   layerType?: "raster" | "vector" | "thematic";
   mapConfig?: MapConfig; // Only for thematic maps
 }
+
+export type BasemapOption = {
+  id: string;
+  name: string;
+  styleUrl: string;
+};

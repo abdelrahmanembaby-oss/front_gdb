@@ -34,7 +34,7 @@ import {
     setIsExpanded,
 } from "../../../../../redux/slices/mapSlice";
 import type { MapConfig } from "../../../../../types/map.types";
-import type { SessionFile } from "../../../../../types/UploadedFile";
+import type { SessionFile } from "../../../../../types/session.types";
 import {
     FILE_TYPE_ICONS,
     MAP_FILE_EXTS,

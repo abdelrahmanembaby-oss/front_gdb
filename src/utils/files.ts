@@ -1,4 +1,4 @@
-import type { SessionFile } from "../types/SessionFile";
+import type { SessionFile } from "../types/session.types";
 import { SUPPORTED_FORMATS } from "./data";
 
 export function getBasename(path?: string | null): string {

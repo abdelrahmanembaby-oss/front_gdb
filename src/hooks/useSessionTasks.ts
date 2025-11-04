@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import api from "../axios/Axios";
-import type { TaskDetails } from "../types/TaskDetails";
+import type { TaskDetails } from "../types/api.types";
 
 export const useSessionTasks = (
   sessionId: string | undefined,

@@ -1,3 +1,12 @@
+/**
+ * Session-related types
+ */
+
+export type SessionInfo = {
+  session_id: string;
+  name: string;
+};
+
 export type SessionFile = {
   name: string;
   size: string;
@@ -6,3 +15,4 @@ export type SessionFile = {
   is_temp: boolean;
   is_user_uploaded: boolean;
 };
+

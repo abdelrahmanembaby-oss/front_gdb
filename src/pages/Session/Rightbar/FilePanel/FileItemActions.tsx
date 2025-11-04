@@ -11,7 +11,7 @@ import {
   FaTable,
   FaTrash
 } from "react-icons/fa";
-import type { SessionFile } from "../../../../types/UploadedFile";
+import type { SessionFile } from "../../../../types/session.types";
 
 interface FileItemActionsProps {
   file: SessionFile;

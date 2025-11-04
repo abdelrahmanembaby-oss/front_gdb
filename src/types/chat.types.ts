@@ -1,3 +1,7 @@
+/**
+ * Chat and message-related types
+ */
+
 export type ToolCall = {
   name: string;
   args: Record<string, any>;
@@ -15,3 +19,9 @@ export type Message = {
   isStreaming?: boolean;
   isAnalyzing?: boolean;
 };
+
+export type SSEMessage = {
+  type: string;
+  data: Record<string, any>;
+};
+

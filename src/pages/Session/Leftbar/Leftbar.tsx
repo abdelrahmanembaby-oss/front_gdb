@@ -4,7 +4,7 @@ import {
   setActivePanel,
   toggleLeftbarCollapsed,
 } from "@/redux/slices/sessionSlice";
-import type { SessionInfo } from "@/types/SessionInfo";
+import type { SessionInfo } from "@/types/session.types";
 import {
   Button,
   Input,
@@ -93,6 +93,8 @@ const Leftbar = () => {
         dispatch(setActivePanel(null));
         navigate("/", { replace: true });
       }
+
+      queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
 
       addToast({
         title: "Session Deleted",

@@ -13,7 +13,7 @@ import BrandLoading from "../../../../components/BrandLoading";
 import { CodeBlock } from "../../../../components/CodeBlock";
 import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
 import ThreeDotsLoading from "../../../../components/ThreeDotsLoading";
-import type { Message, ToolCall } from "../../../../types/Message";
+import type { Message, ToolCall } from "../../../../types/chat.types";
 import { toolCallArgsToHide } from "../../../../utils/data";
 import formatJSON from "../../../../utils/formatJSON";
 

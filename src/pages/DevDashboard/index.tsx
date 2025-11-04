@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaCode, FaProjectDiagram } from "react-icons/fa";
 import api from "../../axios/Axios";
-import type { PaginatedPythonCodeResponse } from "../../types/PythonCode";
+import type { PaginatedPythonCodeResponse } from "../../types/api.types";
 import CodeCard from "./CodeCard";
 import DashboardHeader from "./DashboardHeader";
 import StatsCards from "./StatsCards";

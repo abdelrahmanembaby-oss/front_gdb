@@ -1,4 +1,4 @@
-import type { SessionInfo } from "@/types/SessionInfo";
+import type { SessionInfo } from "@/types/session.types";
 import {
   Dropdown,
   DropdownItem,

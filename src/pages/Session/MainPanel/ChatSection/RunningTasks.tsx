@@ -11,9 +11,8 @@ import {
   selectProcessingTasks,
   startProcessing,
 } from "../../../../redux/slices/sessionSlice";
-import type { Message } from "../../../../types/Message";
-import type { SSEMessage } from "../../../../types/SSEMessage";
-import type { TaskDetails } from "../../../../types/TaskDetails";
+import type { Message, SSEMessage } from "../../../../types/chat.types";
+import type { TaskDetails } from "../../../../types/api.types";
 
 interface RunningTasksProps {
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;

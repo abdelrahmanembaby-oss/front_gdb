@@ -1,5 +1,5 @@
-import type { BasemapOption } from "@/types/BasemapOption";
-import type { LLMModel } from "../types/LLMModel";
+import type { BasemapOption } from "@/types/map.types";
+import type { LLMModel } from "../types/api.types";
 import { BsGrid3X3Gap } from "react-icons/bs";
 import { TbVectorTriangle } from "react-icons/tb";
 import { FaMap } from "react-icons/fa";

@@ -48,8 +48,6 @@ const VectorLayers: React.FC = () => {
         : url;
       const pmtiles = new PMTiles(cleanUrl);
       const metadata: any = await pmtiles.getMetadata();
-      const headers: any = await pmtiles.getHeader();
-      console.log(headers);
 
       const vectorLayersFromMetadata = Array.isArray(metadata.vector_layers)
         ? metadata.vector_layers
@@ -120,72 +118,77 @@ const VectorLayers: React.FC = () => {
     }
   };
 
-  const handleSSEMessage = useCallback(async (msg: any) => {
-    if (msg.type !== "TASK_STATE") return;
+  const handleSSEMessage = useCallback(
+    async (msg: any) => {
+      if (msg.type !== "TASK_STATE") return;
 
-    const filename = msg.data.filename;
+      const filename = msg.data.filename;
 
-    if (msg.data.name === "convert_to_pmtiles") {
-      switch (msg.data.status) {
-        case "PROGRESS":
-          dispatch(
-            updateLayerProgress({
-              filename,
-              progress: {
-                isProcessing: true,
-                progress: msg.data.progress ?? 0,
-                message: `Converting ${getBasename(filename)} to PMTiles`,
-              },
-            })
-          );
-          break;
+      if (msg.data.name === "convert_to_pmtiles") {
+        switch (msg.data.status) {
+          case "PROGRESS":
+            dispatch(
+              updateLayerProgress({
+                filename,
+                progress: {
+                  isProcessing: true,
+                  progress: msg.data.progress ?? 0,
+                  message: `Converting ${getBasename(filename)} to PMTiles`,
+                },
+              })
+            );
+            break;
 
-        case "SUCCESS":
-          dispatch(
-            updateLayerProgress({
-              filename,
-              progress: {
-                isProcessing: false,
-                progress: 100,
-                message: "Ready",
-              },
-            })
-          );
+          case "SUCCESS":
+            dispatch(
+              updateLayerProgress({
+                filename,
+                progress: {
+                  isProcessing: false,
+                  progress: 100,
+                  message: "Ready",
+                },
+              })
+            );
 
-          const url = `pmtiles://${BACKEND_URL}${msg.data.pmtiles_url}`;
+            const url = `pmtiles://${BACKEND_URL}${msg.data.pmtiles_url}`;
 
-          await fetchAndSetPMTilesMetadata(url, filename);
+            await fetchAndSetPMTilesMetadata(url, filename);
 
-          queryClient.setQueryData(["vector", filename, sessionId], {
-            name: filename,
-            url,
-          });
+            queryClient.setQueryData(["vector", filename, sessionId], {
+              name: filename,
+              url,
+            });
 
-          setTimeout(() => {
-            dispatch(removeLayerProgress(filename));
-          }, 2000);
-          break;
+            queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
 
-        case "FAILURE":
-          addToast({
-            title: `Failed to display ${filename}`,
-            color: "danger",
-          });
-          dispatch(
-            updateLayerProgress({
-              filename,
-              progress: {
-                isProcessing: false,
-                progress: null,
-                message: `Failed: ${getBasename(filename)}`,
-              },
-            })
-          );
-          dispatch(removeLayer({ name: filename, layerType: "vector" }));
-          break;
+            setTimeout(() => {
+              dispatch(removeLayerProgress(filename));
+            }, 2000);
+            break;
+
+          case "FAILURE":
+            addToast({
+              title: `Failed to display ${filename}`,
+              color: "danger",
+            });
+            dispatch(
+              updateLayerProgress({
+                filename,
+                progress: {
+                  isProcessing: false,
+                  progress: null,
+                  message: `Failed: ${getBasename(filename)}`,
+                },
+              })
+            );
+            dispatch(removeLayer({ name: filename, layerType: "vector" }));
+            break;
+        }
       }
-    }
-  }, [queryClient, sessionId, dispatch, BACKEND_URL]);
+    },
+    [queryClient, sessionId, dispatch, BACKEND_URL]
+  );
 
   useEffect(() => {
     const unsubscribe = subscribe(handleSSEMessage);

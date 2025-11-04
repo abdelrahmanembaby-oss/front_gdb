@@ -1,11 +1,11 @@
 import api from "@/axios/Axios";
 import { useSSE } from "@/hooks/useSSE";
 import {
+  removeLayer,
+  removeLayerProgress,
   selectIsExpanded,
   selectSelectedLayers,
-  removeLayer,
   updateLayerProgress,
-  removeLayerProgress,
 } from "@/redux/slices/mapSlice";
 import { getBasename } from "@/utils/files";
 import { addToast } from "@heroui/react";
@@ -66,6 +66,9 @@ const RasterLayers: React.FC = () => {
               filePath: msg.data.cog_url,
               name: filename,
             });
+
+            queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
+
             setTimeout(() => {
               dispatch(removeLayerProgress(filename));
             }, 2000);

@@ -1,7 +1,7 @@
 import api from "@/axios/Axios";
 import { useAuth } from "@/hooks/useAuth";
 import { selectLeftbarCollapsed } from "@/redux/slices/sessionSlice";
-import type { SessionInfo } from "@/types/SessionInfo";
+import type { SessionInfo } from "@/types/session.types";
 import { Button, Skeleton } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { FaPlus } from "react-icons/fa";

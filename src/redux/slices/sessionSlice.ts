@@ -3,7 +3,7 @@ import {
   createSlice,
   type PayloadAction,
 } from "@reduxjs/toolkit";
-import type { PanelType } from "../../types/PanelType";
+import type { PanelType } from "../../types/ui.types";
 import { LLM_MODELS } from "../../utils/data";
 import type { RootState } from "../store";
 

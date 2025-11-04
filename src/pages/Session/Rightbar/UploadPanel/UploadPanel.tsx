@@ -7,7 +7,7 @@ import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
 import { useUploadState } from "../../../../hooks/useUploadState";
 import { UploadTaskManager } from "../../../../services/UploadTaskManager";
-import type { SessionFile } from "../../../../types/SessionFile";
+import type { SessionFile } from "../../../../types/session.types";
 import { type UploadPanelProps } from "../../../../types/upload.types";
 import { SUPPORTED_FORMATS } from "../../../../utils/data";
 import { handleFileRenaming } from "../../../../utils/uploadUtils";
@@ -239,6 +239,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
         return sessionMatch && ["allFiles"].includes(rootKey);
       },
     });
+    // Invalidate storage usage to refresh after upload
+    queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
     try {
       sessionStorage.removeItem(storageKey);
     } catch { }
@@ -350,7 +352,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const anyCompleted = completeGroups && completeGroups.length > 0;
   const anyFailed = incompleteGroups && incompleteGroups.length > 0;
   const uploadActuallyFinished =
-    phase === "done" 
+    phase === "done"
 
   return (
     <div className="w-88 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">

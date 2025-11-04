@@ -2,7 +2,7 @@ import React from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import { addLayer, removeLayer, selectSelectedLayers, setIsExpanded } from "../../../../redux/slices/mapSlice";
-import type { SessionFile } from "../../../../types/UploadedFile";
+import type { SessionFile } from "../../../../types/session.types";
 import type { MapLayer } from "../../../../types/map.types";
 import { FILE_TYPE_ICONS, MAP_FILE_EXTS, RASTER_FILE_EXTS, TABLE_FILE_EXTS, VECTOR_FILE_EXTS } from "../../../../utils/data";
 import { getBasename } from "../../../../utils/files";

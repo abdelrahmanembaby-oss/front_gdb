@@ -11,7 +11,7 @@ import { useAuth } from "../../../../hooks/useAuth";
 import { useSSE } from "../../../../hooks/useSSE";
 import { useSessionTasks } from "../../../../hooks/useSessionTasks";
 import { selectIsUploading } from "../../../../redux/slices/sessionSlice";
-import type { TaskDetails } from "../../../../types/TaskDetails";
+import type { TaskDetails } from "../../../../types/api.types";
 import { tools, workflows } from "../../../../utils/data";
 import { getBasename } from "../../../../utils/files";
 import { SearchResultsPopup } from "./Search/SearchResultsPopup";

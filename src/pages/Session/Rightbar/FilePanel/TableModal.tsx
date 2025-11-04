@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import React, { useState } from "react";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
-import type { SessionFile } from "../../../../types/UploadedFile";
+import type { SessionFile } from "../../../../types/session.types";
 import { getBasename } from "../../../../utils/files";
 
 interface TableModalProps {

@@ -6,7 +6,7 @@ import {
   setIsExpanded,
   setSelectedLayers,
 } from "../../../../../redux/slices/mapSlice";
-import type { SessionFile } from "../../../../../types/UploadedFile";
+import type { SessionFile } from "../../../../../types/session.types";
 import type { MapLayer } from "../../../../../types/map.types";
 import { getBasename } from "../../../../../utils/files";
 
