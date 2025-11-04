@@ -48,6 +48,8 @@ const VectorLayers: React.FC = () => {
         : url;
       const pmtiles = new PMTiles(cleanUrl);
       const metadata: any = await pmtiles.getMetadata();
+      const headers: any = await pmtiles.getHeader();
+      console.log(headers);
 
       const vectorLayersFromMetadata = Array.isArray(metadata.vector_layers)
         ? metadata.vector_layers
@@ -66,19 +68,34 @@ const VectorLayers: React.FC = () => {
         }
       }
 
+      // Extract global minzoom/maxzoom from metadata
+      const globalMinZoom = metadata.minzoom ?? 0;
+      const globalMaxZoom = metadata.maxzoom ?? 22;
+
       let resolvedLayers: VectorLayerMetadata[] = [];
       if (vectorLayersFromMetadata.length > 0) {
         resolvedLayers = vectorLayersFromMetadata.map((l: any, idx: number) => {
           const id = l?.id ?? l?.name ?? `layer-${idx}`;
           const geometry =
             idToGeometry.get(id) ?? l?.geometry ?? l?.geometry_type ?? "Point";
-          return { ...l, id, geometry };
+          return {
+            ...l,
+            id,
+            geometry,
+            minzoom: l?.minzoom ?? globalMinZoom,
+            maxzoom: l?.maxzoom ?? globalMaxZoom,
+          };
         });
       } else if (tilestatsLayers.length > 0) {
         resolvedLayers = tilestatsLayers.map((l: any, idx: number) => {
           const id = l?.layer ?? `layer-${idx}`;
           const geometry = l?.geometry ?? "Point";
-          return { id, geometry };
+          return {
+            id,
+            geometry,
+            minzoom: globalMinZoom,
+            maxzoom: globalMaxZoom,
+          };
         });
       }
 
@@ -93,7 +110,6 @@ const VectorLayers: React.FC = () => {
       return resolvedLayers;
     } catch (err) {
       console.warn("Could not load PMTiles metadata:", err);
-      // Set empty array if metadata loading fails
       dispatch(
         setVectorLayerMetadata({
           layerName,

@@ -4,7 +4,6 @@ import {
   setIsExpanded,
   setSelectedLayers,
 } from "@/redux/slices/mapSlice";
-import { cogProtocol } from "@geomatico/maplibre-cog-protocol";
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 import { Protocol } from "pmtiles";
@@ -44,10 +43,8 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
   useEffect(() => {
     const protocol = new Protocol();
     maplibregl.addProtocol("pmtiles", protocol.tile);
-    maplibregl.addProtocol("cog", cogProtocol);
     return () => {
       maplibregl.removeProtocol("pmtiles");
-      maplibregl.removeProtocol("cog");
     };
   }, []);
 

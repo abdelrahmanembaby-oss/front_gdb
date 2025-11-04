@@ -1,13 +1,10 @@
 import React from "react";
-import { AiOutlineFile } from "react-icons/ai";
-import { BsGrid3X3Gap } from "react-icons/bs";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
-import { TbVectorTriangle } from "react-icons/tb";
 import { useDispatch, useSelector } from "react-redux";
 import { addLayer, removeLayer, selectSelectedLayers, setIsExpanded } from "../../../../redux/slices/mapSlice";
 import type { SessionFile } from "../../../../types/UploadedFile";
 import type { MapLayer } from "../../../../types/map.types";
-import { MAP_FILE_EXTS, RASTER_FILE_EXTS, TABLE_FILE_EXTS, VECTOR_FILE_EXTS } from "../../../../utils/data";
+import { FILE_TYPE_ICONS, MAP_FILE_EXTS, RASTER_FILE_EXTS, TABLE_FILE_EXTS, VECTOR_FILE_EXTS } from "../../../../utils/data";
 import { getBasename } from "../../../../utils/files";
 import { FileItemActions } from "./FileItemActions";
 
@@ -36,13 +33,15 @@ export const FileItem: React.FC<FileItemProps> = ({
   const isSelected = selectedLayers.some((f) => f.name === file.name && f.layerType === layerType);
   // Determine which icon to show
   const getFileTypeIcon = () => {
+    let fileType: keyof typeof FILE_TYPE_ICONS = "DEFAULT";
     if (isRasterFile) {
-      return <BsGrid3X3Gap size={14} className="text-purple-600" title="Raster" />;
+      fileType = "RASTER";
+    } else if (isVectorFile) {
+      fileType = "VECTOR";
     }
-    if (isVectorFile) {
-      return <TbVectorTriangle size={14} className="text-green-600" title="Vector" />;
-    }
-    return <AiOutlineFile size={14} className="text-gray-500" title="File" />;
+    const IconComponent = FILE_TYPE_ICONS[fileType].icon;
+    const config = FILE_TYPE_ICONS[fileType];
+    return <IconComponent size={config.size} className={config.className} title={config.title} />;
   };
 
 

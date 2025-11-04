@@ -13,7 +13,7 @@ import {
 } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
-import { FaEllipsisH, FaEye, FaEyeSlash, FaMap, FaTrash } from "react-icons/fa";
+import { FaEllipsisH, FaEye, FaEyeSlash, FaTrash } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -24,6 +24,7 @@ import {
   setIsExpanded,
 } from "../../../../redux/slices/mapSlice";
 import type { MapConfig } from "../../../../types/map.types";
+import { FILE_TYPE_ICONS } from "../../../../utils/data";
 
 interface MapConfigItemProps {
   mapConfig: MapConfig;
@@ -109,7 +110,11 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
               {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
             </button>
 
-            <FaMap size={14} className="text-blue-600" title="Thematic Map" />
+            {(() => {
+              const IconComponent = FILE_TYPE_ICONS.THEMATIC.icon;
+              const config = FILE_TYPE_ICONS.THEMATIC;
+              return <IconComponent size={config.size} className={config.className} title={config.title} />;
+            })()}
 
             <div>
               <p className="font-medium text-xs text-gray-800">

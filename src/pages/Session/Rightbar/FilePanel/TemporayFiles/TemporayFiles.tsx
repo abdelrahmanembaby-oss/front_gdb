@@ -14,8 +14,6 @@ import {
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { AiOutlineFile } from "react-icons/ai";
-import { BsGrid3X3Gap } from "react-icons/bs";
 import {
     FaDownload,
     FaEllipsisH,
@@ -25,7 +23,6 @@ import {
     FaTable,
     FaTrash,
 } from "react-icons/fa";
-import { TbVectorTriangle } from "react-icons/tb";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../../axios/Axios";
@@ -39,6 +36,7 @@ import {
 import type { MapConfig } from "../../../../../types/map.types";
 import type { SessionFile } from "../../../../../types/UploadedFile";
 import {
+    FILE_TYPE_ICONS,
     MAP_FILE_EXTS,
     RASTER_FILE_EXTS,
     TABLE_FILE_EXTS,
@@ -86,17 +84,15 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
             filename.toLowerCase().endsWith(ext)
         );
 
+        let fileType: keyof typeof FILE_TYPE_ICONS = "DEFAULT";
         if (isRasterFile) {
-            return (
-                <BsGrid3X3Gap size={14} className="text-purple-600" title="Raster" />
-            );
+            fileType = "RASTER";
+        } else if (isVectorFile) {
+            fileType = "VECTOR";
         }
-        if (isVectorFile) {
-            return (
-                <TbVectorTriangle size={14} className="text-green-600" title="Vector" />
-            );
-        }
-        return <AiOutlineFile size={14} className="text-gray-500" title="File" />;
+        const IconComponent = FILE_TYPE_ICONS[fileType].icon;
+        const config = FILE_TYPE_ICONS[fileType];
+        return <IconComponent size={config.size} className={config.className} title={config.title} />;
     };
 
     const { data: allFiles = [], isLoading: loadingTempFiles } = useQuery({
@@ -347,11 +343,11 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                                                     )}
                                                 </button>
 
-                                                <FaMap
-                                                    size={14}
-                                                    className="text-blue-600"
-                                                    title="Thematic Map"
-                                                />
+                                                {(() => {
+                                                    const IconComponent = FILE_TYPE_ICONS.THEMATIC.icon;
+                                                    const config = FILE_TYPE_ICONS.THEMATIC;
+                                                    return <IconComponent size={config.size} className={config.className} title={config.title} />;
+                                                })()}
 
                                                 <div>
                                                     <p className="font-medium text-xs text-gray-800">

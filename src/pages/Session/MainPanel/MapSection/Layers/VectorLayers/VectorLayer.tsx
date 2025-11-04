@@ -5,6 +5,8 @@ import { getColorForLayer } from "../../../../../../utils/colors";
 interface VectorLayerMetadata {
   id: string;
   geometry: string;
+  minzoom?: number;
+  maxzoom?: number;
   [key: string]: any;
 }
 
@@ -62,8 +64,11 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   const isFittedRef = useRef(false);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Get min/max zoom from metadata (use first layer's values or defaults)
+  const sourceMinZoom = metadata[0]?.minzoom ?? 0;
+  const sourceMaxZoom = metadata[0]?.maxzoom ?? 22;
+
   useEffect(() => {
-    // Clear any existing timeout
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
       timeoutRef.current = null;
@@ -72,14 +77,12 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
     if (!map || isFittedRef.current) return;
 
     const tryFit = () => {
-      // Check if we should still proceed
       if (!map || isFittedRef.current) return;
 
       const src = map.getSource(sourceId) as any;
       if (src?.tileBounds) {
         const b = src.tileBounds.bounds ?? src.tileBounds;
 
-        // Apply 210ms delay before fitBounds
         timeoutRef.current = setTimeout(() => {
           if (map && !isFittedRef.current) {
             try {
@@ -91,14 +94,12 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           }
         }, 210);
       } else {
-        // Retry until bounds are ready
         timeoutRef.current = setTimeout(tryFit, 250);
       }
     };
 
     tryFit();
 
-    // Cleanup function
     return () => {
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
@@ -108,7 +109,13 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   }, [map, sourceId]);
 
   return (
-    <Source minzoom={0} maxzoom={22} id={sourceId} type="vector" url={layerData.url}>
+    <Source
+      minzoom={sourceMinZoom}
+      maxzoom={sourceMaxZoom}
+      id={sourceId}
+      type="vector"
+      url={layerData.url}
+    >
       {metadata.length > 0 ? (
         metadata.map((layerMeta) => {
           const layerId = `${sourceId}-${layerMeta.id}`;
@@ -117,7 +124,8 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
             <Layer
               key={layerId}
               id={layerId}
-              maxzoom={22}
+              minzoom={0} // Allow rendering at all zoom levels
+              maxzoom={22} // Overzoom beyond tile maxzoom for pixelated rendering
               type={getLayerType(geomType)}
               source={sourceId}
               source-layer={layerMeta.id}
@@ -129,6 +137,8 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
         <Layer
           id={`${sourceId}-default`}
           type="fill"
+          minzoom={0}
+          maxzoom={24}
           source={sourceId}
           paint={{
             "fill-color": color,

@@ -1,5 +1,10 @@
 import type { BasemapOption } from "@/types/BasemapOption";
 import type { LLMModel } from "../types/LLMModel";
+import { BsGrid3X3Gap } from "react-icons/bs";
+import { TbVectorTriangle } from "react-icons/tb";
+import { FaMap } from "react-icons/fa";
+import { AiOutlineFile } from "react-icons/ai";
+import type { IconType } from "react-icons";
 
 export const toolCallArgsToHide = ["session_id", "toolcall_id"];
 
@@ -87,7 +92,7 @@ export const TABLE_FILE_EXTS = [
   ".parquet",
   ".nc",
   ".zarr",
-  ".fgb"
+  ".fgb",
 ];
 
 export const MAP_FILE_EXTS = [
@@ -98,8 +103,7 @@ export const MAP_FILE_EXTS = [
   ".tif",
   ".tiff",
   ".zarr",
-  ".fgb"
-
+  ".fgb",
 ];
 
 export const RASTER_FILE_EXTS = [
@@ -119,8 +123,44 @@ export const VECTOR_FILE_EXTS = [
   ".kml",
   ".kmz",
   ".gml",
-  ".fgb"
+  ".fgb",
 ];
+
+export type FileType = "RASTER" | "VECTOR" | "THEMATIC" | "DEFAULT";
+
+export interface FileTypeIconConfig {
+  icon: IconType;
+  size: number;
+  className: string;
+  title: string;
+}
+
+export const FILE_TYPE_ICONS: Record<FileType, FileTypeIconConfig> = {
+  RASTER: {
+    icon: BsGrid3X3Gap,
+    size: 14,
+    className: "text-purple-600",
+    title: "Raster",
+  },
+  VECTOR: {
+    icon: TbVectorTriangle,
+    size: 14,
+    className: "text-green-600",
+    title: "Vector",
+  },
+  THEMATIC: {
+    icon: FaMap,
+    size: 14,
+    className: "text-blue-600",
+    title: "Thematic Map",
+  },
+  DEFAULT: {
+    icon: AiOutlineFile,
+    size: 14,
+    className: "text-gray-500",
+    title: "File",
+  },
+};
 
 export const basemaps: BasemapOption[] = [
   {
