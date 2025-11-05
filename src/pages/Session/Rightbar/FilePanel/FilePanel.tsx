@@ -74,22 +74,6 @@ const FilePanel = () => {
     enabled: isAuthenticated && !!sessionId,
   });
 
-  // Storage usage query
-  const { data: storageUsage, isLoading: isLoadingStorage } = useQuery<{
-    total_bytes: number;
-    total_size: string;
-    session_count: number;
-    max_storage_gb: number;
-  }>({
-    queryKey: ["storageUsage"],
-    queryFn: async () => {
-      const { data } = await api.get("/files/storage/usage");
-      return data;
-    },
-    enabled: isAuthenticated,
-    refetchOnWindowFocus: false,
-    staleTime: 30000, // Cache for 30 seconds
-  });
   // Filter permanent (non-temp) files
   const permanentFiles = allFiles.filter(
     (file: SessionFile) => file.is_temp === false
@@ -185,25 +169,6 @@ const FilePanel = () => {
     }
   };
 
-  // Calculate storage percentage (10GB limit)
-  const STORAGE_LIMIT_GB = storageUsage?.max_storage_gb || 10;
-  const STORAGE_LIMIT_BYTES = STORAGE_LIMIT_GB * 1024 * 1024 * 1024;
-  const storagePercentage = storageUsage
-    ? (storageUsage.total_bytes / STORAGE_LIMIT_BYTES) * 100
-    : 0;
-  const isStorageExceeded = storageUsage
-    ? storageUsage.total_bytes >= STORAGE_LIMIT_BYTES
-    : false;
-
-  // Determine color based on usage
-  const getStorageColor = () => {
-    if (isStorageExceeded) return "bg-red-600";
-    if (storagePercentage >= 90) return "bg-red-500";
-    if (storagePercentage >= 75) return "bg-orange-500";
-    if (storagePercentage >= 50) return "bg-yellow-500";
-    return "bg-blue-500";
-  };
-
   return (
     <>
       <div className="w-72 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
@@ -253,46 +218,6 @@ const FilePanel = () => {
             tempMapConfigs={tempMapConfigs}
           />
         </div>
-
-        {/* Storage Usage Indicator - Fixed at bottom */}
-        {!isLoadingStorage && storageUsage && (
-          <div
-            className={`border-t p-3 sticky bottom-0 transition-all duration-300 ${isStorageExceeded
-              ? "bg-red-50 border-red-200"
-              : "bg-gray-50 border-gray-200"
-              }`}
-          >
-            {isStorageExceeded && (
-              <div className="mb-2 p-2 bg-red-100 border border-red-300 rounded-md">
-                <p className="text-xs font-semibold text-red-800">
-                  ⚠️ You have exceeded your storage limit
-                </p>
-              </div>
-            )}
-            <div className="mb-1.5 flex justify-between items-center">
-              <span
-                className={`text-xs font-medium ${isStorageExceeded ? "text-red-700" : "text-gray-700"
-                  }`}
-              >
-                Storage
-              </span>
-              <span
-                className={`text-xs ${isStorageExceeded
-                  ? "text-red-700 font-semibold"
-                  : "text-gray-600"
-                  }`}
-              >
-                {storageUsage.total_size} of {STORAGE_LIMIT_GB} GB used
-              </span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
-              <div
-                className={`h-full ${getStorageColor()} transition-all duration-300`}
-                style={{ width: `${Math.min(storagePercentage, 100)}%` }}
-              />
-            </div>
-          </div>
-        )}
 
         <TableModal
           file={selectedTableFile}

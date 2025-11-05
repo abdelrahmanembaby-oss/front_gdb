@@ -3,6 +3,7 @@ import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
 import { useEffect, useMemo, useRef, type FC } from "react";
 import { useParams } from "react-router-dom";
 import api from "../../../../../../axios/Axios";
+import { config } from "@/config/config";
 
 interface RasterLayerProps {
   tifPath: string;
@@ -61,8 +62,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
   const { id: sessionId } = useParams<{ id: string }>();
   const safeId = useMemo(() => tifPath.replace(/[^a-zA-Z0-9_-]/g, "_"), [tifPath]);
   const BACKEND_URL = useMemo(() => {
-    const base = import.meta.env?.VITE_API_BASE_URL;
-    return base ? new URL(base).origin : "";
+    return config.apiBaseUrl ? new URL(config.apiBaseUrl).origin : "";
   }, []);
 
   const { current: map } = useMap();

@@ -1,6 +1,5 @@
-// src/components/Map/Popup.tsx
-import React from "react";
 import { Popup as MapPopup } from "@vis.gl/react-maplibre";
+import React from "react";
 
 interface MapPopupProps {
   popupInfo: {

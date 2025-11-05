@@ -1,17 +1,50 @@
+import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { useAuth } from "@/hooks/useAuth";
-import {
-  Button,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
-} from "@heroui/react";
+import { Button } from "@heroui/react";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import api from "../../../axios/Axios";
+
 const UserCard = () => {
   const { isAuthenticated, openLogin, user, logout } = useAuth();
 
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+
+  // Storage usage query
+  const { data: storageUsage, isLoading: isLoadingStorage } = useQuery<{
+    total_bytes: number;
+    total_size: string;
+    session_count: number;
+    max_storage_gb: number;
+  }>({
+    queryKey: ["storageUsage"],
+    queryFn: async () => {
+      const { data } = await api.get("/files/storage/usage");
+      return data;
+    },
+    enabled: isAuthenticated,
+    refetchOnWindowFocus: false,
+    staleTime: 30000, // Cache for 30 seconds
+  });
+
+  // Calculate storage percentage
+  const STORAGE_LIMIT_GB = storageUsage?.max_storage_gb || 10;
+  const STORAGE_LIMIT_BYTES = STORAGE_LIMIT_GB * 1024 * 1024 * 1024;
+  const storagePercentage = storageUsage
+    ? (storageUsage.total_bytes / STORAGE_LIMIT_BYTES) * 100
+    : 0;
+  const isStorageExceeded = storageUsage
+    ? storageUsage.total_bytes >= STORAGE_LIMIT_BYTES
+    : false;
+
+  // Determine color based on usage
+  const getStorageColor = () => {
+    if (isStorageExceeded) return "bg-red-600";
+    if (storagePercentage >= 90) return "bg-red-500";
+    if (storagePercentage >= 75) return "bg-orange-500";
+    if (storagePercentage >= 50) return "bg-yellow-500";
+    return "bg-blue-500";
+  };
 
   const handleLogoutClick = () => setIsLogoutModalOpen(true);
   const confirmLogout = () => {
@@ -22,6 +55,46 @@ const UserCard = () => {
 
   return (
     <div className="sticky bottom-0 border-t border-gray-200 bg-white z-10">
+      {/* Storage Usage Indicator */}
+      {isAuthenticated && !isLoadingStorage && storageUsage && (
+        <div
+          className={`border-b p-3 transition-all duration-300 ${isStorageExceeded
+            ? "bg-red-50 border-red-200"
+            : "bg-gray-50 border-gray-200"
+            }`}
+        >
+          {isStorageExceeded && (
+            <div className="mb-2 p-2 bg-red-100 border border-red-300 rounded-md">
+              <p className="text-xs font-semibold text-red-800">
+                ⚠️ You have exceeded your storage limit
+              </p>
+            </div>
+          )}
+          <div className="mb-1.5 flex justify-between items-center">
+            <span
+              className={`text-xs font-medium ${isStorageExceeded ? "text-red-700" : "text-gray-700"
+                }`}
+            >
+              Storage
+            </span>
+            <span
+              className={`text-xs ${isStorageExceeded
+                ? "text-red-700 font-semibold"
+                : "text-gray-600"
+                }`}
+            >
+              {storageUsage.total_size} of {STORAGE_LIMIT_GB} GB used
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
+            <div
+              className={`h-full ${getStorageColor()} transition-all duration-300`}
+              style={{ width: `${Math.min(storagePercentage, 100)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
       <div className="p-3 flex items-center justify-between text-center">
         {!isAuthenticated ? (
           <Button
@@ -52,28 +125,16 @@ const UserCard = () => {
       </div>
 
       {/* Logout Confirmation Modal */}
-      <Modal
+      <ConfirmationModal
         isOpen={isLogoutModalOpen}
         onClose={cancelLogout}
-        scrollBehavior="inside"
-        size="md"
-      >
-        <ModalContent className="w-full p-3">
-          <ModalHeader>
-            <h3 className="text-md font-semibold">Confirm Logout</h3>
-          </ModalHeader>
-          <ModalBody>
-            Are you sure you want to logout? You will need to login again to
-            continue.
-          </ModalBody>
-          <ModalFooter className="justify-end gap-2">
-            <Button onPress={cancelLogout}>Cancel</Button>
-            <Button color="danger" onPress={confirmLogout}>
-              Logout
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+        onConfirm={confirmLogout}
+        title="Confirm Logout"
+        message="Are you sure you want to logout? You will need to login again to continue."
+        confirmLabel="Logout"
+        cancelLabel="Cancel"
+        confirmColor="danger"
+      />
     </div>
   );
 };

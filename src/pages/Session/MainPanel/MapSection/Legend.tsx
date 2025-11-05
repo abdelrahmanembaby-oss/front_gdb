@@ -1,5 +1,6 @@
 import rasterGrid from "@/assets/images/grid.svg";
 import api from "@/axios/Axios";
+import { config } from "@/config/config";
 import {
   selectIsExpanded,
   selectSelectedLayers,
@@ -21,8 +22,8 @@ const Legend: React.FC = () => {
   const vectorLayers = selectedLayers.filter((l) => l.layerType === "vector");
   const rasterLayers = selectedLayers.filter((l) => l.layerType === "raster");
 
-  const BACKEND_URL = import.meta.env?.VITE_API_BASE_URL
-    ? new URL(import.meta.env.VITE_API_BASE_URL).origin
+  const BACKEND_URL = config.apiBaseUrl
+    ? new URL(config.apiBaseUrl).origin
     : "";
 
   // Vector queries (cached, won't duplicate)
@@ -94,7 +95,7 @@ const Legend: React.FC = () => {
     })),
   });
 
- 
+
 
   const vectorItems = vectorQueries
     .map((q) => q.data)

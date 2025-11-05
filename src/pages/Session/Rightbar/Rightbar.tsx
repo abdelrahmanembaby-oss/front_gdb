@@ -25,8 +25,7 @@ const Rightbar: React.FC<RightbarProps> = ({
   isLoading,
   isStreaming,
 }) => {
-  const baseClasses =
-    "cursor-pointer w-9 h-9 rounded-full shadow flex items-center justify-center transition-colors";
+
   const { id: sessionId } = useParams<{ id: string }>();
   const { isAuthenticated } = useAuth();
 
@@ -41,7 +40,8 @@ const Rightbar: React.FC<RightbarProps> = ({
   }, [isAuthenticated]);
 
   const disableUploadButton = isLoading || isStreaming || !isAuthenticated;
-
+  const baseClasses =
+    "cursor-pointer w-9 h-9 rounded-full shadow flex items-center justify-center transition-colors";
   return (
     <>
       {/* Right panels */}

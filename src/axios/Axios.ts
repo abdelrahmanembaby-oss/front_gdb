@@ -1,10 +1,9 @@
 import { addToast } from "@heroui/react";
 import axios from "axios";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string;
+import { config } from "../config/config";
 
 const api = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: config.apiBaseUrl,
 });
 
 api.interceptors.request.use((request) => {
@@ -34,7 +33,11 @@ const processQueue = (error: any, token: string | null = null) => {
   failedQueue = [];
 };
 
-const forceLogout = (title: string, description: string, color: "danger" | "warning") => {
+const forceLogout = (
+  title: string,
+  description: string,
+  color: "danger" | "warning"
+) => {
   if (logoutInProgress) return;
   logoutInProgress = true;
 
@@ -93,11 +96,7 @@ api.interceptors.response.use(
       } catch (err) {
         processQueue(err, null);
 
-        forceLogout(
-          "Session expired",
-          "Please login again",
-          "danger"
-        );
+        forceLogout("Session expired", "Please login again", "danger");
 
         return Promise.reject(err);
       } finally {

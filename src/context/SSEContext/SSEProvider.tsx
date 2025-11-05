@@ -1,6 +1,7 @@
+import { config } from "@/config/config";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { type MessageHandler, SSEContext } from "./SSEContext";
+import { SSEContext, type MessageHandler } from "./SSEContext";
 
 export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -8,9 +9,8 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
   const listenersRef = useRef<MessageHandler[]>([]);
   const { id: sessionId } = useParams<{ id: string }>();
   const [isConnected, setIsConnected] = useState(false);
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string;
+  const API_BASE_URL = config.apiBaseUrl;
 
-  // Subscribe helper
   const subscribe = useCallback((handler: MessageHandler) => {
     listenersRef.current.push(handler);
     return () => {

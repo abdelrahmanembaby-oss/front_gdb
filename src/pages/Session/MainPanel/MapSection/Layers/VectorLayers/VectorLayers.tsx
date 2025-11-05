@@ -1,4 +1,5 @@
 import api from "@/axios/Axios";
+import { config } from "@/config/config";
 import { useSSE } from "@/hooks/useSSE";
 import type { VectorLayerMetadata } from "@/redux/slices/mapSlice";
 import {
@@ -34,8 +35,8 @@ const VectorLayers: React.FC = () => {
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
 
-  const BACKEND_URL = import.meta.env?.VITE_API_BASE_URL
-    ? new URL(import.meta.env.VITE_API_BASE_URL).origin
+  const BACKEND_URL = config.apiBaseUrl
+    ? new URL(config.apiBaseUrl).origin
     : "";
 
   const fetchAndSetPMTilesMetadata = async (

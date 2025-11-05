@@ -1,3 +1,4 @@
+import { config } from "@/config/config";
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
 import React, { useEffect, useRef } from "react";
 
@@ -22,7 +23,13 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
       clearTimeout(timeoutRef.current);
     }
 
-    if (!map || !Array.isArray(bounds) || bounds.length !== 2 || isFittedRef.current) return;
+    if (
+      !map ||
+      !Array.isArray(bounds) ||
+      bounds.length !== 2 ||
+      isFittedRef.current
+    )
+      return;
 
     timeoutRef.current = setTimeout(() => {
       if (map && !isFittedRef.current) {
@@ -43,23 +50,25 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
     };
   }, [map, bounds, id]);
 
-  // ✅ Compute backend URL prefix if needed
-  const BACKEND_URL = import.meta.env?.VITE_API_BASE_URL
-    ? new URL(import.meta.env.VITE_API_BASE_URL).origin
+  const BACKEND_URL = config.apiBaseUrl
+    ? new URL(config.apiBaseUrl).origin
     : "";
+
   const fullUrl = `pmtiles://${BACKEND_URL}${pmtiles_url}`;
 
   return (
     <Source id={id} type="vector" url={fullUrl}>
       {maplibre?.layers?.map((mlLayer: any) => {
-        return <Layer
-          key={mlLayer.id}
-          id={mlLayer.id}
-          type={mlLayer.type}
-          source={id}
-          source-layer={mlLayer["source-layer"]}   // ✅ REQUIRED
-          paint={mlLayer.paint}
-        />
+        return (
+          <Layer
+            key={mlLayer.id}
+            id={mlLayer.id}
+            type={mlLayer.type}
+            source={id}
+            source-layer={mlLayer["source-layer"]} // ✅ REQUIRED
+            paint={mlLayer.paint}
+          />
+        );
       })}
     </Source>
   );
