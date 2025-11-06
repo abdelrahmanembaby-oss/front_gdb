@@ -1,9 +1,9 @@
+import { config } from "@/config/config";
 import { useQuery } from "@tanstack/react-query";
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
 import { useEffect, useMemo, useRef, type FC } from "react";
 import { useParams } from "react-router-dom";
 import api from "../../../../../../axios/Axios";
-import { config } from "@/config/config";
 
 interface RasterLayerProps {
   tifPath: string;

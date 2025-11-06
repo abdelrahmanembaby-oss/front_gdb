@@ -16,6 +16,7 @@ import type { SessionFile } from "../../../../types/session.types";
 import { filterToPrimaryFiles } from "../../../../utils/files";
 import { FileSection } from "./FileSection";
 import TableModal from "./TableModal";
+import TemporaryFilesHeader from "./TemporayFiles/TemporaryFilesHeader";
 import TemporayFiles from "./TemporayFiles/TemporayFiles";
 import { useFileDownload } from "./hooks/useFileDownload";
 import { useFileOperations } from "./hooks/useFileOperations";
@@ -77,14 +78,6 @@ const FilePanel = () => {
   // Filter permanent (non-temp) files
   const permanentFiles = allFiles.filter(
     (file: SessionFile) => file.is_temp === false
-  );
-
-  // Split permanent files by is_user_uploaded
-  const uploadedFiles = permanentFiles.filter(
-    (file: SessionFile) => file.is_user_uploaded === true
-  );
-  const outputFiles = permanentFiles.filter(
-    (file: SessionFile) => file.is_user_uploaded === false
   );
 
   // Split map configs by is_permanent
@@ -182,41 +175,43 @@ const FilePanel = () => {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4">
-          {/* Uploaded Files Section */}
-          <FileSection
-            title="Uploaded Files"
-            files={filterToPrimaryFiles(uploadedFiles)}
-            isLoading={
-              isLoading || isFetching || isLoadingMaps || isFetchingMaps
-            }
-            onViewTable={handleViewTable}
-            onDownload={(file) => triggerDownload(file.name, sessionId)}
-            onDelete={openDeleteModal}
-          />
-
-          {/* Output Files Section */}
-          <FileSection
-            title="Output Files"
-            files={filterToPrimaryFiles(outputFiles)}
-            mapConfigs={permanentMapConfigs}
-            isLoading={
-              isLoading || isFetching || isLoadingMaps || isFetchingMaps
-            }
-            onViewTable={handleViewTable}
-            onDownload={(file) => triggerDownload(file.name, sessionId)}
-            onDelete={openDeleteModal}
-          />
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {/* Permanent Files Section */}
+          <div className="flex-1 flex flex-col overflow-hidden border-b border-gray-200">
+            <div className="p-4 pb-2">
+              <h3 className="text-sm font-semibold text-gray-700">Permanent Files</h3>
+            </div>
+            <div className="flex-1 overflow-y-auto px-4 pb-4">
+              <FileSection
+                title=""
+                files={filterToPrimaryFiles(permanentFiles)}
+                mapConfigs={permanentMapConfigs}
+                isLoading={
+                  isLoading || isFetching || isLoadingMaps || isFetchingMaps
+                }
+                onViewTable={handleViewTable}
+                onDownload={(file) => triggerDownload(file.name, sessionId)}
+                onDelete={openDeleteModal}
+              />
+            </div>
+          </div>
 
           {/* Temporary Files Section */}
-          <TemporayFiles
-            onViewTable={handleViewTable}
-            onMakePermanent={handleMakePermanent}
-            onDownload={(file) => triggerDownload(file.name, sessionId)}
-            onDelete={openDeleteModal}
-            onMakeMapPermanent={handleMakeMapPermanent}
-            tempMapConfigs={tempMapConfigs}
-          />
+          <div className="flex-1 flex flex-col overflow-hidden">
+            <div className="p-4 pb-2">
+              <TemporaryFilesHeader />
+            </div>
+            <div className="flex-1 overflow-y-auto px-4 pb-4">
+              <TemporayFiles
+                onViewTable={handleViewTable}
+                onMakePermanent={handleMakePermanent}
+                onDownload={(file) => triggerDownload(file.name, sessionId)}
+                onDelete={openDeleteModal}
+                onMakeMapPermanent={handleMakeMapPermanent}
+                tempMapConfigs={tempMapConfigs}
+              />
+            </div>
+          </div>
         </div>
 
         <TableModal

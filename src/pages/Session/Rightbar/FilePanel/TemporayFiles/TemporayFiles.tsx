@@ -43,7 +43,6 @@ import {
     VECTOR_FILE_EXTS,
 } from "../../../../../utils/data";
 import { filterToPrimaryFiles, getBasename } from "../../../../../utils/files";
-import TemporaryFilesHeader from "./TemporaryFilesHeader";
 
 interface TemporaryFilesProps {
     onViewTable: (file: SessionFile) => void;
@@ -138,13 +137,11 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
     };
 
     const handleToggleMap = (cfg: MapConfig) => {
-        const parsedGeojson =
-            typeof cfg.geojson === "string" ? JSON.parse(cfg.geojson) : cfg.geojson;
 
         const mapLayer = {
             name: cfg.dataset,
             layerType: "thematic" as const,
-            mapConfig: { ...cfg, geojson: parsedGeojson },
+            mapConfig: cfg,
         };
 
         // For thematic layers, check by mapConfig.id
@@ -175,16 +172,12 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                 queryKey: ["thematicMaps", sessionId],
             });
             setMapDeleteModalOpen(false);
-            // Convert MapConfig to MapLayer format for removeLayer
-            const parsedGeojson =
-                typeof mapToDelete.geojson === "string"
-                    ? JSON.parse(mapToDelete.geojson)
-                    : mapToDelete.geojson;
+         
             dispatch(
                 removeLayer({
                     name: mapToDelete.dataset,
                     layerType: "thematic",
-                    mapConfig: { ...mapToDelete, geojson: parsedGeojson },
+                    mapConfig: mapToDelete,
                 })
             );
             setMapToDelete(null);
@@ -205,9 +198,7 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
 
     return (
         <>
-            <div className="mt-6">
-                <TemporaryFilesHeader />
-
+            <div>
                 {isLoading ? (
                     <ul className="space-y-2">
                         {[1, 2, 3].map((i) => (

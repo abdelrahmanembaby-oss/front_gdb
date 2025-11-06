@@ -23,8 +23,8 @@ export const FileSection: React.FC<FileSectionProps> = ({
   onDelete,
 }) => {
   return (
-    <div className="mb-6">
-      <h3 className="text-sm font-semibold text-gray-700 mb-2">{title}</h3>
+    <div>
+      {title && <h3 className="text-sm font-semibold text-gray-700 mb-2">{title}</h3>}
       <FileList
         files={files}
         mapConfigs={mapConfigs}

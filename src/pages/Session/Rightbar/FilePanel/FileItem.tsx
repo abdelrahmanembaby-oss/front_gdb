@@ -1,10 +1,21 @@
 import React from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
-import { addLayer, removeLayer, selectSelectedLayers, setIsExpanded } from "../../../../redux/slices/mapSlice";
+import {
+  addLayer,
+  removeLayer,
+  selectSelectedLayers,
+  setIsExpanded,
+} from "../../../../redux/slices/mapSlice";
 import type { SessionFile } from "../../../../types/session.types";
 import type { MapLayer } from "../../../../types/map.types";
-import { FILE_TYPE_ICONS, MAP_FILE_EXTS, RASTER_FILE_EXTS, TABLE_FILE_EXTS, VECTOR_FILE_EXTS } from "../../../../utils/data";
+import {
+  FILE_TYPE_ICONS,
+  MAP_FILE_EXTS,
+  RASTER_FILE_EXTS,
+  TABLE_FILE_EXTS,
+  VECTOR_FILE_EXTS,
+} from "../../../../utils/data";
 import { getBasename } from "../../../../utils/files";
 import { FileItemActions } from "./FileItemActions";
 
@@ -24,13 +35,19 @@ export const FileItem: React.FC<FileItemProps> = ({
   const ext = "." + (file.name.split(".").pop() || "");
   const isTableFile = TABLE_FILE_EXTS.includes(ext);
   const isMapFile = MAP_FILE_EXTS.includes(ext);
-  const isRasterFile = RASTER_FILE_EXTS.some((e) => file.name.toLowerCase().endsWith(e));
-  const isVectorFile = VECTOR_FILE_EXTS.some((e) => file.name.toLowerCase().endsWith(e));
+  const isRasterFile = RASTER_FILE_EXTS.some((e) =>
+    file.name.toLowerCase().endsWith(e)
+  );
+  const isVectorFile = VECTOR_FILE_EXTS.some((e) =>
+    file.name.toLowerCase().endsWith(e)
+  );
   const selectedLayers = useSelector(selectSelectedLayers);
   const dispatch = useDispatch();
   const layerType: MapLayer["layerType"] = isRasterFile ? "raster" : "vector";
 
-  const isSelected = selectedLayers.some((f) => f.name === file.name && f.layerType === layerType);
+  const isSelected = selectedLayers.some(
+    (f) => f.name === file.name && f.layerType === layerType
+  );
   // Determine which icon to show
   const getFileTypeIcon = () => {
     let fileType: keyof typeof FILE_TYPE_ICONS = "DEFAULT";
@@ -41,9 +58,14 @@ export const FileItem: React.FC<FileItemProps> = ({
     }
     const IconComponent = FILE_TYPE_ICONS[fileType].icon;
     const config = FILE_TYPE_ICONS[fileType];
-    return <IconComponent size={config.size} className={config.className} title={config.title} />;
+    return (
+      <IconComponent
+        size={config.size}
+        className={config.className}
+        title={config.title}
+      />
+    );
   };
-
 
   const toggleSelection = (file: SessionFile) => {
     const isCurrentlySelected = selectedLayers.some(
@@ -57,21 +79,22 @@ export const FileItem: React.FC<FileItemProps> = ({
     }
   };
 
-
   return (
     <li className="bg-gray-50 p-2 rounded-md border border-gray-200">
       <div className="flex justify-between items-center">
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-2 min-w-0">
           {isMapFile && (
             <button
               onClick={() => toggleSelection(file)}
-              className="cursor-pointer text-gray-500 hover:text-blue-600"
+              className="flex-shrink-0 cursor-pointer text-gray-500 hover:text-blue-600"
             >
               {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
             </button>
           )}
-          {getFileTypeIcon()}
-          <span className="cursor-pointer text-blue-600 text-xs break-all">
+
+          <div className="flex-shrink-0">{getFileTypeIcon()}</div>
+
+          <span className="cursor-pointer text-blue-600 text-xs break-all min-w-0">
             {getBasename(file.name)}
           </span>
         </div>

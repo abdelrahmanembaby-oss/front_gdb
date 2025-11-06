@@ -1,15 +1,10 @@
+import { ConfirmationModal } from "@/components/ConfirmationModal";
 import {
   addToast,
-  Button,
   Dropdown,
   DropdownItem,
   DropdownMenu,
   DropdownTrigger,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalFooter,
-  ModalHeader,
 } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
@@ -43,15 +38,11 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
   );
 
   const handleToggle = () => {
-    const parsedGeojson =
-      typeof mapConfig.geojson === "string"
-        ? JSON.parse(mapConfig.geojson)
-        : mapConfig.geojson;
 
     const mapLayer = {
       name: mapConfig.dataset,
       layerType: "thematic" as const,
-      mapConfig: { ...mapConfig, geojson: parsedGeojson },
+      mapConfig: mapConfig,
     };
 
     if (isSelected) {
@@ -74,15 +65,11 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
 
       // Remove from selected layers if selected
       if (isSelected) {
-        const parsedGeojson =
-          typeof mapConfig.geojson === "string"
-            ? JSON.parse(mapConfig.geojson)
-            : mapConfig.geojson;
         dispatch(
           removeLayer({
             name: mapConfig.dataset,
             layerType: "thematic",
-            mapConfig: { ...mapConfig, geojson: parsedGeojson },
+            mapConfig
           })
         );
       }
@@ -113,14 +100,22 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
             {(() => {
               const IconComponent = FILE_TYPE_ICONS.THEMATIC.icon;
               const config = FILE_TYPE_ICONS.THEMATIC;
-              return <IconComponent size={config.size} className={config.className} title={config.title} />;
+              return (
+                <IconComponent
+                  size={config.size}
+                  className={config.className}
+                  title={config.title}
+                />
+              );
             })()}
 
             <div>
               <p className="font-medium text-xs text-gray-800">
                 {mapConfig.name}
               </p>
-              <p className="text-xs text-gray-500">Dataset: {mapConfig.dataset}</p>
+              <p className="text-xs text-gray-500">
+                Dataset: {mapConfig.dataset}
+              </p>
             </div>
           </div>
 
@@ -145,24 +140,17 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
       </li>
 
       {/* Delete confirmation modal */}
-      <Modal size="md" isOpen={deleteModalOpen} onClose={() => setDeleteModalOpen(false)}>
-        <ModalContent className="w-full p-3">
-          <ModalHeader>
-            <h3 className="text-md font-semibold">Confirm Deletion</h3>
-          </ModalHeader>
-          <ModalBody>
-            Are you sure you want to delete <strong>{mapConfig.name}</strong>?
-            This action cannot be undone.
-          </ModalBody>
-          <ModalFooter className="justify-end gap-2">
-            <Button onPress={() => setDeleteModalOpen(false)}>Cancel</Button>
-            <Button color="danger" onPress={handleDelete}>
-              Delete
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
+      <ConfirmationModal
+        isOpen={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        onConfirm={handleDelete}
+        title="Confirm Deletion"
+        message="Are you sure you want to delete"
+        itemName={mapConfig.name}
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        confirmColor="danger"
+      />
     </>
   );
 };
-

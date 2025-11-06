@@ -54,7 +54,7 @@ const LeftbarBody = ({
       {/* Session History */}
       {!leftbarCollapsed && (
         <div className="px-3 pb-3">
-          <p className="text-sm text-gray-600 font-semibold mb-3">History</p>
+          <p className="text-sm text-gray-500 font-semibold mb-3">History</p>
           <div className="space-y-2 flex-1">
             {isFetching
               ? [1, 2, 3].map((i) => (
