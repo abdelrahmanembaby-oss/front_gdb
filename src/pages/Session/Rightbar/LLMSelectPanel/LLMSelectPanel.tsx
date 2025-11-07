@@ -6,10 +6,11 @@ import { setActivePanel } from "../../../../redux/slices/sessionSlice";
 import { LLM_MODELS } from "../../../../utils/data";
 import { LLMItem } from "./LLMItem";
 
-
 const LLMSelectPanel = () => {
   const { id: sessionId } = useParams<{ id: string }>();
-  const [selectedModel, setSelectedModel] = useState<string>(LLM_MODELS[0].value);
+  const [selectedModel, setSelectedModel] = useState<string>(
+    LLM_MODELS[0].value
+  );
   const dispatch = useDispatch();
 
   useEffect(() => {
@@ -28,8 +29,8 @@ const LLMSelectPanel = () => {
 
   return (
     <div className="w-72 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
-      <div className="flex justify-between items-center p-4 border-b border-gray-200">
-        <h2 className="text-lg font-semibold">Select LLM</h2>
+      <div className="flex justify-between items-center py-3 px-4 border-b border-gray-200">
+        <h2 className="font-semibold">Select LLM</h2>
         <button
           onClick={() => dispatch(setActivePanel(null))}
           className="cursor-pointer text-gray-500 text-xl hover:text-gray-700"

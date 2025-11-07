@@ -41,7 +41,7 @@ const Rightbar: React.FC<RightbarProps> = ({
 
   const disableUploadButton = isLoading || isStreaming || !isAuthenticated;
   const baseClasses =
-    "cursor-pointer w-9 h-9 rounded-full shadow flex items-center justify-center transition-colors";
+    "cursor-pointer w-8 h-8 rounded-full shadow flex items-center justify-center transition-colors";
   return (
     <>
       {/* Right panels */}
@@ -59,7 +59,7 @@ const Rightbar: React.FC<RightbarProps> = ({
 
       {isAuthenticated && activePanel === "llm_select" && <LLMSelectPanel />}
 
-      <aside className="w-14 flex-shrink-0 h-full bg-white border-l border-gray-200 p-3 flex flex-col items-center gap-3">
+      <aside className="w-12 flex-shrink-0 h-full bg-white border-l border-gray-200 p-3 flex flex-col items-center gap-3">
         {isAuthenticated && sessionId && (
           <button
             onClick={() => dispatch(setActivePanel("files"))}
@@ -69,7 +69,7 @@ const Rightbar: React.FC<RightbarProps> = ({
               }`}
             title="Show Uploaded Files"
           >
-            <FiFolder size={16} />
+            <FiFolder size={14} />
           </button>
         )}
 
@@ -88,7 +88,7 @@ const Rightbar: React.FC<RightbarProps> = ({
           title="Open Upload Panel"
           disabled={disableUploadButton}
         >
-          <FiPaperclip size={16} />
+          <FiPaperclip size={14} />
         </button>
 
         {isAuthenticated && sessionId && (
@@ -100,7 +100,7 @@ const Rightbar: React.FC<RightbarProps> = ({
               }`}
             title="Tools Library"
           >
-            <FaTools size={16} />
+            <FaTools size={14} />
           </button>
         )}
 
@@ -113,7 +113,7 @@ const Rightbar: React.FC<RightbarProps> = ({
               }`}
             title="Select LLM Model"
           >
-            <FiCpu size={16} />
+            <FiCpu size={14} />
           </button>
         )}
       </aside>

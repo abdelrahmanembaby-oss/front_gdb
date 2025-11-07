@@ -1,0 +1,91 @@
+import { Button, Card, CardBody } from "@heroui/react";
+import { useNavigate } from "react-router-dom";
+import { FaCode, FaCog, FaHome } from "react-icons/fa";
+
+export default function DevDashboardHome() {
+  const navigate = useNavigate();
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-8">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-8">
+          <div className="flex items-center gap-4 mb-6">
+            <Button
+              startContent={<FaHome />}
+              href="/"
+              variant="flat"
+              className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+            >
+              Home
+            </Button>
+            <div>
+              <h1 className="text-4xl font-bold text-slate-800 mb-2">
+                Developer Dashboard
+              </h1>
+              <p className="text-slate-600">
+                Manage codes and tools
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto mt-16">
+          {/* Codes Card */}
+          <Card
+            className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
+            isPressable
+            onPress={() => navigate("/devdashboard/codes")}
+          >
+            <CardBody className="p-12 text-center">
+              <div className="mb-6 flex justify-center">
+                <div className="bg-blue-100 p-6 rounded-full">
+                  <FaCode size={64} className="text-blue-600" />
+                </div>
+              </div>
+              <h2 className="text-3xl font-bold text-slate-800 mb-4">Codes</h2>
+              <p className="text-slate-600 text-lg mb-6">
+                View and manage Python code entries in review
+              </p>
+              <Button
+                color="primary"
+                size="lg"
+                className="w-full"
+                onPress={() => navigate("/devdashboard/codes")}
+              >
+                Go to Codes
+              </Button>
+            </CardBody>
+          </Card>
+
+          {/* Tools Card */}
+          <Card
+            className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
+            isPressable
+            onPress={() => navigate("/devdashboard/tools")}
+          >
+            <CardBody className="p-12 text-center">
+              <div className="mb-6 flex justify-center">
+                <div className="bg-green-100 p-6 rounded-full">
+                  <FaCog size={64} className="text-green-600" />
+                </div>
+              </div>
+              <h2 className="text-3xl font-bold text-slate-800 mb-4">Tools</h2>
+              <p className="text-slate-600 text-lg mb-6">
+                Manage actual tools and workflow tools
+              </p>
+              <Button
+                color="success"
+                size="lg"
+                className="w-full"
+                onPress={() => navigate("/devdashboard/tools")}
+              >
+                Go to Tools
+              </Button>
+            </CardBody>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+

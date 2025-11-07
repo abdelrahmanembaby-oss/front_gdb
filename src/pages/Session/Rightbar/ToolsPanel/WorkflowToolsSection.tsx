@@ -1,20 +1,59 @@
-import React from "react";
-import { workflows } from "../../../../utils/data";
+import React, { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import api from "../../../../axios/Axios";
+import type { PaginatedWorkflowToolResponse } from "../../../../types/api.types";
 
-const WorkflowToolsSection: React.FC = () => {
+interface WorkflowToolsSectionProps {
+  searchQuery?: string;
+}
+
+const WorkflowToolsSection: React.FC<WorkflowToolsSectionProps> = ({ searchQuery = "" }) => {
+  const { data: workflowToolsData, isLoading } = useQuery({
+    queryKey: ["workflow-tools", "all"],
+    queryFn: async () => {
+      const res = await api.get<PaginatedWorkflowToolResponse>("/dev/workflow-tool");
+      return res.data;
+    },
+  });
+
+  const workflows = workflowToolsData?.items || [];
+
+  const filteredWorkflows = useMemo(() => {
+    if (!searchQuery.trim()) {
+      return workflows;
+    }
+    const query = searchQuery.toLowerCase();
+    return workflows.filter((workflow) => {
+      return workflow.name.toLowerCase().includes(query);
+    });
+  }, [workflows, searchQuery]);
+
+  if (isLoading) {
+    return (
+      <p className="text-gray-400 text-sm">
+        Loading workflow tools...
+      </p>
+    );
+  }
+
+  if (filteredWorkflows.length === 0) {
+    return (
+      <p className="text-gray-400 text-sm">
+        {searchQuery.trim() ? "No results found." : "No workflow tools available."}
+      </p>
+    );
+  }
+
   return (
-    <div>
-      <h3 className="text-md font-semibold mb-2">Workflow Tools</h3>
-      <div className="space-y-2">
-        {workflows.map((workflow, i) => (
-          <button
-            key={i}
-            className="text-sm w-full text-left p-2 border border-gray-200 rounded-lg hover:bg-gray-50"
-          >
-            {workflow}
-          </button>
-        ))}
-      </div>
+    <div className="space-y-1.5">
+      {filteredWorkflows.map((workflow) => (
+        <button
+          key={workflow.id}
+          className="text-xs w-full text-left p-1.5 border border-gray-200 rounded-lg hover:bg-gray-50"
+        >
+          {workflow.name}
+        </button>
+      ))}
     </div>
   );
 };

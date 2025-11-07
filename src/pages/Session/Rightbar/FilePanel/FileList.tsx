@@ -9,6 +9,7 @@ interface FileListProps {
   files: SessionFile[];
   mapConfigs?: MapConfig[];
   isLoading: boolean;
+  searchQuery?: string;
   onViewTable: (file: SessionFile) => void;
   onDownload: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
@@ -18,6 +19,7 @@ export const FileList: React.FC<FileListProps> = ({
   files,
   mapConfigs = [],
   isLoading,
+  searchQuery = "",
   onViewTable,
   onDownload,
   onDelete,
@@ -25,7 +27,7 @@ export const FileList: React.FC<FileListProps> = ({
 
   if (isLoading) {
     return (
-      <ul className="space-y-2">
+      <ul className="space-y-1.5">
         {[1, 2, 3].map((i) => (
           <li key={i}>
             <Skeleton className="h-5 w-48 rounded-md bg-default-300" />
@@ -40,12 +42,12 @@ export const FileList: React.FC<FileListProps> = ({
   if (!hasContent) {
     return (
       <p className="text-gray-400 text-sm">
-        No files uploaded.
+        {searchQuery.trim() ? "No results found." : "No files uploaded."}
       </p>
     );
   }
   return (
-    <ul className="space-y-2">
+    <ul className="space-y-1.5">
       {files.map((file) => (
         <FileItem
           key={file.name}

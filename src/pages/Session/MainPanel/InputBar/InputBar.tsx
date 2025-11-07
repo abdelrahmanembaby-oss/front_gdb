@@ -12,7 +12,7 @@ import { useSSE } from "../../../../hooks/useSSE";
 import { useSessionTasks } from "../../../../hooks/useSessionTasks";
 import { selectIsUploading } from "../../../../redux/slices/sessionSlice";
 import type { TaskDetails } from "../../../../types/api.types";
-import { tools, workflows } from "../../../../utils/data";
+import type { PaginatedToolResponse, PaginatedWorkflowToolResponse } from "../../../../types/api.types";
 import { getBasename } from "../../../../utils/files";
 import { SearchResultsPopup } from "./Search/SearchResultsPopup";
 
@@ -69,6 +69,25 @@ const InputBar: React.FC<InputBarProps> = ({
     },
     enabled: isAuthenticated && !!sessionId,
   });
+
+  const { data: toolsData } = useQuery<PaginatedToolResponse>({
+    queryKey: ["tools", "all"],
+    queryFn: async () => {
+      const res = await api.get<PaginatedToolResponse>("/dev/tool");
+      return res.data;
+    },
+  });
+
+  const { data: workflowsData } = useQuery<PaginatedWorkflowToolResponse>({
+    queryKey: ["workflow-tools", "all"],
+    queryFn: async () => {
+      const res = await api.get<PaginatedWorkflowToolResponse>("/dev/workflow-tool");
+      return res.data;
+    },
+  });
+
+  const tools = toolsData?.items.map((t) => t.name) || [];
+  const workflows = workflowsData?.items.map((w) => w.name) || [];
 
   const activeTasks = tasks.filter((t: TaskDetails) =>
     ["PENDING", "PROGRESS", "RETRY"].includes(t.status)

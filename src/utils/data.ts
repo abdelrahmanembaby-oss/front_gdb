@@ -79,8 +79,6 @@ export const LAYER_Z_INDICES = {
   MAP_LAYER: 10,
 };
 
-export const workflows = ["SLR Depth Analysis"];
-export const tools = [];
 
 export const TABLE_FILE_EXTS = [
   ".csv",

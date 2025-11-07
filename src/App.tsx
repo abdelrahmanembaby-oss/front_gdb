@@ -5,7 +5,10 @@ import LoginModal from "./components/login";
 import { SSEProvider } from "./context/SSEContext/SSEProvider";
 import Session from "./pages/Session";
 
-const DevDashboard = lazy(() => import("./pages/DevDashboard"));
+const DevDashboardHome = lazy(() => import("./pages/DevDashboard/Home"));
+const DevDashboardCodes = lazy(() => import("./pages/DevDashboard/Codes"));
+const DevDashboardTools = lazy(() => import("./pages/DevDashboard/Tools"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 
 const App = () => {
 
@@ -32,7 +35,10 @@ const App = () => {
               </SSEProvider>
             }
           />
-          <Route path="/devdashboard" element={<DevDashboard />} />
+          <Route path="/devdashboard" element={<DevDashboardHome />} />
+          <Route path="/devdashboard/codes" element={<DevDashboardCodes />} />
+          <Route path="/devdashboard/tools" element={<DevDashboardTools />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
         </Routes>
       </Suspense>
       <LoginModal />

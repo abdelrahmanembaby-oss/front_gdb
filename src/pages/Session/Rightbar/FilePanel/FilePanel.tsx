@@ -1,9 +1,10 @@
 import {
   addToast,
+  Input,
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { FiX } from "react-icons/fi";
+import { useMemo, useState } from "react";
+import { FiSearch, FiX } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -13,13 +14,13 @@ import { selectSelectedLayers } from "../../../../redux/slices/mapSlice";
 import { setActivePanel } from "../../../../redux/slices/sessionSlice";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
-import { filterToPrimaryFiles } from "../../../../utils/files";
+import { filterToPrimaryFiles, getBasename } from "../../../../utils/files";
 import { FileSection } from "./FileSection";
+import { useFileDownload } from "./hooks/useFileDownload";
+import { useFileOperations } from "./hooks/useFileOperations";
 import TableModal from "./TableModal";
 import TemporaryFilesHeader from "./TemporayFiles/TemporaryFilesHeader";
 import TemporayFiles from "./TemporayFiles/TemporayFiles";
-import { useFileDownload } from "./hooks/useFileDownload";
-import { useFileOperations } from "./hooks/useFileOperations";
 
 const FilePanel = () => {
   const { id: sessionId } = useParams<{ id: string }>();
@@ -35,6 +36,10 @@ const FilePanel = () => {
   // 🔹 Delete confirmation modal
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [fileToDelete, setFileToDelete] = useState<SessionFile | null>(null);
+
+  // 🔹 Search states
+  const [permanentSearchQuery, setPermanentSearchQuery] = useState("");
+  const [temporarySearchQuery, setTemporarySearchQuery] = useState("");
 
   const { triggerDownload } = useFileDownload();
 
@@ -87,6 +92,31 @@ const FilePanel = () => {
   const tempMapConfigs = allMapConfigs.filter(
     (map: MapConfig) => map.is_permanent === false
   );
+
+  // Filter permanent files and maps based on search query
+  const filteredPermanentFiles = useMemo(() => {
+    if (!permanentSearchQuery.trim()) {
+      return filterToPrimaryFiles(permanentFiles);
+    }
+    const query = permanentSearchQuery.toLowerCase();
+    return filterToPrimaryFiles(permanentFiles).filter((file: SessionFile) => {
+      const fileName = file.name.toLowerCase();
+      const baseName = getBasename(file.name).toLowerCase();
+      return fileName.includes(query) || baseName.includes(query);
+    });
+  }, [permanentFiles, permanentSearchQuery]);
+
+  const filteredPermanentMapConfigs = useMemo(() => {
+    if (!permanentSearchQuery.trim()) {
+      return permanentMapConfigs;
+    }
+    const query = permanentSearchQuery.toLowerCase();
+    return permanentMapConfigs.filter((map: MapConfig) => {
+      const mapName = map.name.toLowerCase();
+      const datasetName = map.dataset.toLowerCase();
+      return mapName.includes(query) || datasetName.includes(query);
+    });
+  }, [permanentMapConfigs, permanentSearchQuery]);
   // 🔸 Open delete confirmation modal
   const openDeleteModal = (file: SessionFile) => {
     setFileToDelete(file);
@@ -165,8 +195,8 @@ const FilePanel = () => {
   return (
     <>
       <div className="w-72 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
-        <div className="flex justify-between items-center p-4 border-b border-gray-200">
-          <h2 className="text-lg font-semibold">Data Catalog</h2>
+        <div className="flex justify-between items-center py-3 px-4 border-b border-gray-200">
+          <h2 className="font-semibold">Data Catalog</h2>
           <button
             onClick={() => dispatch(setActivePanel(null))}
             className="cursor-pointer text-gray-500 text-xl hover:text-gray-700"
@@ -178,17 +208,29 @@ const FilePanel = () => {
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Permanent Files Section */}
           <div className="flex-1 flex flex-col overflow-hidden border-b border-gray-200">
-            <div className="p-4 pb-2">
+            <div className="p-4 pb-2 space-y-2">
               <h3 className="text-sm font-semibold text-gray-700">Permanent Files</h3>
+              <Input
+                size="sm"
+                placeholder="Search files..."
+                value={permanentSearchQuery}
+                onValueChange={setPermanentSearchQuery}
+                startContent={<FiSearch className="text-gray-400" size={16} />}
+                classNames={{
+                  input: "text-sm",
+                  inputWrapper: "h-8",
+                }}
+              />
             </div>
             <div className="flex-1 overflow-y-auto px-4 pb-4">
               <FileSection
                 title=""
-                files={filterToPrimaryFiles(permanentFiles)}
-                mapConfigs={permanentMapConfigs}
+                files={filteredPermanentFiles}
+                mapConfigs={filteredPermanentMapConfigs}
                 isLoading={
                   isLoading || isFetching || isLoadingMaps || isFetchingMaps
                 }
+                searchQuery={permanentSearchQuery}
                 onViewTable={handleViewTable}
                 onDownload={(file) => triggerDownload(file.name, sessionId)}
                 onDelete={openDeleteModal}
@@ -198,11 +240,23 @@ const FilePanel = () => {
 
           {/* Temporary Files Section */}
           <div className="flex-1 flex flex-col overflow-hidden">
-            <div className="p-4 pb-2">
+            <div className="p-4 pb-2 space-y-2">
               <TemporaryFilesHeader />
+              <Input
+                size="sm"
+                placeholder="Search files..."
+                value={temporarySearchQuery}
+                onValueChange={setTemporarySearchQuery}
+                startContent={<FiSearch className="text-gray-400" size={16} />}
+                classNames={{
+                  input: "text-sm",
+                  inputWrapper: "h-8",
+                }}
+              />
             </div>
             <div className="flex-1 overflow-y-auto px-4 pb-4">
               <TemporayFiles
+                searchQuery={temporarySearchQuery}
                 onViewTable={handleViewTable}
                 onMakePermanent={handleMakePermanent}
                 onDownload={(file) => triggerDownload(file.name, sessionId)}

@@ -13,7 +13,7 @@ import {
     Skeleton,
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
     FaDownload,
     FaEllipsisH,
@@ -45,6 +45,7 @@ import {
 import { filterToPrimaryFiles, getBasename } from "../../../../../utils/files";
 
 interface TemporaryFilesProps {
+    searchQuery?: string;
     onViewTable: (file: SessionFile) => void;
     onMakePermanent: (file: SessionFile) => Promise<void>;
     onDownload: (file: SessionFile) => void;
@@ -58,6 +59,7 @@ type UnifiedItem =
     | { type: "map"; data: MapConfig };
 
 const TemporayFiles: React.FC<TemporaryFilesProps> = ({
+    searchQuery = "",
     onViewTable,
     onMakePermanent,
     onDownload,
@@ -108,14 +110,36 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
 
     const tempFiles = allFiles.filter((file: SessionFile) => file.is_temp === true);
 
-    // Combine files and maps into a unified list
-    const unifiedItems: UnifiedItem[] = [
-        ...filterToPrimaryFiles(tempFiles).map((file) => ({
-            type: "file" as const,
-            data: file,
-        })),
-        ...tempMapConfigs.map((map) => ({ type: "map" as const, data: map })),
-    ];
+    // Combine files and maps into a unified list and filter based on search query
+    const unifiedItems: UnifiedItem[] = useMemo(() => {
+        const allItems: UnifiedItem[] = [
+            ...filterToPrimaryFiles(tempFiles).map((file) => ({
+                type: "file" as const,
+                data: file,
+            })),
+            ...tempMapConfigs.map((map) => ({ type: "map" as const, data: map })),
+        ];
+
+        if (!searchQuery.trim()) {
+            return allItems;
+        }
+
+        const query = searchQuery.toLowerCase();
+        return allItems.filter((item) => {
+            if (item.type === "file") {
+                const file = item.data as SessionFile;
+                const fileName = file.name.toLowerCase();
+                const baseName = getBasename(file.name).toLowerCase();
+                return fileName.includes(query) || baseName.includes(query);
+            } else {
+                // Map config
+                const map = item.data as MapConfig;
+                const mapName = map.name.toLowerCase();
+                const datasetName = map.dataset.toLowerCase();
+                return mapName.includes(query) || datasetName.includes(query);
+            }
+        });
+    }, [tempFiles, tempMapConfigs, searchQuery]);
 
     const isLoading = loadingTempFiles;
 
@@ -200,20 +224,22 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
         <>
             <div>
                 {isLoading ? (
-                    <ul className="space-y-2">
+                    <ul className="space-y-1.5">
                         {[1, 2, 3].map((i) => (
                             <li
                                 key={i}
-                                className="bg-gray-50 p-2 rounded-md border border-gray-200"
+                                className="bg-gray-50 p-1.5 rounded-md border border-gray-200"
                             >
                                 <Skeleton className="h-5 w-48 rounded-md bg-default-300" />
                             </li>
                         ))}
                     </ul>
                 ) : unifiedItems.length === 0 ? (
-                    <p className="text-gray-400 text-sm">No temporary files or maps.</p>
+                    <p className="text-gray-400 text-sm">
+                        {searchQuery.trim() ? "No results found." : "No temporary files or maps."}
+                    </p>
                 ) : (
-                    <ul className="space-y-2">
+                    <ul className="space-y-1.5">
                         {unifiedItems.map((item, idx) => {
                             if (item.type === "file") {
                                 const file = item.data;
@@ -231,13 +257,13 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                                 return (
                                     <li
                                         key={`file-${file.name}`}
-                                        className={`bg-gray-50 p-2 rounded-md border border-gray-200 ${isSelected
+                                        className={`bg-gray-50 p-1.5 rounded-md border border-gray-200 ${isSelected
                                             ? "bg-blue-50 border-blue-300"
                                             : "hover:bg-gray-100"
                                             }`}
                                     >
                                         <div className="flex justify-between items-center">
-                                            <div className="flex items-center space-x-2">
+                                            <div className="flex items-center space-x-1.5">
                                                 {isMapFile && (
                                                     <button
                                                         onClick={() => handleToggleFile(file)}
@@ -315,13 +341,13 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                                 return (
                                     <li
                                         key={`map-${cfg.id}`}
-                                        className={`bg-gray-50 p-2 rounded-md border border-gray-200 ${isSelected
+                                        className={`bg-gray-50 p-1.5 rounded-md border border-gray-200 ${isSelected
                                             ? "bg-blue-50 border-blue-300"
                                             : "hover:bg-gray-100"
                                             }`}
                                     >
                                         <div className="flex justify-between items-center">
-                                            <div className="flex items-center space-x-2">
+                                            <div className="flex items-center space-x-1.5">
                                                 <button
                                                     onClick={() => handleToggleMap(cfg)}
                                                     className="cursor-pointer text-gray-500 hover:text-blue-600"

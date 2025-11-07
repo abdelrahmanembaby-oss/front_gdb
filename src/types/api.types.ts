@@ -32,6 +32,34 @@ export interface PaginatedPythonCodeResponse {
   page_size: number;
 }
 
+export interface Tool {
+  id: string;
+  name: string;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface WorkflowTool {
+  id: string;
+  name: string;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface PaginatedToolResponse {
+  items: Tool[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface PaginatedWorkflowToolResponse {
+  items: WorkflowTool[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
 export type TaskDetails = {
   task_id: string;
   name: string;

@@ -1,5 +1,6 @@
 import { Button, Link, Select, SelectItem } from "@heroui/react";
-import { FaCode, FaHome, FaProjectDiagram } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
+import { FaCode, FaHome, FaProjectDiagram, FaArrowLeft } from "react-icons/fa";
 
 interface DashboardHeaderProps {
   codeType: "tool" | "workflow";
@@ -7,6 +8,7 @@ interface DashboardHeaderProps {
 }
 
 export default function DashboardHeader({ codeType, onCodeTypeChange }: DashboardHeaderProps) {
+  const navigate = useNavigate();
 
   return (
     <div className="mb-8">
@@ -21,9 +23,17 @@ export default function DashboardHeader({ codeType, onCodeTypeChange }: Dashboar
           >
             Home
           </Button>
+          <Button
+            startContent={<FaArrowLeft />}
+            onPress={() => navigate("/devdashboard")}
+            variant="flat"
+            className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+          >
+            Back to Dashboard
+          </Button>
           <div>
             <h1 className="text-4xl font-bold text-slate-800 mb-2">
-              Developer Dashboard
+              Developer Dashboard - Codes
             </h1>
             <p className="text-slate-600">
               Manage and monitor your Python code repository
@@ -35,9 +45,12 @@ export default function DashboardHeader({ codeType, onCodeTypeChange }: Dashboar
           size="lg"
           label="Code Type"
           selectedKeys={[codeType]}
-          onChange={(e) => onCodeTypeChange(e.target.value as "tool" | "workflow")}
+          onSelectionChange={(keys) => {
+            const selected = Array.from(keys)[0] as string;
+            onCodeTypeChange(selected as "tool" | "workflow");
+          }}
           renderValue={(selectedKeys) => {
-            const selected = selectedKeys[0].key;
+            const selected = Array.from(selectedKeys)[0] as string;
             return (
               <div className="flex items-center gap-2">
                 {selected === "tool" ? (

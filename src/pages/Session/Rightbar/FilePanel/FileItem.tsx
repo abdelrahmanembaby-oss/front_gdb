@@ -80,9 +80,9 @@ export const FileItem: React.FC<FileItemProps> = ({
   };
 
   return (
-    <li className="bg-gray-50 p-2 rounded-md border border-gray-200">
+    <li className="bg-gray-50 p-1.5 rounded-md border border-gray-200">
       <div className="flex justify-between items-center">
-        <div className="flex items-center space-x-2 min-w-0">
+        <div className="flex items-center space-x-1.5 min-w-0">
           {isMapFile && (
             <button
               onClick={() => toggleSelection(file)}

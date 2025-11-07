@@ -1,3 +1,4 @@
+import { addToast } from "@heroui/react";
 import {
   Button,
   Modal,
@@ -9,6 +10,7 @@ import {
   Tabs,
 } from "@heroui/react";
 import React, { useState } from "react";
+import api from "../../axios/Axios";
 import { useAuth } from "../../hooks/useAuth";
 import { ErrorMessage } from "./ErrorMessage";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
@@ -42,6 +44,7 @@ const LoginModal: React.FC = () => {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setToast(null);
     try {
       if (tab === "login") {
         await login(email, password);
@@ -50,11 +53,27 @@ const LoginModal: React.FC = () => {
         await register(email, password, firstName, lastName);
         closeLogin();
       } else if (tab === "forgot") {
-        setToast(`Reset link sent to ${email}`);
+        const { data } = await api.post<{ message: string }>("/auth/forgot-password", {
+          email,
+        });
+        setToast(data.message || "If an account exists with this email, a password reset email has been sent.");
+        addToast({
+          title: "Password Reset Email Sent",
+          description: data.message || "If an account exists with this email, a password reset email has been sent.",
+          color: "success",
+        });
+        // Clear email after successful submission
+        setEmail("");
       }
     } catch (err: any) {
       console.error(err);
-      setError(err?.response?.data?.detail ?? "Something went wrong");
+      const errorMessage = err?.response?.data?.detail ?? "Something went wrong";
+      setError(errorMessage);
+      addToast({
+        title: "Error",
+        description: errorMessage,
+        color: "danger",
+      });
     } finally {
       setBusy(false);
     }
@@ -95,7 +114,7 @@ const LoginModal: React.FC = () => {
             <Tabs
               fullWidth
               selectedKey={tab}
-              variant="bordered"
+              variant="solid"
               onSelectionChange={(key) => setTab(key as "login" | "register")}
               className="mb-4"
             >

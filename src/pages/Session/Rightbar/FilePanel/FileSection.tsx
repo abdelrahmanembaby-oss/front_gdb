@@ -8,6 +8,7 @@ interface FileSectionProps {
   files: SessionFile[];
   mapConfigs?: MapConfig[];
   isLoading: boolean;
+  searchQuery?: string;
   onViewTable: (file: SessionFile) => void;
   onDownload: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
@@ -18,6 +19,7 @@ export const FileSection: React.FC<FileSectionProps> = ({
   files,
   mapConfigs = [],
   isLoading,
+  searchQuery = "",
   onViewTable,
   onDownload,
   onDelete,
@@ -29,6 +31,7 @@ export const FileSection: React.FC<FileSectionProps> = ({
         files={files}
         mapConfigs={mapConfigs}
         isLoading={isLoading}
+        searchQuery={searchQuery}
         onViewTable={onViewTable}
         onDownload={onDownload}
         onDelete={onDelete}

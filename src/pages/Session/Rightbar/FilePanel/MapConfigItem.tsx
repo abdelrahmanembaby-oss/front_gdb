@@ -86,9 +86,9 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
 
   return (
     <>
-      <li className="bg-gray-50 p-2 rounded-md border border-gray-200">
+      <li className="bg-gray-50 p-1.5 rounded-md border border-gray-200">
         <div className="flex justify-between items-center">
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-1.5">
             <button
               onClick={handleToggle}
               className="cursor-pointer text-gray-500 hover:text-blue-600"

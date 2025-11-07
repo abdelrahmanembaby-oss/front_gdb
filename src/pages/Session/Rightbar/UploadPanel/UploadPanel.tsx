@@ -356,8 +356,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   return (
     <div className="w-88 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
-      <div className="flex justify-between items-center p-4 border-b border-gray-200">
-        <h2 className="text-lg font-semibold">File Upload</h2>
+      <div className="flex justify-between items-center py-3 px-4 border-b border-gray-200">
+        <h2 className="font-semibold">File Upload</h2>
         <button onClick={handlePanelClose} className="cursor-pointer text-gray-500 text-xl hover:text-gray-700" title="Collapse">
           <FiX />
         </button>
