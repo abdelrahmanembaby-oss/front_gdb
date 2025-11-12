@@ -1,6 +1,6 @@
-import { Button, Link, Select, SelectItem } from "@heroui/react";
+import { Button, Select, SelectItem } from "@heroui/react";
+import { FaArrowLeft, FaCode, FaHome, FaProjectDiagram } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
-import { FaCode, FaHome, FaProjectDiagram, FaArrowLeft } from "react-icons/fa";
 
 interface DashboardHeaderProps {
   codeType: "tool" | "workflow";
@@ -16,10 +16,8 @@ export default function DashboardHeader({ codeType, onCodeTypeChange }: Dashboar
         <div className="flex items-center gap-4">
           <Button
             startContent={<FaHome />}
-            href="/"
+            onPress={() => navigate("/")}
             variant="flat"
-            className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
-            as={Link}
           >
             Home
           </Button>

@@ -344,8 +344,8 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                                         className={`bg-gray-50 p-1.5 rounded-md border border-gray-200 ${isSelected ? "bg-blue-50 border-blue-300" : "hover:bg-gray-100"
                                             }`}
                                     >
-                                        <div className="flex justify-between items-start flex-wrap gap-1">
-                                            <div className="flex items-start space-x-1.5 flex-1 min-w-0">
+                                        <div className="flex justify-between items-center flex-wrap gap-1">
+                                            <div className="flex items-center space-x-1.5 flex-1 min-w-0">
                                                 <button
                                                     onClick={() => handleToggleMap(cfg)}
                                                     className="cursor-pointer text-gray-500 hover:text-blue-600 flex-shrink-0"

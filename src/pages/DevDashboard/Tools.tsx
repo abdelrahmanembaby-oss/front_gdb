@@ -16,12 +16,12 @@ import {
   TableColumn,
   TableHeader,
   TableRow,
-  useDisclosure,
+  useDisclosure
 } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash } from "react-icons/fa";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import type {
   PaginatedToolResponse,
@@ -34,15 +34,17 @@ export default function Tools() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [toolType, setToolType] = useState<"tool" | "workflow-tool">("tool");
-  const [editingItem, setEditingItem] = useState<Tool | WorkflowTool | null>(null);
+  const [editingItem, setEditingItem] = useState<Tool | WorkflowTool | null>(
+    null
+  );
   const [name, setName] = useState("");
-  
+
   const {
     isOpen: isAddOpen,
     onOpen: onAddOpen,
     onClose: onAddClose,
   } = useDisclosure();
-  
+
   const {
     isOpen: isEditOpen,
     onOpen: onEditOpen,
@@ -60,9 +62,9 @@ export default function Tools() {
     queryKey: ["tools", toolType],
     queryFn: async () => {
       const endpoint = toolType === "tool" ? "/dev/tool" : "/dev/workflow-tool";
-      const res = await api.get<PaginatedToolResponse | PaginatedWorkflowToolResponse>(
-        endpoint
-      );
+      const res = await api.get<
+        PaginatedToolResponse | PaginatedWorkflowToolResponse
+      >(endpoint);
       return res.data;
     },
     enabled: true,
@@ -83,7 +85,8 @@ export default function Tools() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, name }: { id: string; name: string }) => {
-      const endpoint = toolType === "tool" ? `/dev/tool/${id}` : `/dev/workflow-tool/${id}`;
+      const endpoint =
+        toolType === "tool" ? `/dev/tool/${id}` : `/dev/workflow-tool/${id}`;
       const res = await api.put(endpoint, { name });
       return res.data;
     },
@@ -97,7 +100,8 @@ export default function Tools() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const endpoint = toolType === "tool" ? `/dev/tool/${id}` : `/dev/workflow-tool/${id}`;
+      const endpoint =
+        toolType === "tool" ? `/dev/tool/${id}` : `/dev/workflow-tool/${id}`;
       await api.delete(endpoint);
     },
     onSuccess: () => {
@@ -150,10 +154,9 @@ export default function Tools() {
             <div className="flex items-center gap-4">
               <Button
                 startContent={<FaHome />}
-                href="/"
+                onPress={() => navigate("/")}
                 variant="flat"
                 className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
-                as={Link}
               >
                 Home
               </Button>
@@ -220,7 +223,8 @@ export default function Tools() {
                 emptyContent={
                   isLoading
                     ? "Loading..."
-                    : `No ${toolType === "tool" ? "tools" : "workflow tools"} found`
+                    : `No ${toolType === "tool" ? "tools" : "workflow tools"
+                    } found`
                 }
               >
                 {items.map((item) => (
@@ -333,10 +337,13 @@ export default function Tools() {
         {/* Delete Modal */}
         <Modal isOpen={isDeleteOpen} onClose={onDeleteClose}>
           <ModalContent>
-            <ModalHeader>Delete {toolType === "tool" ? "Tool" : "Workflow Tool"}</ModalHeader>
+            <ModalHeader>
+              Delete {toolType === "tool" ? "Tool" : "Workflow Tool"}
+            </ModalHeader>
             <ModalBody>
               <p>
-                Are you sure you want to delete "{editingItem?.name}"? This action cannot be undone.
+                Are you sure you want to delete "{editingItem?.name}"? This
+                action cannot be undone.
               </p>
             </ModalBody>
             <ModalFooter>
@@ -357,4 +364,3 @@ export default function Tools() {
     </div>
   );
 }
-

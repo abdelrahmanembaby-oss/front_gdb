@@ -10,7 +10,7 @@ import { UploadTaskManager } from "../../../../services/UploadTaskManager";
 import type { SessionFile } from "../../../../types/session.types";
 import { type UploadPanelProps } from "../../../../types/upload.types";
 import { SUPPORTED_FORMATS } from "../../../../utils/data";
-import { handleFileRenaming } from "../../../../utils/uploadUtils";
+import { formatMs, handleFileRenaming } from "../../../../utils/uploadUtils";
 import { FileInput } from "./FileInput";
 import { FileList } from "./FileList";
 import { FormatSelector } from "./FormatSelector";
@@ -37,18 +37,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     phase,
     uploadPct,
     busy,
-    uploadDurationMs, // ✅ ADD THIS LINE
+    uploadDurationMs,
   } = useUploadState();
-  
-
-  const formatDuration = (ms: number | null) => {
-    if (!ms) return "";
-    if (ms < 1000) return `${ms.toFixed(0)} ms`;
-    const sec = ms / 1000;
-    return sec < 60
-      ? `${sec.toFixed(1)} s`
-      : `${(sec / 60).toFixed(1)} min`;
-  };
 
   const [failedDetails, setFailedDetails] = useState<Record<string, string[]>>({});
   const [repNames, setRepNames] = useState<Record<string, string[]>>({});
@@ -413,8 +403,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             <p className="text-sm text-green-700 font-semibold mb-1 flex items-center justify-between">
               <span>Upload complete:</span>
               {uploadDurationMs && (
-                <span className="text-gray-600 font-normal ml-2">
-                  ⏱ {formatDuration(uploadDurationMs)}
+                <span className="text-gray-600 text-xs font-normal ml-2">
+                  ⏱ {formatMs(uploadDurationMs)}
                 </span>
               )}
             </p>

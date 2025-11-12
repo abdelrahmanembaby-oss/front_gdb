@@ -1,4 +1,4 @@
-import { Button, Card, CardBody } from "@heroui/react";
+import { Button, Card, CardBody, Link } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
 import { FaCode, FaCog, FaHome } from "react-icons/fa";
 
@@ -12,7 +12,7 @@ export default function DevDashboardHome() {
           <div className="flex items-center gap-4 mb-6">
             <Button
               startContent={<FaHome />}
-              href="/"
+              onPress={() => navigate("/")}
               variant="flat"
               className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
             >
