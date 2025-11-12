@@ -37,7 +37,18 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     phase,
     uploadPct,
     busy,
+    uploadDurationMs, // ✅ ADD THIS LINE
   } = useUploadState();
+  
+
+  const formatDuration = (ms: number | null) => {
+    if (!ms) return "";
+    if (ms < 1000) return `${ms.toFixed(0)} ms`;
+    const sec = ms / 1000;
+    return sec < 60
+      ? `${sec.toFixed(1)} s`
+      : `${(sec / 60).toFixed(1)} min`;
+  };
 
   const [failedDetails, setFailedDetails] = useState<Record<string, string[]>>({});
   const [repNames, setRepNames] = useState<Record<string, string[]>>({});
@@ -49,7 +60,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const { isAuthenticated } = useAuth();
 
   const { data: existingFiles = [] } = useQuery<SessionFile[]>({
-    queryKey: ["files", sessionId],
+    queryKey: ["allFiles", sessionId],
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get("/files", { params: { session_id: sessionId } });
@@ -399,7 +410,14 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
         {uploadActuallyFinished && anyCompleted && (
           <div className="mt-4">
-            <p className="text-sm text-green-700 font-semibold mb-1">Upload complete:</p>
+            <p className="text-sm text-green-700 font-semibold mb-1 flex items-center justify-between">
+              <span>Upload complete:</span>
+              {uploadDurationMs && (
+                <span className="text-gray-600 font-normal ml-2">
+                  ⏱ {formatDuration(uploadDurationMs)}
+                </span>
+              )}
+            </p>
             <ul className="list-disc pl-5 text-sm text-gray-800">
               {completeGroups.map((key) => {
                 const names = repNames[key] || [key];
@@ -412,6 +430,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             </ul>
           </div>
         )}
+
 
         {anyFailed && (
           <div className="mt-4">

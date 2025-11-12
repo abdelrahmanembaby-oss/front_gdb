@@ -7,7 +7,6 @@ import api from "../../../axios/Axios";
 
 const UserCard = () => {
   const { isAuthenticated, openLogin, user, logout } = useAuth();
-
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   // Storage usage query
@@ -44,6 +43,7 @@ const UserCard = () => {
     ? storageUsage.total_bytes >= STORAGE_LIMIT_BYTES
     : false;
 
+  // Logout logic
   const handleLogoutClick = () => setIsLogoutModalOpen(true);
   const confirmLogout = () => {
     logout();
@@ -58,17 +58,21 @@ const UserCard = () => {
         <div
           className={`border-b p-3 transition-all duration-300 ${
             isStorageExceeded
-              ? "bg-red-50 border-red-200"
-              : "bg-gray-50 border-gray-200"
+              ? "border-red-200 bg-white" // subtle — no red background
+              : "border-gray-200 bg-gray-50"
           }`}
         >
           {isStorageExceeded && (
-            <div className="mb-2 p-2 bg-red-100 border border-red-300 rounded-md">
-              <p className="text-xs font-semibold text-red-800">
-                ⚠️ You have exceeded your storage limit
+            <div className="mb-2 p-2 border border-red-300 rounded-md bg-white">
+              <p className="text-xs font-semibold text-red-700">
+                ⚠️ Storage limit exceeded
+              </p>
+              <p className="text-xs text-gray-600 mt-1">
+                Please delete unused files or upgrade your storage.
               </p>
             </div>
           )}
+
           <div className="mb-1.5 flex justify-between items-center">
             <span
               className={`text-xs font-medium ${
@@ -87,6 +91,7 @@ const UserCard = () => {
               {storageUsage.total_size} of {STORAGE_LIMIT_GB} GB used
             </span>
           </div>
+
           {/* Split Progress Bar */}
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 relative mb-2">
             {/* Permanent files (base layer) */}
@@ -110,6 +115,7 @@ const UserCard = () => {
               />
             )}
           </div>
+
           {/* Legend */}
           <div className="flex items-center gap-4 text-xs">
             <div className="flex items-center gap-1.5">
@@ -124,6 +130,7 @@ const UserCard = () => {
         </div>
       )}
 
+      {/* Auth Buttons */}
       <div className="p-3 flex items-center justify-between text-center">
         {!isAuthenticated ? (
           <Button

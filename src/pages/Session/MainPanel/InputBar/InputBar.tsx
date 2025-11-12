@@ -59,7 +59,7 @@ const InputBar: React.FC<InputBarProps> = ({
   const { isAuthenticated } = useAuth();
 
   const { data: uploadedFiles = [] } = useQuery<SessionFile[]>({
-    queryKey: ["files", sessionId],
+    queryKey: ["allFiles", sessionId],
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get("/files", {

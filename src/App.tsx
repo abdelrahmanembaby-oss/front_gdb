@@ -11,12 +11,9 @@ const DevDashboardTools = lazy(() => import("./pages/DevDashboard/Tools"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 
 const App = () => {
-
   return (
     <>
-      <Suspense fallback={
-        <LoadingOverlay />
-      }>
+      <Suspense fallback={<LoadingOverlay />}>
         <Routes>
           <Route
             path="/"

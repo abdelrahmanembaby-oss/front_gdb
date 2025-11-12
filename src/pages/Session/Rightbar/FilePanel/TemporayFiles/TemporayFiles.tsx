@@ -196,7 +196,7 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                 queryKey: ["thematicMaps", sessionId],
             });
             setMapDeleteModalOpen(false);
-         
+
             dispatch(
                 removeLayer({
                     name: mapToDelete.dataset,
@@ -341,36 +341,36 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                                 return (
                                     <li
                                         key={`map-${cfg.id}`}
-                                        className={`bg-gray-50 p-1.5 rounded-md border border-gray-200 ${isSelected
-                                            ? "bg-blue-50 border-blue-300"
-                                            : "hover:bg-gray-100"
+                                        className={`bg-gray-50 p-1.5 rounded-md border border-gray-200 ${isSelected ? "bg-blue-50 border-blue-300" : "hover:bg-gray-100"
                                             }`}
                                     >
-                                        <div className="flex justify-between items-center">
-                                            <div className="flex items-center space-x-1.5">
+                                        <div className="flex justify-between items-start flex-wrap gap-1">
+                                            <div className="flex items-start space-x-1.5 flex-1 min-w-0">
                                                 <button
                                                     onClick={() => handleToggleMap(cfg)}
-                                                    className="cursor-pointer text-gray-500 hover:text-blue-600"
+                                                    className="cursor-pointer text-gray-500 hover:text-blue-600 flex-shrink-0"
                                                     title={isSelected ? "Hide layer" : "Show layer"}
                                                 >
-                                                    {isSelected ? (
-                                                        <FaEye size={13} />
-                                                    ) : (
-                                                        <FaEyeSlash size={13} />
-                                                    )}
+                                                    {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
                                                 </button>
 
                                                 {(() => {
                                                     const IconComponent = FILE_TYPE_ICONS.THEMATIC.icon;
                                                     const config = FILE_TYPE_ICONS.THEMATIC;
-                                                    return <IconComponent size={config.size} className={config.className} title={config.title} />;
+                                                    return (
+                                                        <IconComponent
+                                                            size={config.size}
+                                                            className={`${config.className} flex-shrink-0`}
+                                                            title={config.title}
+                                                        />
+                                                    );
                                                 })()}
 
-                                                <div>
-                                                    <p className="font-medium text-xs text-gray-800">
+                                                <div className="min-w-0">
+                                                    <p className="font-medium text-xs text-gray-800 break-words whitespace-normal">
                                                         {cfg.name}
                                                     </p>
-                                                    <p className="text-xs text-gray-500">
+                                                    <p className="text-xs text-gray-500 break-words whitespace-normal">
                                                         Dataset: {cfg.dataset}
                                                     </p>
                                                 </div>
@@ -378,7 +378,7 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
 
                                             <Dropdown>
                                                 <DropdownTrigger>
-                                                    <button className="cursor-pointer p-1 text-gray-500 hover:text-gray-800">
+                                                    <button className="cursor-pointer p-1 text-gray-500 hover:text-gray-800 flex-shrink-0">
                                                         <FaEllipsisH size={13} />
                                                     </button>
                                                 </DropdownTrigger>
@@ -405,6 +405,7 @@ const TemporayFiles: React.FC<TemporaryFilesProps> = ({
                                             </Dropdown>
                                         </div>
                                     </li>
+
                                 );
                             }
                         })}
