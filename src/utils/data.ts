@@ -63,7 +63,7 @@ export const LLM_MODELS: LLMModel[] = [
     value: "google_genai:gemini-2.5-pro",
     display: "Gemini 2.5 Pro",
     provider: "google_genai",
-    disabled: false,
+    disabled: true,
   },
   {
     value: "ollama:gpt-oss-20b",
