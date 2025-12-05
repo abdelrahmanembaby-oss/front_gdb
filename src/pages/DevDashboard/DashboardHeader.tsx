@@ -1,5 +1,5 @@
 import { Button, Select, SelectItem } from "@heroui/react";
-import { FaArrowLeft, FaCode, FaHome, FaProjectDiagram } from "react-icons/fa";
+import { FaArrowLeft, FaCode, FaHome, FaMagic, FaProjectDiagram } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 
 interface DashboardHeaderProps {
@@ -39,7 +39,18 @@ export default function DashboardHeader({ codeType, onCodeTypeChange }: Dashboar
           </div>
         </div>
 
-        <Select
+        <div className="flex items-center gap-4">
+          <Button
+            color="primary"
+            size="lg"
+            startContent={<FaMagic />}
+            onPress={() => navigate("/generate-tool")}
+            className="shadow-sm"
+          >
+            Generate Tool
+          </Button>
+
+          <Select
           size="lg"
           label="Code Type"
           selectedKeys={[codeType]}
@@ -79,6 +90,7 @@ export default function DashboardHeader({ codeType, onCodeTypeChange }: Dashboar
             </div>
           </SelectItem>
         </Select>
+        </div>
       </div>
     </div>
   );

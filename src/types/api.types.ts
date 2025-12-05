@@ -72,3 +72,15 @@ export type TaskDetails = {
   toolcall_id?: string;
 };
 
+export interface ToolGenerationRequest {
+  user_prompt: string;
+  thread_id?: string | null;
+  temperature?: number;
+}
+
+export interface ToolGenerationResponse {
+  assistant_response: string;
+  thread_id: string;
+  model_used: string;
+}
+

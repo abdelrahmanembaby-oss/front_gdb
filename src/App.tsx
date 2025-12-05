@@ -8,6 +8,7 @@ import Session from "./pages/Session";
 const DevDashboardHome = lazy(() => import("./pages/DevDashboard/Home"));
 const DevDashboardCodes = lazy(() => import("./pages/DevDashboard/Codes"));
 const DevDashboardTools = lazy(() => import("./pages/DevDashboard/Tools"));
+const GenerateTool = lazy(() => import("./pages/GenerateTool"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 
 const App = () => {
@@ -35,6 +36,7 @@ const App = () => {
           <Route path="/devdashboard" element={<DevDashboardHome />} />
           <Route path="/devdashboard/codes" element={<DevDashboardCodes />} />
           <Route path="/devdashboard/tools" element={<DevDashboardTools />} />
+          <Route path="/generate-tool" element={<GenerateTool />} />
           <Route path="/reset-password" element={<ResetPassword />} />
         </Routes>
       </Suspense>

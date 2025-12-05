@@ -101,19 +101,28 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
           );
 
           const isExpanded = expandedToolCalls.has(toolCall.id);
+          const isPythonTool = toolCall.name === "run_python";
+
+          // Different styling for Python tools vs other tools
+          const badgeClasses = isPythonTool
+            ? "bg-purple-100 text-purple-800 border border-purple-200"
+            : "bg-blue-100 text-blue-800 border border-blue-200";
+
+          const headerBgClass = isPythonTool ? "bg-purple-50" : "bg-gray-50";
+          const borderClass = isPythonTool ? "border-purple-200" : "border-gray-200";
 
           return (
             <div
               key={toolCall.id || index}
-              className="border border-gray-200 rounded-lg overflow-hidden"
+              className={`border rounded-lg overflow-hidden ${borderClass}`}
             >
-              <div className="flex items-center justify-between bg-gray-50 px-3 py-2 border-b border-gray-200">
+              <div className={`flex items-center justify-between ${headerBgClass} px-3 py-2 border-b ${borderClass}`}>
                 <button
                   onClick={() => toggleToolCall(toolCall.id)}
                   className="cursor-pointer flex-1 text-left text-xs font-medium text-gray-700 flex items-center gap-2"
                 >
-                  <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                    🔧 {toolCall.name}
+                  <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${badgeClasses}`}>
+                    {isPythonTool ? "🐍" : "🔧"} {isPythonTool ? "Python" : `Tool - ${toolCall.name}`}
                   </span>
                   <svg
                     className={`w-4 h-4 transition-transform ${isExpanded ? "rotate-180" : ""

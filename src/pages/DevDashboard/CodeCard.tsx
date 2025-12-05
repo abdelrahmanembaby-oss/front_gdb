@@ -1,5 +1,6 @@
-import { Card, CardBody, Chip } from "@heroui/react";
-import { FaCalendarAlt, FaClock, FaCode, FaProjectDiagram } from "react-icons/fa";
+import { Button, Card, CardBody, Chip } from "@heroui/react";
+import { FaCalendarAlt, FaClock, FaCode, FaMagic, FaProjectDiagram } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 import { CodeBlock } from "../../components/CodeBlock";
 import type { PythonCode } from "../../types/api.types";
 
@@ -9,6 +10,17 @@ interface CodeCardProps {
 }
 
 export default function CodeCard({ entry, index }: CodeCardProps) {
+  const navigate = useNavigate();
+
+  const handleGenerateTool = () => {
+    navigate("/generate-tool", {
+      state: {
+        code: entry.code,
+        description: entry.description
+      }
+    });
+  };
+
   return (
     <Card
       className="shadow-sm hover:shadow-md transition-all duration-300 bg-white border border-slate-200"
@@ -52,6 +64,16 @@ export default function CodeCard({ entry, index }: CodeCardProps) {
               {entry.description || `${entry.type.charAt(0).toUpperCase() + entry.type.slice(1)} #${entry.id.slice(0, 8)}`}
             </h3>
           </div>
+          <Button
+            color="primary"
+            variant="flat"
+            size="sm"
+            startContent={<FaMagic />}
+            onPress={handleGenerateTool}
+            className="ml-4"
+          >
+            Generate Tool
+          </Button>
         </div>
 
         <div className="bg-slate-50 rounded-lg p-4 border border-slate-200">
