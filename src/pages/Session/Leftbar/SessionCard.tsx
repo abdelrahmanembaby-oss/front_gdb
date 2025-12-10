@@ -28,9 +28,9 @@ const SessionCard = ({
     <div
       key={session.session_id}
       onClick={() => handleSessionClick(session.session_id)}
-      className={`group cursor-pointer px-4 py-2 rounded-md border text-sm w-full flex justify-between items-center transition
+      className={`group cursor-pointer px-4 py-2 rounded-md text-sm w-full flex justify-between items-center transition
         ${isActive
-          ? "bg-gray-100 border-gray-300 text-gray-900"
+          ? "bg-gray-200 border-gray-300 text-gray-900"
           : "bg-white border-gray-200 hover:bg-gray-50"
         }
       `}

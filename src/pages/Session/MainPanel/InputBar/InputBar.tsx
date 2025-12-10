@@ -12,7 +12,10 @@ import { useSSE } from "../../../../hooks/useSSE";
 import { useSessionTasks } from "../../../../hooks/useSessionTasks";
 import { selectIsUploading } from "../../../../redux/slices/sessionSlice";
 import type { TaskDetails } from "../../../../types/api.types";
-import type { PaginatedToolResponse, PaginatedWorkflowToolResponse } from "../../../../types/api.types";
+import type {
+  PaginatedToolResponse,
+  PaginatedWorkflowToolResponse,
+} from "../../../../types/api.types";
 import { getBasename } from "../../../../utils/files";
 import { SearchResultsPopup } from "./Search/SearchResultsPopup";
 
@@ -81,7 +84,9 @@ const InputBar: React.FC<InputBarProps> = ({
   const { data: workflowsData } = useQuery<PaginatedWorkflowToolResponse>({
     queryKey: ["workflow-tools", "all"],
     queryFn: async () => {
-      const res = await api.get<PaginatedWorkflowToolResponse>("/dev/workflow-tool");
+      const res = await api.get<PaginatedWorkflowToolResponse>(
+        "/dev/workflow-tool"
+      );
       return res.data;
     },
   });
@@ -201,20 +206,20 @@ const InputBar: React.FC<InputBarProps> = ({
     const activeSuggestions = isFileSuggestionsActive
       ? fileSuggestions
       : isWorkflowSuggestionsActive
-        ? workflowSuggestions
-        : toolSuggestions;
+      ? workflowSuggestions
+      : toolSuggestions;
 
     const selectedIndex = isFileSuggestionsActive
       ? fileSelectedIndex
       : isWorkflowSuggestionsActive
-        ? workflowSelectedIndex
-        : toolSelectedIndex;
+      ? workflowSelectedIndex
+      : toolSelectedIndex;
 
     const setSelectedIndex = isFileSuggestionsActive
       ? setFileSelectedIndex
       : isWorkflowSuggestionsActive
-        ? setWorkflowSelectedIndex
-        : setToolSelectedIndex;
+      ? setWorkflowSelectedIndex
+      : setToolSelectedIndex;
 
     if (
       isFileSuggestionsActive ||
@@ -243,8 +248,8 @@ const InputBar: React.FC<InputBarProps> = ({
           const type = isFileSuggestionsActive
             ? "file"
             : isWorkflowSuggestionsActive
-              ? "workflow"
-              : "tool";
+            ? "workflow"
+            : "tool";
           handleSuggestionSelect(activeSuggestions[selectedIndex], type);
           break;
         case "Escape":
@@ -272,19 +277,28 @@ const InputBar: React.FC<InputBarProps> = ({
 
   return (
     <div
-      className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-        }`}
+      className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
+        !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+      }`}
     >
       <div className="w-full p-4 border-gray-300 bg-white relative">
-        <div className="flex justify-between items-center gap-3">
-          <Switch
-            isSelected={showToolCalls}
-            onValueChange={setShowToolCalls}
-            size="sm"
-            color="primary"
+        <div className="border border-gray-200 shadow-sm rounded-2xl p-2 flex justify-between items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowToolCalls(!showToolCalls)}
+            className={`cursor-pointer flex items-center gap-2 rounded-full border p-3 text-xs whitespace-nowrap transition-all ${
+              showToolCalls
+                ? "border-primary text-primary bg-primary/10"
+                : "border-gray-200 text-gray-500 bg-transparent hover:border-gray-300"
+            }`}
           >
-            <p className="text-xs">Behind the Prompt</p>
-          </Switch>
+            <div
+              className={`h-2 w-2 rounded-full ${
+                showToolCalls ? "bg-primary" : "bg-gray-300"
+              }`}
+            />
+            Behind the Prompt
+          </button>
 
           <Textarea
             ref={textareaRef}
@@ -293,10 +307,11 @@ const InputBar: React.FC<InputBarProps> = ({
             onKeyDown={handleKeyDown}
             autoFocus
             minRows={1}
-            placeholder={`Enter your prompt ${!!sessionId
-              ? "(type 'file:', 'workflow:' or 'tool:' to search)"
-              : ""
-              }`}
+            placeholder={`Enter your prompt ${
+              !!sessionId
+                ? "(type 'file:', 'workflow:' or 'tool:' to search)"
+                : ""
+            }`}
             isDisabled={disableInputBar}
           />
 
@@ -324,8 +339,9 @@ const InputBar: React.FC<InputBarProps> = ({
               isIconOnly
               aria-label="Send"
               color="default"
+              className="bg-[#2C798C]"
             >
-              <FiSend className="h-5 w-5" />
+              <FiSend className="text-white h-5 w-5" />
             </Button>
           )}
         </div>
@@ -358,6 +374,10 @@ const InputBar: React.FC<InputBarProps> = ({
             onClose={() => setShowToolSuggestions(false)}
           />
         )}
+        <p className="mt-2 w-fit mx-auto text-xs text-[#2C798C]">
+          {" "}
+          GriidAI can make mistakes. Consider checking important information.
+        </p>
       </div>
     </div>
   );

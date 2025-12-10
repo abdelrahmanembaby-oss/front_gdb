@@ -4,11 +4,10 @@ import { selectLeftbarCollapsed } from "@/redux/slices/sessionSlice";
 import type { SessionInfo } from "@/types/session.types";
 import { Button, Skeleton } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
-import { FaPlus } from "react-icons/fa";
 import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import SessionCard from "./SessionCard";
-
+import { GoPlus } from "react-icons/go";
 interface LeftbarBodyProps {
   handleSessionClick: (id: string) => void;
   handleRenameClick: (session: SessionInfo) => void;
@@ -46,8 +45,8 @@ const LeftbarBody = ({
           className={`w-full justify-start border-1 border-gray-200 bg-white hover:bg-gray-50 h-10 rounded-xl px-2 gap-3 transition-colors ${leftbarCollapsed ? "justify-center px-0" : ""
             }`}
           startContent={
-            <div className="flex items-center justify-center p-1.5 rounded-lg bg-gray-100 text-gray-600">
-              <FaPlus size={12} />
+            <div className="ml-4 flex items-center justify-center p-1.5 rounded-lg bg-gray-100 text-gray-600">
+              <GoPlus size={18} />
             </div>
           }
           variant="light"

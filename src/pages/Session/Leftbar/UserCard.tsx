@@ -90,9 +90,9 @@ const UserCard = () => {
               <div className="flex justify-between items-end mb-2">
                 <span className="text-[#2C798C] text-sm">Storage</span>
                 <span className="text-[#2C798C] text-sm">
-                  <span className="font-semibold">
-                    {storageUsage.total_size}
-                  </span>{" "}
+
+                  {storageUsage.total_size} {" "}
+
                   of {STORAGE_LIMIT_GB} GB
                 </span>
               </div>

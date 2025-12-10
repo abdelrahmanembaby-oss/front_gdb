@@ -106,8 +106,8 @@ export default function MainPanel() {
         queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
           old
             ? old.map((s) =>
-                s.session_id === sid ? { ...s, name: data.name } : s
-              )
+              s.session_id === sid ? { ...s, name: data.name } : s
+            )
             : []
         );
       } catch (err) {
@@ -375,9 +375,8 @@ export default function MainPanel() {
 
                   {isMapExpanded && (
                     <div
-                      className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${
-                        isDragging ? "bg-blue-300" : ""
-                      }`}
+                      className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${isDragging ? "bg-blue-300" : ""
+                        }`}
                       onMouseDown={handleMouseDown}
                     >
                       <div className="w-12 h-1 bg-gray-400 rounded-full group-hover:bg-gray-600 transition-colors duration-200"></div>
@@ -410,6 +409,8 @@ export default function MainPanel() {
           onSend={handleSendMessage}
           cancelStream={cancelStream}
         />
+
+
       </div>
     </>
   );

@@ -41,7 +41,7 @@ const Rightbar: React.FC<RightbarProps> = ({
 
   // Exact styling from the image: Rounded square (squircle), shadow, white bg for inactive
   const buttonBase =
-    "group flex items-center justify-center w-10 h-10 rounded-2xl transition-all duration-200 shadow-sm border border-transparent";
+    "cursor-pointer group flex items-center justify-center w-10 h-10 rounded-2xl transition-all duration-200 shadow-sm border border-transparent";
 
   const inactiveClass =
     "bg-white text-slate-500 border-gray-100 hover:border-gray-200 hover:shadow-md hover:text-slate-700";

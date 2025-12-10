@@ -41,9 +41,8 @@ const FilePanel = () => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [fileToDelete, setFileToDelete] = useState<SessionFile | null>(null);
 
-  // 🔹 Search states
+  // 🔹 Search state (shared for both sections)
   const [permanentSearchQuery, setPermanentSearchQuery] = useState("");
-  const [temporarySearchQuery, setTemporarySearchQuery] = useState("");
 
   const { triggerDownload } = useFileDownload();
 
@@ -201,7 +200,7 @@ const FilePanel = () => {
       <div className="w-80 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
         {/* New Header Design */}
         <div className="flex justify-between items-center py-4 px-5 bg-white">
-          <h2 className="font-bold text-gray-800 text-base">Data Catalog</h2>
+          <h2 className="font-semibold text-gray-800 text-base">Data Catalog</h2>
           <div className="flex items-center gap-1">
              {/* UI-Only Plus Button (matches design) */}
              <button 
@@ -229,55 +228,59 @@ const FilePanel = () => {
           </div>
         </div>
 
+        {/* Top-level Search Bar */}
+        <div className="px-5 pb-2">
+          <Input
+            size="sm"
+            placeholder="Search files..."
+            value={permanentSearchQuery}
+            onValueChange={setPermanentSearchQuery}
+            startContent={<FiSearch className="text-gray-400 ml-1" size={16} />}
+            classNames={{
+              input: "text-sm text-gray-700",
+              inputWrapper: "h-10 bg-gray-50 border-1 border-gray-100 hover:bg-gray-100 focus-within:bg-white rounded-xl shadow-sm transition-all",
+              innerWrapper: "gap-3",
+            }}
+          />
+        </div>
+
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Permanent Files Section */}
-          <div className="flex-1 flex flex-col overflow-hidden">
-             {/* Search Bar Container */}
-            <div className="px-5 pb-2">
-              <Input
-                size="sm"
-                placeholder="Search files..."
-                value={permanentSearchQuery}
-                onValueChange={setPermanentSearchQuery}
-                startContent={<FiSearch className="text-gray-400 ml-1" size={16} />}
-                classNames={{
-                  input: "text-sm text-gray-700",
-                  inputWrapper: "h-10 bg-gray-50 border-1 border-gray-100 hover:bg-gray-100 focus-within:bg-white rounded-xl shadow-sm transition-all",
-                  innerWrapper: "gap-3",
-                }}
+          {/* Permanent Files Section - 50% height */}
+          <div className="flex-1 flex flex-col overflow-hidden border-b border-gray-200">
+            <div className="px-5 pt-2">
+              <h3 className="text-sm font-semibold text-[#2C798C] mb-3">Permanent Files</h3>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 pb-4">
+              <FileSection
+                title=""
+                files={filteredPermanentFiles}
+                mapConfigs={filteredPermanentMapConfigs}
+                isLoading={
+                  isLoading || isFetching || isLoadingMaps || isFetchingMaps
+                }
+                searchQuery={permanentSearchQuery}
+                onViewTable={handleViewTable}
+                onDownload={(file) => triggerDownload(file.name, sessionId)}
+                onDelete={openDeleteModal}
               />
             </div>
+          </div>
 
-            <div className="flex-1 overflow-y-auto px-5 pb-4 pt-2">
-              <div className="mb-6">
-                <h3 className="text-sm font-semibold text-[#2C798C]  mb-3 mt-2">Permanent Files</h3>
-                <FileSection
-                    title=""
-                    files={filteredPermanentFiles}
-                    mapConfigs={filteredPermanentMapConfigs}
-                    isLoading={
-                    isLoading || isFetching || isLoadingMaps || isFetchingMaps
-                    }
-                    searchQuery={permanentSearchQuery}
-                    onViewTable={handleViewTable}
-                    onDownload={(file) => triggerDownload(file.name, sessionId)}
-                    onDelete={openDeleteModal}
-                />
-              </div>
-
-               {/* Temporary Files Section (Inline) */}
-              <div className="mb-6">
-                 <TemporaryFilesHeader />
-                 <TemporayFiles
-                    searchQuery={temporarySearchQuery} // Using same search or separate if needed
-                    onViewTable={handleViewTable}
-                    onMakePermanent={handleMakePermanent}
-                    onDownload={(file) => triggerDownload(file.name, sessionId)}
-                    onDelete={openDeleteModal}
-                    onMakeMapPermanent={handleMakeMapPermanent}
-                    tempMapConfigs={tempMapConfigs}
-                />
-              </div>
+          {/* Temporary Files Section - 50% height */}
+          <div className="flex-1 flex flex-col overflow-hidden">
+            <div className="px-5 pt-2">
+              <TemporaryFilesHeader />
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 pb-4">
+              <TemporayFiles
+                searchQuery={permanentSearchQuery}
+                onViewTable={handleViewTable}
+                onMakePermanent={handleMakePermanent}
+                onDownload={(file) => triggerDownload(file.name, sessionId)}
+                onDelete={openDeleteModal}
+                onMakeMapPermanent={handleMakeMapPermanent}
+                tempMapConfigs={tempMapConfigs}
+              />
             </div>
           </div>
         </div>
