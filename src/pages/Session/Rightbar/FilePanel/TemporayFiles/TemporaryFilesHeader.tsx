@@ -73,7 +73,8 @@ export default function TemporaryFilesHeader() {
 
   return (
     <div className="flex items-center gap-2 mb-2">
-      <h3 className="text-sm font-semibold text-gray-700">Temporary Files</h3>
+      <h3 className="text-sm font-semibold text-[#2C798C]">Temporary Files</h3>
+
 
       <Popover placement="right">
         <PopoverTrigger>

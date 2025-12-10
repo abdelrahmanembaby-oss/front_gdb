@@ -8,7 +8,7 @@ import {
 } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
-import { FaEllipsisH, FaEye, FaEyeSlash, FaTrash } from "react-icons/fa";
+import { FaEllipsisH, FaEye, FaEyeSlash, FaMap, FaTrash } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -19,7 +19,6 @@ import {
   setIsExpanded,
 } from "../../../../redux/slices/mapSlice";
 import type { MapConfig } from "../../../../types/map.types";
-import { FILE_TYPE_ICONS } from "../../../../utils/data";
 
 interface MapConfigItemProps {
   mapConfig: MapConfig;
@@ -38,7 +37,6 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
   );
 
   const handleToggle = () => {
-
     const mapLayer = {
       name: mapConfig.dataset,
       layerType: "thematic" as const,
@@ -63,7 +61,6 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
       });
       setDeleteModalOpen(false);
 
-      // Remove from selected layers if selected
       if (isSelected) {
         dispatch(
           removeLayer({
@@ -73,7 +70,6 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
           })
         );
       }
-
       addToast({ title: "Map Deleted", color: "success" });
     } catch (err) {
       console.error("Failed to delete map config:", err);
@@ -86,60 +82,52 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
 
   return (
     <>
-      <li className="bg-gray-50 p-1.5 rounded-md border border-gray-200">
-        <div className="flex justify-between items-center">
-          <div className="flex items-center space-x-1.5">
+      <li className="group flex items-center justify-between p-2 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer border border-transparent hover:border-gray-100">
+         <div className="flex items-center gap-3 min-w-0 flex-1">
+             {/* Icon Box - Using Orange/Yellow for Thematic Maps to distinguish */}
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-orange-100 text-orange-600">
+                <FaMap size={18} />
+            </div>
+
+             <div className="flex flex-col min-w-0 flex-1">
+                <span className="text-sm font-semibold text-gray-800 truncate" title={mapConfig.name}>
+                    {mapConfig.name}
+                </span>
+                <div className="flex items-center text-[11px] text-gray-500 gap-1.5">
+                    <span className="truncate">Thematic Map</span>
+                </div>
+            </div>
+         </div>
+
+         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
             <button
-              onClick={handleToggle}
-              className="cursor-pointer text-gray-500 hover:text-blue-600"
-              title={isSelected ? "Hide layer" : "Show layer"}
+                onClick={(e) => { e.stopPropagation(); handleToggle(); }}
+                className={`p-1.5 rounded-md hover:bg-gray-200 transition ${isSelected ? 'text-blue-600' : 'text-gray-400'}`}
+                title={isSelected ? "Hide layer" : "Show layer"}
             >
-              {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
+                {isSelected ? <FaEye size={14} /> : <FaEyeSlash size={14} />}
             </button>
 
-            {(() => {
-              const IconComponent = FILE_TYPE_ICONS.THEMATIC.icon;
-              const config = FILE_TYPE_ICONS.THEMATIC;
-              return (
-                <IconComponent
-                  size={config.size}
-                  className={config.className}
-                  title={config.title}
-                />
-              );
-            })()}
-
-            <div>
-              <p className="font-medium text-xs text-gray-800">
-                {mapConfig.name}
-              </p>
-              <p className="text-xs text-gray-500">
-                Dataset: {mapConfig.dataset}
-              </p>
-            </div>
-          </div>
-
-          <Dropdown>
-            <DropdownTrigger>
-              <button className="cursor-pointer p-1 text-gray-500 hover:text-gray-800">
-                <FaEllipsisH size={13} />
-              </button>
-            </DropdownTrigger>
-            <DropdownMenu aria-label="Map actions">
-              <DropdownItem
-                key={`${mapConfig.id}-delete`}
-                className="text-danger"
-                startContent={<FaTrash />}
-                onClick={() => setDeleteModalOpen(true)}
-              >
-                Delete
-              </DropdownItem>
-            </DropdownMenu>
-          </Dropdown>
-        </div>
+            <Dropdown>
+                <DropdownTrigger>
+                <button className="p-1.5 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition outline-none">
+                    <FaEllipsisH size={14} />
+                </button>
+                </DropdownTrigger>
+                <DropdownMenu aria-label="Map actions">
+                <DropdownItem
+                    key="delete"
+                    className="text-danger"
+                    startContent={<FaTrash />}
+                    onClick={() => setDeleteModalOpen(true)}
+                >
+                    Delete
+                </DropdownItem>
+                </DropdownMenu>
+            </Dropdown>
+         </div>
       </li>
 
-      {/* Delete confirmation modal */}
       <ConfirmationModal
         isOpen={deleteModalOpen}
         onClose={() => setDeleteModalOpen(false)}

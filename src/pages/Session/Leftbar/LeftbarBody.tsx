@@ -43,11 +43,21 @@ const LeftbarBody = ({
           as={Link}
           to={"/"}
           onPress={() => !isAuthenticated && openLogin()}
-          startContent={<FaPlus className="text-sm text-gray-600" />}
-          variant="ghost"
+          className={`w-full justify-start border-1 border-gray-200 bg-white hover:bg-gray-50 h-10 rounded-xl px-2 gap-3 transition-colors ${leftbarCollapsed ? "justify-center px-0" : ""
+            }`}
+          startContent={
+            <div className="flex items-center justify-center p-1.5 rounded-lg bg-gray-100 text-gray-600">
+              <FaPlus size={12} />
+            </div>
+          }
+          variant="light"
           isIconOnly={leftbarCollapsed}
         >
-          {!leftbarCollapsed && "New Chat"}
+          {!leftbarCollapsed && (
+            <span className="text-gray-700 font-medium text-sm">
+              New Chat
+            </span>
+          )}
         </Button>
       </div>
 

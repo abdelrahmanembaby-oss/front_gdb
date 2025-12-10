@@ -1,10 +1,14 @@
 import {
   addToast,
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownTrigger,
   Input,
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { FiSearch, FiX } from "react-icons/fi";
+import { FiPlus, FiMoreHorizontal, FiSearch } from "react-icons/fi"; // Updated icons
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -194,76 +198,86 @@ const FilePanel = () => {
 
   return (
     <>
-      <div className="w-72 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
-        <div className="flex justify-between items-center py-3 px-4 border-b border-gray-200">
-          <h2 className="font-semibold">Data Catalog</h2>
-          <button
-            onClick={() => dispatch(setActivePanel(null))}
-            className="cursor-pointer text-gray-500 text-xl hover:text-gray-700"
-          >
-            <FiX />
-          </button>
+      <div className="w-80 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
+        {/* New Header Design */}
+        <div className="flex justify-between items-center py-4 px-5 bg-white">
+          <h2 className="font-bold text-gray-800 text-base">Data Catalog</h2>
+          <div className="flex items-center gap-1">
+             {/* UI-Only Plus Button (matches design) */}
+             <button 
+                className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition"
+                onClick={() => console.log("Add Data clicked (Placeholder)")}
+                title="Add Data"
+             >
+                <FiPlus size={18} />
+             </button>
+             
+             {/* Menu / Settings Button */}
+             <Dropdown placement="bottom-end">
+                <DropdownTrigger>
+                  <button className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition outline-none">
+                    <FiMoreHorizontal size={18} />
+                  </button>
+                </DropdownTrigger>
+                <DropdownMenu aria-label="Catalog Actions">
+                    {/* Moved Close functionality here to preserve it while matching UI */}
+                    <DropdownItem key="close" onPress={() => dispatch(setActivePanel(null))}>
+                        Close Panel
+                    </DropdownItem>
+                </DropdownMenu>
+             </Dropdown>
+          </div>
         </div>
 
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Permanent Files Section */}
-          <div className="flex-1 flex flex-col overflow-hidden border-b border-gray-200">
-            <div className="p-4 pb-2 space-y-2">
-              <h3 className="text-sm font-semibold text-gray-700">Permanent Files</h3>
+          <div className="flex-1 flex flex-col overflow-hidden">
+             {/* Search Bar Container */}
+            <div className="px-5 pb-2">
               <Input
                 size="sm"
                 placeholder="Search files..."
                 value={permanentSearchQuery}
                 onValueChange={setPermanentSearchQuery}
-                startContent={<FiSearch className="text-gray-400" size={16} />}
+                startContent={<FiSearch className="text-gray-400 ml-1" size={16} />}
                 classNames={{
-                  input: "text-sm",
-                  inputWrapper: "h-8",
+                  input: "text-sm text-gray-700",
+                  inputWrapper: "h-10 bg-gray-50 border-1 border-gray-100 hover:bg-gray-100 focus-within:bg-white rounded-xl shadow-sm transition-all",
+                  innerWrapper: "gap-3",
                 }}
               />
             </div>
-            <div className="flex-1 overflow-y-auto px-4 pb-4">
-              <FileSection
-                title=""
-                files={filteredPermanentFiles}
-                mapConfigs={filteredPermanentMapConfigs}
-                isLoading={
-                  isLoading || isFetching || isLoadingMaps || isFetchingMaps
-                }
-                searchQuery={permanentSearchQuery}
-                onViewTable={handleViewTable}
-                onDownload={(file) => triggerDownload(file.name, sessionId)}
-                onDelete={openDeleteModal}
-              />
-            </div>
-          </div>
 
-          {/* Temporary Files Section */}
-          <div className="flex-1 flex flex-col overflow-hidden">
-            <div className="p-4 pb-2 space-y-2">
-              <TemporaryFilesHeader />
-              <Input
-                size="sm"
-                placeholder="Search files..."
-                value={temporarySearchQuery}
-                onValueChange={setTemporarySearchQuery}
-                startContent={<FiSearch className="text-gray-400" size={16} />}
-                classNames={{
-                  input: "text-sm",
-                  inputWrapper: "h-8",
-                }}
-              />
-            </div>
-            <div className="flex-1 overflow-y-auto px-4 pb-4">
-              <TemporayFiles
-                searchQuery={temporarySearchQuery}
-                onViewTable={handleViewTable}
-                onMakePermanent={handleMakePermanent}
-                onDownload={(file) => triggerDownload(file.name, sessionId)}
-                onDelete={openDeleteModal}
-                onMakeMapPermanent={handleMakeMapPermanent}
-                tempMapConfigs={tempMapConfigs}
-              />
+            <div className="flex-1 overflow-y-auto px-5 pb-4 pt-2">
+              <div className="mb-6">
+                <h3 className="text-sm font-semibold text-[#2C798C]  mb-3 mt-2">Permanent Files</h3>
+                <FileSection
+                    title=""
+                    files={filteredPermanentFiles}
+                    mapConfigs={filteredPermanentMapConfigs}
+                    isLoading={
+                    isLoading || isFetching || isLoadingMaps || isFetchingMaps
+                    }
+                    searchQuery={permanentSearchQuery}
+                    onViewTable={handleViewTable}
+                    onDownload={(file) => triggerDownload(file.name, sessionId)}
+                    onDelete={openDeleteModal}
+                />
+              </div>
+
+               {/* Temporary Files Section (Inline) */}
+              <div className="mb-6">
+                 <TemporaryFilesHeader />
+                 <TemporayFiles
+                    searchQuery={temporarySearchQuery} // Using same search or separate if needed
+                    onViewTable={handleViewTable}
+                    onMakePermanent={handleMakePermanent}
+                    onDownload={(file) => triggerDownload(file.name, sessionId)}
+                    onDelete={openDeleteModal}
+                    onMakeMapPermanent={handleMakeMapPermanent}
+                    tempMapConfigs={tempMapConfigs}
+                />
+              </div>
             </div>
           </div>
         </div>
