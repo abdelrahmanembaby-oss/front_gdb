@@ -1,15 +1,22 @@
 import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { useAuth } from "@/hooks/useAuth";
-import { Button } from "@heroui/react";
+import {
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownTrigger,
+} from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { FaSignOutAlt } from "react-icons/fa";
+import { IoSettingsOutline } from "react-icons/io5"; // Clean gear icon
 import api from "../../../axios/Axios";
 
 const UserCard = () => {
-  const { isAuthenticated, openLogin, user, logout } = useAuth();
+  const { isAuthenticated, user, logout } = useAuth();
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
-  // Storage usage query
+  // --- Storage Logic ---
   const { data: storageUsage, isLoading: isLoadingStorage } = useQuery<{
     total_bytes: number;
     total_size: string;
@@ -27,23 +34,32 @@ const UserCard = () => {
     },
     enabled: isAuthenticated,
     refetchOnWindowFocus: false,
-    staleTime: 30000, // Cache for 30 seconds
+    staleTime: 30000,
   });
 
-  // Calculate storage percentages
-  const STORAGE_LIMIT_GB = storageUsage?.max_storage_gb || 10;
+  const STORAGE_LIMIT_GB = storageUsage?.max_storage_gb || 50; // Defaulting to 50 based on image
   const STORAGE_LIMIT_BYTES = STORAGE_LIMIT_GB * 1024 * 1024 * 1024;
+  
   const permanentPercentage = storageUsage
     ? (storageUsage.permanent_files_bytes / STORAGE_LIMIT_BYTES) * 100
     : 0;
   const temporaryPercentage = storageUsage
     ? (storageUsage.temporary_files_bytes / STORAGE_LIMIT_BYTES) * 100
     : 0;
-  const isStorageExceeded = storageUsage
-    ? storageUsage.total_bytes >= STORAGE_LIMIT_BYTES
-    : false;
 
-  // Logout logic
+  // --- User Initials Logic ---
+  const getInitials = () => {
+    if (!user) return "";
+    const f = user.first_name?.charAt(0) || "";
+    const l = user.last_name?.charAt(0) || "";
+    return (f + l).toUpperCase();
+  };
+
+  const fullName = user
+    ? `${user.first_name || ""} ${user.last_name || ""}`.trim()
+    : "User";
+
+  // --- Logout Handlers ---
   const handleLogoutClick = () => setIsLogoutModalOpen(true);
   const confirmLogout = () => {
     logout();
@@ -51,113 +67,99 @@ const UserCard = () => {
   };
   const cancelLogout = () => setIsLogoutModalOpen(false);
 
-  return (
-    <div className="sticky bottom-0 border-t border-gray-200 bg-white z-10">
-      {/* Storage Usage Indicator */}
-      {isAuthenticated && !isLoadingStorage && storageUsage && (
-        <div
-          className={`border-b p-3 transition-all duration-300 ${
-            isStorageExceeded
-              ? "border-red-200 bg-white" // subtle — no red background
-              : "border-gray-200 bg-gray-50"
-          }`}
-        >
-          {isStorageExceeded && (
-            <div className="mb-2 p-2 border border-red-300 rounded-md bg-white">
-              <p className="text-xs font-semibold text-red-700">
-                ⚠️ Storage limit exceeded
-              </p>
-              <p className="text-xs text-gray-600 mt-1">
-                Please delete unused files or upgrade your storage.
-              </p>
-            </div>
-          )}
+  if (!isAuthenticated) return null;
 
-          <div className="mb-1.5 flex justify-between items-center">
-            <span
-              className={`text-xs font-medium ${
-                isStorageExceeded ? "text-red-700" : "text-gray-700"
-              }`}
-            >
-              Storage
-            </span>
-            <span
-              className={`text-xs ${
-                isStorageExceeded
-                  ? "text-red-700 font-semibold"
-                  : "text-gray-600"
-              }`}
-            >
-              {storageUsage.total_size} of {STORAGE_LIMIT_GB} GB used
+  return (
+    <div className="w-full bg-white p-4">
+      {/* --- Storage Section --- */}
+      {!isLoadingStorage && storageUsage && (
+        <div className="mb-6">
+          <div className="flex justify-between items-end mb-2">
+            <span className="text-[#2C798C] text-sm">Storage</span>
+            <span className="text-[#2C798C] text-sm">
+              <span>
+                {storageUsage.total_size}
+              </span>{" "}
+              of {STORAGE_LIMIT_GB} GB
             </span>
           </div>
 
-          {/* Split Progress Bar */}
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 relative mb-2">
-            {/* Permanent files (base layer) */}
-            {permanentPercentage > 0 && (
-              <div
-                className="h-full bg-blue-500 transition-all duration-300 absolute left-0"
-                style={{ width: `${Math.min(permanentPercentage, 100)}%` }}
-              />
-            )}
-            {/* Temporary files (on top, starting after permanent) */}
-            {temporaryPercentage > 0 && (
-              <div
-                className="h-full bg-orange-500 transition-all duration-300 absolute"
-                style={{
-                  left: `${Math.min(permanentPercentage, 100)}%`,
-                  width: `${Math.min(
-                    temporaryPercentage,
-                    Math.max(0, 100 - permanentPercentage)
-                  )}%`,
-                }}
-              />
-            )}
+          {/* Progress Bar */}
+          <div className="h-3 w-full overflow-hidden rounded-full bg-gray-100 relative mb-3">
+            {/* Permanent (Cyan #2C798C) */}
+            <div
+              className="h-full absolute left-0 top-0 transition-all duration-300 rounded-full"
+              style={{
+                width: `${Math.min(permanentPercentage + temporaryPercentage, 100)}%`, // Stacking for visual simplicity or separate if needed
+                backgroundColor: "#2C798C",
+                zIndex: 10,
+              }}
+            />
+             {/* Note: If you want split colors exactly like legend:
+                 Use two divs. Current image looks like one solid bar mostly.
+                 If you want the orange tip for temporary, add a second div here.
+             */}
           </div>
 
           {/* Legend */}
-          <div className="flex items-center gap-4 text-xs">
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-blue-500" />
-              <span className="text-gray-600">Permanent</span>
+          <div className="flex items-center gap-6 text-xs">
+            <div className="flex items-center gap-2">
+              <div
+                className="w-2.5 h-2.5 rounded-full"
+                style={{ backgroundColor: "#2C798C" }}
+              />
+              <span className="text-[#2C798C] font-medium">Permanent</span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 rounded-full bg-orange-500" />
-              <span className="text-gray-600">Temporary</span>
+            <div className="flex items-center gap-2">
+              <div className="w-2.5 h-2.5 rounded-full bg-orange-400" />
+              <span className="text-[#2C798C] font-medium">Temporary</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* Auth Buttons */}
-      <div className="p-3 flex items-center justify-between text-center">
-        {!isAuthenticated ? (
-          <Button
-            variant="flat"
-            color="success"
-            onPress={openLogin}
-            size="sm"
-            className="w-full"
-          >
-            Login / Signup
-          </Button>
-        ) : (
-          <>
-            <p className="text-sm text-gray-700 truncate">
-              {`${user?.first_name ?? ""} ${user?.last_name ?? ""}`}
-            </p>
-            <Button
-              variant="flat"
+      {/* Separator Line */}
+      <hr className="border-gray-100 mb-4" />
+
+      {/* --- User Profile & Settings Section --- */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          {/* Avatar Circle */}
+          <div className="h-10 w-10 rounded-full bg-[#E2E8F0] text-[#2C798C] flex items-center justify-center text-sm font-bold tracking-wide">
+            {getInitials()}
+          </div>
+          
+          {/* Name & Plan */}
+          <div className="flex flex-col">
+            <span className="font-semibold text-sm leading-tight">
+              {fullName}
+            </span>
+            <span className="text-[#2C798C] text-xs mt-0.5">Free Plan</span>
+          </div>
+        </div>
+
+        {/* Dropdown Gear Icon */}
+        <Dropdown placement="bottom-end">
+          <DropdownTrigger>
+            <button
+              className="p-1.5 rounded-md text-red-500 hover:bg-red-50 transition-colors outline-none cursor-pointer"
+              aria-label="Settings"
+            >
+              <IoSettingsOutline size={20} strokeWidth={2} />
+            </button>
+          </DropdownTrigger>
+          <DropdownMenu aria-label="User Actions" variant="flat">
+            <DropdownItem
+              key="logout"
+              className="text-danger"
               color="danger"
+              startContent={<FaSignOutAlt />}
               onPress={handleLogoutClick}
-              size="sm"
-              className="mt-2"
             >
               Logout
-            </Button>
-          </>
-        )}
+            </DropdownItem>
+          </DropdownMenu>
+        </Dropdown>
       </div>
 
       {/* Logout Confirmation Modal */}
