@@ -18,6 +18,7 @@ export const SUPPORTED_FORMATS: Record<
     required: string[];
     optional?: string[];
     isDirectory?: boolean;
+    active: boolean;
   }
 > = {
   Shapefile: {
@@ -36,20 +37,22 @@ export const SUPPORTED_FORMATS: Record<
       ".xml",
       ".cpg",
     ],
+    active: true,
   },
+  GPKG: { primaryExt: ".gpkg", required: [], optional: [], active: true },
+  CSV: { primaryExt: ".csv", required: [], active: true },
+  "Raster (GeoTIFF)": { primaryExt: ".tif", required: [], optional: [".tfw"], active: true },
   GeoJSON: {
     primaryExt: ".geojson",
     required: [],
     optional: [],
+    active: true,
   },
-  KML: { primaryExt: ".kml", required: [], optional: [] },
-  GPKG: { primaryExt: ".gpkg", required: [], optional: [] },
-  "Raster (GeoTIFF)": { primaryExt: ".tif", required: [], optional: [".tfw"] },
-  NetCDF: { primaryExt: ".nc", required: [] },
-  ZARR: { primaryExt: ".zarr", required: [], isDirectory: true },
-  Parquet: { primaryExt: ".parquet", required: [] },
-  CSV: { primaryExt: ".csv", required: [] },
-  XYZ: { primaryExt: ".xyz", required: [], isDirectory: true },
+  KML: { primaryExt: ".kml", required: [], optional: [], active: false },
+  NetCDF: { primaryExt: ".nc", required: [], active: false },
+  ZARR: { primaryExt: ".zarr", required: [], isDirectory: true, active: false },
+  Parquet: { primaryExt: ".parquet", required: [], active: false },
+  XYZ: { primaryExt: ".xyz", required: [], isDirectory: true, active: false },
 };
 
 export const LLM_MODELS: LLMModel[] = [

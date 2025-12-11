@@ -104,7 +104,7 @@ export const FileItem: React.FC<FileItemProps> = ({
           <div className="flex-shrink-0">{getFileTypeIcon()}</div>
 
           <div className="flex flex-col min-w-0">
-            <span className="text-sm font-semibold text-gray-800 truncate" title={file.name}>
+            <span className="text-xs font-medium text-gray-800 truncate" title={file.name}>
               {getBasename(file.name)}
             </span>
             <div className="flex items-center text-[10px] text-gray-500 gap-1">

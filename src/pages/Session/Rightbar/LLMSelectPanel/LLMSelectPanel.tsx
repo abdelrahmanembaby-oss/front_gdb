@@ -28,7 +28,7 @@ const LLMSelectPanel = () => {
   };
 
   return (
-    <div className="w-72 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
+    <div className="w-80 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
       <div className="flex justify-between items-center py-4 px-5 bg-white">
         <h2 className="font-semibold text-gray-800 text-base">Select LLM</h2>
         <button

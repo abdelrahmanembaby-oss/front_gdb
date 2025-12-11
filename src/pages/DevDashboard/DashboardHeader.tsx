@@ -51,45 +51,45 @@ export default function DashboardHeader({ codeType, onCodeTypeChange }: Dashboar
           </Button>
 
           <Select
-          size="lg"
-          label="Code Type"
-          selectedKeys={[codeType]}
-          onSelectionChange={(keys) => {
-            const selected = Array.from(keys)[0] as string;
-            onCodeTypeChange(selected as "tool" | "workflow");
-          }}
-          renderValue={(selectedKeys) => {
-            const selected = Array.from(selectedKeys)[0] as string;
-            return (
+            size="lg"
+            label="Code Type"
+            selectedKeys={[codeType]}
+            onSelectionChange={(keys) => {
+              const selected = Array.from(keys)[0] as string;
+              onCodeTypeChange(selected as "tool" | "workflow");
+            }}
+            renderValue={(selectedKeys) => {
+              const selected = Array.from(selectedKeys)[0] as string;
+              return (
+                <div className="flex items-center gap-2">
+                  {selected === "tool" ? (
+                    <FaCode className="text-slate-600" />
+                  ) : (
+                    <FaProjectDiagram className="text-slate-600" />
+                  )}
+                  <span>{selected === "tool" ? "Tools" : "Workflows"}</span>
+                </div>
+              );
+            }}
+            className="w-[200px]"
+            classNames={{
+              trigger:
+                "bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all",
+            }}
+          >
+            <SelectItem key="tool">
               <div className="flex items-center gap-2">
-                {selected === "tool" ? (
-                  <FaCode className="text-slate-600" />
-                ) : (
-                  <FaProjectDiagram className="text-slate-600" />
-                )}
-                <span>{selected === "tool" ? "Tools" : "Workflows"}</span>
+                <FaCode className="text-slate-600" />
+                <span>Tools</span>
               </div>
-            );
-          }}
-          className="w-[200px]"
-          classNames={{
-            trigger:
-              "bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all",
-          }}
-        >
-          <SelectItem key="tool">
-            <div className="flex items-center gap-2">
-              <FaCode className="text-slate-600" />
-              <span>Tools</span>
-            </div>
-          </SelectItem>
-          <SelectItem key="workflow">
-            <div className="flex items-center gap-2">
-              <FaProjectDiagram className="text-slate-600" />
-              <span>Workflows</span>
-            </div>
-          </SelectItem>
-        </Select>
+            </SelectItem>
+            <SelectItem key="workflow">
+              <div className="flex items-center gap-2">
+                <FaProjectDiagram className="text-slate-600" />
+                <span>Workflows</span>
+              </div>
+            </SelectItem>
+          </Select>
         </div>
       </div>
     </div>

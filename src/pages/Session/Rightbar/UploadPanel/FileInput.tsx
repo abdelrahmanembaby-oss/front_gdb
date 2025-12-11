@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useRef } from "react";
+import { Button } from "@heroui/react";
 import { type FileInputProps } from "../../../../types/upload.types";
 import { getAcceptedFileTypes } from "../../../../utils/uploadUtils";
 
@@ -7,9 +8,15 @@ export const FileInput: React.FC<FileInputProps> = ({
   supportedFormats,
   onFileChange,
 }) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = Array.from(e.target.files || []);
     onFileChange(selected);
+  };
+
+  const handleButtonClick = () => {
+    fileInputRef.current?.click();
   };
 
   if (!selectedFormat) return null;
@@ -33,24 +40,34 @@ export const FileInput: React.FC<FileInputProps> = ({
         </p>
       )}
 
+      <Button
+        onPress={handleButtonClick}
+        className="w-full mb-2"
+        variant="bordered"
+      >
+        Choose Files
+      </Button>
+
       {!isZarr && (
         <input
+          ref={fileInputRef}
           type="file"
           multiple
           onChange={handleChange}
           accept={getAcceptedFileTypes(selectedFormat, supportedFormats)}
-          className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-black file:text-white hover:file:bg-gray-800"
+          className="hidden"
         />
       )}
 
       {isZarr && (
         <input
+          ref={fileInputRef}
           type="file"
           multiple
           // @ts-expect-error Non-standard but supported in Chromium/Edge/Safari
           webkitdirectory="true"
           onChange={handleChange}
-          className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-black file:text-white hover:file:bg-gray-800"
+          className="hidden"
         />
       )}
     </div>

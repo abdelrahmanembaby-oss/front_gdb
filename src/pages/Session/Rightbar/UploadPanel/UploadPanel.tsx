@@ -356,7 +356,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     phase === "done"
 
   return (
-    <div className="w-88 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
+    <div className="w-80 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
       <div className="flex justify-between items-center py-4 px-5 bg-white">
         <h2 className="font-semibold text-gray-800 text-base">File Upload</h2>
         <button
@@ -376,24 +376,24 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             <FileList files={files} missingExts={missingExts} />
 
             <div className="flex gap-2 mt-4">
-              <button
-                onClick={handleUpload}
-                disabled={busy || phase === "uploading"}
-                className={`flex-1 cursor-pointer px-4 py-2 rounded text-white ${busy || phase === "uploading" ? "bg-gray-400 cursor-not-allowed" : "bg-black hover:bg-gray-800"
-                  }`}
+              <Button
+                onPress={handleUpload}
+                isDisabled={busy || phase === "uploading"}
+                className="flex-1 bg-black text-white"
               >
                 {busy || phase === "uploading" ? "Uploading…" : "Upload"}
-              </button>
+              </Button>
 
               {phase === "uploading" && (
-                <button
-                  onClick={() => {
+                <Button
+                  onPress={() => {
                     if (sessionId) UploadTaskManager.instance.cancelUpload(sessionId);
                   }}
-                  className="flex-1 px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700"
+                  color="danger"
+                  className="flex-1"
                 >
                   Cancel
-                </button>
+                </Button>
               )}
             </div>
 

@@ -223,7 +223,7 @@ const FilePanel = () => {
 
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Permanent Files Section - 50% height */}
-          <div className="flex-1 flex flex-col overflow-hidden border-b border-gray-200">
+          <div className="flex-1  flex flex-col overflow-hidden border-b border-gray-200">
             <div className="px-5 pt-2">
               <h3 className="text-sm font-semibold text-[#2C798C] mb-3">Permanent Files</h3>
             </div>

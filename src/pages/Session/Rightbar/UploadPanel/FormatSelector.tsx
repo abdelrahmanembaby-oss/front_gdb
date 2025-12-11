@@ -1,3 +1,5 @@
+import type { Selection } from '@heroui/react';
+import { Select, SelectItem } from '@heroui/react';
 import React from 'react';
 import { type FormatSelectorProps } from '../../../../types/upload.types';
 
@@ -6,29 +8,46 @@ export const FormatSelector: React.FC<FormatSelectorProps> = ({
   onFormatChange,
   supportedFormats,
 }) => {
-  const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    onFormatChange(e.target.value);
+  // Sort formats: active first, then inactive
+  const sortedFormats = Object.entries(supportedFormats).sort((a, b) => {
+    const [, configA] = a;
+    const [, configB] = b;
+
+    // Active formats come first
+    if (configA.active && !configB.active) return -1;
+    if (!configA.active && configB.active) return 1;
+    return 0;
+  });
+
+  // Get disabled keys (inactive formats)
+  const disabledKeys = sortedFormats
+    .filter(([, config]) => !config.active)
+    .map(([format]) => format);
+
+  const handleSelectionChange = (keys: Selection) => {
+    const selected = Array.from(keys)[0] as string;
+    if (selected) {
+      onFormatChange(selected);
+    }
   };
 
   return (
-    <div>
-      <label className="block text-sm font-medium mb-1">
-        Select Primary Format
-      </label>
-      <select
-        value={selectedFormat}
-        onChange={handleChange}
-        className="w-full mb-4 border border-gray-200 px-3 py-2 rounded-lg"
-      >
-        <option value="" disabled>
-          Select a format
-        </option>
-        {Object.keys(supportedFormats).map((format) => (
-          <option key={format} value={format}>
-            {format}
-          </option>
-        ))}
-      </select>
-    </div>
+    <Select
+      label="Select Primary Format"
+      placeholder="Select a format"
+      selectedKeys={selectedFormat ? [selectedFormat] : []}
+      onSelectionChange={handleSelectionChange}
+      disabledKeys={disabledKeys}
+      className="mb-4"
+      classNames={{
+        label: "text-sm font-medium",
+      }}
+    >
+      {sortedFormats.map(([format, config]) => (
+        <SelectItem textValue={format} key={format}>
+          {format}{!config.active ? " (Coming Soon)" : ""}
+        </SelectItem>
+      ))}
+    </Select>
   );
 };

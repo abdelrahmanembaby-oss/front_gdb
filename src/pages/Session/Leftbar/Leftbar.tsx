@@ -160,22 +160,25 @@ const Leftbar = () => {
   return (
     <aside
       className={`
-        ${leftbarCollapsed ? "w-16" : "w-64"} 
-        relative h-full bg-white border-r border-gray-200 
-        transition-all duration-200 ease-in-out flex flex-col
+        ${leftbarCollapsed ? "w-16" : "w-64"}
+        relative h-full bg-white border-r border-gray-200
+        transition-[width] duration-300 ease-in-out flex flex-col overflow-hidden
       `}
     >
       <LeftbarHeader toggleCollapse={toggleCollapse} />
 
-      {!leftbarCollapsed && (
+      <div
+        className={`flex-1 flex flex-col transition-opacity duration-200 ${
+          leftbarCollapsed ? "opacity-0 pointer-events-none" : "opacity-100"
+        }`}
+      >
         <LeftbarBody
           handleSessionClick={handleSessionClick}
           handleRenameClick={handleRenameClick}
           handleDeleteSession={handleDeleteSession}
         />
-      )}
-
-      {!leftbarCollapsed && <UserCard />}
+        <UserCard />
+      </div>
 
       {/* Rename Session Modal */}
       <Modal

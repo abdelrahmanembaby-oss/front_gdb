@@ -290,7 +290,7 @@ import {
                                                 )}
                                                 <div className="flex-shrink-0">{getFileTypeIcon(file.name)}</div>
                                                 <div className="flex flex-col min-w-0">
-                                                    <span className="text-sm font-semibold text-gray-800 truncate">
+                                                    <span className="text-xs font-semibold text-gray-800 truncate">
                                                         {getBasename(file.name)}
                                                     </span>
                                                     <div className="flex items-center text-[10px] text-gray-500 gap-1">

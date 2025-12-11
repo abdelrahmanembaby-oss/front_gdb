@@ -88,8 +88,8 @@ const UserCard = () => {
           {!isLoadingStorage && storageUsage && (
             <div className="mb-6">
               <div className="flex justify-between items-end mb-2">
-                <span className="text-[#2C798C] text-sm">Storage</span>
-                <span className="text-[#2C798C] text-sm">
+                <span className="text-[#2C798C] text-xs">Storage</span>
+                <span className="text-[#2C798C] text-xs">
 
                   {storageUsage.total_size} {" "}
 
