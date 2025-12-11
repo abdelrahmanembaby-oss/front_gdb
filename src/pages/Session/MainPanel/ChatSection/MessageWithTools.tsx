@@ -6,7 +6,7 @@ import {
   DropdownTrigger,
 } from "@heroui/react";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import { FaSave } from "react-icons/fa";
 import api from "../../../../axios/Axios";
 import BrandLoading from "../../../../components/BrandLoading";
@@ -21,7 +21,7 @@ type MessageWithToolsProps = {
   msg: Message;
 };
 
-const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
+const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
   const [expandedToolCalls, setExpandedToolCalls] = useState<Set<string>>(
     new Set()
   );
@@ -33,7 +33,7 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
     return `${content}\n\n<span style="color: red;">⚠️ Temporary files are deleted every day at midnight (US/Eastern). If needed, make them permanent to avoid losing files.</span>`;
   };
 
-  const toggleToolCall = (toolCallId: string) => {
+  const toggleToolCall = useCallback((toolCallId: string) => {
     setExpandedToolCalls((prev) => {
       const newSet = new Set(prev);
       newSet.has(toolCallId)
@@ -41,7 +41,7 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
         : newSet.add(toolCallId);
       return newSet;
     });
-  };
+  }, []);
 
   const saveCodeMutation = useMutation({
     mutationFn: async ({
@@ -210,6 +210,7 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
       </div>
     );
   };
+
   const renderAiMessage = () => {
     if (
       msg.isStreaming &&
@@ -333,6 +334,8 @@ const MessageWithTools = ({ msg }: MessageWithToolsProps) => {
       </div>
     </div>
   );
-};
+});
+
+MessageWithTools.displayName = "MessageWithTools";
 
 export default MessageWithTools;

@@ -5,6 +5,7 @@ import { TbVectorTriangle } from "react-icons/tb";
 import { FaMap } from "react-icons/fa";
 import { AiOutlineFile } from "react-icons/ai";
 import type { IconType } from "react-icons";
+import { config } from "@/config/config";
 
 export const toolCallArgsToHide = ["session_id", "toolcall_id"];
 
@@ -169,20 +170,22 @@ export const basemaps: BasemapOption[] = [
     name: "Light",
     styleUrl: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
   },
+
+  // EOXS2 Cloudless (your existing satellite default)
   {
-    id: "satellite",
-    name: "Satellite",
+    id: "eox_satellite",
+    name: "EOX Satellite",
     styleUrl: JSON.stringify({
       version: 8,
       sources: {
         "eox-s2-cloudless": {
           type: "raster",
           tiles: [
-            // use this WMTS-compatible template (note the {z}/{y}/{x} order)
             "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg"
           ],
           tileSize: 256,
-          attribution: "Sentinel-2 cloudless — https://s2maps.eu/ (EOX)",
+          attribution:
+            "Sentinel-2 cloudless — https://s2maps.eu/ (EOX)",
         },
       },
       layers: [
@@ -191,7 +194,63 @@ export const basemaps: BasemapOption[] = [
           type: "raster",
           source: "eox-s2-cloudless",
           minzoom: 0,
-          maxzoom: 16
+          maxzoom: 16,
+        },
+      ],
+    }),
+  },
+
+  // Mapbox Satellite
+  {
+    id: "mapbox_satellite",
+    name: "Mapbox Satellite",
+    styleUrl: JSON.stringify({
+      version: 8,
+      sources: {
+        "mapbox-satellite": {
+          type: "raster",
+          tiles: [
+            `https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/{z}/{x}/{y}?access_token=${config.mapboxApiKey}`
+          ],
+          tileSize: 256,
+          attribution: "© Mapbox © OpenStreetMap",
+        },
+      },
+      layers: [
+        {
+          id: "mapbox-satellite",
+          type: "raster",
+          source: "mapbox-satellite",
+          minzoom: 0,
+          maxzoom: 19,
+        },
+      ],
+    }),
+  },
+
+  // MapTiler Satellite
+  {
+    id: "maptiler_satellite",
+    name: "MapTiler Satellite",
+    styleUrl: JSON.stringify({
+      version: 8,
+      sources: {
+        "maptiler-satellite": {
+          type: "raster",
+          tiles: [
+            `https://api.maptiler.com/maps/satellite/{z}/{x}/{y}.jpg?key=${config.mapTilerApiKey}`
+          ],
+          tileSize: 256,
+          attribution: "© MapTiler © OpenStreetMap contributors",
+        },
+      },
+      layers: [
+        {
+          id: "maptiler-satellite",
+          type: "raster",
+          source: "maptiler-satellite",
+          minzoom: 0,
+          maxzoom: 20,
         },
       ],
     }),

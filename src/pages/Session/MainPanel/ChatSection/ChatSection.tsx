@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useMemo } from "react";
 import { useParams } from "react-router-dom";
 import type { Message } from "../../../../types/chat.types";
 import Disclaimer from "./Disclaimer";
@@ -12,7 +12,7 @@ interface ChatSectionProps {
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
 }
 
-const ChatSection: React.FC<ChatSectionProps> = ({
+const ChatSection = React.memo<ChatSectionProps>(({
   messages,
   showToolCalls,
   setMessages,
@@ -54,8 +54,9 @@ const ChatSection: React.FC<ChatSectionProps> = ({
     }
   }, [messages]);
 
-  const filteredMessages = messages.filter(
-    (msg) => !msg.additional_kwargs?.is_task_update
+  const filteredMessages = useMemo(
+    () => messages.filter((msg) => !msg.additional_kwargs?.is_task_update),
+    [messages]
   );
 
   return (
@@ -80,6 +81,8 @@ const ChatSection: React.FC<ChatSectionProps> = ({
       )}
     </div>
   );
-};
+});
+
+ChatSection.displayName = "ChatSection";
 
 export default ChatSection;

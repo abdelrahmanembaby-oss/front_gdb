@@ -1,6 +1,6 @@
-import { Button, Switch, Textarea } from "@heroui/react";
+import { Button, Textarea } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { FaStop } from "react-icons/fa";
 import { FiSend } from "react-icons/fi";
@@ -11,10 +11,9 @@ import { useAuth } from "../../../../hooks/useAuth";
 import { useSSE } from "../../../../hooks/useSSE";
 import { useSessionTasks } from "../../../../hooks/useSessionTasks";
 import { selectIsUploading } from "../../../../redux/slices/sessionSlice";
-import type { TaskDetails } from "../../../../types/api.types";
 import type {
   PaginatedToolResponse,
-  PaginatedWorkflowToolResponse,
+  PaginatedWorkflowToolResponse, TaskDetails
 } from "../../../../types/api.types";
 import { getBasename } from "../../../../utils/files";
 import { SearchResultsPopup } from "./Search/SearchResultsPopup";
@@ -33,7 +32,7 @@ interface InputBarProps {
   cancelStream: () => void;
 }
 
-const InputBar: React.FC<InputBarProps> = ({
+const InputBar = React.memo<InputBarProps>(({
   showToolCalls,
   setShowToolCalls,
   isStreaming,
@@ -91,11 +90,12 @@ const InputBar: React.FC<InputBarProps> = ({
     },
   });
 
-  const tools = toolsData?.items.map((t) => t.name) || [];
-  const workflows = workflowsData?.items.map((w) => w.name) || [];
+  const tools = useMemo(() => toolsData?.items.map((t) => t.name) || [], [toolsData]);
+  const workflows = useMemo(() => workflowsData?.items.map((w) => w.name) || [], [workflowsData]);
 
-  const activeTasks = tasks.filter((t: TaskDetails) =>
-    ["PENDING", "PROGRESS", "RETRY"].includes(t.status)
+  const activeTasks = useMemo(
+    () => tasks.filter((t: TaskDetails) => ["PENDING", "PROGRESS", "RETRY"].includes(t.status)),
+    [tasks]
   );
   const hasActiveTasks = activeTasks?.length > 0;
 
@@ -112,17 +112,22 @@ const InputBar: React.FC<InputBarProps> = ({
     },
   });
 
-  const disableSendButton =
-    isLoading ||
-    isUploading ||
-    isStreaming ||
-    (!isConnected && !!sessionId) ||
-    (!text && !hasActiveTasks);
+  const disableSendButton = useMemo(
+    () =>
+      isLoading ||
+      isUploading ||
+      isStreaming ||
+      (!isConnected && !!sessionId) ||
+      (!text && !hasActiveTasks),
+    [isLoading, isUploading, isStreaming, isConnected, sessionId, text, hasActiveTasks]
+  );
 
-  const disableInputBar =
-    isLoading || isUploading || isStreaming || hasActiveTasks;
+  const disableInputBar = useMemo(
+    () => isLoading || isUploading || isStreaming || hasActiveTasks,
+    [isLoading, isUploading, isStreaming, hasActiveTasks]
+  );
 
-  const getFileIcon = (filename: string) => {
+  const getFileIcon = useCallback((filename: string) => {
     const ext = getBasename(filename)?.toLowerCase();
     const colors: Record<string, string> = {
       pdf: "text-red-500",
@@ -138,9 +143,9 @@ const InputBar: React.FC<InputBarProps> = ({
       jpeg: "text-purple-500",
     };
     return colors[ext] || "text-gray-400";
-  };
+  }, []);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setText(value);
 
@@ -178,9 +183,9 @@ const InputBar: React.FC<InputBarProps> = ({
     } else {
       setShowToolSuggestions(false);
     }
-  };
+  }, [uploadedFiles, workflows, tools]);
 
-  const handleSuggestionSelect = (
+  const handleSuggestionSelect = useCallback((
     item: string,
     type: "file" | "workflow" | "tool"
   ) => {
@@ -193,9 +198,15 @@ const InputBar: React.FC<InputBarProps> = ({
     else setShowToolSuggestions(false);
 
     textareaRef.current?.focus();
-  };
+  }, [text]);
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleSendClick = useCallback(() => {
+    if (!text.trim()) return;
+    onSend(text);
+    setText("");
+  }, [text, onSend]);
+
+  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
     const isFileSuggestionsActive =
       showFileSuggestions && fileSuggestions.length > 0;
     const isWorkflowSuggestionsActive =
@@ -206,20 +217,20 @@ const InputBar: React.FC<InputBarProps> = ({
     const activeSuggestions = isFileSuggestionsActive
       ? fileSuggestions
       : isWorkflowSuggestionsActive
-      ? workflowSuggestions
-      : toolSuggestions;
+        ? workflowSuggestions
+        : toolSuggestions;
 
     const selectedIndex = isFileSuggestionsActive
       ? fileSelectedIndex
       : isWorkflowSuggestionsActive
-      ? workflowSelectedIndex
-      : toolSelectedIndex;
+        ? workflowSelectedIndex
+        : toolSelectedIndex;
 
     const setSelectedIndex = isFileSuggestionsActive
       ? setFileSelectedIndex
       : isWorkflowSuggestionsActive
-      ? setWorkflowSelectedIndex
-      : setToolSelectedIndex;
+        ? setWorkflowSelectedIndex
+        : setToolSelectedIndex;
 
     if (
       isFileSuggestionsActive ||
@@ -248,8 +259,8 @@ const InputBar: React.FC<InputBarProps> = ({
           const type = isFileSuggestionsActive
             ? "file"
             : isWorkflowSuggestionsActive
-            ? "workflow"
-            : "tool";
+              ? "workflow"
+              : "tool";
           handleSuggestionSelect(activeSuggestions[selectedIndex], type);
           break;
         case "Escape":
@@ -267,35 +278,39 @@ const InputBar: React.FC<InputBarProps> = ({
         handleSendClick();
       }
     }
-  };
-
-  const handleSendClick = () => {
-    if (!text.trim()) return;
-    onSend(text);
-    setText("");
-  };
+  }, [
+    showFileSuggestions,
+    fileSuggestions,
+    showWorkflowSuggestions,
+    workflowSuggestions,
+    showToolSuggestions,
+    toolSuggestions,
+    fileSelectedIndex,
+    workflowSelectedIndex,
+    toolSelectedIndex,
+    handleSuggestionSelect,
+    disableSendButton,
+    handleSendClick,
+  ]);
 
   return (
     <div
-      className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
-        !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-      }`}
+      className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+        }`}
     >
       <div className="w-full p-4 border-gray-300 bg-white relative">
         <div className="border border-gray-200 shadow-sm rounded-2xl p-2 flex justify-between items-center gap-3">
           <button
             type="button"
             onClick={() => setShowToolCalls(!showToolCalls)}
-            className={`cursor-pointer flex items-center gap-2 rounded-full border p-3 text-xs whitespace-nowrap transition-all ${
-              showToolCalls
+            className={`cursor-pointer flex items-center gap-2 rounded-full border p-3 text-xs whitespace-nowrap transition-all ${showToolCalls
                 ? "border-orange-200 text-gray-700 bg-orange-50 shadow-sm"
                 : "border-gray-200 text-gray-500 bg-transparent hover:border-gray-300 hover:bg-gray-50"
-            }`}
+              }`}
           >
             <div
-              className={`h-2 w-2 rounded-full transition-all ${
-                showToolCalls ? "bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.5)]" : "bg-gray-300"
-              }`}
+              className={`h-2 w-2 rounded-full transition-all ${showToolCalls ? "bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.5)]" : "bg-gray-300"
+                }`}
             />
             Behind the Prompt
           </button>
@@ -307,11 +322,10 @@ const InputBar: React.FC<InputBarProps> = ({
             onKeyDown={handleKeyDown}
             autoFocus
             minRows={1}
-            placeholder={`Enter your prompt ${
-              !!sessionId
+            placeholder={`Enter your prompt ${!!sessionId
                 ? "(type 'file:', 'workflow:' or 'tool:' to search)"
                 : ""
-            }`}
+              }`}
             isDisabled={disableInputBar}
           />
 
@@ -381,6 +395,8 @@ const InputBar: React.FC<InputBarProps> = ({
       </div>
     </div>
   );
-};
+});
+
+InputBar.displayName = "InputBar";
 
 export default InputBar;

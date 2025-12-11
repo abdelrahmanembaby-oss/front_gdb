@@ -10,7 +10,7 @@ import {
 import { getBasename } from "@/utils/files";
 import { addToast } from "@heroui/react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import React, { useCallback, useEffect } from "react";
+import React, { useCallback, useEffect, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import RasterLayer from "./RasterLayer";
@@ -20,11 +20,14 @@ interface RasterData {
   filePath: string;
 }
 
-const RasterLayers: React.FC = () => {
+const RasterLayers = React.memo(() => {
   const dispatch = useDispatch();
   const selectedLayers = useSelector(selectSelectedLayers);
   const isExpanded = useSelector(selectIsExpanded);
-  const rasterLayers = selectedLayers.filter((l) => l.layerType === "raster");
+  const rasterLayers = useMemo(
+    () => selectedLayers.filter((l) => l.layerType === "raster"),
+    [selectedLayers]
+  );
   const { id: sessionId } = useParams<{ id: string }>();
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
@@ -139,9 +142,10 @@ const RasterLayers: React.FC = () => {
     })),
   });
 
-  const rasterData = rasterQueries
-    .map((q) => q.data)
-    .filter((d): d is RasterData => d !== null && d !== undefined);
+  const rasterData = useMemo(
+    () => rasterQueries.map((q) => q.data).filter((d): d is RasterData => d !== null && d !== undefined),
+    [rasterQueries]
+  );
 
   return (
     <>
@@ -150,6 +154,8 @@ const RasterLayers: React.FC = () => {
       ))}
     </>
   );
-};
+});
+
+RasterLayers.displayName = "RasterLayers";
 
 export default RasterLayers;

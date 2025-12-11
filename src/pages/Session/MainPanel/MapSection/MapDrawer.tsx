@@ -7,7 +7,7 @@ import {
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 import { Protocol } from "pmtiles";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import BasemapToggle from "./BasemapToggle";
@@ -22,7 +22,7 @@ interface MapDrawerProps {
   isExpanded: boolean;
 }
 
-const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
+const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const [popupInfo, setPopupInfo] = useState<{
     lng: number;
     lat: number;
@@ -35,8 +35,9 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
   const layerProgress = useSelector(selectLayerProgress);
   const { id: sessionId } = useParams<{ id: string }>();
 
-  const thematicLayers = selectedLayers.filter(
-    (l) => l.layerType === "thematic"
+  const thematicLayers = useMemo(
+    () => selectedLayers.filter((l) => l.layerType === "thematic"),
+    [selectedLayers]
   );
 
   // Initialize PMTiles protocol
@@ -53,7 +54,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
     dispatch(setIsExpanded(false));
   }, [sessionId, dispatch]);
 
-  const handleFeatureClick = (e: any) => {
+  const handleFeatureClick = useCallback((e: any) => {
     const map = e.target as maplibregl.Map;
     if (!map) return;
 
@@ -116,7 +117,7 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
         layer: layerSource,
       });
     }
-  };
+  }, [thematicLayers]);
 
   return (
     <div className="relative w-full h-full">
@@ -150,6 +151,8 @@ const MapDrawer: React.FC<MapDrawerProps> = ({ isExpanded }) => {
       <Legend />
     </div>
   );
-};
+});
+
+MapDrawer.displayName = "MapDrawer";
 
 export default MapDrawer;

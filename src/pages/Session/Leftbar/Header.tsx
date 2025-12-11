@@ -19,12 +19,12 @@ const LeftbarHeader = ({ toggleCollapse }: LeftbarHeaderProps) => {
         <Link
           to="/"
           onClick={() => dispatch(setActivePanel(null))}
-          className="cursor-pointer flex items-center p-2 gap-2 rounded-lg hover:bg-gray-100 transition-colors duration-200 w-fit"
+          className="text-[#2C798C] cursor-pointer flex items-center p-2 gap-2 rounded-lg hover:bg-gray-100 transition-colors duration-200 w-fit"
         >
-          <img src="/logo.png" alt="GriidAI Logo" className="h-7 w-auto" />
-          <span className="font-raleway text-xl font-bold text-gray-800">
+          <img src="/logo.png" alt="GriidAI Logo" className="h-8 w-auto" />
+          <span className="font-raleway text-2xl font-bold">
             GriidAi
-            <sup className="italic text-xs ">TM</sup>
+            <sup className="italic text-sm ">TM</sup>
           </span>
 
         </Link>

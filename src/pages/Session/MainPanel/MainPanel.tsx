@@ -250,7 +250,7 @@ export default function MainPanel() {
         setIsCreatingSession(false);
       }
     },
-    [navigate, isCreatingSession, queryClient]
+    [isCreatingSession, queryClient, navigate]
   );
 
   const handleSendMessage = useCallback(
@@ -328,6 +328,8 @@ export default function MainPanel() {
 
   const handleMouseUp = useCallback(() => setIsDragging(false), []);
 
+  const toggleMap = useCallback(() => dispatch(toggleExpanded()), [dispatch]);
+
   useEffect(() => {
     if (isDragging) {
       document.addEventListener("mousemove", handleMouseMove);
@@ -344,7 +346,6 @@ export default function MainPanel() {
     }
   }, [isDragging, handleMouseMove, handleMouseUp]);
 
-  const toggleMap = () => dispatch(toggleExpanded());
   const currentMapHeight = isMapExpanded ? mapHeight : 0;
 
   return (

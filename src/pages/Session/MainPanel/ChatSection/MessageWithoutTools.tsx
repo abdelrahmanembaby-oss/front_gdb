@@ -1,3 +1,4 @@
+import React, { useMemo, useCallback } from "react";
 import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
 import ThreeDotsLoading from "../../../../components/ThreeDotsLoading";
 import type { Message } from "../../../../types/chat.types";
@@ -6,7 +7,7 @@ type MessageWithoutToolsProps = {
   msg: Message;
 };
 
-const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
+const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
   const isTemporaryWarning = msg.additional_kwargs?.is_temporary_warning;
 
   const appendTemporaryWarning = (content?: string) => {
@@ -14,7 +15,7 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
     return `${content}\n\n<span style="color: red;">⚠️ Temporary files are deleted every day at midnight (US/Eastern). If needed, make them permanent to avoid losing files.</span>`;
   };
 
-  const renderMessageContent = (msg: Message) => {
+  const renderMessageContent = () => {
     // Case 1: AI is thinking (streaming, no content yet, not analyzing, no tool calls)
     if (
       msg.type === "ai" &&
@@ -32,7 +33,7 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
         <div className="space-y-3">
           {msg.content && (
             <div className="relative">
-              <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>
+              <MarkdownRenderer>{appendTemporaryWarning(msg.content as string)}</MarkdownRenderer>
             </div>
           )}
           <div className="flex items-center gap-2">
@@ -47,25 +48,25 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
     if (msg.type === "ai" && msg.isStreaming && msg.content) {
       return (
         <div className="relative space-y-3">
-          <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>
+          <MarkdownRenderer>{appendTemporaryWarning(msg.content as string)}</MarkdownRenderer>
         </div>
       );
     }
 
     // Case 4: AI message with tool calls but no content - don't render anything
-    if (msg.type === "ai" && !msg.content && msg.tool_calls?.length > 0) {
+    if (msg.type === "ai" && !msg.content && msg.tool_calls && msg.tool_calls.length > 0) {
       return null;
     }
 
     // Default: just show the content (human or ai final message)
     return (
       <div className="space-y-3">
-        <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>
+        <MarkdownRenderer>{appendTemporaryWarning(msg.content as string)}</MarkdownRenderer>
       </div>
     );
   };
 
-  const getTimestamp = (msg: Message) => {
+  const getTimestamp = () => {
     if (msg.additional_kwargs?.created_at) {
       const date = new Date(msg.additional_kwargs.created_at);
       return date.toLocaleTimeString([], {
@@ -82,7 +83,7 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
   // Skip tool responses entirely
   if (msg.type === "tool") return null;
 
-  const messageContent = renderMessageContent(msg);
+  const messageContent = renderMessageContent();
 
   // If message content is null (like tool-only messages with no content), don't render the entire message container
   if (messageContent === null) return null;
@@ -111,18 +112,18 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
               ${
                 msg.type === "human"
                   ? "bg-blue-50 text-gray-900 rounded-br-none"
-                  : msg.type === "tool"
-                  ? "bg-green-50 text-gray-900 rounded-bl-none"
                   : "bg-gray-100 text-gray-900 rounded-bl-none"
               }`}
       >
         {messageContent}
         <span className="absolute bottom-1 right-3 text-[11px] text-gray-500 whitespace-nowrap">
-          {getTimestamp(msg)}
+          {getTimestamp()}
         </span>
       </div>
     </div>
   );
-};
+});
+
+MessageWithoutTools.displayName = "MessageWithoutTools";
 
 export default MessageWithoutTools;
