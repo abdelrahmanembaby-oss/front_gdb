@@ -20,9 +20,38 @@ const ChatSection: React.FC<ChatSectionProps> = ({
   const { id: sessionId } = useParams<{ id: string }>();
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const userScrolledUpRef = useRef(false);
 
+  // Reset scroll state when session changes
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    userScrolledUpRef.current = false;
+  }, [sessionId]);
+
+  // Track user scroll position
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const handleScroll = () => {
+      const { scrollTop, scrollHeight, clientHeight } = container;
+      const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
+
+      // User scrolled up more than 50px from bottom
+      userScrolledUpRef.current = distanceFromBottom > 50;
+    };
+
+    container.addEventListener("scroll", handleScroll);
+    return () => {
+      container.removeEventListener("scroll", handleScroll);
+    };
+  }, []);
+
+  // Auto-scroll to bottom when messages change (if user hasn't scrolled up)
+  useEffect(() => {
+    if (!userScrolledUpRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: "auto" });
+    }
   }, [messages]);
 
   const filteredMessages = messages.filter(
@@ -30,7 +59,10 @@ const ChatSection: React.FC<ChatSectionProps> = ({
   );
 
   return (
-    <div className="overflow-y-auto px-4 sm:px-10 py-6 bg-white flex-1">
+    <div
+      ref={scrollContainerRef}
+      className="overflow-y-auto px-4 sm:px-10 py-6 bg-white flex-1"
+    >
       {messages.length === 0 || !sessionId ? (
         <Disclaimer />
       ) : (
