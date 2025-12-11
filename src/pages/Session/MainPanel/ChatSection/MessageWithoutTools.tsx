@@ -91,12 +91,20 @@ const MessageWithoutTools = ({ msg }: MessageWithoutToolsProps) => {
     return null;
   }
 
+
   return (
     <div
-      className={`flex items-end ${
+      className={`flex items-start gap-2 ${
         msg.type === "human" ? "justify-end pr-6" : "justify-start"
       }`}
     >
+      {msg.type === "ai" && (
+        <img
+          src="/logo.png"
+          alt="AI"
+          className="w-6 h-6 rounded-full object-cover flex-shrink-0 mt-1"
+        />
+      )}
       <div
         className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
               w-fit max-w-2xl min-w-[9rem]

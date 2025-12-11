@@ -69,7 +69,6 @@ const Rightbar: React.FC<RightbarProps> = ({
       {/* Sidebar Container */}
       <aside className="w-14 flex-shrink-0 h-full bg-gray-50/50 border-l border-gray-200 py-6 flex flex-col items-center gap-5 z-20">
 
-        {/* 1. Files Button (Folder) */}
         {isAuthenticated && sessionId && (
           <button
             onClick={() => dispatch(setActivePanel("files"))}
@@ -81,7 +80,6 @@ const Rightbar: React.FC<RightbarProps> = ({
           </button>
         )}
 
-        {/* 2. Upload Button (Paperclip) - Kept as requested */}
         <button
           onClick={async () => {
             if (disableUploadButton) return;
@@ -100,7 +98,6 @@ const Rightbar: React.FC<RightbarProps> = ({
           <FiPaperclip size={16} strokeWidth={activePanel === "upload" ? 2.5 : 2} />
         </button>
 
-        {/* 3. Tools Button (Wrench) */}
         {isAuthenticated && sessionId && (
           <button
             onClick={() => dispatch(setActivePanel("library"))}
@@ -112,7 +109,6 @@ const Rightbar: React.FC<RightbarProps> = ({
           </button>
         )}
 
-        {/* 4. LLM Select (Database Icon) - Matched to image */}
         {isAuthenticated && sessionId && (
           <button
             onClick={() => dispatch(setActivePanel("llm_select"))}
