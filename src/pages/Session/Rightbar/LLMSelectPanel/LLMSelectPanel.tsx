@@ -28,18 +28,18 @@ const LLMSelectPanel = () => {
   };
 
   return (
-    <div className="w-72 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
-      <div className="flex justify-between items-center py-3 px-4 border-b border-gray-200">
-        <h2 className="font-semibold">Select LLM</h2>
+    <div className="w-72 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
+      <div className="flex justify-between items-center py-4 px-5 bg-white">
+        <h2 className="font-semibold text-gray-800 text-base">Select LLM</h2>
         <button
           onClick={() => dispatch(setActivePanel(null))}
-          className="cursor-pointer text-gray-500 text-xl hover:text-gray-700"
+          className="cursor-pointer p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition"
         >
-          <FiX />
+          <FiX size={18} />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-2">
+      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2">
         {LLM_MODELS.map((model) => (
           <LLMItem
             key={model.value}

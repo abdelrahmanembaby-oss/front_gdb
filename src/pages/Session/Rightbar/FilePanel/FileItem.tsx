@@ -1,7 +1,5 @@
 import React from "react";
-import { FaEye, FaEyeSlash, FaFileAlt, FaTable } from "react-icons/fa";
-import { FiLayers } from "react-icons/fi";
-import { RiMap2Line } from "react-icons/ri";
+import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import {
   addLayer,
@@ -12,6 +10,7 @@ import {
 import type { MapLayer } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
 import {
+  FILE_TYPE_ICONS,
   MAP_FILE_EXTS,
   RASTER_FILE_EXTS,
   TABLE_FILE_EXTS,
@@ -50,42 +49,32 @@ export const FileItem: React.FC<FileItemProps> = ({
     (f) => f.name === file.name && f.layerType === layerType
   );
 
-  // --- Style Logic ---
-  // Returns colors and icon based on file type
-  const getStyleConfig = () => {
+  // Determine which icon to show (from original version)
+  const getFileTypeIcon = () => {
+    let fileType: keyof typeof FILE_TYPE_ICONS = "DEFAULT";
     if (isRasterFile) {
-      return {
-        bg: "bg-purple-100",
-        iconColor: "text-purple-500",
-        icon: FiLayers,
-        typeText: "Raster",
-      };
+      fileType = "RASTER";
     } else if (isVectorFile) {
-      return {
-        bg: "bg-green-100",
-        iconColor: "text-green-600",
-        icon: RiMap2Line,
-        typeText: "Vector",
-      };
-    } else if (isTableFile) {
-      return {
-        bg: "bg-blue-100",
-        iconColor: "text-blue-600",
-        icon: FaTable,
-        typeText: "Table",
-      };
+      fileType = "VECTOR";
     }
-    // Default
-    return {
-      bg: "bg-gray-100",
-      iconColor: "text-gray-500",
-      icon: FaFileAlt,
-      typeText: "File",
-    };
+    const IconComponent = FILE_TYPE_ICONS[fileType].icon;
+    const config = FILE_TYPE_ICONS[fileType];
+    return (
+      <IconComponent
+        size={config.size}
+        className={config.className}
+        title={config.title}
+      />
+    );
   };
 
-  const config = getStyleConfig();
-  const IconComponent = config.icon;
+  // Get type text for display (keeping from new version)
+  const getTypeText = () => {
+    if (isRasterFile) return "Raster";
+    if (isVectorFile) return "Vector";
+    if (isTableFile) return "Table";
+    return "File";
+  };
 
   const toggleSelection = (file: SessionFile) => {
     const isCurrentlySelected = selectedLayers.some(
@@ -100,50 +89,39 @@ export const FileItem: React.FC<FileItemProps> = ({
   };
 
   return (
-    <li className="group flex items-center justify-between p-1 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer border border-transparent hover:border-gray-100">
-      <div className="flex items-center gap-3 min-w-0 flex-1">
+    <li className="bg-gray-50 p-1.5 rounded-md">
+      <div className="flex justify-between items-center">
+        <div className="flex items-center space-x-1.5 min-w-0">
+          {isMapFile && (
+            <button
+              onClick={() => toggleSelection(file)}
+              className="flex-shrink-0 cursor-pointer text-gray-500 hover:text-blue-600"
+            >
+              {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
+            </button>
+          )}
 
-        {/* Colored Icon Box */}
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${config.bg}`}>
-          <IconComponent className={`${config.iconColor}`} size={18} />
-        </div>
+          <div className="flex-shrink-0">{getFileTypeIcon()}</div>
 
-        {/* Text Stack */}
-        <div className="flex flex-col min-w-0 flex-1">
-          <span
-            className="text-sm font-semibold text-gray-800 truncate"
-            title={file.name}
-          >
-            {getBasename(file.name)}
-          </span>
-          <div className="flex items-center text-[11px] text-gray-500 gap-1.5">
-            <span>{file.size}</span>
-            <span className="w-1 h-1 rounded-full bg-gray-400" />
-            <span>{config.typeText}</span>
+          <div className="flex flex-col min-w-0">
+            <span className="text-sm font-semibold text-gray-800 truncate" title={file.name}>
+              {getBasename(file.name)}
+            </span>
+            <div className="flex items-center text-[10px] text-gray-500 gap-1">
+              <span>{file.size}</span>
+              <span className="w-0.5 h-0.5 rounded-full bg-gray-400" />
+              <span>{getTypeText()}</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-        {isMapFile && (
-          <button
-            onClick={(e) => { e.stopPropagation(); toggleSelection(file); }}
-            className={`p-1.5 rounded-md hover:bg-gray-200 transition ${isSelected ? 'text-blue-600' : 'text-gray-400'}`}
-            title={isSelected ? "Hide layer" : "Show layer"}
-          >
-            {isSelected ? <FaEye size={14} /> : <FaEyeSlash size={14} />}
-          </button>
-        )}
-
-        <div onClick={(e) => e.stopPropagation()}>
-          <FileItemActions
-            file={file}
-            isTableFile={isTableFile}
-            onViewTable={onViewTable}
-            onDownload={onDownload}
-            onDelete={onDelete}
-          />
-        </div>
+        <FileItemActions
+          file={file}
+          isTableFile={isTableFile}
+          onViewTable={onViewTable}
+          onDownload={onDownload}
+          onDelete={onDelete}
+        />
       </div>
     </li>
   );

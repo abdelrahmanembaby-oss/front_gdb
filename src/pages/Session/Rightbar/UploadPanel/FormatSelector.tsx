@@ -18,7 +18,7 @@ export const FormatSelector: React.FC<FormatSelectorProps> = ({
       <select
         value={selectedFormat}
         onChange={handleChange}
-        className="w-full mb-4 border px-3 py-2 rounded"
+        className="w-full mb-4 border border-gray-200 px-3 py-2 rounded-lg"
       >
         <option value="" disabled>
           Select a format

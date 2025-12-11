@@ -168,28 +168,27 @@ export const basemaps: BasemapOption[] = [
   },
   {
     id: "satellite",
-    name: "Esri World Imagery",
-    // Esri doesn't provide a MapLibre JSON style, so we define a custom style JSON here:
+    name: "Satellite",
     styleUrl: JSON.stringify({
       version: 8,
       sources: {
-        "esri-world-imagery": {
+        "eox-s2-cloudless": {
           type: "raster",
           tiles: [
-            "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            // use this WMTS-compatible template (note the {z}/{y}/{x} order)
+            "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg"
           ],
           tileSize: 256,
-          attribution:
-            "Tiles © Esri — Source: Esri, Earthstar Geographics, Maxar, and the GIS User Community",
+          attribution: "Sentinel-2 cloudless — https://s2maps.eu/ (EOX)",
         },
       },
       layers: [
         {
-          id: "esri-world-imagery",
+          id: "eox-s2-cloudless",
           type: "raster",
-          source: "esri-world-imagery",
+          source: "eox-s2-cloudless",
           minzoom: 0,
-          maxzoom: 22,
+          maxzoom: 16
         },
       ],
     }),

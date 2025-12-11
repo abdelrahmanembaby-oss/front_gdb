@@ -356,15 +356,18 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     phase === "done"
 
   return (
-    <div className="w-88 h-full bg-white border-l border-gray-200 shadow-md flex flex-col transition-all duration-300">
-      <div className="flex justify-between items-center py-3 px-4 border-b border-gray-200">
-        <h2 className="font-semibold">File Upload</h2>
-        <button onClick={handlePanelClose} className="cursor-pointer text-gray-500 text-xl hover:text-gray-700" title="Collapse">
-          <FiX />
+    <div className="w-88 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
+      <div className="flex justify-between items-center py-4 px-5 bg-white">
+        <h2 className="font-semibold text-gray-800 text-base">File Upload</h2>
+        <button
+          onClick={handlePanelClose}
+          className="cursor-pointer p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition"
+        >
+          <FiX size={18} />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto px-5 py-4">
         <FormatSelector selectedFormat={selectedFormat} onFormatChange={handleFormatSelect} supportedFormats={SUPPORTED_FORMATS} />
 
         {selectedFormat && (

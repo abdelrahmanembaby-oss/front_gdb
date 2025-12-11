@@ -1,14 +1,10 @@
 import {
   addToast,
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownTrigger,
   Input,
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { FiPlus, FiMoreHorizontal, FiSearch } from "react-icons/fi"; // Updated icons
+import { FiSearch, FiX } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -198,34 +194,15 @@ const FilePanel = () => {
   return (
     <>
       <div className="w-80 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
-        {/* New Header Design */}
+        {/* Header */}
         <div className="flex justify-between items-center py-4 px-5 bg-white">
           <h2 className="font-semibold text-gray-800 text-base">Data Catalog</h2>
-          <div className="flex items-center gap-1">
-             {/* UI-Only Plus Button (matches design) */}
-             <button 
-                className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition"
-                onClick={() => console.log("Add Data clicked (Placeholder)")}
-                title="Add Data"
-             >
-                <FiPlus size={18} />
-             </button>
-             
-             {/* Menu / Settings Button */}
-             <Dropdown placement="bottom-end">
-                <DropdownTrigger>
-                  <button className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition outline-none">
-                    <FiMoreHorizontal size={18} />
-                  </button>
-                </DropdownTrigger>
-                <DropdownMenu aria-label="Catalog Actions">
-                    {/* Moved Close functionality here to preserve it while matching UI */}
-                    <DropdownItem key="close" onPress={() => dispatch(setActivePanel(null))}>
-                        Close Panel
-                    </DropdownItem>
-                </DropdownMenu>
-             </Dropdown>
-          </div>
+          <button
+            onClick={() => dispatch(setActivePanel(null))}
+            className="cursor-pointer p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition"
+          >
+            <FiX size={18} />
+          </button>
         </div>
 
         {/* Top-level Search Bar */}
