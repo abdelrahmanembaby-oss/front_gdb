@@ -3,63 +3,63 @@ import { TbCube } from 'react-icons/tb';
 import { FiAlertTriangle } from 'react-icons/fi';
 
 const Disclaimer = () => {
-  return (
-    <div className="h-full text-center flex flex-col items-center justify-center">
-      <div className="flex flex-col items-center justify-center gap-4">
-        <img
-          src="/logo.png"
-          alt="GriidAi Logo"
-          className="h-12 object-contain"
-        />
-        <p className="text-gray-500 text-base">Simplify Spatial Engineering</p>
-      </div>
+  return (
+    <div className="h-full text-center flex flex-col items-center justify-center">
+      <div className="flex flex-col items-center justify-center gap-4">
+        <img
+          src="/logo.png"
+          alt="GriidAi Logo"
+          className="h-12 object-contain"
+        />
+        <p className="text-gray-500 text-base">Simplify Spatial Engineering</p>
+      </div>
 
-      <div className="mt-10 flex flex-wrap justify-center gap-6 max-w-5xl mx-auto w-full">
-        
-        {/* Box 1: Vision (Blue Globe) */}
-        <div className="p-5 bg-white border border-gray-200 rounded-lg shadow-sm text-left flex-1 min-w-[260px] max-w-sm">
-          
-          {/* Icon placed INLINE with the heading, colored blue */}
-          <h4 className="font-semibold text-sm flex items-center gap-2">
-            <PiGlobe className="text-blue-500 w-5 h-5" /> 
-            Vision
-          </h4>
+      <div className="mt-10 flex flex-wrap justify-center gap-6 max-w-5xl mx-auto w-full">
 
-          <p className="text-sm mt-2 text-gray-600">
-            A borderless GeoAI platform that makes spatial intelligence accessible to everyone. Create, process, and explore geospatial data using natural language—no traditional GIS tools required.
-          </p>
-        </div>
+        {/* Box 1: Vision (Blue Globe) */}
+        <div className="p-5 bg-white border border-gray-200 rounded-lg shadow-sm text-left flex-1 min-w-[260px] max-w-sm">
 
-        {/* Box 2: Capabilities (Orange Cube) */}
-        <div className="p-5 bg-white border border-gray-200 rounded-lg shadow-sm text-left flex-1 min-w-[260px] max-w-sm">
+          {/* Icon placed INLINE with the heading, colored blue */}
+          <h4 className="font-semibold text-sm flex items-center gap-2">
+            <PiGlobe className="text-blue-500 w-5 h-5" />
+            Vision
+          </h4>
 
-          {/* Icon placed INLINE with the heading, colored orange */}
-          <h4 className="font-semibold text-sm flex items-center gap-2">
-            <TbCube className="text-orange-500 w-5 h-5" />
-            Capabilities
-          </h4>
+          <p className="text-sm mt-2 text-gray-600">
+            A borderless GeoAI platform that makes spatial intelligence accessible to everyone. Create, process, and explore geospatial data using natural language—no traditional GIS tools required.
+          </p>
+        </div>
 
-          <p className="text-sm mt-2 text-gray-600">
-            Transforms complex geospatial workflows into simple, prompt-based actions. Supports data ingestion, processing, conversions, spatial analytics, and automated workflow creation across global datasets.
-          </p>
-        </div>
+        {/* Box 2: Capabilities (Orange Cube) */}
+        <div className="p-5 bg-white border border-gray-200 rounded-lg shadow-sm text-left flex-1 min-w-[260px] max-w-sm">
 
-        {/* Box 3: Limitation (Red Alert) */}
-        <div className="p-5 bg-white border border-gray-200 rounded-lg shadow-sm text-left flex-1 min-w-[260px] max-w-sm">
-          
-          {/* Icon placed INLINE with the heading, colored red */}
-          <h4 className="font-semibold text-sm flex items-center gap-2">
-            <FiAlertTriangle className="text-red-500 w-5 h-5" />
-            Limitation
-          </h4>
+          {/* Icon placed INLINE with the heading, colored orange */}
+          <h4 className="font-semibold text-sm flex items-center gap-2">
+            <TbCube className="text-orange-500 w-5 h-5" />
+            Capabilities
+          </h4>
 
-          <p className="text-sm mt-2 text-gray-600">
-            GridAi may occasionally misinterpret ambiguous prompts or unusual geoprocessing logic. Clear instructions lead to the most accurate outputs.
-          </p>
-        </div>
-      </div>
-    </div>
-  );
+          <p className="text-sm mt-2 text-gray-600">
+            Transforms complex geospatial workflows into simple, prompt-based actions. Supports data ingestion, processing, conversions, spatial analytics, and automated workflow creation across global datasets.
+          </p>
+        </div>
+
+        {/* Box 3: Limitation (Red Alert) */}
+        <div className="p-5 bg-white border border-gray-200 rounded-lg shadow-sm text-left flex-1 min-w-[260px] max-w-sm">
+
+          {/* Icon placed INLINE with the heading, colored red */}
+          <h4 className="font-semibold text-sm flex items-center gap-2">
+            <FiAlertTriangle className="text-red-500 w-5 h-5" />
+            Limitation
+          </h4>
+
+          <p className="text-sm mt-2 text-gray-600">
+            GridAi may occasionally misinterpret ambiguous prompts or unusual geoprocessing logic. Clear instructions lead to the most accurate outputs.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default Disclaimer;

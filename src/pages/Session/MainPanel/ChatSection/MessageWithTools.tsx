@@ -6,7 +6,7 @@ import {
   DropdownTrigger,
 } from "@heroui/react";
 import { useMutation } from "@tanstack/react-query";
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import { FaSave } from "react-icons/fa";
 import api from "../../../../axios/Axios";
 import BrandLoading from "../../../../components/BrandLoading";
@@ -302,13 +302,13 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
   if (!msg.content && !(msg.isStreaming || msg.tool_calls?.length)) {
     return null;
   }
-
+  console.log(msg.type)
   return (
     <div
       className={`flex items-start gap-2 ${msg.type === "human" ? "justify-end pr-6" : "justify-start"
         }`}
     >
-      {msg.type === "ai" && (
+      {(msg.type === "ai" || msg.type === "tool") && (
         <img
           src="/logo.png"
           alt="AI"
