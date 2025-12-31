@@ -42,7 +42,12 @@ export const SUPPORTED_FORMATS: Record<
   },
   GPKG: { primaryExt: ".gpkg", required: [], optional: [], active: true },
   CSV: { primaryExt: ".csv", required: [], active: true },
-  "Raster (GeoTIFF)": { primaryExt: ".tif", required: [], optional: [".tfw"], active: true },
+  "Raster (GeoTIFF)": {
+    primaryExt: ".tif",
+    required: [],
+    optional: [".tfw"],
+    active: true,
+  },
   GeoJSON: {
     primaryExt: ".geojson",
     required: [],
@@ -52,7 +57,7 @@ export const SUPPORTED_FORMATS: Record<
   KML: { primaryExt: ".kml", required: [], optional: [], active: false },
   NetCDF: { primaryExt: ".nc", required: [], active: false },
   ZARR: { primaryExt: ".zarr", required: [], isDirectory: true, active: false },
-  Parquet: { primaryExt: ".parquet", required: [], active: false },
+  Parquet: { primaryExt: ".parquet", required: [], active: true },
   XYZ: { primaryExt: ".xyz", required: [], isDirectory: true, active: false },
 };
 
@@ -67,7 +72,7 @@ export const LLM_MODELS: LLMModel[] = [
     value: "google_genai:gemini-2.5-pro",
     display: "Gemini 2.5 Pro",
     provider: "google_genai",
-    disabled: true,
+    disabled: false,
   },
   {
     value: "ollama:gpt-oss-20b",
@@ -82,7 +87,6 @@ export const LAYER_Z_INDICES = {
   BASE_TILE: 1,
   MAP_LAYER: 10,
 };
-
 
 export const TABLE_FILE_EXTS = [
   ".csv",
@@ -181,11 +185,10 @@ export const basemaps: BasemapOption[] = [
         "eox-s2-cloudless": {
           type: "raster",
           tiles: [
-            "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg"
+            "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg",
           ],
           tileSize: 256,
-          attribution:
-            "Sentinel-2 cloudless — https://s2maps.eu/ (EOX)",
+          attribution: "Sentinel-2 cloudless — https://s2maps.eu/ (EOX)",
         },
       },
       layers: [
@@ -210,7 +213,7 @@ export const basemaps: BasemapOption[] = [
         "mapbox-satellite": {
           type: "raster",
           tiles: [
-            `https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/{z}/{x}/{y}?access_token=${config.mapboxApiKey}`
+            `https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/{z}/{x}/{y}?access_token=${config.mapboxApiKey}`,
           ],
           tileSize: 256,
           attribution: "© Mapbox © OpenStreetMap",
@@ -223,34 +226,6 @@ export const basemaps: BasemapOption[] = [
           source: "mapbox-satellite",
           minzoom: 0,
           maxzoom: 19,
-        },
-      ],
-    }),
-  },
-
-  // MapTiler Satellite
-  {
-    id: "maptiler_satellite",
-    name: "MapTiler Satellite",
-    styleUrl: JSON.stringify({
-      version: 8,
-      sources: {
-        "maptiler-satellite": {
-          type: "raster",
-          tiles: [
-            `https://api.maptiler.com/maps/satellite/{z}/{x}/{y}.jpg?key=${config.mapTilerApiKey}`
-          ],
-          tileSize: 256,
-          attribution: "© MapTiler © OpenStreetMap contributors",
-        },
-      },
-      layers: [
-        {
-          id: "maptiler-satellite",
-          type: "raster",
-          source: "maptiler-satellite",
-          minzoom: 0,
-          maxzoom: 20,
         },
       ],
     }),

@@ -35,6 +35,10 @@ export interface PaginatedPythonCodeResponse {
 export interface Tool {
   id: string;
   name: string;
+  display_name: string;
+  task_name: string | null;
+  is_background_job: boolean;
+  is_temporary_warning: boolean;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -83,4 +87,3 @@ export interface ToolGenerationResponse {
   thread_id: string;
   model_used: string;
 }
-

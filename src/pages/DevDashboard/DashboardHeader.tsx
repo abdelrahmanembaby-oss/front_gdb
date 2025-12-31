@@ -58,8 +58,8 @@ export default function DashboardHeader({ codeType, onCodeTypeChange }: Dashboar
               const selected = Array.from(keys)[0] as string;
               onCodeTypeChange(selected as "tool" | "workflow");
             }}
-            renderValue={(selectedKeys) => {
-              const selected = Array.from(selectedKeys)[0] as string;
+            renderValue={() => {
+              const selected = codeType;
               return (
                 <div className="flex items-center gap-2">
                   {selected === "tool" ? (
