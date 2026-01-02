@@ -31,20 +31,14 @@ export default function Tools() {
   const [toolType, setToolType] = useState<"tool" | "workflow">("tool");
   const [formType, setFormType] = useState<"tool" | "workflow">("tool");
   const [editingItem, setEditingItem] = useState<Tool | null>(null);
+  const [modalMode, setModalMode] = useState<"add" | "edit" | null>(null);
   const [name, setName] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [taskName, setTaskName] = useState("");
 
   const {
-    isOpen: isAddOpen,
-    onOpen: onAddOpen,
-    onClose: onAddClose,
-  } = useDisclosure();
-
-  const {
-    isOpen: isEditOpen,
-    onOpen: onEditOpen,
-    onClose: onEditClose,
+    isOpen: isFormOpen,
+    onOpen: onFormOpen,
+    onClose: onFormClose,
   } = useDisclosure();
 
   const {
@@ -69,7 +63,6 @@ export default function Tools() {
     mutationFn: async (payload: {
       name: string;
       display_name: string;
-      task_name?: string | null;
       type: "tool" | "workflow";
     }) => {
       const res = await api.post("/dev/tool", payload);
@@ -77,7 +70,8 @@ export default function Tools() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tools", toolType] });
-      onAddClose();
+      onFormClose();
+      setModalMode(null);
       setName("");
     },
   });
@@ -87,7 +81,6 @@ export default function Tools() {
       id: string;
       name?: string;
       display_name?: string;
-      task_name?: string | null;
       type?: "tool" | "workflow";
     }) => {
       const endpoint = `/dev/tool/${payload.id}`;
@@ -97,7 +90,8 @@ export default function Tools() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tools", toolType] });
-      onEditClose();
+      onFormClose();
+      setModalMode(null);
       setEditingItem(null);
       setName("");
     },
@@ -118,18 +112,19 @@ export default function Tools() {
   const handleAdd = () => {
     setName("");
     setDisplayName("");
-    setTaskName("");
     setFormType(toolType);
-    onAddOpen();
+    setEditingItem(null);
+    setModalMode("add");
+    onFormOpen();
   };
 
   const handleEdit = (item: Tool) => {
     setEditingItem(item);
     setName(item.name);
     setDisplayName(item.display_name || "");
-    setTaskName(item.task_name || "");
     setFormType(item.type);
-    onEditOpen();
+    setModalMode("edit");
+    onFormOpen();
   };
 
   const handleDelete = (item: Tool) => {
@@ -139,19 +134,17 @@ export default function Tools() {
 
   const handleSave = () => {
     if (!name.trim()) return;
-    if (editingItem) {
+    if (modalMode === "edit" && editingItem) {
       updateMutation.mutate({
         id: editingItem.id,
         name,
         display_name: displayName.trim() || name.trim(),
-        task_name: taskName.trim() ? taskName.trim() : null,
         type: formType,
       });
     } else {
       createMutation.mutate({
         name,
         display_name: displayName.trim() || name.trim(),
-        task_name: taskName.trim() ? taskName.trim() : null,
         type: formType,
       });
     }
@@ -161,6 +154,12 @@ export default function Tools() {
     if (editingItem) {
       deleteMutation.mutate(editingItem.id);
     }
+  };
+
+  const handleFormClose = () => {
+    setModalMode(null);
+    setEditingItem(null);
+    onFormClose();
   };
 
   const items = toolsData?.items || [];
@@ -206,7 +205,14 @@ export default function Tools() {
                 selectedKeys={[toolType]}
                 onSelectionChange={(keys) => {
                   const selected = Array.from(keys)[0] as string;
-                  setToolType(selected as "tool" | "workflow");
+                  const nextType = selected as "tool" | "workflow";
+                  setToolType(nextType);
+                  setFormType(nextType);
+                  setName("");
+                  setDisplayName("");
+                  setEditingItem(null);
+                  setModalMode(null);
+                  onFormClose();
                 }}
                 className="w-[200px]"
                 classNames={{
@@ -237,7 +243,6 @@ export default function Tools() {
               <TableHeader>
                 <TableColumn>NAME</TableColumn>
                 <TableColumn>DISPLAY NAME</TableColumn>
-                <TableColumn>TASK NAME</TableColumn>
                 <TableColumn>CREATED AT</TableColumn>
                 <TableColumn>ACTIONS</TableColumn>
               </TableHeader>
@@ -254,9 +259,6 @@ export default function Tools() {
                     <TableCell>{item.name}</TableCell>
                     <TableCell>
                       {item.display_name || "—"}
-                    </TableCell>
-                    <TableCell>
-                      {item.task_name || "—"}
                     </TableCell>
                     <TableCell>
                       {item.created_at
@@ -292,10 +294,12 @@ export default function Tools() {
           </CardBody>
         </Card>
 
-        {/* Add Modal */}
-        <Modal isOpen={isAddOpen} onClose={onAddClose}>
+        {/* Add/Edit Modal */}
+        <Modal isOpen={isFormOpen} onClose={handleFormClose}>
           <ModalContent>
-            <ModalHeader>Add Tool</ModalHeader>
+            <ModalHeader>
+              {modalMode === "edit" ? "Edit Tool" : "Add Tool"}
+            </ModalHeader>
             <ModalBody>
               <Input
                 label="Name"
@@ -326,79 +330,21 @@ export default function Tools() {
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
               />
-              <Input
-                label="Task Name"
-                placeholder="e.g. run_python_task"
-                value={taskName}
-                onChange={(e) => setTaskName(e.target.value)}
-              />
             </ModalBody>
             <ModalFooter>
-              <Button variant="light" onPress={onAddClose}>
+              <Button variant="light" onPress={handleFormClose}>
                 Cancel
               </Button>
               <Button
                 color="primary"
                 onPress={handleSave}
-                isLoading={createMutation.isPending}
+                isLoading={
+                  modalMode === "edit"
+                    ? updateMutation.isPending
+                    : createMutation.isPending
+                }
               >
-                Add
-              </Button>
-            </ModalFooter>
-          </ModalContent>
-        </Modal>
-
-        {/* Edit Modal */}
-        <Modal isOpen={isEditOpen} onClose={onEditClose}>
-          <ModalContent>
-            <ModalHeader>Edit Tool</ModalHeader>
-            <ModalBody>
-              <Input
-                label="Name"
-                placeholder="Enter name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    handleSave();
-                  }
-                }}
-                autoFocus
-              />
-              <Select
-                label="Type"
-                selectedKeys={[formType]}
-                onSelectionChange={(keys) => {
-                  const selected = Array.from(keys)[0] as string;
-                  setFormType(selected as "tool" | "workflow");
-                }}
-              >
-                <SelectItem key="tool">Tool</SelectItem>
-                <SelectItem key="workflow">Workflow</SelectItem>
-              </Select>
-              <Input
-                label="Display Name"
-                placeholder="e.g. Run Python"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-              />
-              <Input
-                label="Task Name"
-                placeholder="e.g. run_python_task"
-                value={taskName}
-                onChange={(e) => setTaskName(e.target.value)}
-              />
-            </ModalBody>
-            <ModalFooter>
-              <Button variant="light" onPress={onEditClose}>
-                Cancel
-              </Button>
-              <Button
-                color="primary"
-                onPress={handleSave}
-                isLoading={updateMutation.isPending}
-              >
-                Save
+                {modalMode === "edit" ? "Save" : "Add"}
               </Button>
             </ModalFooter>
           </ModalContent>

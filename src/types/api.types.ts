@@ -36,7 +36,6 @@ export interface Tool {
   id: string;
   name: string;
   display_name: string;
-  task_name: string | null;
   type: "tool" | "workflow";
   created_at: string | null;
   updated_at: string | null;
