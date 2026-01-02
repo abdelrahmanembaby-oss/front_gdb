@@ -22,6 +22,7 @@ export class UploadTaskManager {
     selectedFormat: null,
     primaryExt: null,
     completedGroups: [],
+    completedGroupNames: {},
     uploadMs: null,
     totalMs: null,
   };
@@ -65,6 +66,7 @@ export class UploadTaskManager {
     primaryExt: string,
     selectedFormat: string,
     completedGroups: string[],
+    completedGroupNames: Record<string, string[]>,
     onFilesUploaded: () => void
   ) {
     if (this.inFlight.has(sessionId)) return this.inFlight.get(sessionId)!;
@@ -77,6 +79,7 @@ export class UploadTaskManager {
       primaryExt,
       selectedFormat,
       completedGroups,
+      completedGroupNames,
       uploadMs: null,
       totalMs: null,
     });

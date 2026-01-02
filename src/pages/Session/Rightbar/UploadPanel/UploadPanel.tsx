@@ -10,7 +10,14 @@ import { UploadTaskManager } from "../../../../services/UploadTaskManager";
 import type { SessionFile } from "../../../../types/session.types";
 import { type UploadPanelProps } from "../../../../types/upload.types";
 import { SUPPORTED_FORMATS } from "../../../../utils/data";
-import { formatMs, handleFileRenaming } from "../../../../utils/uploadUtils";
+import {
+  buildGroupsByRawBasename,
+  formatMs,
+  getMissingExts,
+  handleFileRenaming,
+  rawBasename,
+  validateGroupsPerRaw,
+} from "../../../../utils/uploadUtils";
 import { FileInput } from "./FileInput";
 import { FileList } from "./FileList";
 import { FormatSelector } from "./FormatSelector";
@@ -34,6 +41,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     setIncompleteGroups,
     missingExts,
     setMissingExts,
+    completedGroupNames,
+    setCompletedGroupNames,
     phase,
     uploadPct,
     busy,
@@ -41,11 +50,11 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   } = useUploadState();
 
   const [failedDetails, setFailedDetails] = useState<Record<string, string[]>>({});
-  const [repNames, setRepNames] = useState<Record<string, string[]>>({});
   const [showRenameModal, setShowRenameModal] = useState(false);
   const [renameMessagesState, setRenameMessagesState] = useState<string[]>([]);
   const [pendingRenamedFiles, setPendingRenamedFiles] = useState<File[] | null>(null);
   const [pendingCompletedKeys, setPendingCompletedKeys] = useState<string[] | null>(null);
+  const [pendingCompletedGroupNames, setPendingCompletedGroupNames] = useState<Record<string, string[]> | null>(null);
   const storageKey = `upload_filenames_${sessionId}`;
   const { isAuthenticated } = useAuth();
 
@@ -101,6 +110,17 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     onClose();
   };
 
+  const resetUploadUiState = (shouldClearFiles: boolean) => {
+    if (shouldClearFiles) {
+      setFiles([]);
+    }
+    setCompleteGroups([]);
+    setIncompleteGroups([]);
+    setMissingExts([]);
+    setFailedDetails({});
+    setCompletedGroupNames({});
+  };
+
   const handleFormatSelect = (format: string) => {
     setSelectedFormat(format);
     const cfg = SUPPORTED_FORMATS[format];
@@ -111,11 +131,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
       setPrimaryExt("");
       setRequiredFiles([]);
     }
-    setCompleteGroups([]);
-    setIncompleteGroups([]);
-    setMissingExts([]);
-    setFailedDetails({});
-    setRepNames({});
+    resetUploadUiState(false);
     try {
       sessionStorage.removeItem(storageKey);
     } catch { }
@@ -123,111 +139,11 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const handleFileChange = (selectedFiles: File[]) => {
     setFiles(selectedFiles);
-    setCompleteGroups([]);
-    setIncompleteGroups([]);
-    setMissingExts([]);
-    setFailedDetails({});
-    setRepNames({});
+    resetUploadUiState(false);
     try {
       const nameList = selectedFiles.map((f) => (f as any).name || "");
       sessionStorage.setItem(storageKey, JSON.stringify(nameList));
     } catch { }
-  };
-
-  const rawBasename = (name: string) => name.replace(/\.[^.]+$/, "");
-  const extOf = (name: string) => name.slice(name.lastIndexOf(".")).toLowerCase();
-
-  const buildGroupsByRawBasename = (fileList: File[], renameMap?: Record<string, string>) => {
-    // Check if we have ZARR files (folder upload)
-    const hasZarr = fileList.some(
-      (f) =>
-        ((f as any).webkitRelativePath as string | undefined)?.includes(".zarr/")
-    );
-
-    if (hasZarr) {
-      // Group ZARR files by folder name (using renamed name if available)
-      const groups: Record<string, { files: File[]; exts: Set<string>; displayNames: Set<string>; isZarr: boolean }> = {};
-      fileList.forEach((f) => {
-        const rel = (f as any).webkitRelativePath as string | undefined;
-        if (rel) {
-          const match = rel.match(/(^|\/)([^/]+\.zarr)(?=\/)/);
-          if (match) {
-            const originalFolderName = match[2] || "";
-            // Use renamed folder name if rename mapping exists
-            const folderName = renameMap?.[originalFolderName.toLowerCase()] || originalFolderName;
-            const key = folderName.toLowerCase();
-            if (!groups[key]) {
-              groups[key] = { files: [], exts: new Set(), displayNames: new Set(), isZarr: true };
-            }
-            groups[key].files.push(f);
-            groups[key].exts.add(".zarr"); // Mark as .zarr folder
-            groups[key].displayNames.add(folderName);
-          }
-        }
-      });
-      return groups;
-    }
-
-    // For non-ZARR files, group by basename as before
-    const groups: Record<string, { files: File[]; exts: Set<string>; displayNames: Set<string>; isZarr: boolean }> = {};
-    fileList.forEach((f) => {
-      const raw = rawBasename(f.name);
-      const key = raw.toLowerCase();
-      if (!groups[key]) groups[key] = { files: [], exts: new Set(), displayNames: new Set(), isZarr: false };
-      groups[key].files.push(f);
-      const ext = extOf(f.name);
-      groups[key].exts.add(ext);
-      // Store full filename with extension for display (we'll filter to primary later)
-      groups[key].displayNames.add(f.name);
-    });
-    return groups;
-  };
-
-  const validateGroupsPerRaw = (groups: Record<string, { files: File[]; exts: Set<string>; displayNames: Set<string>; isZarr?: boolean }>) => {
-    const required = (requiredFiles || []).map((r) => r.toLowerCase());
-    const completed: string[] = [];
-    const failed: string[] = [];
-    const details: Record<string, string[]> = {};
-    const displayMap: Record<string, string[]> = {};
-    Object.keys(groups).forEach((key) => {
-      const group = groups[key];
-      const isZarrGroup = group.isZarr === true;
-
-      // For display: show only the primary file for non-ZARR, or folder name for ZARR
-      if (isZarrGroup) {
-        displayMap[key] = Array.from(group.displayNames);
-      } else {
-        // Filter to show only files with the primary extension
-        const allNames = Array.from(group.displayNames);
-        const primaryFiles = allNames.filter((name) => {
-          const ext = extOf(name);
-          return ext === primaryExt.toLowerCase();
-        });
-        // If we found primary files, show those; otherwise show all (fallback)
-        displayMap[key] = primaryFiles.length > 0 ? primaryFiles : allNames;
-      }
-
-      // For ZARR folders, skip extension validation - just check if we have files
-      if (isZarrGroup) {
-        if (group.files.length > 0) {
-          completed.push(key);
-        } else {
-          failed.push(key);
-          details[key] = ["No files found in ZARR folder"];
-        }
-      } else {
-        // For regular files, validate extensions
-        const provided = Array.from(group.exts);
-        const missing = required.filter((ext) => !provided.includes(ext));
-        if (missing.length === 0) {
-          completed.push(key);
-        } else {
-          failed.push(key);
-          details[key] = missing;
-        }
-      }
-    });
-    return { completed, failed, details, displayMap };
   };
   const queryClient = useQueryClient();
 
@@ -245,17 +161,17 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     try {
       sessionStorage.removeItem(storageKey);
     } catch { }
-    setFiles([]);
-    setCompleteGroups([]);
-    setIncompleteGroups([]);
-    setMissingExts([]);
-    setFailedDetails({});
-    setRepNames({});
+    resetUploadUiState(true);
     setPendingRenamedFiles(null);
     setPendingCompletedKeys(null);
+    setPendingCompletedGroupNames(null);
   }
 
-  const performUpload = (filesToUpload: File[], completedKeys: string[]) => {
+  const performUpload = (
+    filesToUpload: File[],
+    completedKeys: string[],
+    groupNames: Record<string, string[]>
+  ) => {
     if (!sessionId) {
       setIncompleteGroups(["❌ Missing session. Please reload the page."]);
       return;
@@ -266,18 +182,18 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
       return;
     }
 
-    // For ZARR, skip extension validation since it's a folder format
-    const isZarrFormat = selectedFormat === "ZARR";
-    if (!isZarrFormat) {
-      const providedExts = filesToUpload.map((f) => extOf(f.name));
-      const missing = (requiredFiles || []).filter((ext) => !providedExts.includes(ext.toLowerCase()));
-      setMissingExts(missing);
-    } else {
-      setMissingExts([]);
-    }
+    setMissingExts(getMissingExts(filesToUpload, requiredFiles, selectedFormat));
 
     try {
-      mgr.startUpload(sessionId, filesToUpload, primaryExt, selectedFormat, completedKeys, onFilesUploaded);
+      mgr.startUpload(
+        sessionId,
+        filesToUpload,
+        primaryExt,
+        selectedFormat,
+        completedKeys,
+        groupNames,
+        onFilesUploaded
+      );
     } catch {
       setIncompleteGroups(["❌ Upload failed (client error)."]);
     }
@@ -293,24 +209,21 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
     const { renamedFiles, renameMessages, renameMap } = handleFileRenaming(realFiles, existingFilenames);
     const groups = buildGroupsByRawBasename(renamedFiles, renameMap);
-    const { completed, failed, details, displayMap } = validateGroupsPerRaw(groups);
+    const { completed, failed, details, displayMap } = validateGroupsPerRaw(
+      groups,
+      primaryExt,
+      requiredFiles
+    );
 
     setCompleteGroups(completed);
     setIncompleteGroups(failed);
     setFailedDetails(details);
-    setRepNames(displayMap);
+    setCompletedGroupNames(displayMap);
 
-    // For ZARR format, skip global extension check since it's a folder
-    const isZarrFormat = selectedFormat === "ZARR";
-    if (!isZarrFormat) {
-      const providedExtsLower = renamedFiles.map((f) => extOf(f.name));
-      const globalMissing = (requiredFiles || []).filter((ext) => !providedExtsLower.includes(ext.toLowerCase()));
-      setMissingExts(globalMissing);
-    } else {
-      setMissingExts([]);
-    }
+    setMissingExts(getMissingExts(renamedFiles, requiredFiles, selectedFormat));
 
     const filesToUpload: File[] = [];
+    const isZarrFormat = selectedFormat === "ZARR";
 
     // For ZARR, match files by folder name (using renamed name if renameMap exists)
     if (isZarrFormat) {
@@ -337,12 +250,13 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
     if (filesToUpload.length === 0 && completed.length === 0) return;
 
-    const proceedUpload = () => performUpload(filesToUpload, completed);
+    const proceedUpload = () => performUpload(filesToUpload, completed, displayMap);
 
     if (renameMessages && renameMessages.length > 0) {
       setRenameMessagesState(renameMessages);
       setPendingRenamedFiles(filesToUpload);
       setPendingCompletedKeys(completed);
+      setPendingCompletedGroupNames(displayMap);
       setShowRenameModal(true);
       return;
     }
@@ -413,7 +327,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             </p>
             <ul className="list-disc pl-5 text-sm text-gray-800">
               {completeGroups.map((key) => {
-                const names = repNames[key] || [key];
+                const names = completedGroupNames[key] || [key];
                 return (
                   <li key={key} className="text-green-700">
                     {names.join(", ")}
@@ -430,7 +344,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             <p className="text-sm text-red-700 font-semibold mb-1">Upload incomplete:</p>
             <ul className="list-disc pl-5 text-sm text-gray-800">
               {Object.entries(failedDetails).map(([key, missing]) => {
-                const names = repNames[key] || [key];
+                const names = completedGroupNames[key] || [key];
                 return (
                   <li key={key} className="text-red-700">
                     {names.join(", ")} — missing: {missing.join(", ")}
@@ -462,7 +376,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
               setShowRenameModal(false);
               const uploadFiles = pendingRenamedFiles ?? [];
               const completedKeys = pendingCompletedKeys ?? [];
-              performUpload(uploadFiles, completedKeys);
+              const groupNames = pendingCompletedGroupNames ?? {};
+              performUpload(uploadFiles, completedKeys, groupNames);
             }}>Continue</Button>
           </ModalFooter>
         </ModalContent>

@@ -10,12 +10,14 @@ interface ChatSectionProps {
   messages: Message[];
   showToolCalls: boolean;
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  forceScrollToken: number;
 }
 
 const ChatSection = React.memo<ChatSectionProps>(({
   messages,
   showToolCalls,
   setMessages,
+  forceScrollToken,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
 
@@ -53,6 +55,12 @@ const ChatSection = React.memo<ChatSectionProps>(({
       bottomRef.current?.scrollIntoView({ behavior: "auto" });
     }
   }, [messages]);
+
+  // Force scroll on explicit send actions
+  useEffect(() => {
+    userScrolledUpRef.current = false;
+    bottomRef.current?.scrollIntoView({ behavior: "auto" });
+  }, [forceScrollToken]);
 
   const filteredMessages = useMemo(
     () => messages.filter((msg) => !msg.additional_kwargs?.is_task_update),

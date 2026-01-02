@@ -175,34 +175,6 @@ export const basemaps: BasemapOption[] = [
     styleUrl: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
   },
 
-  // EOXS2 Cloudless (your existing satellite default)
-  {
-    id: "eox_satellite",
-    name: "EOX Satellite",
-    styleUrl: JSON.stringify({
-      version: 8,
-      sources: {
-        "eox-s2-cloudless": {
-          type: "raster",
-          tiles: [
-            "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg",
-          ],
-          tileSize: 256,
-          attribution: "Sentinel-2 cloudless — https://s2maps.eu/ (EOX)",
-        },
-      },
-      layers: [
-        {
-          id: "eox-s2-cloudless",
-          type: "raster",
-          source: "eox-s2-cloudless",
-          minzoom: 0,
-          maxzoom: 16,
-        },
-      ],
-    }),
-  },
-
   // Mapbox Satellite
   {
     id: "mapbox_satellite",

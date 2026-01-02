@@ -16,6 +16,7 @@ export interface PersistedUploadState {
   selectedFormat: string | null;
   primaryExt: string | null;
   completedGroups: string[];
+  completedGroupNames: Record<string, string[]>;
   uploadMs: number | null;
   totalMs: number | null;
 }

@@ -19,6 +19,123 @@ export const getAcceptedFileTypes = (
   return [cfg.primaryExt, ...cfg.required, ...(cfg.optional || [])].join(",");
 };
 
+export const rawBasename = (name: string): string => name.replace(/\.[^.]+$/, "");
+
+export const extOf = (name: string): string => name.slice(name.lastIndexOf(".")).toLowerCase();
+
+export type UploadGroup = {
+  files: File[];
+  exts: Set<string>;
+  displayNames: Set<string>;
+  isZarr: boolean;
+};
+
+export const buildGroupsByRawBasename = (
+  fileList: File[],
+  renameMap?: Record<string, string>
+): Record<string, UploadGroup> => {
+  const hasZarr = fileList.some(
+    (f) =>
+      ((f as any).webkitRelativePath as string | undefined)?.includes(".zarr/")
+  );
+
+  if (hasZarr) {
+    const groups: Record<string, UploadGroup> = {};
+    fileList.forEach((f) => {
+      const rel = (f as any).webkitRelativePath as string | undefined;
+      if (rel) {
+        const match = rel.match(/(^|\/)([^/]+\.zarr)(?=\/)/);
+        if (match) {
+          const originalFolderName = match[2] || "";
+          const folderName = renameMap?.[originalFolderName.toLowerCase()] || originalFolderName;
+          const key = folderName.toLowerCase();
+          if (!groups[key]) {
+            groups[key] = { files: [], exts: new Set(), displayNames: new Set(), isZarr: true };
+          }
+          groups[key].files.push(f);
+          groups[key].exts.add(".zarr");
+          groups[key].displayNames.add(folderName);
+        }
+      }
+    });
+    return groups;
+  }
+
+  const groups: Record<string, UploadGroup> = {};
+  fileList.forEach((f) => {
+    const raw = rawBasename(f.name);
+    const key = raw.toLowerCase();
+    if (!groups[key]) {
+      groups[key] = { files: [], exts: new Set(), displayNames: new Set(), isZarr: false };
+    }
+    groups[key].files.push(f);
+    const ext = extOf(f.name);
+    groups[key].exts.add(ext);
+    groups[key].displayNames.add(f.name);
+  });
+  return groups;
+};
+
+export const validateGroupsPerRaw = (
+  groups: Record<string, UploadGroup>,
+  primaryExt: string,
+  requiredFiles: string[]
+): {
+  completed: string[];
+  failed: string[];
+  details: Record<string, string[]>;
+  displayMap: Record<string, string[]>;
+} => {
+  const required = (requiredFiles || []).map((r) => r.toLowerCase());
+  const completed: string[] = [];
+  const failed: string[] = [];
+  const details: Record<string, string[]> = {};
+  const displayMap: Record<string, string[]> = {};
+
+  Object.keys(groups).forEach((key) => {
+    const group = groups[key];
+    const isZarrGroup = group.isZarr === true;
+
+    if (isZarrGroup) {
+      displayMap[key] = Array.from(group.displayNames);
+    } else {
+      const allNames = Array.from(group.displayNames);
+      const primaryFiles = allNames.filter((name) => extOf(name) === primaryExt.toLowerCase());
+      displayMap[key] = primaryFiles.length > 0 ? primaryFiles : allNames;
+    }
+
+    if (isZarrGroup) {
+      if (group.files.length > 0) {
+        completed.push(key);
+      } else {
+        failed.push(key);
+        details[key] = ["No files found in ZARR folder"];
+      }
+    } else {
+      const provided = Array.from(group.exts);
+      const missing = required.filter((ext) => !provided.includes(ext));
+      if (missing.length === 0) {
+        completed.push(key);
+      } else {
+        failed.push(key);
+        details[key] = missing;
+      }
+    }
+  });
+
+  return { completed, failed, details, displayMap };
+};
+
+export const getMissingExts = (
+  files: File[],
+  requiredFiles: string[],
+  selectedFormat: string
+): string[] => {
+  if (selectedFormat === "ZARR") return [];
+  const providedExts = files.map((f) => extOf(f.name));
+  return (requiredFiles || []).filter((ext) => !providedExts.includes(ext.toLowerCase()));
+};
+
 export const handleFileRenaming = (
   files: File[],
   existingFilenames: string[]

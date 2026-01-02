@@ -35,6 +35,7 @@ export default function MainPanel() {
   // Session & Message state
   // ------------------------
   const [messages, setMessages] = useState<Message[]>([]);
+  const [forceScrollToken, setForceScrollToken] = useState(0);
   const [isSessionReady, setIsSessionReady] = useState(false);
   const [isCreatingSession, setIsCreatingSession] = useState(false);
 
@@ -272,6 +273,7 @@ export default function MainPanel() {
         };
 
         setMessages((prev) => [...prev, humanMessage]);
+        setForceScrollToken((prev) => prev + 1);
 
         await streamResponse(text, undefined);
       } catch (error) {
@@ -391,6 +393,7 @@ export default function MainPanel() {
               messages={messages}
               showToolCalls={showToolCalls}
               setMessages={setMessages}
+              forceScrollToken={forceScrollToken}
             />
           </div>
 

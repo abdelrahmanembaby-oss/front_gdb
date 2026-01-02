@@ -20,6 +20,7 @@ export const useUploadState = () => {
   const [completeGroups, setCompleteGroups] = useState<string[]>([]);
   const [incompleteGroups, setIncompleteGroups] = useState<string[]>([]);
   const [missingExts, setMissingExts] = useState<string[]>([]);
+  const [completedGroupNames, setCompletedGroupNames] = useState<Record<string, string[]>>({});
   const [uploadDurationMs, setUploadDurationMs] = useState<number | null>(null);
   const [phase, setPhase] = useState<UploadPhase>("idle");
   const [uploadPct, setUploadPct] = useState(0);
@@ -55,6 +56,9 @@ export const useUploadState = () => {
       if (s.completedGroups.length && completeGroups.length === 0) {
         setCompleteGroups(s.completedGroups);
       }
+      if (Object.keys(s.completedGroupNames).length && Object.keys(completedGroupNames).length === 0) {
+        setCompletedGroupNames(s.completedGroupNames);
+      }
 
       if (s.totalMs !== null) {
         setUploadDurationMs(s.totalMs);
@@ -64,7 +68,7 @@ export const useUploadState = () => {
     });
 
     return () => unsub();
-  }, [mgr, sessionId, selectedFormat, primaryExt, completeGroups.length]);
+  }, [mgr, sessionId, selectedFormat, primaryExt, completeGroups.length, Object.keys(completedGroupNames).length]);
 
   const resetLocalState = () => {
     setSelectedFormat("");
@@ -74,6 +78,7 @@ export const useUploadState = () => {
     setCompleteGroups([]);
     setIncompleteGroups([]);
     setMissingExts([]);
+    setCompletedGroupNames({});
     setUploadDurationMs(null);
     setPhase("idle");
     setUploadPct(0);
@@ -96,6 +101,8 @@ export const useUploadState = () => {
     setIncompleteGroups,
     missingExts,
     setMissingExts,
+    completedGroupNames,
+    setCompletedGroupNames,
     uploadDurationMs,
     phase,
     uploadPct,
