@@ -26,7 +26,8 @@ const GeoToolsSection: React.FC<GeoToolsSectionProps> = ({ searchQuery = "" }) =
     }
     const query = searchQuery.toLowerCase();
     return tools.filter((tool) => {
-      return tool.name.toLowerCase().includes(query);
+      const label = tool.display_name || tool.name;
+      return label.toLowerCase().includes(query);
     });
   }, [tools, searchQuery]);
 
@@ -53,7 +54,7 @@ const GeoToolsSection: React.FC<GeoToolsSectionProps> = ({ searchQuery = "" }) =
           key={tool.id}
           className="text-xs w-full text-left p-1.5 border border-gray-200 rounded-lg hover:bg-gray-50"
         >
-          {tool.name}
+          {tool.display_name || tool.name}
         </button>
       ))}
     </div>

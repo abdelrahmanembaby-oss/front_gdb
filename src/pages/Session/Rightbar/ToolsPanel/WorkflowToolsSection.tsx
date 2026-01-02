@@ -26,7 +26,8 @@ const WorkflowToolsSection: React.FC<WorkflowToolsSectionProps> = ({ searchQuery
     }
     const query = searchQuery.toLowerCase();
     return workflows.filter((workflow) => {
-      return workflow.name.toLowerCase().includes(query);
+      const label = workflow.display_name || workflow.name;
+      return label.toLowerCase().includes(query);
     });
   }, [workflows, searchQuery]);
 
@@ -53,7 +54,7 @@ const WorkflowToolsSection: React.FC<WorkflowToolsSectionProps> = ({ searchQuery
           key={workflow.id}
           className="text-xs w-full text-left p-1.5 border border-gray-200 rounded-lg hover:bg-gray-50"
         >
-          {workflow.name}
+          {workflow.display_name || workflow.name}
         </button>
       ))}
     </div>
