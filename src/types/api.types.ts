@@ -37,28 +37,13 @@ export interface Tool {
   name: string;
   display_name: string;
   task_name: string | null;
-  is_background_job: boolean;
-  is_temporary_warning: boolean;
-  created_at: string | null;
-  updated_at: string | null;
-}
-
-export interface WorkflowTool {
-  id: string;
-  name: string;
+  type: "tool" | "workflow";
   created_at: string | null;
   updated_at: string | null;
 }
 
 export interface PaginatedToolResponse {
   items: Tool[];
-  total: number;
-  page: number;
-  page_size: number;
-}
-
-export interface PaginatedWorkflowToolResponse {
-  items: WorkflowTool[];
   total: number;
   page: number;
   page_size: number;

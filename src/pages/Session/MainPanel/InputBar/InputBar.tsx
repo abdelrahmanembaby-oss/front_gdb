@@ -11,10 +11,7 @@ import { useAuth } from "../../../../hooks/useAuth";
 import { useSSE } from "../../../../hooks/useSSE";
 import { useSessionTasks } from "../../../../hooks/useSessionTasks";
 import { selectIsUploading } from "../../../../redux/slices/sessionSlice";
-import type {
-  PaginatedToolResponse,
-  PaginatedWorkflowToolResponse, TaskDetails
-} from "../../../../types/api.types";
+import type { PaginatedToolResponse, TaskDetails } from "../../../../types/api.types";
 import { getBasename } from "../../../../utils/files";
 import { SearchResultsPopup } from "./Search/SearchResultsPopup";
 
@@ -75,17 +72,19 @@ const InputBar = React.memo<InputBarProps>(({
   const { data: toolsData } = useQuery<PaginatedToolResponse>({
     queryKey: ["tools", "all"],
     queryFn: async () => {
-      const res = await api.get<PaginatedToolResponse>("/dev/tool");
+      const res = await api.get<PaginatedToolResponse>("/dev/tool", {
+        params: { type: "tool" },
+      });
       return res.data;
     },
   });
 
-  const { data: workflowsData } = useQuery<PaginatedWorkflowToolResponse>({
+  const { data: workflowsData } = useQuery<PaginatedToolResponse>({
     queryKey: ["workflow-tools", "all"],
     queryFn: async () => {
-      const res = await api.get<PaginatedWorkflowToolResponse>(
-        "/dev/workflow-tool"
-      );
+      const res = await api.get<PaginatedToolResponse>("/dev/tool", {
+        params: { type: "workflow" },
+      });
       return res.data;
     },
   });

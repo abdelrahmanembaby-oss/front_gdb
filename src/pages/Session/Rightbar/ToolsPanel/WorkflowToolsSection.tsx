@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import api from "../../../../axios/Axios";
-import type { PaginatedWorkflowToolResponse } from "../../../../types/api.types";
+import type { PaginatedToolResponse } from "../../../../types/api.types";
 
 interface WorkflowToolsSectionProps {
   searchQuery?: string;
@@ -11,7 +11,9 @@ const WorkflowToolsSection: React.FC<WorkflowToolsSectionProps> = ({ searchQuery
   const { data: workflowToolsData, isLoading } = useQuery({
     queryKey: ["workflow-tools", "all"],
     queryFn: async () => {
-      const res = await api.get<PaginatedWorkflowToolResponse>("/dev/workflow-tool");
+      const res = await api.get<PaginatedToolResponse>("/dev/tool", {
+        params: { type: "workflow" },
+      });
       return res.data;
     },
   });

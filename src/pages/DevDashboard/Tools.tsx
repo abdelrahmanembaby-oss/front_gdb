@@ -10,7 +10,6 @@ import {
   ModalHeader,
   Select,
   SelectItem,
-  Switch,
   Table,
   TableBody,
   TableCell,
@@ -24,25 +23,17 @@ import { useState } from "react";
 import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
-import type {
-  PaginatedToolResponse,
-  PaginatedWorkflowToolResponse,
-  Tool,
-  WorkflowTool,
-} from "../../types/api.types";
+import type { PaginatedToolResponse, Tool } from "../../types/api.types";
 
 export default function Tools() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [toolType, setToolType] = useState<"tool" | "workflow-tool">("tool");
-  const [editingItem, setEditingItem] = useState<Tool | WorkflowTool | null>(
-    null
-  );
+  const [toolType, setToolType] = useState<"tool" | "workflow">("tool");
+  const [formType, setFormType] = useState<"tool" | "workflow">("tool");
+  const [editingItem, setEditingItem] = useState<Tool | null>(null);
   const [name, setName] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [taskName, setTaskName] = useState("");
-  const [isBackgroundJob, setIsBackgroundJob] = useState(false);
-  const [isTemporaryWarning, setIsTemporaryWarning] = useState(false);
 
   const {
     isOpen: isAddOpen,
@@ -66,10 +57,9 @@ export default function Tools() {
   const { data: toolsData, isLoading: toolsLoading } = useQuery({
     queryKey: ["tools", toolType],
     queryFn: async () => {
-      const endpoint = toolType === "tool" ? "/dev/tool" : "/dev/workflow-tool";
-      const res = await api.get<
-        PaginatedToolResponse | PaginatedWorkflowToolResponse
-      >(endpoint);
+      const res = await api.get<PaginatedToolResponse>("/dev/tool", {
+        params: { type: toolType },
+      });
       return res.data;
     },
     enabled: true,
@@ -78,13 +68,11 @@ export default function Tools() {
   const createMutation = useMutation({
     mutationFn: async (payload: {
       name: string;
-      display_name?: string;
+      display_name: string;
       task_name?: string | null;
-      is_background_job?: boolean;
-      is_temporary_warning?: boolean;
+      type: "tool" | "workflow";
     }) => {
-      const endpoint = toolType === "tool" ? "/dev/tool" : "/dev/workflow-tool";
-      const res = await api.post(endpoint, payload);
+      const res = await api.post("/dev/tool", payload);
       return res.data;
     },
     onSuccess: () => {
@@ -100,13 +88,9 @@ export default function Tools() {
       name?: string;
       display_name?: string;
       task_name?: string | null;
-      is_background_job?: boolean;
-      is_temporary_warning?: boolean;
+      type?: "tool" | "workflow";
     }) => {
-      const endpoint =
-        toolType === "tool"
-          ? `/dev/tool/${payload.id}`
-          : `/dev/workflow-tool/${payload.id}`;
+      const endpoint = `/dev/tool/${payload.id}`;
       const { id, ...body } = payload;
       const res = await api.put(endpoint, body);
       return res.data;
@@ -121,8 +105,7 @@ export default function Tools() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const endpoint =
-        toolType === "tool" ? `/dev/tool/${id}` : `/dev/workflow-tool/${id}`;
+      const endpoint = `/dev/tool/${id}`;
       await api.delete(endpoint);
     },
     onSuccess: () => {
@@ -136,30 +119,20 @@ export default function Tools() {
     setName("");
     setDisplayName("");
     setTaskName("");
-    setIsBackgroundJob(false);
-    setIsTemporaryWarning(false);
+    setFormType(toolType);
     onAddOpen();
   };
 
-  const handleEdit = (item: Tool | WorkflowTool) => {
+  const handleEdit = (item: Tool) => {
     setEditingItem(item);
     setName(item.name);
-    if (toolType === "tool") {
-      const toolItem = item as Tool;
-      setDisplayName(toolItem.display_name || "");
-      setTaskName(toolItem.task_name || "");
-      setIsBackgroundJob(toolItem.is_background_job);
-      setIsTemporaryWarning(toolItem.is_temporary_warning);
-    } else {
-      setTaskName("");
-      setDisplayName("");
-      setIsBackgroundJob(false);
-      setIsTemporaryWarning(false);
-    }
+    setDisplayName(item.display_name || "");
+    setTaskName(item.task_name || "");
+    setFormType(item.type);
     onEditOpen();
   };
 
-  const handleDelete = (item: Tool | WorkflowTool) => {
+  const handleDelete = (item: Tool) => {
     setEditingItem(item);
     onDeleteOpen();
   };
@@ -167,30 +140,20 @@ export default function Tools() {
   const handleSave = () => {
     if (!name.trim()) return;
     if (editingItem) {
-      if (toolType === "tool") {
-        updateMutation.mutate({
-          id: editingItem.id,
-          name,
-          display_name: displayName.trim() || name.trim(),
-          task_name: taskName.trim() ? taskName.trim() : null,
-          is_background_job: isBackgroundJob,
-          is_temporary_warning: isTemporaryWarning,
-        });
-      } else {
-        updateMutation.mutate({ id: editingItem.id, name });
-      }
+      updateMutation.mutate({
+        id: editingItem.id,
+        name,
+        display_name: displayName.trim() || name.trim(),
+        task_name: taskName.trim() ? taskName.trim() : null,
+        type: formType,
+      });
     } else {
-      if (toolType === "tool") {
-        createMutation.mutate({
-          name,
-          display_name: displayName.trim() || name.trim(),
-          task_name: taskName.trim() ? taskName.trim() : null,
-          is_background_job: isBackgroundJob,
-          is_temporary_warning: isTemporaryWarning,
-        });
-      } else {
-        createMutation.mutate({ name });
-      }
+      createMutation.mutate({
+        name,
+        display_name: displayName.trim() || name.trim(),
+        task_name: taskName.trim() ? taskName.trim() : null,
+        type: formType,
+      });
     }
   };
 
@@ -243,7 +206,7 @@ export default function Tools() {
                 selectedKeys={[toolType]}
                 onSelectionChange={(keys) => {
                   const selected = Array.from(keys)[0] as string;
-                  setToolType(selected as "tool" | "workflow-tool");
+                  setToolType(selected as "tool" | "workflow");
                 }}
                 className="w-[200px]"
                 classNames={{
@@ -252,7 +215,7 @@ export default function Tools() {
                 }}
               >
                 <SelectItem key="tool">Tools</SelectItem>
-                <SelectItem key="workflow-tool">Workflow Tools</SelectItem>
+                <SelectItem key="workflow">Workflow Tools</SelectItem>
               </Select>
 
               <Button
@@ -261,7 +224,7 @@ export default function Tools() {
                 onPress={handleAdd}
                 size="lg"
               >
-                Add {toolType === "tool" ? "Tool" : "Workflow Tool"}
+                Add Tool
               </Button>
             </div>
           </div>
@@ -271,48 +234,29 @@ export default function Tools() {
         <Card className="shadow-sm border border-slate-200">
           <CardBody className="p-0">
             <Table aria-label="Tools table">
-            <TableHeader>
-              <TableColumn>NAME</TableColumn>
-              <TableColumn>DISPLAY NAME</TableColumn>
-              <TableColumn>TASK NAME</TableColumn>
-              <TableColumn>BACKGROUND</TableColumn>
-              <TableColumn>WARNING</TableColumn>
-              <TableColumn>CREATED AT</TableColumn>
-              <TableColumn>ACTIONS</TableColumn>
-            </TableHeader>
+              <TableHeader>
+                <TableColumn>NAME</TableColumn>
+                <TableColumn>DISPLAY NAME</TableColumn>
+                <TableColumn>TASK NAME</TableColumn>
+                <TableColumn>CREATED AT</TableColumn>
+                <TableColumn>ACTIONS</TableColumn>
+              </TableHeader>
               <TableBody
                 isLoading={isLoading}
                 emptyContent={
                   isLoading
                     ? "Loading..."
-                    : `No ${toolType === "tool" ? "tools" : "workflow tools"
-                    } found`
+                    : `No ${toolType === "tool" ? "tools" : "workflow tools"} found`
                 }
               >
                 {items.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>{item.name}</TableCell>
                     <TableCell>
-                      {toolType === "tool"
-                        ? (item as Tool).display_name
-                        : "—"}
+                      {item.display_name || "—"}
                     </TableCell>
                     <TableCell>
-                      {toolType === "tool" ? (item as Tool).task_name || "—" : "—"}
-                    </TableCell>
-                    <TableCell>
-                      {toolType === "tool"
-                        ? (item as Tool).is_background_job
-                          ? "Yes"
-                          : "No"
-                        : "—"}
-                    </TableCell>
-                    <TableCell>
-                      {toolType === "tool"
-                        ? (item as Tool).is_temporary_warning
-                          ? "Yes"
-                          : "No"
-                        : "—"}
+                      {item.task_name || "—"}
                     </TableCell>
                     <TableCell>
                       {item.created_at
@@ -351,9 +295,7 @@ export default function Tools() {
         {/* Add Modal */}
         <Modal isOpen={isAddOpen} onClose={onAddClose}>
           <ModalContent>
-            <ModalHeader>
-              Add {toolType === "tool" ? "Tool" : "Workflow Tool"}
-            </ModalHeader>
+            <ModalHeader>Add Tool</ModalHeader>
             <ModalBody>
               <Input
                 label="Name"
@@ -367,38 +309,29 @@ export default function Tools() {
                 }}
                 autoFocus
               />
-              {toolType === "tool" && (
-                <>
-                  <Input
-                    label="Display Name"
-                    placeholder="e.g. Run Python"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                  />
-                  <div className="flex items-center justify-between gap-4">
-                    <Switch
-                      isSelected={isBackgroundJob}
-                      onValueChange={setIsBackgroundJob}
-                    >
-                      Background Job
-                    </Switch>
-                    <Switch
-                      isSelected={isTemporaryWarning}
-                      onValueChange={setIsTemporaryWarning}
-                    >
-                      Temporary Warning
-                    </Switch>
-                  </div>
-                  {isBackgroundJob && (
-                    <Input
-                      label="Task Name"
-                      placeholder="e.g. run_python_task"
-                      value={taskName}
-                      onChange={(e) => setTaskName(e.target.value)}
-                    />
-                  )}
-                </>
-              )}
+              <Select
+                label="Type"
+                selectedKeys={[formType]}
+                onSelectionChange={(keys) => {
+                  const selected = Array.from(keys)[0] as string;
+                  setFormType(selected as "tool" | "workflow");
+                }}
+              >
+                <SelectItem key="tool">Tool</SelectItem>
+                <SelectItem key="workflow">Workflow</SelectItem>
+              </Select>
+              <Input
+                label="Display Name"
+                placeholder="e.g. Run Python"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+              />
+              <Input
+                label="Task Name"
+                placeholder="e.g. run_python_task"
+                value={taskName}
+                onChange={(e) => setTaskName(e.target.value)}
+              />
             </ModalBody>
             <ModalFooter>
               <Button variant="light" onPress={onAddClose}>
@@ -418,9 +351,7 @@ export default function Tools() {
         {/* Edit Modal */}
         <Modal isOpen={isEditOpen} onClose={onEditClose}>
           <ModalContent>
-            <ModalHeader>
-              Edit {toolType === "tool" ? "Tool" : "Workflow Tool"}
-            </ModalHeader>
+            <ModalHeader>Edit Tool</ModalHeader>
             <ModalBody>
               <Input
                 label="Name"
@@ -434,38 +365,29 @@ export default function Tools() {
                 }}
                 autoFocus
               />
-              {toolType === "tool" && (
-                <>
-                  <Input
-                    label="Display Name"
-                    placeholder="e.g. Run Python"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                  />
-                  <div className="flex items-center justify-between gap-4">
-                    <Switch
-                      isSelected={isBackgroundJob}
-                      onValueChange={setIsBackgroundJob}
-                    >
-                      Background Job
-                    </Switch>
-                    <Switch
-                      isSelected={isTemporaryWarning}
-                      onValueChange={setIsTemporaryWarning}
-                    >
-                      Temporary Warning
-                    </Switch>
-                  </div>
-                  {isBackgroundJob && (
-                    <Input
-                      label="Task Name"
-                      placeholder="e.g. run_python_task"
-                      value={taskName}
-                      onChange={(e) => setTaskName(e.target.value)}
-                    />
-                  )}
-                </>
-              )}
+              <Select
+                label="Type"
+                selectedKeys={[formType]}
+                onSelectionChange={(keys) => {
+                  const selected = Array.from(keys)[0] as string;
+                  setFormType(selected as "tool" | "workflow");
+                }}
+              >
+                <SelectItem key="tool">Tool</SelectItem>
+                <SelectItem key="workflow">Workflow</SelectItem>
+              </Select>
+              <Input
+                label="Display Name"
+                placeholder="e.g. Run Python"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+              />
+              <Input
+                label="Task Name"
+                placeholder="e.g. run_python_task"
+                value={taskName}
+                onChange={(e) => setTaskName(e.target.value)}
+              />
             </ModalBody>
             <ModalFooter>
               <Button variant="light" onPress={onEditClose}>
@@ -485,9 +407,7 @@ export default function Tools() {
         {/* Delete Modal */}
         <Modal isOpen={isDeleteOpen} onClose={onDeleteClose}>
           <ModalContent>
-            <ModalHeader>
-              Delete {toolType === "tool" ? "Tool" : "Workflow Tool"}
-            </ModalHeader>
+            <ModalHeader>Delete Tool</ModalHeader>
             <ModalBody>
               <p>
                 Are you sure you want to delete "{editingItem?.name}"? This
