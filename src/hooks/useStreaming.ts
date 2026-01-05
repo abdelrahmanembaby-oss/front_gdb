@@ -1,7 +1,9 @@
 import { addToast } from "@heroui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../axios/Axios";
+import { selectAvailableModels } from "../redux/slices/sessionSlice";
 import type { Message, ToolCall } from "../types/chat.types";
 import type {
   StreamEvent,
@@ -16,6 +18,7 @@ export const useStreaming = ({
   onComplete,
 }: UseStreamingProps): UseStreamingReturn => {
   const { id: sessionId } = useParams<{ id: string }>();
+  const availableModels = useSelector(selectAvailableModels);
 
   const [isStreaming, setIsStreaming] = useState(false);
   const pendingToolCallsRef = useRef<Set<string>>(new Set());
@@ -289,13 +292,22 @@ export const useStreaming = ({
     pendingToolCallsRef.current.clear();
 
     try {
-      const provider = (
-        localStorage.getItem(`llm_model_${sessionId}`) || "openai"
-      ).split(":")[0];
+      const storedModel = sessionId
+        ? localStorage.getItem(`llm_model_${sessionId}`)
+        : null;
+      const fallbackModel = availableModels[0]?.value || "openai:gpt-4.1";
+      const hasStored = storedModel
+        ? availableModels.some((model) => model.value === storedModel)
+        : false;
+      const modelValue = hasStored ? storedModel : fallbackModel;
 
-      const model = (
-        localStorage.getItem(`llm_model_${sessionId}`) || "gpt-4.1"
-      ).split(":")[1];
+      if (sessionId && (!storedModel || !hasStored) && modelValue) {
+        localStorage.setItem(`llm_model_${sessionId}`, modelValue);
+      }
+
+      const [provider, model] = modelValue.includes(":")
+        ? modelValue.split(":")
+        : ["openai", modelValue];
 
       if (existingPlaceholderId) {
         currentMessageIdRef.current = existingPlaceholderId;

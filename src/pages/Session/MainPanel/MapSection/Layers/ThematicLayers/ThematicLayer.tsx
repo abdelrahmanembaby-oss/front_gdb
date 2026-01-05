@@ -1,6 +1,8 @@
-import { config } from "@/config/config";
+import api from "@/axios/Axios";
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
+import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useRef } from "react";
+import { useParams } from "react-router-dom";
 
 interface ThematicLayerProps {
   layer: any;
@@ -11,10 +13,23 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   const { current: map } = useMap();
   const isFittedRef = useRef(false);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const { id: sessionId } = useParams<{ id: string }>();
 
-  if (!mapConfig?.pmtiles_url) return null;
+  if (!mapConfig?.dataset) return null;
 
-  const { id, pmtiles_url, bounds, maplibre } = mapConfig;
+  const { id, bounds, maplibre } = mapConfig;
+
+  const { data: tileAccess } = useQuery({
+    queryKey: ["thematic-tile", sessionId, mapConfig.dataset],
+    queryFn: async () => {
+      const res = await api.get("/visualizations/tiles/access", {
+        params: { filename: mapConfig.dataset, session_id: sessionId, type: "pmtiles" },
+      });
+      return res.data as { token: string; tile_base_url: string };
+    },
+    enabled: !!sessionId && !!mapConfig?.dataset,
+    staleTime: 10 * 60 * 1000,
+  });
 
   // ✅ Auto-fit bounds once when layer loads (with 210ms delay)
   useEffect(() => {
@@ -50,11 +65,10 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
     };
   }, [map, bounds, id]);
 
-  const BACKEND_URL = config.apiBaseUrl
-    ? new URL(config.apiBaseUrl).origin
-    : "";
+  if (!tileAccess?.token || !tileAccess.tile_base_url) return null;
 
-  const fullUrl = `pmtiles://${BACKEND_URL}${pmtiles_url}`;
+  const baseUrl = tileAccess.tile_base_url.replace(/\/$/, "");
+  const fullUrl = `pmtiles://${baseUrl}/pmtiles?token=${encodeURIComponent(tileAccess.token)}`;
 
   return (
     <Source id={id} type="vector" url={fullUrl}>

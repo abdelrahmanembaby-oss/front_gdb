@@ -83,6 +83,9 @@ const FilePanel = () => {
   const permanentFiles = allFiles.filter(
     (file: SessionFile) => file.is_temp === false
   );
+  const hasTemporaryFiles = allFiles.some(
+    (file: SessionFile) => file.is_temp === true
+  );
 
   // Split map configs by is_permanent
   const permanentMapConfigs = allMapConfigs.filter(
@@ -91,6 +94,7 @@ const FilePanel = () => {
   const tempMapConfigs = allMapConfigs.filter(
     (map: MapConfig) => map.is_permanent === false
   );
+  const hasTemporaryItems = hasTemporaryFiles || tempMapConfigs.length > 0;
 
   // Filter permanent files and maps based on search query
   const filteredPermanentFiles = useMemo(() => {
@@ -246,7 +250,7 @@ const FilePanel = () => {
           {/* Temporary Files Section - 50% height */}
           <div className="flex-1 flex flex-col overflow-hidden">
             <div className="px-5 pt-2">
-              <TemporaryFilesHeader />
+              <TemporaryFilesHeader hasTemporaryItems={hasTemporaryItems} />
             </div>
             <div className="flex-1 overflow-y-auto px-5 pb-4">
               <TemporayFiles

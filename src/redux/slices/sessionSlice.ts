@@ -4,11 +4,14 @@ import {
   type PayloadAction,
 } from "@reduxjs/toolkit";
 import type { PanelType } from "../../types/ui.types";
-import { LLM_MODELS } from "../../utils/data";
+import type { LLMModel } from "../../types/api.types";
 import type { RootState } from "../store";
 
 interface SessionSlice {
   selectedModel: string;
+  availableModels: LLMModel[];
+  modelsStatus: "idle" | "loading" | "ready" | "error";
+  modelsError: string | null;
   leftbarCollapsed: boolean;
   isUploading: boolean;
   processingTasks: Record<string, boolean>;
@@ -16,7 +19,10 @@ interface SessionSlice {
 }
 
 const initialState: SessionSlice = {
-  selectedModel: LLM_MODELS[0].value,
+  selectedModel: "",
+  availableModels: [],
+  modelsStatus: "idle",
+  modelsError: null,
   leftbarCollapsed: false,
   isUploading: false,
   processingTasks: {},
@@ -29,6 +35,15 @@ const sessionSlice = createSlice({
   reducers: {
     setSelectedModel: (state, action: PayloadAction<string>) => {
       state.selectedModel = action.payload;
+    },
+    setAvailableModels: (state, action: PayloadAction<LLMModel[]>) => {
+      state.availableModels = action.payload;
+    },
+    setModelsStatus: (state, action: PayloadAction<SessionSlice["modelsStatus"]>) => {
+      state.modelsStatus = action.payload;
+    },
+    setModelsError: (state, action: PayloadAction<string | null>) => {
+      state.modelsError = action.payload;
     },
     setLeftbarCollapsed: (state, action: PayloadAction<boolean>) => {
       state.leftbarCollapsed = action.payload;
@@ -53,6 +68,9 @@ const sessionSlice = createSlice({
 
 export const {
   setSelectedModel,
+  setAvailableModels,
+  setModelsStatus,
+  setModelsError,
   setLeftbarCollapsed,
   toggleLeftbarCollapsed,
   startProcessing,
@@ -72,6 +90,21 @@ export const selectSelectedModel = createSelector(
 export const selectLeftbarCollapsed = createSelector(
   [selectSessionSlice],
   (sessionSlice) => sessionSlice.leftbarCollapsed
+);
+
+export const selectAvailableModels = createSelector(
+  [selectSessionSlice],
+  (sessionSlice) => sessionSlice.availableModels
+);
+
+export const selectModelsStatus = createSelector(
+  [selectSessionSlice],
+  (sessionSlice) => sessionSlice.modelsStatus
+);
+
+export const selectModelsError = createSelector(
+  [selectSessionSlice],
+  (sessionSlice) => sessionSlice.modelsError
 );
 
 export const selectProcessingTasks = createSelector(

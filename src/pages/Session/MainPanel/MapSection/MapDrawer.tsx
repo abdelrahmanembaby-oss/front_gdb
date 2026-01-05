@@ -7,7 +7,7 @@ import {
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 import { Protocol } from "pmtiles";
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import BasemapToggle from "./BasemapToggle";
@@ -22,6 +22,8 @@ interface MapDrawerProps {
   isExpanded: boolean;
 }
 
+const USER_LOCATION_ZOOM = 9;
+
 const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const [popupInfo, setPopupInfo] = useState<{
     lng: number;
@@ -34,6 +36,8 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const selectedLayers = useSelector(selectSelectedLayers);
   const layerProgress = useSelector(selectLayerProgress);
   const { id: sessionId } = useParams<{ id: string }>();
+  const didRequestLocationRef = useRef(false);
+  const mapRef = useRef<maplibregl.Map | null>(null);
 
   const thematicLayers = useMemo(
     () => selectedLayers.filter((l) => l.layerType === "thematic"),
@@ -119,6 +123,38 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     }
   }, [thematicLayers]);
 
+  const requestUserLocation = useCallback((map: maplibregl.Map) => {
+    if (didRequestLocationRef.current) return;
+    didRequestLocationRef.current = true;
+
+    if (!navigator.geolocation) return;
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        map.flyTo({
+          center: [pos.coords.longitude, pos.coords.latitude],
+          zoom: USER_LOCATION_ZOOM,
+        });
+      },
+      (error) => {
+        console.warn("Unable to get user location:", error);
+      }
+    );
+  }, []);
+
+  const handleMapLoad = useCallback((event: { target: maplibregl.Map }) => {
+    mapRef.current = event.target;
+    if (isExpanded) {
+      requestUserLocation(event.target);
+    }
+  }, [isExpanded, requestUserLocation]);
+
+  useEffect(() => {
+    if (isExpanded && mapRef.current) {
+      requestUserLocation(mapRef.current);
+    }
+  }, [isExpanded, requestUserLocation]);
+
   return (
     <div className="relative w-full h-full">
       {isExpanded && <LayerProgressPill layerProgress={layerProgress} />}
@@ -128,6 +164,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         style={{ width: "100%", height: "100%" }}
         mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
         onClick={handleFeatureClick}
+        onLoad={handleMapLoad}
       >
         <NavigationControl position="top-right" />
         <BasemapToggle />

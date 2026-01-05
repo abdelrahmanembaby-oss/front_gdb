@@ -1,5 +1,4 @@
 import api from "@/axios/Axios";
-import { config } from "@/config/config";
 import { useSSE } from "@/hooks/useSSE";
 import type { VectorLayerMetadata } from "@/redux/slices/mapSlice";
 import {
@@ -35,9 +34,20 @@ const VectorLayers: React.FC = () => {
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
 
-  const BACKEND_URL = config.apiBaseUrl
-    ? new URL(config.apiBaseUrl).origin
-    : "";
+  const fetchTileAccess = useCallback(
+    async (filename: string) => {
+      const res = await api.get("/visualizations/tiles/access", {
+        params: { filename, session_id: sessionId, type: "pmtiles" },
+      });
+      return res.data as { token: string; tile_base_url: string };
+    },
+    [sessionId]
+  );
+
+  const buildPmtilesUrl = useCallback((tileBaseUrl: string, token: string) => {
+    const baseUrl = tileBaseUrl.replace(/\/$/, "");
+    return `pmtiles://${baseUrl}/pmtiles?token=${encodeURIComponent(token)}`;
+  }, []);
 
   const fetchAndSetPMTilesMetadata = async (
     url: string,
@@ -152,14 +162,22 @@ const VectorLayers: React.FC = () => {
               })
             );
 
-            const url = `pmtiles://${BACKEND_URL}${msg.data.pmtiles_url}`;
+            try {
+              const access = await fetchTileAccess(filename);
+              const url = buildPmtilesUrl(access.tile_base_url, access.token);
 
-            await fetchAndSetPMTilesMetadata(url, filename);
+              await fetchAndSetPMTilesMetadata(url, filename);
 
-            queryClient.setQueryData(["vector", filename, sessionId], {
-              name: filename,
-              url,
-            });
+              queryClient.setQueryData(["vector", filename, sessionId], {
+                name: filename,
+                url,
+              });
+            } catch (err) {
+              addToast({
+                title: `Failed to authorize ${filename}`,
+                color: "danger",
+              });
+            }
 
             queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
 
@@ -188,7 +206,7 @@ const VectorLayers: React.FC = () => {
         }
       }
     },
-    [queryClient, sessionId, dispatch, BACKEND_URL]
+    [buildPmtilesUrl, fetchTileAccess, queryClient, sessionId, dispatch]
   );
 
   useEffect(() => {
@@ -226,10 +244,8 @@ const VectorLayers: React.FC = () => {
           return null;
         }
 
-        const url = `${BACKEND_URL}${res.data.url}`;
-        const pmtilesUrl = url.startsWith("pmtiles://")
-          ? url
-          : `pmtiles://${url}`;
+        const access = await fetchTileAccess(layer.name);
+        const pmtilesUrl = buildPmtilesUrl(access.tile_base_url, access.token);
 
         await fetchAndSetPMTilesMetadata(pmtilesUrl, layer.name);
 

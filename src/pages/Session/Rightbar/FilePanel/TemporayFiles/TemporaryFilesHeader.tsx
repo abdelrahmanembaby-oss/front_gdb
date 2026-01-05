@@ -7,7 +7,13 @@ import {
 import { useEffect, useState } from "react";
 import { FiInfo } from "react-icons/fi";
 
-export default function TemporaryFilesHeader() {
+interface TemporaryFilesHeaderProps {
+  hasTemporaryItems: boolean;
+}
+
+export default function TemporaryFilesHeader({
+  hasTemporaryItems,
+}: TemporaryFilesHeaderProps) {
   const [timeLeft, setTimeLeft] = useState<string>("");
 
   useEffect(() => {
@@ -27,6 +33,10 @@ export default function TemporaryFilesHeader() {
       const totalMinutes = hours * 60 + minutes;
 
       setTimeLeft(`${hours}h ${minutes}m`);
+
+      if (!hasTemporaryItems) {
+        return;
+      }
 
       // --- Session-based one-time toast logic ---
       const today = estNow.toLocaleDateString("en-US", {
@@ -69,7 +79,7 @@ export default function TemporaryFilesHeader() {
     updateTimeLeft();
     const timer = setInterval(updateTimeLeft, 60_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [hasTemporaryItems]);
 
   return (
     <div className="flex items-center gap-2 mb-2">

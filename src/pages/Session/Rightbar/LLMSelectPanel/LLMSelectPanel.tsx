@@ -1,25 +1,35 @@
 import { useEffect, useState } from "react";
 import { FiX } from "react-icons/fi";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import { setActivePanel } from "../../../../redux/slices/sessionSlice";
-import { LLM_MODELS } from "../../../../utils/data";
+import {
+  selectAvailableModels,
+  selectModelsError,
+  selectModelsStatus,
+  setActivePanel,
+} from "../../../../redux/slices/sessionSlice";
 import { LLMItem } from "./LLMItem";
 
 const LLMSelectPanel = () => {
   const { id: sessionId } = useParams<{ id: string }>();
-  const [selectedModel, setSelectedModel] = useState<string>(
-    LLM_MODELS[0].value
-  );
+  const availableModels = useSelector(selectAvailableModels);
+  const modelsStatus = useSelector(selectModelsStatus);
+  const modelsError = useSelector(selectModelsError);
+  const [selectedModel, setSelectedModel] = useState<string>("");
   const dispatch = useDispatch();
 
   useEffect(() => {
+    if (!availableModels.length) return;
     if (sessionId) {
       const saved = localStorage.getItem(`llm_model_${sessionId}`);
-      const exists = LLM_MODELS.some((model) => model.value === saved);
-      if (saved && exists) setSelectedModel(saved);
+      const exists = availableModels.some((model) => model.value === saved);
+      const nextModel = saved && exists ? saved : availableModels[0].value;
+      setSelectedModel(nextModel);
+      if (nextModel && nextModel !== saved) {
+        localStorage.setItem(`llm_model_${sessionId}`, nextModel);
+      }
     }
-  }, [sessionId]);
+  }, [sessionId, availableModels]);
 
   const handleSelect = (modelValue: string, disabled: boolean) => {
     if (disabled) return;
@@ -40,7 +50,18 @@ const LLMSelectPanel = () => {
       </div>
 
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2">
-        {LLM_MODELS.map((model) => (
+        {modelsStatus === "loading" && (
+          <div className="text-xs text-gray-500">Loading models...</div>
+        )}
+        {modelsStatus === "error" && (
+          <div className="text-xs text-red-600">
+            {modelsError || "Unable to load models."}
+          </div>
+        )}
+        {modelsStatus === "ready" && availableModels.length === 0 && (
+          <div className="text-xs text-gray-500">No models available.</div>
+        )}
+        {availableModels.map((model) => (
           <LLMItem
             key={model.value}
             model={model}

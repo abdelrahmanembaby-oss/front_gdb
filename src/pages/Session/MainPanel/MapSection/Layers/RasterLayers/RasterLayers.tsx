@@ -17,7 +17,8 @@ import RasterLayer from "./RasterLayer";
 
 interface RasterData {
   name: string;
-  filePath: string;
+  token: string;
+  tileBaseUrl: string;
 }
 
 const RasterLayers = React.memo(() => {
@@ -32,9 +33,19 @@ const RasterLayers = React.memo(() => {
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
 
+  const fetchTileAccess = useCallback(
+    async (filename: string) => {
+      const res = await api.get("/visualizations/tiles/access", {
+        params: { filename, session_id: sessionId, type: "cog" },
+      });
+      return res.data as { token: string; tile_base_url: string };
+    },
+    [sessionId]
+  );
+
   // SSE progress handler for COG
   const handleSSEMessage = useCallback(
-    (msg: any) => {
+    async (msg: any) => {
       if (msg.type !== "TASK_STATE") return;
 
       const filename = msg.data.filename;
@@ -65,10 +76,19 @@ const RasterLayers = React.memo(() => {
                 },
               })
             );
-            queryClient.setQueryData(["raster", filename, sessionId], {
-              filePath: msg.data.cog_url,
-              name: filename,
-            });
+            try {
+              const access = await fetchTileAccess(filename);
+              queryClient.setQueryData(["raster", filename, sessionId], {
+                name: filename,
+                token: access.token,
+                tileBaseUrl: access.tile_base_url,
+              });
+            } catch (err) {
+              addToast({
+                title: `Failed to authorize ${filename}`,
+                color: "danger",
+              });
+            }
 
             queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
 
@@ -96,7 +116,7 @@ const RasterLayers = React.memo(() => {
         }
       }
     },
-    [queryClient, sessionId, dispatch]
+    [fetchTileAccess, queryClient, sessionId, dispatch]
   );
 
   useEffect(() => {
@@ -127,9 +147,11 @@ const RasterLayers = React.memo(() => {
           return null;
         }
 
+        const access = await fetchTileAccess(layer.name);
         return {
-          filePath: res.data.file_path,
           name: layer.name,
+          token: access.token,
+          tileBaseUrl: access.tile_base_url,
         };
       },
       enabled:
@@ -150,7 +172,12 @@ const RasterLayers = React.memo(() => {
   return (
     <>
       {rasterData.map((raster) => (
-        <RasterLayer key={raster.name} tifPath={raster.filePath} />
+        <RasterLayer
+          key={raster.name}
+          name={raster.name}
+          token={raster.token}
+          tileBaseUrl={raster.tileBaseUrl}
+        />
       ))}
     </>
   );

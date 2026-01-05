@@ -1,12 +1,12 @@
-import { config } from "@/config/config";
 import { useQuery } from "@tanstack/react-query";
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
 import { useEffect, useMemo, useRef, type FC } from "react";
 import { useParams } from "react-router-dom";
-import api from "../../../../../../axios/Axios";
 
 interface RasterLayerProps {
-  tifPath: string;
+  name: string;
+  token: string;
+  tileBaseUrl: string;
   fitOnLoad?: boolean;
   colormap?: string; // optional colormap name or custom JSON colormap
   rescale?: string; // optional rescale values e.g., "0,100"
@@ -54,36 +54,35 @@ const getDefaultColormap = (dtype: string): string =>
   dtype.includes("float") ? "terrain" : "viridis";
 
 const RasterLayer: FC<RasterLayerProps> = ({
-  tifPath,
+  name,
+  token,
+  tileBaseUrl,
   fitOnLoad = true,
   colormap,
   rescale,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
-  const safeId = useMemo(() => tifPath.replace(/[^a-zA-Z0-9_-]/g, "_"), [tifPath]);
-  const BACKEND_URL = useMemo(() => {
-    return config.apiBaseUrl ? new URL(config.apiBaseUrl).origin : "";
-  }, []);
+  const safeId = useMemo(() => name.replace(/[^a-zA-Z0-9_-]/g, "_"), [name]);
+  const baseUrl = useMemo(() => tileBaseUrl.replace(/\/$/, ""), [tileBaseUrl]);
 
   const { current: map } = useMap();
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // 🧠 Fetch COG info as GeoJSON (so we get lon/lat bbox directly)
   const { data: cogInfoGeo, isLoading, isError } = useQuery({
-    queryKey: ["cog-info-geojson", sessionId, tifPath],
+    queryKey: ["cog-info-geojson", sessionId, name, token],
     queryFn: async () => {
-      const { data } = await api.get<CogInfoGeoJSON>(
-        `${BACKEND_URL}/cog/info.geojson`,
-        {
-          params: {
-            url: tifPath,
-            crs: "EPSG:4326", // ensure WGS84 bounds
-          },
-        }
-      );
-      return data;
+      const params = new URLSearchParams({
+        token,
+        crs: "EPSG:4326",
+      });
+      const res = await fetch(`${baseUrl}/cog/info.geojson?${params.toString()}`);
+      if (!res.ok) {
+        throw new Error("Failed to load COG info");
+      }
+      return (await res.json()) as CogInfoGeoJSON;
     },
-    enabled: !!tifPath && !!BACKEND_URL,
+    enabled: !!token && !!baseUrl,
     staleTime: 10 * 60 * 1000,
   });
 
@@ -94,24 +93,25 @@ const RasterLayer: FC<RasterLayerProps> = ({
 
   // 🧮 Fetch statistics if single-band
   const { data: cogStats } = useQuery({
-    queryKey: ["cog-statistics", sessionId, tifPath],
+    queryKey: ["cog-statistics", sessionId, name, token],
     queryFn: async () => {
-      const { data } = await api.get<CogStatistics>(
-        `${BACKEND_URL}/cog/statistics`,
-        { params: { url: tifPath } }
-      );
-      return data;
+      const params = new URLSearchParams({ token });
+      const res = await fetch(`${baseUrl}/cog/statistics?${params.toString()}`);
+      if (!res.ok) {
+        throw new Error("Failed to load COG statistics");
+      }
+      return (await res.json()) as CogStatistics;
     },
-    enabled: !!tifPath && !!BACKEND_URL && isSingleBand && !isRGB,
+    enabled: !!token && !!baseUrl && isSingleBand && !isRGB,
     staleTime: 10 * 60 * 1000,
   });
 
   // 🧩 Build tile URL dynamically
   const tileUrl = useMemo(() => {
-    if (!cogInfo || !BACKEND_URL) return null;
+    if (!cogInfo || !baseUrl || !token) return null;
 
     const params = new URLSearchParams();
-    params.set("url", tifPath);
+    params.set("token", token);
 
     if (cogInfo?.nodata_value !== undefined && cogInfo.nodata_value !== null) {
       params.set("nodata", String(cogInfo.nodata_value));
@@ -148,8 +148,8 @@ const RasterLayer: FC<RasterLayerProps> = ({
       for (let i = 1; i <= numBands; i++) params.append("bidx", String(i));
     }
 
-    return `${BACKEND_URL}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?${params.toString()}`;
-  }, [cogInfo, cogStats, BACKEND_URL, tifPath, isRGB, isSingleBand, colormap, rescale]);
+    return `${baseUrl}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?${params.toString()}`;
+  }, [cogInfo, cogStats, baseUrl, token, isRGB, isSingleBand, colormap, rescale]);
 
   // 🗺️ Fit map on load safely (now using lon/lat bounds)
   useEffect(() => {

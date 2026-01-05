@@ -107,7 +107,7 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
         />
       )}
       <div
-        className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug
+        className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug break-words
               w-fit max-w-2xl min-w-[9rem]
               ${
                 msg.type === "human"

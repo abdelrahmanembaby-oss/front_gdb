@@ -1,6 +1,5 @@
 import rasterGrid from "@/assets/images/grid.svg";
 import api from "@/axios/Axios";
-import { config } from "@/config/config";
 import {
   selectIsExpanded,
   selectSelectedLayers,
@@ -22,10 +21,6 @@ const Legend: React.FC = () => {
   const vectorLayers = selectedLayers.filter((l) => l.layerType === "vector");
   const rasterLayers = selectedLayers.filter((l) => l.layerType === "raster");
 
-  const BACKEND_URL = config.apiBaseUrl
-    ? new URL(config.apiBaseUrl).origin
-    : "";
-
   // Vector queries (cached, won't duplicate)
   const vectorQueries = useQueries({
     queries: vectorLayers.map((layer) => ({
@@ -40,14 +35,8 @@ const Legend: React.FC = () => {
             return null;
           }
 
-          const url = `${BACKEND_URL}${res.data.url}`;
-          const pmtilesUrl = url.startsWith("pmtiles://")
-            ? url
-            : `pmtiles://${url}`;
-
           return {
             name: layer.name,
-            url: pmtilesUrl,
           };
         } catch (err) {
           return null;
@@ -78,7 +67,6 @@ const Legend: React.FC = () => {
           }
 
           return {
-            filePath: res.data.file_path,
             name: layer.name,
           };
         } catch (err) {
@@ -99,12 +87,12 @@ const Legend: React.FC = () => {
 
   const vectorItems = vectorQueries
     .map((q) => q.data)
-    .filter((d): d is { name: string; url: string } => d !== null && d !== undefined)
+    .filter((d): d is { name: string } => d !== null && d !== undefined)
     .map((d) => ({ name: d.name }));
 
   const rasterItems = rasterQueries
     .map((q) => q.data)
-    .filter((d): d is { name: string; filePath: string } => d !== null && d !== undefined)
+    .filter((d): d is { name: string } => d !== null && d !== undefined)
     .map((d) => ({ name: d.name }));
 
   const thematicItems = selectedLayers

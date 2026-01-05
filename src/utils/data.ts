@@ -1,5 +1,4 @@
 import type { BasemapOption } from "@/types/map.types";
-import type { LLMModel } from "../types/api.types";
 import { BsGrid3X3Gap } from "react-icons/bs";
 import { TbVectorTriangle } from "react-icons/tb";
 import { FaMap } from "react-icons/fa";
@@ -61,27 +60,6 @@ export const SUPPORTED_FORMATS: Record<
   XYZ: { primaryExt: ".xyz", required: [], isDirectory: true, active: false },
 };
 
-export const LLM_MODELS: LLMModel[] = [
-  {
-    value: "openai:gpt-4.1",
-    display: "GPT 4.1",
-    provider: "openai",
-    disabled: false,
-  },
-  {
-    value: "google_genai:gemini-2.5-pro",
-    display: "Gemini 2.5 Pro",
-    provider: "google_genai",
-    disabled: false,
-  },
-  {
-    value: "ollama:gpt-oss-20b",
-    display: "GPT OSS 20B",
-    provider: "ollama",
-    isLocal: true,
-    disabled: true,
-  },
-];
 
 export const LAYER_Z_INDICES = {
   BASE_TILE: 1,
@@ -173,6 +151,11 @@ export const basemaps: BasemapOption[] = [
     id: "light",
     name: "Light",
     styleUrl: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+  },
+  {
+    id: "mapbox_light",
+    name: "Mapbox Light",
+    styleUrl: `https://api.mapbox.com/styles/v1/mapbox/light-v11?access_token=${config.mapboxApiKey}`,
   },
 
   // Mapbox Satellite

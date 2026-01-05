@@ -7,7 +7,8 @@ export interface MapConfig {
   name: string;
   filename: string;
   dataset: string;
-  pmtiles_url: string;
+  pmtiles_url?: string | null;
+  pmtiles_asset?: string;
   is_permanent: boolean;
   column: string;
   legend: any;
@@ -16,7 +17,7 @@ export interface MapConfig {
     sources: {
       [key: string]: {
         type: "vector";
-        url: string;
+        url?: string | null;
         attribution?: string;
       };
     };
