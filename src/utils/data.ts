@@ -160,14 +160,14 @@ export const basemaps: BasemapOption[] = [
   },
   {
     id: "mapbox_light",
-    name: "Mapbox Light",
-    styleUrl: `https://api.mapbox.com/styles/v1/mapbox/light-v11?access_token=${config.mapboxApiKey}`,
+    name: "MapLibre Light",
+    styleUrl: "https://demotiles.maplibre.org/style.json",
   },
 
   // Mapbox Satellite
   {
     id: "mapbox_satellite",
-    name: "Mapbox Satellite",
+    name: "Satellite",
     styleUrl: JSON.stringify({
       version: 8,
       sources: {
