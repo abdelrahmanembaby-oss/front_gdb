@@ -11,6 +11,7 @@ import {
   updateLayerProgress,
 } from "@/redux/slices/mapSlice";
 import { getBasename } from "@/utils/files";
+import { encodeGdbLayerName, parseGdbLayerName } from "@/utils/gdb";
 import { addToast } from "@heroui/react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { PMTiles } from "pmtiles";
@@ -35,9 +36,9 @@ const VectorLayers: React.FC = () => {
   const queryClient = useQueryClient();
 
   const fetchTileAccess = useCallback(
-    async (filename: string) => {
+    async (filename: string, layer?: string) => {
       const res = await api.get("/visualizations/tiles/access", {
-        params: { filename, session_id: sessionId, type: "pmtiles" },
+        params: { filename, layer, session_id: sessionId, type: "pmtiles" },
       });
       return res.data as { token: string; tile_base_url: string };
     },
@@ -134,17 +135,20 @@ const VectorLayers: React.FC = () => {
       if (msg.type !== "TASK_STATE") return;
 
       const filename = msg.data.filename;
+      const layer = msg.data.layer as string | undefined;
+      const layerKey = layer ? encodeGdbLayerName(filename, layer) : filename;
+      const displayName = layer ?? getBasename(filename);
 
       if (msg.data.name === "convert_to_pmtiles") {
         switch (msg.data.status) {
           case "PROGRESS":
             dispatch(
               updateLayerProgress({
-                filename,
+                filename: layerKey,
                 progress: {
                   isProcessing: true,
                   progress: msg.data.progress ?? 0,
-                  message: `Converting ${getBasename(filename)} to PMTiles`,
+                  message: `Converting ${displayName} to PMTiles`,
                 },
               })
             );
@@ -153,7 +157,7 @@ const VectorLayers: React.FC = () => {
           case "SUCCESS":
             dispatch(
               updateLayerProgress({
-                filename,
+                filename: layerKey,
                 progress: {
                   isProcessing: false,
                   progress: 100,
@@ -163,18 +167,18 @@ const VectorLayers: React.FC = () => {
             );
 
             try {
-              const access = await fetchTileAccess(filename);
+              const access = await fetchTileAccess(filename, layer);
               const url = buildPmtilesUrl(access.tile_base_url, access.token);
 
-              await fetchAndSetPMTilesMetadata(url, filename);
+              await fetchAndSetPMTilesMetadata(url, layerKey);
 
-              queryClient.setQueryData(["vector", filename, sessionId], {
-                name: filename,
+              queryClient.setQueryData(["vector", layerKey, sessionId], {
+                name: layerKey,
                 url,
               });
             } catch (err) {
               addToast({
-                title: `Failed to authorize ${filename}`,
+                title: `Failed to authorize ${displayName}`,
                 color: "danger",
               });
             }
@@ -182,26 +186,26 @@ const VectorLayers: React.FC = () => {
             queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
 
             setTimeout(() => {
-              dispatch(removeLayerProgress(filename));
+              dispatch(removeLayerProgress(layerKey));
             }, 2000);
             break;
 
           case "FAILURE":
             addToast({
-              title: `Failed to display ${filename}`,
+              title: `Failed to display ${displayName}`,
               color: "danger",
             });
             dispatch(
               updateLayerProgress({
-                filename,
+                filename: layerKey,
                 progress: {
                   isProcessing: false,
                   progress: null,
-                  message: `Failed: ${getBasename(filename)}`,
+                  message: `Failed: ${displayName}`,
                 },
               })
             );
-            dispatch(removeLayer({ name: filename, layerType: "vector" }));
+            dispatch(removeLayer({ name: layerKey, layerType: "vector" }));
             break;
         }
       }
@@ -219,14 +223,17 @@ const VectorLayers: React.FC = () => {
     queries: vectorLayers.map((layer) => ({
       queryKey: ["vector", layer.name, sessionId],
       queryFn: async () => {
+        const gdbInfo = parseGdbLayerName(layer.name);
+        const filename = gdbInfo?.gdbPath ?? layer.name;
+        const sourceLayer = gdbInfo?.layer;
         let res;
         try {
           res = await api.get("/visualizations/pmtiles", {
-            params: { filename: layer.name, session_id: sessionId },
+            params: { filename, layer: sourceLayer, session_id: sessionId },
           });
         } catch (err) {
           res = await api.get("/visualizations/pmtiles", {
-            params: { filename: layer.name, session_id: sessionId },
+            params: { filename, layer: sourceLayer, session_id: sessionId },
           });
         }
 
@@ -237,14 +244,14 @@ const VectorLayers: React.FC = () => {
               progress: {
                 isProcessing: true,
                 progress: 0,
-                message: `Preparing ${getBasename(layer.name)}`,
+                message: `Preparing ${gdbInfo?.layer ?? getBasename(layer.name)}`,
               },
             })
           );
           return null;
         }
 
-        const access = await fetchTileAccess(layer.name);
+        const access = await fetchTileAccess(filename, sourceLayer);
         const pmtilesUrl = buildPmtilesUrl(access.tile_base_url, access.token);
 
         await fetchAndSetPMTilesMetadata(pmtilesUrl, layer.name);

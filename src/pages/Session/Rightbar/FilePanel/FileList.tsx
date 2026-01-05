@@ -3,6 +3,7 @@ import React from "react";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
 import { FileItem } from "./FileItem";
+import { GdbFileItem } from "./GdbFileItem";
 import { MapConfigItem } from "./MapConfigItem";
 
 interface FileListProps {
@@ -13,6 +14,7 @@ interface FileListProps {
   onViewTable: (file: SessionFile) => void;
   onDownload: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
+  onExportGdbLayer?: (gdbPath: string, layer: string, format: string) => void;
 }
 
 export const FileList: React.FC<FileListProps> = ({
@@ -23,6 +25,7 @@ export const FileList: React.FC<FileListProps> = ({
   onViewTable,
   onDownload,
   onDelete,
+  onExportGdbLayer,
 }) => {
 
   if (isLoading) {
@@ -49,13 +52,24 @@ export const FileList: React.FC<FileListProps> = ({
   return (
     <ul className="space-y-1.5">
       {files.map((file) => (
-        <FileItem
-          key={file.name}
-          file={file}
-          onViewTable={() => onViewTable(file)}
-          onDownload={() => onDownload(file)}
-          onDelete={() => onDelete(file)}
-        />
+        file.name.toLowerCase().endsWith(".gdb") ? (
+          <GdbFileItem
+            key={file.name}
+            file={file}
+            onViewTable={onViewTable}
+            onDownload={onDownload}
+            onDelete={onDelete}
+            onExportLayer={onExportGdbLayer}
+          />
+        ) : (
+          <FileItem
+            key={file.name}
+            file={file}
+            onViewTable={() => onViewTable(file)}
+            onDownload={() => onDownload(file)}
+            onDelete={() => onDelete(file)}
+          />
+        )
       ))}
       {mapConfigs.map((mapConfig) => (
         <MapConfigItem

@@ -6,6 +6,7 @@ import {
 } from "@/redux/slices/mapSlice";
 import { getColorForLayer } from "@/utils/colors";
 import { getBasename } from "@/utils/files";
+import { parseGdbLayerName } from "@/utils/gdb";
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaChevronDown, FaChevronUp } from "react-icons/fa";
@@ -26,9 +27,12 @@ const Legend: React.FC = () => {
     queries: vectorLayers.map((layer) => ({
       queryKey: ["vector", layer.name, sessionId],
       queryFn: async () => {
+        const gdbInfo = parseGdbLayerName(layer.name);
+        const filename = gdbInfo?.gdbPath ?? layer.name;
+        const sourceLayer = gdbInfo?.layer;
         try {
           const res = await api.get("/visualizations/pmtiles", {
-            params: { filename: layer.name, session_id: sessionId },
+            params: { filename, layer: sourceLayer, session_id: sessionId },
           });
 
           if (res.data.is_processing) {
@@ -37,6 +41,7 @@ const Legend: React.FC = () => {
 
           return {
             name: layer.name,
+            displayName: gdbInfo?.layer ?? getBasename(layer.name),
           };
         } catch (err) {
           return null;
@@ -87,8 +92,8 @@ const Legend: React.FC = () => {
 
   const vectorItems = vectorQueries
     .map((q) => q.data)
-    .filter((d): d is { name: string } => d !== null && d !== undefined)
-    .map((d) => ({ name: d.name }));
+    .filter((d): d is { name: string; displayName: string } => d !== null && d !== undefined)
+    .map((d) => ({ name: d.name, displayName: d.displayName }));
 
   const rasterItems = rasterQueries
     .map((q) => q.data)
@@ -140,9 +145,9 @@ const Legend: React.FC = () => {
               />
               <div
                 className="font-medium text-xs truncate"
-                title={getBasename(v.name)}
+                title={v.displayName}
               >
-                {getBasename(v.name)}
+                {v.displayName}
               </div>
             </div>
           );

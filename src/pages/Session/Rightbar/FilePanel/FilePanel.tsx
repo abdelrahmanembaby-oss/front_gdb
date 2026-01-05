@@ -195,6 +195,40 @@ const FilePanel = () => {
     }
   };
 
+  const handleExportGdbLayer = async (
+    gdbPath: string,
+    layer: string,
+    format: string
+  ) => {
+    if (!sessionId) return;
+    try {
+      const { data } = await api.post(
+        "/files/gdb/export",
+        {
+          filename: gdbPath,
+          layer,
+          format,
+        },
+        {
+          params: { session_id: sessionId },
+        }
+      );
+      await queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
+      await queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
+      addToast({
+        title: `Exported ${layer}`,
+        description: `Saved as ${data?.filename ?? "new file"}`,
+        color: "success",
+      });
+    } catch (err) {
+      console.error("Failed to export GDB layer:", err);
+      addToast({
+        title: `Failed to export ${layer}`,
+        color: "danger",
+      });
+    }
+  };
+
   return (
     <>
       <div className="w-80 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
@@ -243,6 +277,7 @@ const FilePanel = () => {
                 onViewTable={handleViewTable}
                 onDownload={(file) => triggerDownload(file.name, sessionId)}
                 onDelete={openDeleteModal}
+                onExportGdbLayer={handleExportGdbLayer}
               />
             </div>
           </div>

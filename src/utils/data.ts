@@ -53,6 +53,12 @@ export const SUPPORTED_FORMATS: Record<
     optional: [],
     active: true,
   },
+  "GDB (ZIP)": {
+    primaryExt: ".zip",
+    required: [],
+    optional: [],
+    active: true,
+  },
   KML: { primaryExt: ".kml", required: [], optional: [], active: false },
   NetCDF: { primaryExt: ".nc", required: [], active: false },
   ZARR: { primaryExt: ".zarr", required: [], isDirectory: true, active: false },

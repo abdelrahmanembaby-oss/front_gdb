@@ -12,6 +12,7 @@ interface FileSectionProps {
   onViewTable: (file: SessionFile) => void;
   onDownload: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
+  onExportGdbLayer?: (gdbPath: string, layer: string, format: string) => void;
 }
 
 export const FileSection: React.FC<FileSectionProps> = ({
@@ -23,6 +24,7 @@ export const FileSection: React.FC<FileSectionProps> = ({
   onViewTable,
   onDownload,
   onDelete,
+  onExportGdbLayer,
 }) => {
   return (
     <div>
@@ -35,8 +37,8 @@ export const FileSection: React.FC<FileSectionProps> = ({
         onViewTable={onViewTable}
         onDownload={onDownload}
         onDelete={onDelete}
+        onExportGdbLayer={onExportGdbLayer}
       />
     </div>
   );
 };
-

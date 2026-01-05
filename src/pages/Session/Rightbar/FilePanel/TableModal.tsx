@@ -13,6 +13,7 @@ import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import type { SessionFile } from "../../../../types/session.types";
 import { getBasename } from "../../../../utils/files";
+import { parseGdbLayerName } from "../../../../utils/gdb";
 
 interface TableModalProps {
   file: SessionFile | null;
@@ -40,10 +41,12 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
     queryFn: async () => {
       if (!file) return { rows: [], page: 1, total: 0 };
 
+      const gdbInfo = parseGdbLayerName(file.name);
       const { data } = await api.get("/files/rows", {
         params: {
           session_id: sessionId,
-          filename: file.name,
+          filename: gdbInfo?.gdbPath ?? file.name,
+          layer: gdbInfo?.layer,
           page,
           page_size: pageSize,
         },
@@ -68,7 +71,8 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
       <ModalContent className="max-w-5xl w-full p-3">
         <ModalHeader>
           <h3 className="text-md font-semibold">
-            Table View: {getBasename(file?.name)}
+            Table View:{" "}
+            {file?.name ? parseGdbLayerName(file.name)?.layer ?? getBasename(file.name) : ""}
           </h3>
         </ModalHeader>
         <ModalBody>
