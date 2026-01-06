@@ -59,11 +59,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setIsLoginOpen(false);
   };
 
+  const loginWithOtp = async (email: string, otp: string) => {
+    const { data } = await api.post<{ user: User; tokens: TokenPair }>(
+      "/auth/otp/login",
+      { email, otp, purpose: "login" }
+    );
+    persist(data.tokens, data.user);
+    setIsLoginOpen(false);
+  };
+
+  const requestOtp = async (email: string, purpose: "login" | "register") => {
+    await api.post("/auth/otp/request", { email, purpose });
+  };
+
   const register = async (
     email: string,
     password: string,
     first_name: string,
-    last_name?: string
+    last_name?: string,
+    otp?: string
   ) => {
     const { data } = await api.post<{ user: User; tokens: TokenPair }>(
       "/auth/register",
@@ -72,6 +86,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         password,
         first_name,
         last_name: last_name || undefined,
+        otp,
       }
     );
 
@@ -94,6 +109,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       openLogin: () => setIsLoginOpen(true),
       closeLogin: () => setIsLoginOpen(false),
       login,
+      loginWithOtp,
+      requestOtp,
       register,
       logout,
     }),

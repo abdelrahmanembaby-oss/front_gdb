@@ -7,10 +7,13 @@ interface RegisterFormProps {
   password: string;
   firstName: string;
   lastName: string;
+  otp: string;
+  otpSent: boolean;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onFirstNameChange: (value: string) => void;
   onLastNameChange: (value: string) => void;
+  onOtpChange: (value: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   isLoading: boolean;
 }
@@ -20,10 +23,13 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
   password,
   firstName,
   lastName,
+  otp,
+  otpSent,
   onEmailChange,
   onPasswordChange,
   onFirstNameChange,
   onLastNameChange,
+  onOtpChange,
   onSubmit,
   isLoading,
 }) => {
@@ -37,6 +43,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
         isRequired
         fullWidth
         autoComplete="username"
+        isDisabled={otpSent}
       />
 
       <Input
@@ -46,6 +53,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
         onChange={(e) => onFirstNameChange(e.target.value)}
         isRequired
         fullWidth
+        isDisabled={otpSent}
       />
 
       <Input
@@ -54,13 +62,28 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
         value={lastName}
         onChange={(e) => onLastNameChange(e.target.value)}
         fullWidth
+        isDisabled={otpSent}
       />
 
       <PasswordInput
         value={password}
         onChange={onPasswordChange}
         autoComplete="new-password"
+        isDisabled={otpSent}
       />
+
+      {otpSent && (
+        <Input
+          type="text"
+          label="Verification Code"
+          placeholder="Enter 6-digit code"
+          value={otp}
+          onChange={(e) => onOtpChange(e.target.value)}
+          isRequired
+          fullWidth
+          maxLength={6}
+        />
+      )}
 
       <Button
         type="submit"
@@ -69,7 +92,11 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
         fullWidth
         isLoading={isLoading}
       >
-        {isLoading ? "Please wait..." : "Create Account"}
+        {isLoading
+          ? "Please wait..."
+          : otpSent
+          ? "Verify & Create Account"
+          : "Send Verification Code"}
       </Button>
     </form>
   );

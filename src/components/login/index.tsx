@@ -9,7 +9,7 @@ import {
   Tab,
   Tabs,
 } from "@heroui/react";
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import api from "../../axios/Axios";
 import { useAuth } from "../../hooks/useAuth";
 import { ErrorMessage } from "./ErrorMessage";
@@ -25,25 +25,42 @@ const isCompanyEmail = (value: string) =>
   value.trim().toLowerCase().endsWith(COMPANY_EMAIL_DOMAIN);
 
 const LoginModal: React.FC = () => {
-  const { isLoginOpen, closeLogin, login, register } = useAuth();
+  const { isLoginOpen, closeLogin, login, loginWithOtp, requestOtp, register } = useAuth();
 
   const [tab, setTab] = useState<LoginTab>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  
+  // New State for OTP
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [loginMethod, setLoginMethod] = useState<"password" | "otp">("password");
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setEmail("");
     setPassword("");
     setFirstName("");
     setLastName("");
+    setOtp("");
+    setOtpSent(false);
+    setLoginMethod("password");
     setError(null);
     setToast(null);
-  };
+    setTab("login");
+  }, []);
+
+  // Reset form when modal is closed (to ensure fresh state on next open)
+  useEffect(() => {
+    if (!isLoginOpen) {
+      resetForm();
+    }
+  }, [isLoginOpen, resetForm]);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,13 +84,49 @@ const LoginModal: React.FC = () => {
         setBusy(false);
         return;
       }
+
+      // --- LOGIN LOGIC ---
       if (tab === "login") {
-        await login(trimmedEmail, password);
-        closeLogin();
-      } else if (tab === "register") {
-        await register(trimmedEmail, password, firstName, lastName);
-        closeLogin();
-      } else if (tab === "forgot") {
+        if (loginMethod === "password") {
+            await login(trimmedEmail, password);
+            closeLogin();
+        } else {
+            // OTP Login
+            if (!otpSent) {
+                // Step 1: Request OTP
+                await requestOtp(trimmedEmail, "login");
+                setOtpSent(true);
+                setToast("OTP sent to your email.");
+            } else {
+                // Step 2: Verify OTP
+                await loginWithOtp(trimmedEmail, otp);
+                closeLogin();
+            }
+        }
+      } 
+      
+      // --- REGISTER LOGIC ---
+      else if (tab === "register") {
+        if (!otpSent) {
+             // Step 1: Request OTP for registration
+             // Basic validation before sending OTP
+             if (!password || !firstName) {
+                 setError("Please fill in all required fields.");
+                 setBusy(false);
+                 return;
+             }
+             await requestOtp(trimmedEmail, "register");
+             setOtpSent(true);
+             setToast("OTP sent to your email.");
+        } else {
+             // Step 2: Register with OTP
+             await register(trimmedEmail, password, firstName, lastName, otp);
+             closeLogin();
+        }
+      } 
+      
+      // --- FORGOT PASSWORD LOGIC ---
+      else if (tab === "forgot") {
         const { data } = await api.post<{ message: string }>("/auth/forgot-password", {
           email,
         });
@@ -95,7 +148,10 @@ const LoginModal: React.FC = () => {
         description: errorMessage,
         color: "danger",
       });
+      // Explicitly reset busy state on error if not handled by finally block (redundant safety)
+      setBusy(false);
     } finally {
+      // Always reset busy state
       setBusy(false);
     }
   };
@@ -104,6 +160,14 @@ const LoginModal: React.FC = () => {
     resetForm();
     setTab("login");
     closeLogin();
+  };
+
+  // Reset OTP state when switching tabs
+  const handleTabChange = (key: "login" | "register") => {
+      setTab(key);
+      setOtp("");
+      setOtpSent(false);
+      setError(null);
   };
 
   const getHeaderTitle = () => {
@@ -136,7 +200,7 @@ const LoginModal: React.FC = () => {
               fullWidth
               selectedKey={tab}
               variant="solid"
-              onSelectionChange={(key) => setTab(key as "login" | "register")}
+              onSelectionChange={(key) => handleTabChange(key as "login" | "register")}
               className="mb-4"
             >
               <Tab key="login" title="Login" />
@@ -148,8 +212,18 @@ const LoginModal: React.FC = () => {
             <LoginForm
               email={email}
               password={password}
+              otp={otp}
+              otpSent={otpSent}
+              loginMethod={loginMethod}
               onEmailChange={setEmail}
               onPasswordChange={setPassword}
+              onOtpChange={setOtp}
+              onLoginMethodChange={(method) => {
+                  setLoginMethod(method);
+                  setOtpSent(false); // Reset OTP state if method changes
+                  setOtp("");
+                  setError(null);
+              }}
               onSubmit={onSubmit}
               onForgotPassword={() => setTab("forgot")}
               isLoading={busy}
@@ -162,10 +236,13 @@ const LoginModal: React.FC = () => {
               password={password}
               firstName={firstName}
               lastName={lastName}
+              otp={otp}
+              otpSent={otpSent}
               onEmailChange={setEmail}
               onPasswordChange={setPassword}
               onFirstNameChange={setFirstName}
               onLastNameChange={setLastName}
+              onOtpChange={setOtp}
               onSubmit={onSubmit}
               isLoading={busy}
             />
