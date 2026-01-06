@@ -19,6 +19,11 @@ import { RegisterForm } from "./RegisterForm";
 import { ToastMessage } from "./ToastMessage";
 import type { LoginTab } from "./types";
 
+const COMPANY_EMAIL_DOMAIN = "@techg-x.com";
+
+const isCompanyEmail = (value: string) =>
+  value.trim().toLowerCase().endsWith(COMPANY_EMAIL_DOMAIN);
+
 const LoginModal: React.FC = () => {
   const { isLoginOpen, closeLogin, login, register } = useAuth();
 
@@ -46,11 +51,27 @@ const LoginModal: React.FC = () => {
     setError(null);
     setToast(null);
     try {
+      const trimmedEmail = email.trim();
+      if (
+        (tab === "login" || tab === "register") &&
+        !isCompanyEmail(trimmedEmail)
+      ) {
+        const restrictedMessage =
+          "Login is limited to approved email domains.";
+        setToast(restrictedMessage);
+        addToast({
+          title: "Domain restricted",
+          description: restrictedMessage,
+          color: "danger",
+        });
+        setBusy(false);
+        return;
+      }
       if (tab === "login") {
-        await login(email, password);
+        await login(trimmedEmail, password);
         closeLogin();
       } else if (tab === "register") {
-        await register(email, password, firstName, lastName);
+        await register(trimmedEmail, password, firstName, lastName);
         closeLogin();
       } else if (tab === "forgot") {
         const { data } = await api.post<{ message: string }>("/auth/forgot-password", {
@@ -173,4 +194,3 @@ const LoginModal: React.FC = () => {
 };
 
 export default LoginModal;
-
