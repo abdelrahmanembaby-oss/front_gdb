@@ -1,0 +1,80 @@
+import { useCallback } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import type { MapConfig } from "@/types/map.types";
+import {
+  addLayer,
+  requestZoomToLayer,
+  selectSelectedLayers,
+  setIsExpanded,
+} from "@/redux/slices/mapSlice";
+
+type ZoomTarget =
+  | { layerType: "raster" | "vector"; name: string }
+  | { layerType: "thematic"; mapConfig: MapConfig };
+
+const buildZoomId = (prefix: string) => `${Date.now()}-${prefix}`;
+
+export const useZoomToLayer = () => {
+  const dispatch = useDispatch();
+  const selectedLayers = useSelector(selectSelectedLayers);
+
+  const ensureVisible = useCallback(
+    (target: ZoomTarget) => {
+      if (target.layerType === "thematic") {
+        const isSelected = selectedLayers.some(
+          (layer) =>
+            layer.layerType === "thematic" &&
+            layer.mapConfig?.id === target.mapConfig.id
+        );
+        if (!isSelected) {
+          dispatch(
+            addLayer({
+              name: target.mapConfig.dataset,
+              layerType: "thematic",
+              mapConfig: target.mapConfig,
+            })
+          );
+          dispatch(setIsExpanded(true));
+        }
+        return;
+      }
+
+      const isSelected = selectedLayers.some(
+        (layer) => layer.layerType === target.layerType && layer.name === target.name
+      );
+      if (!isSelected) {
+        dispatch(addLayer({ name: target.name, layerType: target.layerType }));
+        dispatch(setIsExpanded(true));
+      }
+    },
+    [dispatch, selectedLayers]
+  );
+
+  const zoomToLayer = useCallback(
+    (target: ZoomTarget) => {
+      ensureVisible(target);
+
+      if (target.layerType === "thematic") {
+        dispatch(
+          requestZoomToLayer({
+            id: buildZoomId(target.mapConfig.id),
+            layerType: "thematic",
+            bounds: target.mapConfig.bounds,
+          })
+        );
+        return;
+      }
+
+      dispatch(
+        requestZoomToLayer({
+          id: buildZoomId(target.name),
+          layerType: target.layerType,
+          name: target.name,
+        })
+      );
+    },
+    [dispatch, ensureVisible]
+  );
+
+  return { zoomToLayer };
+};

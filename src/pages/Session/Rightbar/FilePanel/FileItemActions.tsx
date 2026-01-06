@@ -6,6 +6,7 @@ import {
 } from "@heroui/react";
 import React from "react";
 import {
+  FaCrosshairs,
   FaDownload,
   FaEllipsisH,
   FaTable,
@@ -16,17 +17,21 @@ import type { SessionFile } from "../../../../types/session.types";
 interface FileItemActionsProps {
   file: SessionFile;
   isTableFile: boolean;
+  canZoom?: boolean;
   onViewTable: () => void;
   onDownload: () => void;
   onDelete: () => void;
+  onZoomToLayer?: () => void;
 }
 
 export const FileItemActions: React.FC<FileItemActionsProps> = ({
   file,
   isTableFile,
+  canZoom = false,
   onViewTable,
   onDownload,
   onDelete,
+  onZoomToLayer,
 }) => {
   return (
     <Dropdown>
@@ -43,6 +48,16 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
             onClick={onViewTable}
           >
             View Table
+          </DropdownItem>
+        )}
+
+        {canZoom && onZoomToLayer && (
+          <DropdownItem
+            key={`${file.name}-zoom-layer`}
+            startContent={<FaCrosshairs />}
+            onClick={onZoomToLayer}
+          >
+            Zoom to Layer
           </DropdownItem>
         )}
 

@@ -92,8 +92,15 @@ const Legend: React.FC = () => {
 
   const vectorItems = vectorQueries
     .map((q) => q.data)
-    .filter((d): d is { name: string; displayName: string } => d !== null && d !== undefined)
-    .map((d) => ({ name: d.name, displayName: d.displayName }));
+    .filter(
+      (d): d is { name: string; displayName: string } =>
+        d !== null && d !== undefined
+    )
+    .map((d) => {
+      const fallbackName = getBasename(d.name) || d.name || "Layer";
+      const displayName = d.displayName?.trim() || fallbackName;
+      return { name: d.name, displayName };
+    });
 
   const rasterItems = rasterQueries
     .map((q) => q.data)

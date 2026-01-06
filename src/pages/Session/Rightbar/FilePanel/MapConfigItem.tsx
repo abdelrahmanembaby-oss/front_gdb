@@ -8,7 +8,14 @@ import {
 } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
-import { FaEllipsisH, FaEye, FaEyeSlash, FaMap, FaTrash } from "react-icons/fa";
+import {
+  FaCrosshairs,
+  FaEllipsisH,
+  FaEye,
+  FaEyeSlash,
+  FaMap,
+  FaTrash,
+} from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -18,6 +25,8 @@ import {
   selectSelectedLayers,
   setIsExpanded,
 } from "../../../../redux/slices/mapSlice";
+import { useZoomToLayer } from "@/hooks/useZoomToLayer";
+import { useTileServerPrecheck } from "@/hooks/useTileServerPrecheck";
 import type { MapConfig } from "../../../../types/map.types";
 
 interface MapConfigItemProps {
@@ -28,7 +37,9 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const selectedLayers = useSelector(selectSelectedLayers);
   const dispatch = useDispatch();
+  const { zoomToLayer } = useZoomToLayer();
   const queryClient = useQueryClient();
+  const checkTileServer = useTileServerPrecheck();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   // Check if this map is selected
@@ -36,7 +47,7 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
     (l) => l.layerType === "thematic" && l.mapConfig?.id === mapConfig.id
   );
 
-  const handleToggle = () => {
+  const handleToggle = async () => {
     const mapLayer = {
       name: mapConfig.dataset,
       layerType: "thematic" as const,
@@ -46,9 +57,20 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
     if (isSelected) {
       dispatch(removeLayer(mapLayer));
     } else {
+      const ok = await checkTileServer();
+      if (!ok) return;
+      const queryKey = ["thematic-tile", sessionId, mapConfig.dataset];
+      const queryState = queryClient.getQueryState(queryKey);
+      if (queryState?.status === "error") {
+        await queryClient.invalidateQueries({ queryKey });
+      }
       dispatch(addLayer(mapLayer));
       dispatch(setIsExpanded(true));
     }
+  };
+
+  const handleZoomToLayer = () => {
+    zoomToLayer({ layerType: "thematic", mapConfig });
   };
 
   const handleDelete = async () => {
@@ -115,6 +137,14 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
                 </button>
                 </DropdownTrigger>
                 <DropdownMenu aria-label="Map actions">
+                <DropdownItem
+                    key={`${mapConfig.id}-zoom-layer`}
+                    startContent={<FaCrosshairs />}
+                    onClick={handleZoomToLayer}
+                >
+                    Zoom to Layer
+                </DropdownItem>
+
                 <DropdownItem
                     key="delete"
                     className="text-danger"

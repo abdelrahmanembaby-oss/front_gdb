@@ -1,17 +1,23 @@
-import api from "@/axios/Axios";
+import { config } from "@/config/config";
+import { useRasterTileAccess } from "@/hooks/useRasterTileAccess";
 import {
+  clearZoomRequest,
   selectLayerProgress,
   selectSelectedLayers,
+  selectZoomRequest,
   setIsExpanded,
   setSelectedLayers,
 } from "@/redux/slices/mapSlice";
-import { Map as ReactMap, NavigationControl } from "@vis.gl/react-maplibre";
+import { Layer, Map as ReactMap, NavigationControl, Source } from "@vis.gl/react-maplibre";
+import {
+  isMapboxURL,
+  transformMapboxUrl,
+} from "maplibregl-mapbox-request-transformer";
 import maplibregl from "maplibre-gl";
 import { Protocol } from "pmtiles";
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import BasemapToggle from "./BasemapToggle";
 import LayerProgressPill from "./LayerProgressPill";
 import RasterLayers from "./Layers/RasterLayers/RasterLayers";
@@ -26,10 +32,12 @@ interface MapDrawerProps {
 
 const USER_LOCATION_ZOOM = 9;
 const USER_LOCATION_ANIMATION_MS = 250;
+const SELECTED_FEATURE_COLOR = "#ffb200";
 
 interface RasterValueRow {
   name: string;
   value: number | null;
+  hit: boolean;
 }
 
 interface PopupInfo {
@@ -41,11 +49,6 @@ interface PopupInfo {
   };
   rasterValues?: RasterValueRow[];
   rasterValuesLoading?: boolean;
-}
-
-interface RasterAccess {
-  token: string;
-  tileBaseUrl: string;
 }
 
 const parseNumberValue = (value: unknown): number | null => {
@@ -107,15 +110,20 @@ const extractBand1Value = (payload: any): number | null => {
 
 const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const [popupInfo, setPopupInfo] = useState<PopupInfo | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [selectedFeature, setSelectedFeature] = useState<GeoJSON.Feature | null>(
+    null
+  );
   const dispatch = useDispatch();
   const selectedLayers = useSelector(selectSelectedLayers);
   const layerProgress = useSelector(selectLayerProgress);
+  const zoomRequest = useSelector(selectZoomRequest);
   const { id: sessionId } = useParams<{ id: string }>();
   const didRequestLocationRef = useRef(false);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const clickRequestIdRef = useRef(0);
   const popupInfoRef = useRef<PopupInfo | null>(null);
-  const queryClient = useQueryClient();
+  const { fetchRasterAccess, getRasterAccess } = useRasterTileAccess(sessionId);
 
   const thematicLayers = useMemo(
     () => selectedLayers.filter((l) => l.layerType === "thematic"),
@@ -140,33 +148,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     dispatch(setIsExpanded(false));
   }, [sessionId, dispatch]);
 
-  const getRasterAccess = useCallback(
-    async (filename: string): Promise<RasterAccess | null> => {
-      if (!sessionId) return null;
-      const cached = queryClient.getQueryData<RasterAccess>([
-        "raster",
-        filename,
-        sessionId,
-      ]);
-      if (cached) return cached;
-
-      try {
-        const res = await api.get("/visualizations/tiles/access", {
-          params: { filename, session_id: sessionId, type: "cog" },
-        });
-        const access = {
-          token: res.data.token as string,
-          tileBaseUrl: res.data.tile_base_url as string,
-        };
-        queryClient.setQueryData(["raster", filename, sessionId], access);
-        return access;
-      } catch (err) {
-        return null;
-      }
-    },
-    [queryClient, sessionId]
-  );
-
   const fetchRasterValues = useCallback(
     async (lng: number, lat: number): Promise<RasterValueRow[]> => {
       if (!rasterLayers.length) return [];
@@ -174,21 +155,32 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         rasterLayers.map(async (layer) => {
           const access = await getRasterAccess(layer.name);
           if (!access) {
-            return { name: layer.name, value: null };
+            return { name: layer.name, value: null, hit: false };
           }
           const baseUrl = access.tileBaseUrl.replace(/\/$/, "");
-          const params = new URLSearchParams({
-            token: access.token,
-            coord_crs: "EPSG:4326",
-            bidx: "1",
-          });
+          const buildParams = (token: string) =>
+            new URLSearchParams({
+              token,
+              coord_crs: "EPSG:4326",
+              bidx: "1",
+            });
+          const pointPath = `${lng},${lat}`;
+          const buildUrl = (token: string) =>
+            `${baseUrl}/cog/point/${encodeURIComponent(pointPath)}?${buildParams(token).toString()}`;
           try {
-            const pointPath = `${lng},${lat}`;
-            const res = await fetch(
-              `${baseUrl}/cog/point/${encodeURIComponent(pointPath)}?${params.toString()}`
-            );
+            let res = await fetch(buildUrl(access.token));
+            if (res.status === 401 || res.status === 403) {
+              const refreshed = await fetchRasterAccess(layer.name);
+              if (refreshed) {
+                res = await fetch(buildUrl(refreshed.token));
+              }
+            }
             if (!res.ok) {
-              return { name: layer.name, value: null };
+              console.debug("Raster point not in bounds", {
+                layer: layer.name,
+                status: res.status,
+              });
+              return { name: layer.name, value: null, hit: false };
             }
             const payload = await res.json();
             const value = extractBand1Value(payload);
@@ -201,19 +193,20 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
             return {
               name: layer.name,
               value,
+              hit: true,
             };
           } catch (err) {
             console.debug("Raster point fetch failed", {
               layer: layer.name,
               error: err,
             });
-            return { name: layer.name, value: null };
+            return { name: layer.name, value: null, hit: false };
           }
         })
       );
       return values;
     },
-    [getRasterAccess, rasterLayers]
+    [fetchRasterAccess, getRasterAccess, rasterLayers]
   );
 
   const handleFeatureClick = useCallback(async (e: any) => {
@@ -246,6 +239,15 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       const layerSource = feature.layer?.source || "unknown";
 
       const properties = feature.properties || {};
+      if (feature.geometry) {
+        setSelectedFeature({
+          type: "Feature",
+          geometry: feature.geometry,
+          properties,
+        });
+      } else {
+        setSelectedFeature(null);
+      }
 
       // Detect if it's a thematic (choropleth) layer
       const thematicMatch = thematicLayers.find(
@@ -274,38 +276,45 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
           layer: layerSource,
         };
       }
-
+    } else {
+      setSelectedFeature(null);
     }
 
     if (!vectorInfo && rasterLayers.length === 0) {
       setPopupInfo(null);
+      setSelectedFeature(null);
       return;
     }
 
     const lng = e.lngLat.lng;
     const lat = e.lngLat.lat;
 
-    const pendingRasterValues = rasterLayers.map((layer) => ({
-      name: layer.name,
-      value: null,
-    }));
-
-    setPopupInfo({
-      lng,
-      lat,
-      vector: vectorInfo,
-      rasterValues: rasterLayers.length ? pendingRasterValues : [],
-      rasterValuesLoading: rasterLayers.length > 0,
-    });
-
-    if (rasterLayers.length) {
-      const rasterValues = await fetchRasterValues(lng, lat);
-      if (clickRequestIdRef.current !== requestId) return;
+    if (vectorInfo) {
       setPopupInfo({
         lng,
         lat,
         vector: vectorInfo,
-        rasterValues,
+        rasterValues: [],
+        rasterValuesLoading: rasterLayers.length > 0,
+      });
+    }
+
+    if (rasterLayers.length) {
+      const rasterValues = await fetchRasterValues(lng, lat);
+      if (clickRequestIdRef.current !== requestId) return;
+      const hits = rasterValues.filter((row) => row.hit);
+
+      if (!vectorInfo && hits.length === 0) {
+        setPopupInfo(null);
+        setSelectedFeature(null);
+        return;
+      }
+
+      setPopupInfo({
+        lng,
+        lat,
+        vector: vectorInfo,
+        rasterValues: hits,
         rasterValuesLoading: false,
       });
     }
@@ -331,8 +340,41 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     );
   }, []);
 
+  const transformRequest = useCallback(
+    (url: string, resourceType?: string) => {
+      if (isMapboxURL(url) && config.mapboxApiKey) {
+        const transformed =
+          transformMapboxUrl(url, resourceType ?? "", config.mapboxApiKey) ??
+          ({ url } as { url: string });
+        const transformedUrl = transformed.url ?? url;
+
+        if (transformedUrl.includes("/fonts/v1/")) {
+          try {
+            const parsed = new URL(transformedUrl);
+            const segments = parsed.pathname.split("/");
+            if (segments.length >= 6) {
+              const fontStackIndex = 4; // /fonts/v1/{user}/{fontstack}/{range}
+              const rawFontStack = segments[fontStackIndex];
+              const decoded = decodeURIComponent(rawFontStack);
+              segments[fontStackIndex] = encodeURIComponent(decoded);
+              parsed.pathname = segments.join("/");
+              return { ...transformed, url: parsed.toString() };
+            }
+          } catch (err) {
+            return transformed;
+          }
+        }
+
+        return transformed;
+      }
+      return { url };
+    },
+    []
+  );
+
   const handleMapLoad = useCallback((event: { target: maplibregl.Map }) => {
     mapRef.current = event.target;
+    setMapReady(true);
     if (isExpanded) {
       requestUserLocation(event.target);
     }
@@ -352,10 +394,103 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     if (popupInfoRef.current) {
       setPopupInfo(null);
     }
+    setSelectedFeature(null);
   }, [selectedLayers]);
+
+  useEffect(() => {
+    if (!zoomRequest || !mapRef.current || !mapReady) return;
+    const map = mapRef.current;
+    const requestId = zoomRequest.id;
+
+    const finish = () => {
+      dispatch(clearZoomRequest(requestId));
+    };
+
+    const fitBounds = (bounds: maplibregl.LngLatBoundsLike) => {
+      map.fitBounds(bounds, { padding: 40, duration: 500 });
+    };
+
+    if (zoomRequest.layerType === "thematic") {
+      if (zoomRequest.bounds) {
+        fitBounds(zoomRequest.bounds);
+      }
+      finish();
+      return;
+    }
+
+    if (zoomRequest.layerType === "raster" && zoomRequest.name) {
+      (async () => {
+        const access = await getRasterAccess(zoomRequest.name);
+        if (!access) {
+          finish();
+          return;
+        }
+        const baseUrl = access.tileBaseUrl.replace(/\/$/, "");
+        const buildUrl = (token: string) =>
+          `${baseUrl}/cog/info.geojson?${new URLSearchParams({
+            token,
+            crs: "EPSG:4326",
+          }).toString()}`;
+        let res = await fetch(buildUrl(access.token));
+        if ((res.status === 401 || res.status === 403) && zoomRequest.name) {
+          const refreshed = await fetchRasterAccess(zoomRequest.name);
+          if (refreshed) {
+            res = await fetch(buildUrl(refreshed.token));
+          }
+        }
+        if (!res.ok) {
+          finish();
+          return;
+        }
+        const payload = await res.json();
+        const bbox = payload?.bbox ?? payload?.properties?.bounds;
+        if (Array.isArray(bbox) && bbox.length === 4) {
+          fitBounds([
+            [bbox[0], bbox[1]],
+            [bbox[2], bbox[3]],
+          ]);
+        }
+        finish();
+      })();
+      return;
+    }
+
+    if (zoomRequest.layerType === "vector" && zoomRequest.name) {
+      const sourceId = zoomRequest.name;
+      let attempts = 0;
+      const maxAttempts = 12;
+
+      const tryFit = () => {
+        const src: any = map.getSource(sourceId);
+        const bounds = src?.tileBounds?.bounds ?? src?.tileBounds;
+        if (bounds) {
+          if (typeof bounds.toArray === "function") {
+            fitBounds(bounds.toArray());
+          } else if (Array.isArray(bounds) && bounds.length === 4) {
+            fitBounds([
+              [bounds[0], bounds[1]],
+              [bounds[2], bounds[3]],
+            ]);
+          }
+          finish();
+          return;
+        }
+
+        attempts += 1;
+        if (attempts > maxAttempts) {
+          finish();
+          return;
+        }
+        setTimeout(tryFit, 250);
+      };
+
+      tryFit();
+    }
+  }, [dispatch, fetchRasterAccess, getRasterAccess, mapReady, zoomRequest]);
 
   const handleClosePopup = useCallback(() => {
     setPopupInfo(null);
+    setSelectedFeature(null);
   }, []);
 
   return (
@@ -368,11 +503,50 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
         onClick={handleFeatureClick}
         onLoad={handleMapLoad}
+        transformRequest={transformRequest}
       >
         <NavigationControl position="top-right" />
         <BasemapToggle />
         <ThematicLayers />
         <VectorLayers />
+        {selectedFeature && (
+          <Source
+            id="selected-feature-source"
+            type="geojson"
+            data={selectedFeature}
+          >
+            <Layer
+              id="selected-feature-fill"
+              type="fill"
+              filter={["==", "$type", "Polygon"]}
+              paint={{
+                "fill-color": SELECTED_FEATURE_COLOR,
+                "fill-opacity": 0.18,
+                "fill-outline-color": SELECTED_FEATURE_COLOR,
+              }}
+            />
+            <Layer
+              id="selected-feature-line"
+              type="line"
+              filter={["==", "$type", "LineString"]}
+              paint={{
+                "line-color": SELECTED_FEATURE_COLOR,
+                "line-width": 3,
+              }}
+            />
+            <Layer
+              id="selected-feature-point"
+              type="circle"
+              filter={["==", "$type", "Point"]}
+              paint={{
+                "circle-color": SELECTED_FEATURE_COLOR,
+                "circle-radius": 7,
+                "circle-stroke-width": 2,
+                "circle-stroke-color": "#ffffff",
+              }}
+            />
+          </Source>
+        )}
         <RasterLayers />
         <Popup popupInfo={popupInfo} onClose={handleClosePopup} />
       </ReactMap>

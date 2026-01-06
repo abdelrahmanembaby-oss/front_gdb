@@ -12,6 +12,7 @@ interface LayerProgress {
     isProcessing: boolean;
     progress: number | null;
     message: string;
+    taskId?: string;
   };
 }
 
@@ -21,6 +22,13 @@ interface VectorLayerMetadata {
   [key: string]: any;
 }
 
+interface ZoomRequest {
+  id: string;
+  layerType: "raster" | "vector" | "thematic";
+  name?: string;
+  bounds?: [[number, number], [number, number]];
+}
+
 interface MapSlice {
   selectedLayers: MapLayer[];
   isExpanded: boolean;
@@ -28,6 +36,7 @@ interface MapSlice {
   vectorLayersMetadata: {
     [layerName: string]: VectorLayerMetadata[];
   };
+  zoomRequest: ZoomRequest | null;
 }
 
 const initialState: MapSlice = {
@@ -35,6 +44,7 @@ const initialState: MapSlice = {
   isExpanded: false,
   layerProgress: {},
   vectorLayersMetadata: {},
+  zoomRequest: null,
 };
 
 const mapSlice = createSlice({
@@ -104,6 +114,7 @@ const mapSlice = createSlice({
           isProcessing: boolean;
           progress: number | null;
           message: string;
+          taskId?: string;
         };
       }>
     ) => {
@@ -125,6 +136,14 @@ const mapSlice = createSlice({
     clearVectorLayerMetadata: (state) => {
       state.vectorLayersMetadata = {};
     },
+    requestZoomToLayer: (state, action: PayloadAction<ZoomRequest>) => {
+      state.zoomRequest = action.payload;
+    },
+    clearZoomRequest: (state, action: PayloadAction<string | undefined>) => {
+      if (!action.payload || state.zoomRequest?.id === action.payload) {
+        state.zoomRequest = null;
+      }
+    },
   },
 });
 
@@ -140,6 +159,8 @@ export const {
   removeLayerProgress,
   setVectorLayerMetadata,
   clearVectorLayerMetadata,
+  requestZoomToLayer,
+  clearZoomRequest,
 } = mapSlice.actions;
 
 // Selectors
@@ -180,6 +201,11 @@ export const selectVectorLayersMetadata = createSelector(
   (mapSlice) => mapSlice.vectorLayersMetadata
 );
 
-export type { LayerProgress, VectorLayerMetadata };
+export const selectZoomRequest = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.zoomRequest
+);
+
+export type { LayerProgress, VectorLayerMetadata, ZoomRequest };
 
 export default mapSlice.reducer;

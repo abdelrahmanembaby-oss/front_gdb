@@ -57,7 +57,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
   name,
   token,
   tileBaseUrl,
-  fitOnLoad = true,
+  fitOnLoad = false,
   colormap,
   rescale,
 }) => {

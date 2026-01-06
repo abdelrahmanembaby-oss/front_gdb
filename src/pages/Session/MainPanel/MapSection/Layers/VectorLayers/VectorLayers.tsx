@@ -1,6 +1,7 @@
 import api from "@/axios/Axios";
 import { useSSE } from "@/hooks/useSSE";
 import type { VectorLayerMetadata } from "@/redux/slices/mapSlice";
+import { useTileServerUnavailable } from "@/hooks/useTileServerUnavailable";
 import {
   removeLayer,
   removeLayerProgress,
@@ -34,6 +35,7 @@ const VectorLayers: React.FC = () => {
   const { id: sessionId } = useParams<{ id: string }>();
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
+  const handleTileServerUnavailable = useTileServerUnavailable();
 
   const fetchTileAccess = useCallback(
     async (filename: string, layer?: string) => {
@@ -120,6 +122,7 @@ const VectorLayers: React.FC = () => {
       return resolvedLayers;
     } catch (err) {
       console.warn("Could not load PMTiles metadata:", err);
+      handleTileServerUnavailable(err);
       dispatch(
         setVectorLayerMetadata({
           layerName,
@@ -251,7 +254,15 @@ const VectorLayers: React.FC = () => {
           return null;
         }
 
-        const access = await fetchTileAccess(filename, sourceLayer);
+        let access;
+        try {
+          access = await fetchTileAccess(filename, sourceLayer);
+        } catch (err) {
+          if (handleTileServerUnavailable(err)) {
+            return null;
+          }
+          throw err;
+        }
         const pmtilesUrl = buildPmtilesUrl(access.tile_base_url, access.token);
 
         await fetchAndSetPMTilesMetadata(pmtilesUrl, layer.name);
@@ -265,6 +276,9 @@ const VectorLayers: React.FC = () => {
         isExpanded &&
         !!sessionId &&
         selectedLayers.some((l) => l.name === layer.name),
+      onError: (err: unknown) => {
+        handleTileServerUnavailable(err);
+      },
       staleTime: Infinity,
       cacheTime: Infinity,
       gcTime: Infinity,
@@ -273,7 +287,10 @@ const VectorLayers: React.FC = () => {
 
   const vectorData = vectorQueries
     .map((q) => q.data)
-    .filter((d): d is VectorData => d !== null && d !== undefined);
+    .filter(
+      (d): d is VectorData =>
+        d !== null && d !== undefined && typeof d.url === "string" && d.url !== ""
+    );
 
   return (
     <>

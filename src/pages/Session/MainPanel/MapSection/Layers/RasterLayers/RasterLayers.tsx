@@ -1,4 +1,6 @@
 import api from "@/axios/Axios";
+import { useRasterTileAccess, type RasterAccess } from "@/hooks/useRasterTileAccess";
+import { useTileServerUnavailable } from "@/hooks/useTileServerUnavailable";
 import { useSSE } from "@/hooks/useSSE";
 import {
   removeLayer,
@@ -15,11 +17,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import RasterLayer from "./RasterLayer";
 
-interface RasterData {
-  name: string;
-  token: string;
-  tileBaseUrl: string;
-}
+type RasterData = RasterAccess;
 
 const RasterLayers = React.memo(() => {
   const dispatch = useDispatch();
@@ -32,16 +30,10 @@ const RasterLayers = React.memo(() => {
   const { id: sessionId } = useParams<{ id: string }>();
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
+  const handleTileServerUnavailable = useTileServerUnavailable();
 
-  const fetchTileAccess = useCallback(
-    async (filename: string) => {
-      const res = await api.get("/visualizations/tiles/access", {
-        params: { filename, session_id: sessionId, type: "cog" },
-      });
-      return res.data as { token: string; tile_base_url: string };
-    },
-    [sessionId]
-  );
+  const { fetchRasterAccess, scheduleRasterRefresh } =
+    useRasterTileAccess(sessionId);
 
   // SSE progress handler for COG
   const handleSSEMessage = useCallback(
@@ -49,11 +41,15 @@ const RasterLayers = React.memo(() => {
       if (msg.type !== "TASK_STATE") return;
 
       const filename = msg.data.filename;
+      const isSelected = selectedLayers.some(
+        (layer) => layer.layerType === "raster" && layer.name === filename
+      );
 
       // Raster (COG) conversion progress
       if (msg.data.name === "convert_tif_to_cog") {
         switch (msg.data.status) {
           case "PROGRESS":
+            if (!isSelected) return;
             dispatch(
               updateLayerProgress({
                 filename,
@@ -61,6 +57,7 @@ const RasterLayers = React.memo(() => {
                   isProcessing: true,
                   progress: msg.data.progress ?? 0,
                   message: `Converting ${getBasename(filename)}`,
+                  taskId: msg.data.task_id,
                 },
               })
             );
@@ -77,17 +74,21 @@ const RasterLayers = React.memo(() => {
               })
             );
             try {
-              const access = await fetchTileAccess(filename);
-              queryClient.setQueryData(["raster", filename, sessionId], {
-                name: filename,
-                token: access.token,
-                tileBaseUrl: access.tile_base_url,
+              const access = await fetchRasterAccess(filename, {
+                throwOnError: true,
               });
+              if (!access) {
+                throw new Error("Missing raster access");
+              }
             } catch (err) {
-              addToast({
-                title: `Failed to authorize ${filename}`,
-                color: "danger",
-              });
+              if (handleTileServerUnavailable(err)) {
+                return;
+              } else {
+                addToast({
+                  title: `Failed to authorize ${filename}`,
+                  color: "danger",
+                });
+              }
             }
 
             queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
@@ -111,12 +112,21 @@ const RasterLayers = React.memo(() => {
                 },
               })
             );
+            dispatch(removeLayerProgress(filename));
+            dispatch(removeLayer({ name: filename, layerType: "raster" }));
+            break;
+          case "REVOKED":
+            addToast({
+              title: `Conversion cancelled for ${getBasename(filename)}`,
+              color: "default",
+            });
+            dispatch(removeLayerProgress(filename));
             dispatch(removeLayer({ name: filename, layerType: "raster" }));
             break;
         }
       }
     },
-    [fetchTileAccess, queryClient, sessionId, dispatch]
+    [fetchRasterAccess, queryClient, sessionId, dispatch, selectedLayers]
   );
 
   useEffect(() => {
@@ -141,23 +151,43 @@ const RasterLayers = React.memo(() => {
                 isProcessing: true,
                 progress: 0,
                 message: `Preparing ${getBasename(layer.name)}`,
+                taskId: res.data.task_id,
               },
             })
           );
           return null;
         }
 
-        const access = await fetchTileAccess(layer.name);
+        const access = await fetchRasterAccess(layer.name, {
+          throwOnError: true,
+        });
+        if (!access) {
+          throw new Error("Missing raster access");
+        }
         return {
           name: layer.name,
           token: access.token,
-          tileBaseUrl: access.tile_base_url,
+          tileBaseUrl: access.tileBaseUrl,
+          expiresAt: access.expiresAt,
         };
+      },
+      onError: (err) => {
+        if (handleTileServerUnavailable(err)) {
+          return;
+        } else {
+          addToast({
+            title: `Failed to prepare ${getBasename(layer.name)}`,
+            color: "danger",
+          });
+        }
+        dispatch(removeLayerProgress(layer.name));
+        dispatch(removeLayer({ name: layer.name, layerType: "raster" }));
       },
       enabled:
         isExpanded &&
         !!sessionId &&
         selectedLayers.some((l) => l.name === layer.name),
+      refetchInterval: (query) => (query.state.data === null ? 5000 : false),
       staleTime: Infinity,
       cacheTime: Infinity,
       gcTime: Infinity,
@@ -168,6 +198,10 @@ const RasterLayers = React.memo(() => {
     () => rasterQueries.map((q) => q.data).filter((d): d is RasterData => d !== null && d !== undefined),
     [rasterQueries]
   );
+
+  useEffect(() => {
+    scheduleRasterRefresh(rasterData);
+  }, [rasterData, scheduleRasterRefresh]);
 
   return (
     <>

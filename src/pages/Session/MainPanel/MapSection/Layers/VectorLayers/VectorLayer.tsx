@@ -1,5 +1,5 @@
-import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
-import React, { useEffect, useRef } from "react";
+import { Layer, Source } from "@vis.gl/react-maplibre";
+import React from "react";
 import { getColorForLayer } from "../../../../../../utils/colors";
 
 interface VectorLayerMetadata {
@@ -59,54 +59,10 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
 }) => {
   const color = getColorForLayer(layerIndex);
   const sourceId = `${layerData.name}`;
-  const { current: map } = useMap();
-
-  const isFittedRef = useRef(false);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Get min/max zoom from metadata (use first layer's values or defaults)
   const sourceMinZoom = metadata[0]?.minzoom ?? 0;
   const sourceMaxZoom = metadata[0]?.maxzoom ?? 22;
-
-  useEffect(() => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-
-    if (!map || isFittedRef.current) return;
-
-    const tryFit = () => {
-      if (!map || isFittedRef.current) return;
-
-      const src = map.getSource(sourceId) as any;
-      if (src?.tileBounds) {
-        const b = src.tileBounds.bounds ?? src.tileBounds;
-
-        timeoutRef.current = setTimeout(() => {
-          if (map && !isFittedRef.current) {
-            try {
-              map.fitBounds(b.toArray(), { padding: 40, duration: 500 });
-              isFittedRef.current = true;
-            } catch (err) {
-              console.warn(`Failed to fit bounds for vector layer ${sourceId}:`, err);
-            }
-          }
-        }, 210);
-      } else {
-        timeoutRef.current = setTimeout(tryFit, 250);
-      }
-    };
-
-    tryFit();
-
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
-    };
-  }, [map, sourceId]);
 
   return (
     <Source

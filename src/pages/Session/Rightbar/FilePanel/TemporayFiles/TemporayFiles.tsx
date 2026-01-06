@@ -13,8 +13,9 @@ import {
     Skeleton,
  } from "@heroui/react";
  import { useQuery, useQueryClient } from "@tanstack/react-query";
- import { useState, useMemo } from "react";
- import {
+ import { useState, useMemo, useCallback } from "react";
+import {
+    FaCrosshairs,
     FaDownload,
     FaEllipsisH,
     FaEye,
@@ -27,10 +28,13 @@ import {
  import { useParams } from "react-router-dom";
  import api from "../../../../../axios/Axios";
  import { useAuth } from "../../../../../hooks/useAuth";
+ import { useZoomToLayer } from "../../../../../hooks/useZoomToLayer";
+ import { useTileServerPrecheck } from "../../../../../hooks/useTileServerPrecheck";
  import {
     addLayer,
     removeLayer,
     selectSelectedLayers,
+    selectLayerProgress,
     setIsExpanded,
  } from "../../../../../redux/slices/mapSlice";
  import type { MapConfig } from "../../../../../types/map.types";
@@ -73,8 +77,11 @@ import {
     const queryClient = useQueryClient();
     const { isAuthenticated } = useAuth();
     const dispatch = useDispatch();
+    const { zoomToLayer } = useZoomToLayer();
+    const checkTileServer = useTileServerPrecheck();
 
     const selectedLayers = useSelector(selectSelectedLayers);
+    const layerProgress = useSelector(selectLayerProgress);
 
     // Helper function to get file type icon
     const getFileTypeIcon = (filename: string) => {
@@ -154,7 +161,27 @@ import {
 
     const isLoading = loadingTempFiles;
 
-    const handleToggleFile = (file: SessionFile) => {
+    const cancelRasterTask = useCallback(
+        async (filename: string) => {
+            const taskId = layerProgress[filename]?.taskId;
+            if (!taskId || !sessionId) return;
+            try {
+                await api.post(`/tasks/${taskId}/stop`, {}, { params: { session_id: sessionId } });
+                addToast({
+                    title: `Cancelled ${getBasename(filename)}`,
+                    color: "default",
+                });
+            } catch (err) {
+                addToast({
+                    title: `Failed to cancel ${getBasename(filename)}`,
+                    color: "danger",
+                });
+            }
+        },
+        [layerProgress, sessionId]
+    );
+
+    const handleToggleFile = async (file: SessionFile) => {
         const isRaster = RASTER_FILE_EXTS.some((ext) =>
             file.name.toLowerCase().endsWith(ext)
         );
@@ -164,14 +191,32 @@ import {
         );
 
         if (isCurrentlySelected) {
+            if (layerType === "raster" && layerProgress[file.name]?.isProcessing) {
+                await cancelRasterTask(file.name);
+            }
             dispatch(removeLayer({ name: file.name, layerType }));
         } else {
+            const ok = await checkTileServer();
+            if (!ok) return;
+            if (layerType === "raster") {
+                const queryKey = ["raster", file.name, sessionId];
+                const queryState = queryClient.getQueryState(queryKey);
+                if (queryState?.status === "error") {
+                    await queryClient.invalidateQueries({ queryKey });
+                }
+            } else {
+                const queryKey = ["vector", file.name, sessionId];
+                const queryState = queryClient.getQueryState(queryKey);
+                if (queryState?.status === "error") {
+                    await queryClient.invalidateQueries({ queryKey });
+                }
+            }
             dispatch(addLayer({ name: file.name, layerType }));
             dispatch(setIsExpanded(true));
         }
     };
 
-    const handleToggleMap = (cfg: MapConfig) => {
+    const handleToggleMap = async (cfg: MapConfig) => {
 
         const mapLayer = {
             name: cfg.dataset,
@@ -187,9 +232,30 @@ import {
         if (isSelected) {
             dispatch(removeLayer(mapLayer));
         } else {
+            const ok = await checkTileServer();
+            if (!ok) return;
+            const queryKey = ["thematic-tile", sessionId, cfg.dataset];
+            const queryState = queryClient.getQueryState(queryKey);
+            if (queryState?.status === "error") {
+                await queryClient.invalidateQueries({ queryKey });
+            }
             dispatch(addLayer(mapLayer));
             dispatch(setIsExpanded(true));
         }
+    };
+
+    const handleZoomFile = (file: SessionFile) => {
+        const isRaster = RASTER_FILE_EXTS.some((ext) =>
+            file.name.toLowerCase().endsWith(ext)
+        );
+        zoomToLayer({
+            layerType: isRaster ? "raster" : "vector",
+            name: file.name,
+        });
+    };
+
+    const handleZoomMap = (cfg: MapConfig) => {
+        zoomToLayer({ layerType: "thematic", mapConfig: cfg });
     };
 
     const openMapDeleteModal = (cfg: MapConfig) => {
@@ -318,6 +384,16 @@ import {
                                                         </DropdownItem>
                                                     )}
 
+                                                    {isMapFile && (
+                                                        <DropdownItem
+                                                            key={`${file.name}-zoom-layer`}
+                                                            startContent={<FaCrosshairs />}
+                                                            onClick={() => handleZoomFile(file)}
+                                                        >
+                                                            Zoom to Layer
+                                                        </DropdownItem>
+                                                    )}
+
                                                     <DropdownItem
                                                         startContent={<FaMap />}
                                                         key={`${file.name}-make-permanent`}
@@ -410,6 +486,14 @@ import {
                                                             Make Permanent
                                                         </DropdownItem>
                                                     )}
+
+                                                    <DropdownItem
+                                                        key={`${cfg.id}-zoom-layer`}
+                                                        startContent={<FaCrosshairs />}
+                                                        onClick={() => handleZoomMap(cfg)}
+                                                    >
+                                                        Zoom to Layer
+                                                    </DropdownItem>
 
                                                     <DropdownItem
                                                         key={`${cfg.id}-delete`}

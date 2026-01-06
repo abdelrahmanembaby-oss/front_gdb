@@ -9,6 +9,7 @@ import React, { useMemo, useState } from "react";
 import {
   FaChevronDown,
   FaChevronRight,
+  FaCrosshairs,
   FaDownload,
   FaEllipsisH,
   FaEye,
@@ -17,6 +18,7 @@ import {
   FaTrash,
 } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
+import { useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import {
@@ -25,6 +27,8 @@ import {
   selectSelectedLayers,
   setIsExpanded,
 } from "../../../../redux/slices/mapSlice";
+import { useZoomToLayer } from "@/hooks/useZoomToLayer";
+import { useTileServerPrecheck } from "@/hooks/useTileServerPrecheck";
 import type { SessionFile } from "../../../../types/session.types";
 import { FILE_TYPE_ICONS } from "../../../../utils/data";
 import { getBasename } from "../../../../utils/files";
@@ -53,6 +57,10 @@ const GdbLayerItem: React.FC<{
   onExportLayer?: (gdbPath: string, layer: string, format: string) => void;
 }> = ({ gdbPath, layerName, isTemp, onViewTable, onExportLayer }) => {
   const dispatch = useDispatch();
+  const { zoomToLayer } = useZoomToLayer();
+  const queryClient = useQueryClient();
+  const { id: sessionId } = useParams<{ id: string }>();
+  const checkTileServer = useTileServerPrecheck();
   const selectedLayers = useSelector(selectSelectedLayers);
   const layerKey = useMemo(
     () => encodeGdbLayerName(gdbPath, layerName),
@@ -64,10 +72,17 @@ const GdbLayerItem: React.FC<{
   );
   const VectorIcon = FILE_TYPE_ICONS.VECTOR.icon;
 
-  const toggleSelection = () => {
+  const toggleSelection = async () => {
     if (isSelected) {
       dispatch(removeLayer({ name: layerKey, layerType: "vector" }));
       return;
+    }
+    const ok = await checkTileServer();
+    if (!ok) return;
+    const queryKey = ["vector", layerKey, sessionId];
+    const queryState = queryClient.getQueryState(queryKey);
+    if (queryState?.status === "error") {
+      await queryClient.invalidateQueries({ queryKey });
     }
     dispatch(addLayer({ name: layerKey, layerType: "vector" }));
     dispatch(setIsExpanded(true));
@@ -75,6 +90,10 @@ const GdbLayerItem: React.FC<{
 
   const handleViewTable = () => {
     onViewTable({ name: layerKey, size: "", is_temp: isTemp });
+  };
+
+  const handleZoomToLayer = () => {
+    zoomToLayer({ layerType: "vector", name: layerKey });
   };
 
   return (
@@ -118,6 +137,13 @@ const GdbLayerItem: React.FC<{
               onClick={handleViewTable}
             >
               View Table
+            </DropdownItem>
+            <DropdownItem
+              key={`${layerKey}-zoom-layer`}
+              startContent={<FaCrosshairs />}
+              onClick={handleZoomToLayer}
+            >
+              Zoom to Layer
             </DropdownItem>
             {EXPORT_FORMATS.map((format) => (
               <DropdownItem

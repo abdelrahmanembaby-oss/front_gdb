@@ -1,12 +1,16 @@
-import React from "react";
+import React, { useCallback } from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   addLayer,
   removeLayer,
+  selectLayerProgress,
   selectSelectedLayers,
   setIsExpanded,
 } from "../../../../redux/slices/mapSlice";
+import { useZoomToLayer } from "@/hooks/useZoomToLayer";
+import { useTileServerPrecheck } from "@/hooks/useTileServerPrecheck";
 import type { MapLayer } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
 import {
@@ -18,6 +22,9 @@ import {
 } from "../../../../utils/data";
 import { getBasename } from "../../../../utils/files";
 import { FileItemActions } from "./FileItemActions";
+import api from "../../../../axios/Axios";
+import { useParams } from "react-router-dom";
+import { addToast } from "@heroui/react";
 interface FileItemProps {
   file: SessionFile;
   onViewTable: () => void;
@@ -42,7 +49,12 @@ export const FileItem: React.FC<FileItemProps> = ({
   );
 
   const selectedLayers = useSelector(selectSelectedLayers);
+  const layerProgress = useSelector(selectLayerProgress);
   const dispatch = useDispatch();
+  const queryClient = useQueryClient();
+  const { zoomToLayer } = useZoomToLayer();
+  const { id: sessionId } = useParams<{ id: string }>();
+  const checkTileServer = useTileServerPrecheck();
   const layerType: MapLayer["layerType"] = isRasterFile ? "raster" : "vector";
 
   const isSelected = selectedLayers.some(
@@ -76,16 +88,59 @@ export const FileItem: React.FC<FileItemProps> = ({
     return "File";
   };
 
-  const toggleSelection = (file: SessionFile) => {
+  const cancelRasterTask = useCallback(
+    async (filename: string) => {
+      const taskId = layerProgress[filename]?.taskId;
+      if (!taskId || !sessionId) return;
+      try {
+        await api.post(`/tasks/${taskId}/stop`, {}, { params: { session_id: sessionId } });
+        addToast({
+          title: `Cancelled ${getBasename(filename)}`,
+          color: "default",
+        });
+      } catch (err) {
+        addToast({
+          title: `Failed to cancel ${getBasename(filename)}`,
+          color: "danger",
+        });
+      }
+    },
+    [layerProgress, sessionId]
+  );
+
+  const toggleSelection = async (file: SessionFile) => {
     const isCurrentlySelected = selectedLayers.some(
       (f) => f.name === file.name && f.layerType === layerType
     );
     if (isCurrentlySelected) {
+      if (layerType === "raster" && layerProgress[file.name]?.isProcessing) {
+        await cancelRasterTask(file.name);
+      }
       dispatch(removeLayer({ name: file.name, layerType }));
     } else {
+      const ok = await checkTileServer();
+      if (!ok) return;
+      if (layerType === "raster") {
+        const queryKey = ["raster", file.name, sessionId];
+        const queryState = queryClient.getQueryState(queryKey);
+        if (queryState?.status === "error") {
+          await queryClient.invalidateQueries({ queryKey });
+        }
+      } else {
+        const queryKey = ["vector", file.name, sessionId];
+        const queryState = queryClient.getQueryState(queryKey);
+        if (queryState?.status === "error") {
+          await queryClient.invalidateQueries({ queryKey });
+        }
+      }
       dispatch(addLayer({ name: file.name, layerType }));
       dispatch(setIsExpanded(true));
     }
+  };
+
+  const handleZoomToLayer = () => {
+    if (!isMapFile) return;
+    zoomToLayer({ layerType, name: file.name });
   };
 
   return (
@@ -118,9 +173,11 @@ export const FileItem: React.FC<FileItemProps> = ({
         <FileItemActions
           file={file}
           isTableFile={isTableFile}
+          canZoom={isMapFile}
           onViewTable={onViewTable}
           onDownload={onDownload}
           onDelete={onDelete}
+          onZoomToLayer={handleZoomToLayer}
         />
       </div>
     </li>

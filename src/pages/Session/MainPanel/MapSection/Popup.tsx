@@ -13,6 +13,7 @@ interface MapPopupProps {
     rasterValues?: Array<{
       name: string;
       value: number | null;
+      hit?: boolean;
     }>;
     rasterValuesLoading?: boolean;
   } | null;
