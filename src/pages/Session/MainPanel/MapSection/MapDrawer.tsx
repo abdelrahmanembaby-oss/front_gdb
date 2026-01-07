@@ -120,6 +120,8 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const zoomRequest = useSelector(selectZoomRequest);
   const { id: sessionId } = useParams<{ id: string }>();
   const didRequestLocationRef = useRef(false);
+  const userLocationRef = useRef<{ lng: number; lat: number } | null>(null);
+  const hasFlownToUserLocationRef = useRef(false);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const clickRequestIdRef = useRef(0);
   const popupInfoRef = useRef<PopupInfo | null>(null);
@@ -320,7 +322,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     }
   }, [fetchRasterValues, rasterLayers, thematicLayers]);
 
-  const requestUserLocation = useCallback((map: maplibregl.Map) => {
+  useEffect(() => {
     if (didRequestLocationRef.current) return;
     didRequestLocationRef.current = true;
 
@@ -328,17 +330,48 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        map.flyTo({
-          center: [pos.coords.longitude, pos.coords.latitude],
-          zoom: USER_LOCATION_ZOOM,
-          duration: USER_LOCATION_ANIMATION_MS,
-        });
+        userLocationRef.current = {
+          lng: pos.coords.longitude,
+          lat: pos.coords.latitude,
+        };
+        
+        if (
+          mapRef.current &&
+          isExpanded &&
+          !hasFlownToUserLocationRef.current
+        ) {
+          mapRef.current.flyTo({
+            center: [pos.coords.longitude, pos.coords.latitude],
+            zoom: USER_LOCATION_ZOOM,
+            duration: USER_LOCATION_ANIMATION_MS,
+          });
+          hasFlownToUserLocationRef.current = true;
+        }
       },
       (error) => {
         console.warn("Unable to get user location:", error);
       }
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const attemptFlyToUserLocation = useCallback(() => {
+    if (
+      !mapRef.current ||
+      !userLocationRef.current ||
+      !isExpanded ||
+      hasFlownToUserLocationRef.current
+    ) {
+      return;
+    }
+
+    mapRef.current.flyTo({
+      center: [userLocationRef.current.lng, userLocationRef.current.lat],
+      zoom: USER_LOCATION_ZOOM,
+      duration: USER_LOCATION_ANIMATION_MS,
+    });
+    hasFlownToUserLocationRef.current = true;
+  }, [isExpanded]);
 
   const transformRequest = useCallback(
     (url: string, resourceType?: string) => {
@@ -376,15 +409,15 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     mapRef.current = event.target;
     setMapReady(true);
     if (isExpanded) {
-      requestUserLocation(event.target);
+      attemptFlyToUserLocation();
     }
-  }, [isExpanded, requestUserLocation]);
+  }, [isExpanded, attemptFlyToUserLocation]);
 
   useEffect(() => {
     if (isExpanded && mapRef.current) {
-      requestUserLocation(mapRef.current);
+      attemptFlyToUserLocation();
     }
-  }, [isExpanded, requestUserLocation]);
+  }, [isExpanded, attemptFlyToUserLocation]);
 
   useEffect(() => {
     popupInfoRef.current = popupInfo;
