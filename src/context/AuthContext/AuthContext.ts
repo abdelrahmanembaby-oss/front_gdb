@@ -23,8 +23,7 @@ export type AuthContextShape = {
   openLogin: () => void;
   closeLogin: () => void;
   login: (email: string, password: string) => Promise<void>;
-  loginWithOtp: (email: string, otp: string) => Promise<void>;
-  requestOtp: (email: string, purpose: "login" | "register") => Promise<void>;
+  requestOtp: (email: string, purpose: "register") => Promise<void>;
   register: (
     email: string,
     password: string,

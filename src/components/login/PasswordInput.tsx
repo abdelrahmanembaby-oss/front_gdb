@@ -8,6 +8,7 @@ interface PasswordInputProps {
   autoComplete?: "current-password" | "new-password";
   label?: string;
   isRequired?: boolean;
+  isDisabled?: boolean;
 }
 
 export const PasswordInput: React.FC<PasswordInputProps> = ({
@@ -16,6 +17,7 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
   autoComplete = "current-password",
   label = "Password",
   isRequired = true,
+  isDisabled = false,
 }) => {
   const [showPassword, setShowPassword] = React.useState(false);
 
@@ -25,6 +27,7 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
       label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      isDisabled={isDisabled}
       endContent={
         <button
           type="button"

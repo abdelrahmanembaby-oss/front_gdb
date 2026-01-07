@@ -25,18 +25,18 @@ const isCompanyEmail = (value: string) =>
   value.trim().toLowerCase().endsWith(COMPANY_EMAIL_DOMAIN);
 
 const LoginModal: React.FC = () => {
-  const { isLoginOpen, closeLogin, login, loginWithOtp, requestOtp, register } = useAuth();
+  const { isLoginOpen, closeLogin, login, requestOtp, register } = useAuth();
 
   const [tab, setTab] = useState<LoginTab>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   
-  // New State for OTP
+  // State for OTP (Register only)
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
-  const [loginMethod, setLoginMethod] = useState<"password" | "otp">("password");
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,11 +45,11 @@ const LoginModal: React.FC = () => {
   const resetForm = useCallback(() => {
     setEmail("");
     setPassword("");
+    setConfirmPassword("");
     setFirstName("");
     setLastName("");
     setOtp("");
     setOtpSent(false);
-    setLoginMethod("password");
     setError(null);
     setToast(null);
     setTab("login");
@@ -87,22 +87,8 @@ const LoginModal: React.FC = () => {
 
       // --- LOGIN LOGIC ---
       if (tab === "login") {
-        if (loginMethod === "password") {
-            await login(trimmedEmail, password);
-            closeLogin();
-        } else {
-            // OTP Login
-            if (!otpSent) {
-                // Step 1: Request OTP
-                await requestOtp(trimmedEmail, "login");
-                setOtpSent(true);
-                setToast("OTP sent to your email.");
-            } else {
-                // Step 2: Verify OTP
-                await loginWithOtp(trimmedEmail, otp);
-                closeLogin();
-            }
-        }
+        await login(trimmedEmail, password);
+        closeLogin();
       } 
       
       // --- REGISTER LOGIC ---
@@ -110,8 +96,13 @@ const LoginModal: React.FC = () => {
         if (!otpSent) {
              // Step 1: Request OTP for registration
              // Basic validation before sending OTP
-             if (!password || !firstName) {
+             if (!password || !firstName || !confirmPassword) {
                  setError("Please fill in all required fields.");
+                 setBusy(false);
+                 return;
+             }
+             if (password !== confirmPassword) {
+                 setError("Passwords do not match.");
                  setBusy(false);
                  return;
              }
@@ -162,12 +153,13 @@ const LoginModal: React.FC = () => {
     closeLogin();
   };
 
-  // Reset OTP state when switching tabs
+  // Reset OTP state and toast when switching tabs
   const handleTabChange = (key: "login" | "register") => {
       setTab(key);
       setOtp("");
       setOtpSent(false);
       setError(null);
+      setToast(null);
   };
 
   const getHeaderTitle = () => {
@@ -212,20 +204,14 @@ const LoginModal: React.FC = () => {
             <LoginForm
               email={email}
               password={password}
-              otp={otp}
-              otpSent={otpSent}
-              loginMethod={loginMethod}
               onEmailChange={setEmail}
               onPasswordChange={setPassword}
-              onOtpChange={setOtp}
-              onLoginMethodChange={(method) => {
-                  setLoginMethod(method);
-                  setOtpSent(false); // Reset OTP state if method changes
-                  setOtp("");
+              onSubmit={onSubmit}
+              onForgotPassword={() => {
+                  setTab("forgot");
+                  setToast(null);
                   setError(null);
               }}
-              onSubmit={onSubmit}
-              onForgotPassword={() => setTab("forgot")}
               isLoading={busy}
             />
           )}
@@ -234,12 +220,14 @@ const LoginModal: React.FC = () => {
             <RegisterForm
               email={email}
               password={password}
+              confirmPassword={confirmPassword}
               firstName={firstName}
               lastName={lastName}
               otp={otp}
               otpSent={otpSent}
               onEmailChange={setEmail}
               onPasswordChange={setPassword}
+              onConfirmPasswordChange={setConfirmPassword}
               onFirstNameChange={setFirstName}
               onLastNameChange={setLastName}
               onOtpChange={setOtp}
@@ -260,7 +248,11 @@ const LoginModal: React.FC = () => {
 
         <ModalFooter className="justify-center">
           {tab === "forgot" && (
-            <Button variant="light" size="sm" onPress={() => setTab("login")}>
+            <Button variant="light" size="sm" onPress={() => {
+                setTab("login");
+                setToast(null);
+                setError(null);
+            }}>
               Back to Login
             </Button>
           )}

@@ -5,12 +5,14 @@ import { PasswordInput } from "./PasswordInput";
 interface RegisterFormProps {
   email: string;
   password: string;
+  confirmPassword: string;
   firstName: string;
   lastName: string;
   otp: string;
   otpSent: boolean;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
+  onConfirmPasswordChange: (value: string) => void;
   onFirstNameChange: (value: string) => void;
   onLastNameChange: (value: string) => void;
   onOtpChange: (value: string) => void;
@@ -21,12 +23,14 @@ interface RegisterFormProps {
 export const RegisterForm: React.FC<RegisterFormProps> = ({
   email,
   password,
+  confirmPassword,
   firstName,
   lastName,
   otp,
   otpSent,
   onEmailChange,
   onPasswordChange,
+  onConfirmPasswordChange,
   onFirstNameChange,
   onLastNameChange,
   onOtpChange,
@@ -68,6 +72,14 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
       <PasswordInput
         value={password}
         onChange={onPasswordChange}
+        autoComplete="new-password"
+        isDisabled={otpSent}
+      />
+
+      <PasswordInput
+        value={confirmPassword}
+        onChange={onConfirmPasswordChange}
+        label="Confirm Password"
         autoComplete="new-password"
         isDisabled={otpSent}
       />
