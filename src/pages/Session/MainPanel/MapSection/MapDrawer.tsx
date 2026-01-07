@@ -533,7 +533,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       <ReactMap
         initialViewState={{ longitude: 0, latitude: 0, zoom: 2 }}
         style={{ width: "100%", height: "100%" }}
-        mapStyle="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json"
+        mapStyle="mapbox://styles/mapbox/light-v11"
         onClick={handleFeatureClick}
         onLoad={handleMapLoad}
         transformRequest={transformRequest}

@@ -156,14 +156,8 @@ export const basemaps: BasemapOption[] = [
   {
     id: "light",
     name: "Light",
-    styleUrl: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+    styleUrl: "mapbox://styles/mapbox/light-v11",
   },
-  {
-    id: "mapbox_light",
-    name: "MapLibre Light",
-    styleUrl: "https://demotiles.maplibre.org/style.json",
-  },
-
   // Mapbox Satellite
   {
     id: "mapbox_satellite",

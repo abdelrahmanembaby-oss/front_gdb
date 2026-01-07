@@ -8,20 +8,6 @@ const BasemapToggle: React.FC = () => {
     const [selected, setSelected] = useState(basemaps[0].id);
     const [open, setOpen] = useState(false);
 
-    const stripNameKeys = (value: any): any => {
-        if (Array.isArray(value)) {
-            return value.map(stripNameKeys);
-        }
-        if (!value || typeof value !== "object") return value;
-
-        const cleaned: Record<string, any> = {};
-        Object.entries(value).forEach(([key, val]) => {
-            if (key === "name") return;
-            cleaned[key] = stripNameKeys(val);
-        });
-        return cleaned;
-    };
-
     useEffect(() => {
         if (!mapRef) return;
         const map = mapRef.getMap();
@@ -30,21 +16,12 @@ const BasemapToggle: React.FC = () => {
 
         const applyStyle = async () => {
             try {
-                if (chosen.styleUrl.startsWith("http")) {
-                    if (chosen.styleUrl.includes("api.mapbox.com/styles/")) {
-                        const res = await fetch(chosen.styleUrl);
-                        if (!res.ok) throw new Error("Failed to fetch Mapbox style");
-                        const rawStyle = await res.json();
-                        const style = stripNameKeys(rawStyle);
-                        map.setStyle(style);
-                        return;
-                    }
-
+                if (chosen.styleUrl.startsWith("http") || chosen.styleUrl.startsWith("mapbox://")) {
                     map.setStyle(chosen.styleUrl);
                     return;
                 }
 
-                // Parse inline JSON for Esri raster
+                // Parse inline JSON for satellite raster
                 map.setStyle(JSON.parse(chosen.styleUrl));
             } catch (err) {
                 console.error("Error applying basemap:", err);
@@ -81,7 +58,7 @@ const BasemapToggle: React.FC = () => {
                             }}
                         >
                             <div className="flex items-center justify-center w-3">
-                                {b.id === "satellite" ? (
+                                {b.id === "mapbox_satellite" ? (
                                     <FaGlobeAmericas className="text-current" />
                                 ) : (
                                     <FaMap className="text-current" />
