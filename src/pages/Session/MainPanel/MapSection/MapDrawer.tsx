@@ -537,6 +537,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         onClick={handleFeatureClick}
         onLoad={handleMapLoad}
         transformRequest={transformRequest}
+        mapOptions={{ validateStyle: false }}
       >
         <NavigationControl position="top-right" />
         <BasemapToggle />

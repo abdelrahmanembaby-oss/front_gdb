@@ -17,12 +17,14 @@ const BasemapToggle: React.FC = () => {
         const applyStyle = async () => {
             try {
                 if (chosen.styleUrl.startsWith("http") || chosen.styleUrl.startsWith("mapbox://")) {
-                    map.setStyle(chosen.styleUrl);
+                    // @ts-ignore - validate option is not in type definition but supported internally
+                    map.setStyle(chosen.styleUrl, { validate: false });
                     return;
                 }
 
                 // Parse inline JSON for satellite raster
-                map.setStyle(JSON.parse(chosen.styleUrl));
+                // @ts-ignore - validate option is not in type definition but supported internally
+                map.setStyle(JSON.parse(chosen.styleUrl), { validate: false });
             } catch (err) {
                 console.error("Error applying basemap:", err);
             }
