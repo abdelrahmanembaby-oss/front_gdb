@@ -12,6 +12,7 @@ import { Layer, Map as ReactMap, NavigationControl, Source } from "@vis.gl/react
 import {
   isMapboxURL,
   transformMapboxUrl,
+  transformMapboxStyle,
 } from "maplibregl-mapbox-request-transformer";
 import maplibregl from "maplibre-gl";
 import { Protocol } from "pmtiles";
@@ -537,7 +538,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         onClick={handleFeatureClick}
         onLoad={handleMapLoad}
         transformRequest={transformRequest}
-        mapOptions={{ validateStyle: false }}
+        mapOptions={{ validateStyle: false, transformStyle: transformMapboxStyle }}
       >
         <NavigationControl position="top-right" />
         <BasemapToggle />

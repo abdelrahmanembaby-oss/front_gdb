@@ -2,6 +2,7 @@ import { useMap } from "@vis.gl/react-maplibre";
 import React, { useEffect, useState } from "react";
 import { FaGlobeAmericas, FaMap } from "react-icons/fa";
 import { basemaps } from "../../../../utils/data";
+import { transformMapboxStyle } from "maplibregl-mapbox-request-transformer";
 
 const BasemapToggle: React.FC = () => {
     const { current: mapRef } = useMap();
@@ -18,7 +19,7 @@ const BasemapToggle: React.FC = () => {
             try {
                 if (chosen.styleUrl.startsWith("http") || chosen.styleUrl.startsWith("mapbox://")) {
                     // @ts-ignore - validate option is not in type definition but supported internally
-                    map.setStyle(chosen.styleUrl, { validate: false });
+                    map.setStyle(chosen.styleUrl, { validate: false, transformStyle: transformMapboxStyle });
                     return;
                 }
 
