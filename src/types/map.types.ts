@@ -42,3 +42,20 @@ export type BasemapOption = {
   name: string;
   styleUrl: string;
 };
+
+export interface RasterValueRow {
+  name: string;
+  bands: { name: string; value: number }[];
+  hit: boolean;
+}
+
+export interface PopupInfo {
+  lng: number;
+  lat: number;
+  vector?: {
+    properties: Record<string, any>;
+    layer?: string;
+  };
+  rasterValues?: RasterValueRow[];
+  rasterValuesLoading?: boolean;
+}

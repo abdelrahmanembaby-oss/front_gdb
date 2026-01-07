@@ -1,0 +1,55 @@
+import { Layer, Source } from "@vis.gl/react-maplibre";
+import { FC, memo } from "react";
+
+const SELECTED_FEATURE_COLOR = "#ffb200";
+
+interface SelectedFeatureLayerProps {
+  selectedFeature: GeoJSON.Feature | null;
+}
+
+const SelectedFeatureLayer: FC<SelectedFeatureLayerProps> = memo(({ selectedFeature }) => {
+  if (!selectedFeature) return null;
+
+  return (
+    <Source
+      id="selected-feature-source"
+      type="geojson"
+      data={selectedFeature}
+    >
+      <Layer
+        id="selected-feature-fill"
+        type="fill"
+        filter={["==", "$type", "Polygon"]}
+        paint={{
+          "fill-color": SELECTED_FEATURE_COLOR,
+          "fill-opacity": 0.18,
+          "fill-outline-color": SELECTED_FEATURE_COLOR,
+        }}
+      />
+      <Layer
+        id="selected-feature-line"
+        type="line"
+        filter={["==", "$type", "LineString"]}
+        paint={{
+          "line-color": SELECTED_FEATURE_COLOR,
+          "line-width": 3,
+        }}
+      />
+      <Layer
+        id="selected-feature-point"
+        type="circle"
+        filter={["==", "$type", "Point"]}
+        paint={{
+          "circle-color": SELECTED_FEATURE_COLOR,
+          "circle-radius": 7,
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#ffffff",
+        }}
+      />
+    </Source>
+  );
+});
+
+SelectedFeatureLayer.displayName = "SelectedFeatureLayer";
+
+export default SelectedFeatureLayer;

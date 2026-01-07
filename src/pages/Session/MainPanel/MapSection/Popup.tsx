@@ -1,22 +1,10 @@
 import { getBasename } from "@/utils/files";
 import { Popup as MapPopup } from "@vis.gl/react-maplibre";
 import React from "react";
+import type { PopupInfo } from "@/types/map.types";
 
 interface MapPopupProps {
-  popupInfo: {
-    lng: number;
-    lat: number;
-    vector?: {
-      properties: Record<string, any>;
-      layer?: string;
-    };
-    rasterValues?: Array<{
-      name: string;
-      value: number | null;
-      hit?: boolean;
-    }>;
-    rasterValuesLoading?: boolean;
-  } | null;
+  popupInfo: PopupInfo | null;
   onClose: () => void;
 }
 
@@ -65,7 +53,7 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
         {showRaster && (
           <div>
             <div className="font-semibold text-xs text-gray-700 mb-1 border-b pb-1">
-              Raster DN Values (Band 1)
+              Raster DN Values
             </div>
             <div className="border rounded overflow-hidden">
               <table className="min-w-full text-xs">
@@ -81,30 +69,73 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
                 </thead>
                 <tbody>
                   {rasterValues.map((row) => {
-                    let displayValue: string | number = "No data";
+                    // If still loading, we might not have bands yet
                     if (isRasterLoading) {
-                      displayValue = "Loading...";
-                    } else if (
-                      row.value !== null &&
-                      row.value !== undefined &&
-                      Number.isFinite(row.value)
-                    ) {
-                      displayValue = row.value;
+                      return (
+                        <tr key={row.name} className="border-t">
+                          <td
+                            className="px-2 py-1 text-gray-700 truncate max-w-[160px]"
+                            title={row.name}
+                          >
+                            {getBasename(row.name)}
+                          </td>
+                          <td className="px-2 py-1 text-right text-gray-900">
+                            Loading...
+                          </td>
+                        </tr>
+                      );
                     }
 
-                    return (
-                      <tr key={row.name} className="border-t">
-                        <td
-                          className="px-2 py-1 text-gray-700 truncate max-w-[160px]"
-                          title={row.name}
+                    if (!row.bands || row.bands.length === 0) {
+                      return (
+                        <tr key={row.name} className="border-t">
+                          <td
+                            className="px-2 py-1 text-gray-700 truncate max-w-[160px]"
+                            title={row.name}
+                          >
+                            {getBasename(row.name)}
+                          </td>
+                          <td className="px-2 py-1 text-right text-gray-500">
+                            No data
+                          </td>
+                        </tr>
+                      );
+                    }
+
+                    return row.bands.map((band, idx) => {
+                      const isFirst = idx === 0;
+                      const isMultiBand = row.bands.length > 1;
+
+                      return (
+                        <tr
+                          key={`${row.name}-${band.name}-${idx}`}
+                          className={isFirst ? "border-t" : ""}
                         >
-                          {getBasename(row.name)}
-                        </td>
-                        <td className="px-2 py-1 text-right text-gray-900">
-                          {displayValue}
-                        </td>
-                      </tr>
-                    );
+                          <td
+                            className="px-2 py-1 text-gray-700 truncate max-w-[140px]"
+                            title={getBasename(row.name)}
+                          >
+                            {isFirst ? (
+                              <span className="font-medium text-gray-800">
+                                {getBasename(row.name)}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="px-2 py-1 text-right text-gray-900 whitespace-nowrap">
+                            <span className="font-semibold">
+                              {Number.isFinite(band.value)
+                                ? band.value
+                                : "No data"}
+                            </span>
+                            {isMultiBand && (
+                              <span className="text-gray-500 ml-1.5 text-[10px]">
+                                ({band.name})
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    });
                   })}
                 </tbody>
               </table>

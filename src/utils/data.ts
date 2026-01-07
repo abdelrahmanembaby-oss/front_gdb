@@ -66,7 +66,6 @@ export const SUPPORTED_FORMATS: Record<
   XYZ: { primaryExt: ".xyz", required: [], isDirectory: true, active: false },
 };
 
-
 export const LAYER_Z_INDICES = {
   BASE_TILE: 1,
   MAP_LAYER: 10,
@@ -154,11 +153,10 @@ export const FILE_TYPE_ICONS: Record<FileType, FileTypeIconConfig> = {
 
 export const basemaps: BasemapOption[] = [
   {
-    id: "light",
-    name: "Light",
-    styleUrl: "mapbox://styles/mapbox/light-v11",
+    id: "streets",
+    name: "Streets",
+    styleUrl: "mapbox://styles/mapbox/streets-v12",
   },
-  // Mapbox Satellite
   {
     id: "mapbox_satellite",
     name: "Satellite",

@@ -1,7 +1,3 @@
-import { addToast } from "@heroui/react";
-import { useCallback, useRef } from "react";
-import { useDispatch } from "react-redux";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   clearVectorLayerMetadata,
   setLayerProgress,
@@ -11,6 +7,10 @@ import {
   getTileServerUnavailableToast,
   isTileServerUnavailable,
 } from "@/utils/tileServer";
+import { addToast } from "@heroui/react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useRef } from "react";
+import { useDispatch } from "react-redux";
 
 export const useTileServerUnavailable = () => {
   const dispatch = useDispatch();

@@ -1,0 +1,105 @@
+import { useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { useMap } from "@vis.gl/react-maplibre";
+import { selectZoomRequest, clearZoomRequest } from "@/redux/slices/mapSlice";
+import { useRasterTileAccess } from "@/hooks/useRasterTileAccess";
+import { useParams } from "react-router-dom";
+import maplibregl from "maplibre-gl";
+
+export const useMapZoom = () => {
+  const { current: map } = useMap();
+  const dispatch = useDispatch();
+  const zoomRequest = useSelector(selectZoomRequest);
+  const { id: sessionId } = useParams<{ id: string }>();
+  const { fetchRasterAccess, getRasterAccess } = useRasterTileAccess(sessionId);
+
+  useEffect(() => {
+    if (!zoomRequest || !map) return;
+    const requestId = zoomRequest.id;
+
+    const finish = () => {
+      dispatch(clearZoomRequest(requestId));
+    };
+
+    const fitBounds = (bounds: maplibregl.LngLatBoundsLike) => {
+      map.fitBounds(bounds, { padding: 40, duration: 500 });
+    };
+
+    if (zoomRequest.layerType === "thematic") {
+      if (zoomRequest.bounds) {
+        fitBounds(zoomRequest.bounds);
+      }
+      finish();
+      return;
+    }
+
+    if (zoomRequest.layerType === "raster" && zoomRequest.name) {
+      (async () => {
+        const access = await getRasterAccess(zoomRequest.name!);
+        if (!access) {
+          finish();
+          return;
+        }
+        const baseUrl = access.tileBaseUrl.replace(/\/$/, "");
+        const buildUrl = (token: string) =>
+          `${baseUrl}/cog/info.geojson?${new URLSearchParams({
+            token,
+            crs: "EPSG:4326",
+          }).toString()}`;
+        let res = await fetch(buildUrl(access.token));
+        if ((res.status === 401 || res.status === 403) && zoomRequest.name) {
+          const refreshed = await fetchRasterAccess(zoomRequest.name);
+          if (refreshed) {
+            res = await fetch(buildUrl(refreshed.token));
+          }
+        }
+        if (!res.ok) {
+          finish();
+          return;
+        }
+        const payload = await res.json();
+        const bbox = payload?.bbox ?? payload?.properties?.bounds;
+        if (Array.isArray(bbox) && bbox.length === 4) {
+          fitBounds([
+            [bbox[0], bbox[1]],
+            [bbox[2], bbox[3]],
+          ]);
+        }
+        finish();
+      })();
+      return;
+    }
+
+    if (zoomRequest.layerType === "vector" && zoomRequest.name) {
+      const sourceId = zoomRequest.name;
+      let attempts = 0;
+      const maxAttempts = 12;
+
+      const tryFit = () => {
+        const src: any = map.getSource(sourceId);
+        const bounds = src?.tileBounds?.bounds ?? src?.tileBounds;
+        if (bounds) {
+          if (typeof bounds.toArray === "function") {
+            fitBounds(bounds.toArray());
+          } else if (Array.isArray(bounds) && bounds.length === 4) {
+            fitBounds([
+              [bounds[0], bounds[1]],
+              [bounds[2], bounds[3]],
+            ]);
+          }
+          finish();
+          return;
+        }
+
+        attempts += 1;
+        if (attempts > maxAttempts) {
+          finish();
+          return;
+        }
+        setTimeout(tryFit, 250);
+      };
+
+      tryFit();
+    }
+  }, [dispatch, fetchRasterAccess, getRasterAccess, map, zoomRequest]);
+};
