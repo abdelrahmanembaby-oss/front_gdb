@@ -14,6 +14,18 @@ import {
   transformMapboxUrl,
   transformMapboxStyle,
 } from "maplibregl-mapbox-request-transformer";
+import maplibregl from "maplibre-gl";
+import { Protocol } from "pmtiles";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { useParams } from "react-router-dom";
+import BasemapToggle from "./BasemapToggle";
+import LayerProgressPill from "./LayerProgressPill";
+import RasterLayers from "./Layers/RasterLayers/RasterLayers";
+import ThematicLayers from "./Layers/ThematicLayers/ThematicLayers";
+import VectorLayers from "./Layers/VectorLayers/VectorLayers";
+import Legend from "./Legend";
+import Popup from "./Popup";
 
 const customStyleTransformer = (style: any) => {
   if (!style) return style;
@@ -26,6 +38,88 @@ const customStyleTransformer = (style: any) => {
     if (prop in transformedStyle) delete transformedStyle[prop];
   });
   return transformedStyle;
+};
+
+interface MapDrawerProps {
+  isExpanded: boolean;
+}
+
+const USER_LOCATION_ZOOM = 9;
+const USER_LOCATION_ANIMATION_MS = 250;
+const SELECTED_FEATURE_COLOR = "#ffb200";
+
+interface RasterValueRow {
+  name: string;
+  value: number | null;
+  hit: boolean;
+}
+
+interface PopupInfo {
+  lng: number;
+  lat: number;
+  vector?: {
+    properties: Record<string, any>;
+    layer?: string;
+  };
+  rasterValues?: RasterValueRow[];
+  rasterValuesLoading?: boolean;
+}
+
+const parseNumberValue = (value: unknown): number | null => {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+};
+
+const extractBand1Value = (payload: any): number | null => {
+  if (!payload || typeof payload !== "object") return null;
+
+  if ("band_1" in payload) return parseNumberValue(payload.band_1);
+  if ("band1" in payload) return parseNumberValue(payload.band1);
+  if ("b1" in payload) return parseNumberValue(payload.b1);
+  if ("value" in payload) return parseNumberValue(payload.value);
+  if ("values" in payload && payload.values && typeof payload.values === "object") {
+    const values = payload.values as Record<string, unknown> | unknown[];
+    if (Array.isArray(values)) {
+      if (values.length === 0) return null;
+      const first = values[0];
+      if (first && typeof first === "object") {
+        if ("value" in first) return parseNumberValue((first as any).value);
+        if (Array.isArray((first as any).values) && (first as any).values.length > 0) {
+          return parseNumberValue((first as any).values[0]);
+        }
+      }
+      return parseNumberValue(first);
+    }
+
+    const preferredKeys = ["1", "band_1", "band1", "b1"];
+    for (const key of preferredKeys) {
+      if (key in values) return parseNumberValue(values[key]);
+    }
+
+    const first = Object.values(values)[0];
+    return parseNumberValue(first);
+  }
+
+  if (Array.isArray(payload.features) && payload.features.length > 0) {
+    return extractBand1Value(payload.features[0]?.properties);
+  }
+
+  if (payload.properties && typeof payload.properties === "object") {
+    return extractBand1Value(payload.properties);
+  }
+
+  for (const value of Object.values(payload)) {
+    const parsed = parseNumberValue(value);
+    if (parsed !== null) return parsed;
+  }
+
+  return null;
 };
 
 const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
