@@ -12,7 +12,6 @@ import { Layer, Map as ReactMap, NavigationControl, Source } from "@vis.gl/react
 import {
   isMapboxURL,
   transformMapboxUrl,
-  transformMapboxStyle,
 } from "maplibregl-mapbox-request-transformer";
 import maplibregl from "maplibre-gl";
 import { Protocol } from "pmtiles";
@@ -26,19 +25,6 @@ import ThematicLayers from "./Layers/ThematicLayers/ThematicLayers";
 import VectorLayers from "./Layers/VectorLayers/VectorLayers";
 import Legend from "./Legend";
 import Popup from "./Popup";
-
-const customStyleTransformer = (style: any) => {
-  if (!style) return style;
-  let transformedStyle = transformMapboxStyle(style);
-  if (transformedStyle.projection && transformedStyle.projection.name && !transformedStyle.projection.type) {
-    transformedStyle.projection.type = transformedStyle.projection.name;
-  }
-  const mapboxSpecificProps = ["created", "modified", "owner", "visibility", "protected", "draft", "id"];
-  mapboxSpecificProps.forEach((prop) => {
-    if (prop in transformedStyle) delete transformedStyle[prop];
-  });
-  return transformedStyle;
-};
 
 interface MapDrawerProps {
   isExpanded: boolean;
@@ -551,7 +537,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         onClick={handleFeatureClick}
         onLoad={handleMapLoad}
         transformRequest={transformRequest}
-        mapOptions={{ validateStyle: false, transformStyle: customStyleTransformer }}
       >
         <NavigationControl position="top-right" />
         <BasemapToggle />

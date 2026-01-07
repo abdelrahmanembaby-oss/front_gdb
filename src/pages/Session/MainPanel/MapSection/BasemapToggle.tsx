@@ -2,40 +2,6 @@ import { useMap } from "@vis.gl/react-maplibre";
 import React, { useEffect, useState } from "react";
 import { FaGlobeAmericas, FaMap } from "react-icons/fa";
 import { basemaps } from "../../../../utils/data";
-import { transformMapboxStyle } from "maplibregl-mapbox-request-transformer";
-
-const customStyleTransformer = (style: any) => {
-    if (!style) return style;
-
-    // First apply the standard transformer
-    let transformedStyle = transformMapboxStyle(style);
-
-    // 1. Handle projection name vs type mismatch
-    // Mapbox uses projection.name, MapLibre v5 expects projection.type
-    if (transformedStyle.projection && transformedStyle.projection.name && !transformedStyle.projection.type) {
-        transformedStyle.projection.type = transformedStyle.projection.name;
-    }
-
-    // 2. Strip Mapbox-specific account properties that aren't in the spec
-    // These cause "unknown property" errors in MapLibre's strict validation
-    const mapboxSpecificProps = [
-        "created",
-        "modified",
-        "owner",
-        "visibility",
-        "protected",
-        "draft",
-        "id" // MapLibre style spec doesn't have 'id' at root (it's often the filename/URL)
-    ];
-
-    mapboxSpecificProps.forEach((prop) => {
-        if (prop in transformedStyle) {
-            delete transformedStyle[prop];
-        }
-    });
-
-    return transformedStyle;
-};
 
 const BasemapToggle: React.FC = () => {
     const { current: mapRef } = useMap();
@@ -51,15 +17,12 @@ const BasemapToggle: React.FC = () => {
         const applyStyle = async () => {
             try {
                 if (chosen.styleUrl.startsWith("http") || chosen.styleUrl.startsWith("mapbox://")) {
-                    // @ts-ignore - validate option is not in type definition but supported internally
-                    map.setStyle(chosen.styleUrl, { validate: false, transformStyle: customStyleTransformer });
+                    map.setStyle(chosen.styleUrl);
                     return;
                 }
 
                 // Parse inline JSON for satellite raster
-                const style = JSON.parse(chosen.styleUrl);
-                // @ts-ignore - validate option is not in type definition but supported internally
-                map.setStyle(customStyleTransformer(style), { validate: false });
+                map.setStyle(JSON.parse(chosen.styleUrl));
             } catch (err) {
                 console.error("Error applying basemap:", err);
             }
