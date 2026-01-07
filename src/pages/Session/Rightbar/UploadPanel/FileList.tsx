@@ -36,7 +36,7 @@ export const FileList: React.FC<FileListProps> = ({ files, missingExts }) => {
     <div>
       <ul className="text-sm list-disc pl-5 mt-2 text-gray-800">
         {displayItems.map((item, idx) => (
-          <li key={idx}>{item.isZarr ? "📁" : "📄"} {item.name}</li>
+          <li key={idx} className="break-all">{item.isZarr ? "📁" : "📄"} {item.name}</li>
         ))}
       </ul>
 

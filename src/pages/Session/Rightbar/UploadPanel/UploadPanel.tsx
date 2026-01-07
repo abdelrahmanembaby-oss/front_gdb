@@ -329,7 +329,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
               {completeGroups.map((key) => {
                 const names = completedGroupNames[key] || [key];
                 return (
-                  <li key={key} className="text-green-700">
+                  <li key={key} className="text-green-700 break-all">
                     {names.join(", ")}
                   </li>
                 );
@@ -346,7 +346,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
               {Object.entries(failedDetails).map(([key, missing]) => {
                 const names = completedGroupNames[key] || [key];
                 return (
-                  <li key={key} className="text-red-700">
+                  <li key={key} className="text-red-700 break-all">
                     {names.join(", ")} — missing: {missing.join(", ")}
                   </li>
                 );
@@ -365,7 +365,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             <p className="text-sm text-gray-600 mb-2">The following files already exist and will be renamed:</p>
             <ul className="text-sm text-gray-800 list-disc pl-5">
               {renameMessagesState.map((msg, idx) => (
-                <li key={idx}>{msg}</li>
+                <li key={idx} className="break-all">{msg}</li>
               ))}
             </ul>
             <p className="text-sm text-gray-600 mt-2">Do you want to continue with these renamed files?</p>

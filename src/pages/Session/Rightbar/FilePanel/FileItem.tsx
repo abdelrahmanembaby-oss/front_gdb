@@ -38,7 +38,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   onDownload,
   onDelete,
 }) => {
-  const ext = "." + (file.name.split(".").pop() || "");
+  const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
   const isTableFile = TABLE_FILE_EXTS.includes(ext);
   const isMapFile = MAP_FILE_EXTS.includes(ext);
   const isRasterFile = RASTER_FILE_EXTS.some((e) =>
