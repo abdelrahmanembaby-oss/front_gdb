@@ -1,4 +1,5 @@
 import api from "@/axios/Axios";
+import { getTileBaseUrl } from "@/utils/tileServer";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 
@@ -35,7 +36,7 @@ export const useRasterTileAccess = (sessionId?: string) => {
         const access: RasterAccess = {
           name: filename,
           token: res.data.token as string,
-          tileBaseUrl: res.data.tile_base_url as string,
+          tileBaseUrl: getTileBaseUrl(),
           expiresAt: res.data.expires_at as string,
         };
         queryClient.setQueryData(["raster", filename, sessionId], access);

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { config } from "@/config/config";
 
 const UNAVAILABLE_STATUSES = new Set([502, 503, 504]);
 const TILE_SERVICE_UNAVAILABLE_CODE = "TILE_SERVICE_UNAVAILABLE";
@@ -47,3 +48,6 @@ export const getTileServerUnavailableToast = () => ({
   description: "Please try again later.",
   color: "danger" as const,
 });
+
+export const getTileBaseUrl = (): string =>
+  `${config.apiBaseUrl.replace(/\/$/, "")}/tiles`;

@@ -1,5 +1,6 @@
 import api from "@/axios/Axios";
 import { useTileServerUnavailable } from "@/hooks/useTileServerUnavailable";
+import { getTileBaseUrl } from "@/utils/tileServer";
 import { Layer, Source } from "@vis.gl/react-maplibre";
 import { useQuery } from "@tanstack/react-query";
 import React from "react";
@@ -24,7 +25,7 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
       const res = await api.get("/visualizations/tiles/access", {
         params: { filename: mapConfig.dataset, session_id: sessionId, type: "pmtiles" },
       });
-      return res.data as { token: string; tile_base_url: string };
+      return res.data as { token: string };
     },
     onError: (err: unknown) => {
       handleTileServerUnavailable(err);
@@ -33,9 +34,9 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
     staleTime: 10 * 60 * 1000,
   });
 
-  if (!tileAccess?.token || !tileAccess.tile_base_url) return null;
+  if (!tileAccess?.token) return null;
 
-  const baseUrl = tileAccess.tile_base_url.replace(/\/$/, "");
+  const baseUrl = getTileBaseUrl().replace(/\/$/, "");
   const fullUrl = `pmtiles://${baseUrl}/pmtiles?token=${encodeURIComponent(tileAccess.token)}`;
 
   return (

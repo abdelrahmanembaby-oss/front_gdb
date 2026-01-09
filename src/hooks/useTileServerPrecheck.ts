@@ -10,9 +10,7 @@ export const useTileServerPrecheck = () => {
   return useCallback(async () => {
     if (!sessionId) return false;
     try {
-      await api.get("/visualizations/tiles/health", {
-        params: { session_id: sessionId },
-      });
+      await api.get("/tiles/healthz");
       return true;
     } catch (err) {
       handleTileServerUnavailable(err);

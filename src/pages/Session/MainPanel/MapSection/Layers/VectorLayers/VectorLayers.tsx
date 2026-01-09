@@ -20,6 +20,7 @@ import React, { useCallback, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import VectorLayer from "./VectorLayer";
+import { getTileBaseUrl } from "@/utils/tileServer";
 
 interface VectorData {
   name: string;
@@ -36,21 +37,22 @@ const VectorLayers: React.FC = () => {
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
   const handleTileServerUnavailable = useTileServerUnavailable();
+  const tileBaseUrl = getTileBaseUrl();
 
   const fetchTileAccess = useCallback(
     async (filename: string, layer?: string) => {
       const res = await api.get("/visualizations/tiles/access", {
         params: { filename, layer, session_id: sessionId, type: "pmtiles" },
       });
-      return res.data as { token: string; tile_base_url: string };
+      return res.data as { token: string };
     },
     [sessionId]
   );
 
-  const buildPmtilesUrl = useCallback((tileBaseUrl: string, token: string) => {
+  const buildPmtilesUrl = useCallback((token: string) => {
     const baseUrl = tileBaseUrl.replace(/\/$/, "");
     return `pmtiles://${baseUrl}/pmtiles?token=${encodeURIComponent(token)}`;
-  }, []);
+  }, [tileBaseUrl]);
 
   const fetchAndSetPMTilesMetadata = async (
     url: string,
@@ -171,7 +173,7 @@ const VectorLayers: React.FC = () => {
 
             try {
               const access = await fetchTileAccess(filename, layer);
-              const url = buildPmtilesUrl(access.tile_base_url, access.token);
+              const url = buildPmtilesUrl(access.token);
 
               await fetchAndSetPMTilesMetadata(url, layerKey);
 
@@ -263,7 +265,7 @@ const VectorLayers: React.FC = () => {
           }
           throw err;
         }
-        const pmtilesUrl = buildPmtilesUrl(access.tile_base_url, access.token);
+        const pmtilesUrl = buildPmtilesUrl(access.token);
 
         await fetchAndSetPMTilesMetadata(pmtilesUrl, layer.name);
 
