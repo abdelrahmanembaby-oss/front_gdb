@@ -9,8 +9,8 @@ import type { PopupInfo, RasterValueRow } from "@/types/map.types";
 
 export const useMapClick = () => {
   const [popupInfo, setPopupInfo] = useState<PopupInfo | null>(null);
-  const [selectedFeature, setSelectedFeature] =
-    useState<GeoJSON.Feature | null>(null);
+  const [selectedFeatures, setSelectedFeatures] =
+    useState<GeoJSON.FeatureCollection | null>(null);
 
   const selectedLayers = useSelector(selectSelectedLayers);
   const { id: sessionId } = useParams<{ id: string }>();
@@ -118,68 +118,76 @@ export const useMapClick = () => {
         (f) => f.source && APP_SOURCE_IDS.has(f.source)
       );
 
-      let vectorInfo: PopupInfo["vector"] | undefined;
+      const vectorInfos: PopupInfo["vector"] = [];
+      const featureList: GeoJSON.Feature[] = [];
 
       if (customFeatures.length) {
-        const feature = customFeatures[0];
-        const layerId = feature.layer?.id || "unknown";
-        const layerSource = feature.layer?.source || "unknown";
-        const properties = feature.properties || {};
+        customFeatures.forEach((feature) => {
+          const layerId = feature.layer?.id || "unknown";
+          const layerSource = feature.layer?.source || "unknown";
+          const properties = feature.properties || {};
 
-        if (feature.geometry) {
-          setSelectedFeature({
+          // Use toJSON() if available to get a clean GeoJSON feature
+          const geojsonFeature = typeof feature.toJSON === 'function' ? feature.toJSON() : {
             type: "Feature",
-            geometry: feature.geometry as any,
-            properties,
-          });
-        } else {
-          setSelectedFeature(null);
-        }
-
-        const thematicMatch = thematicLayers.find(
-          (l) =>
-            layerId.includes(l.name) ||
-            (l.mapConfig?.id && layerId.includes(l.mapConfig.id))
-        );
-
-        if (thematicMatch) {
-          const valueField =
-            thematicMatch.mapConfig?.column || Object.keys(properties)[0];
-          const value = properties[valueField];
-
-          vectorInfo = {
-            properties: {
-              Layer: thematicMatch.name,
-              Value: value ?? "N/A",
-              Field: valueField,
-              ...properties,
-            },
-            layer: `${thematicMatch.name} (Thematic)`,
+            geometry: feature.geometry,
+            properties
           };
-        } else {
-          vectorInfo = {
-            properties,
-            layer: layerSource,
-          };
-        }
+
+          if (geojsonFeature.geometry) {
+            featureList.push(geojsonFeature);
+          }
+
+          const thematicMatch = thematicLayers.find(
+            (l) =>
+              layerId.includes(l.name) ||
+              (l.mapConfig?.id && layerId.includes(l.mapConfig.id))
+          );
+
+          if (thematicMatch) {
+            const valueField =
+              thematicMatch.mapConfig?.column || Object.keys(properties)[0];
+            const value = properties[valueField];
+
+            vectorInfos.push({
+              properties: {
+                Layer: thematicMatch.name,
+                Value: value ?? "N/A",
+                Field: valueField,
+                ...properties,
+              },
+              layer: `${thematicMatch.name} (Thematic)`,
+            });
+          } else {
+            vectorInfos.push({
+              properties,
+              layer: layerSource,
+            });
+          }
+        });
+
+        setSelectedFeatures({
+          type: "FeatureCollection",
+          features: featureList,
+        });
       } else {
-        setSelectedFeature(null);
+        setSelectedFeatures(null);
       }
 
-      if (!vectorInfo && rasterLayers.length === 0) {
+      if (vectorInfos.length === 0 && rasterLayers.length === 0) {
         setPopupInfo(null);
-        setSelectedFeature(null);
+        setSelectedFeatures(null);
         return;
       }
 
       const lng = e.lngLat.lng;
       const lat = e.lngLat.lat;
 
-      if (vectorInfo) {
+      if (vectorInfos.length > 0) {
         setPopupInfo({
           lng,
           lat,
-          vector: vectorInfo,
+          vector: vectorInfos,
           rasterValues: [],
           rasterValuesLoading: rasterLayers.length > 0,
         });
@@ -190,16 +198,16 @@ export const useMapClick = () => {
         if (clickRequestIdRef.current !== requestId) return;
         const hits = rasterValues.filter((row) => row.hit);
 
-        if (!vectorInfo && hits.length === 0) {
+        if (vectorInfos.length === 0 && hits.length === 0) {
           setPopupInfo(null);
-          setSelectedFeature(null);
+          setSelectedFeatures(null);
           return;
         }
 
         setPopupInfo({
           lng,
           lat,
-          vector: vectorInfo,
+          vector: vectorInfos,
           rasterValues: hits,
           rasterValuesLoading: false,
         });
@@ -210,7 +218,7 @@ export const useMapClick = () => {
 
   const handleClosePopup = useCallback(() => {
     setPopupInfo(null);
-    setSelectedFeature(null);
+    setSelectedFeatures(null);
   }, []);
 
   useEffect(() => {
@@ -221,8 +229,8 @@ export const useMapClick = () => {
     if (popupInfoRef.current) {
       setPopupInfo(null);
     }
-    setSelectedFeature(null);
+    setSelectedFeatures(null);
   }, [selectedLayers]);
 
-  return { popupInfo, selectedFeature, handleFeatureClick, handleClosePopup };
+  return { popupInfo, selectedFeatures, handleFeatureClick, handleClosePopup };
 };

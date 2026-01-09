@@ -4,22 +4,22 @@ import { FC, memo } from "react";
 const SELECTED_FEATURE_COLOR = "#ffb200";
 
 interface SelectedFeatureLayerProps {
-  selectedFeature: GeoJSON.Feature | null;
+  selectedFeatures: GeoJSON.FeatureCollection | null;
 }
 
-const SelectedFeatureLayer: FC<SelectedFeatureLayerProps> = memo(({ selectedFeature }) => {
-  if (!selectedFeature) return null;
+const SelectedFeatureLayer: FC<SelectedFeatureLayerProps> = memo(({ selectedFeatures }) => {
+  if (!selectedFeatures || selectedFeatures.features.length === 0) return null;
 
   return (
     <Source
       id="selected-feature-source"
       type="geojson"
-      data={selectedFeature}
+      data={selectedFeatures}
     >
       <Layer
         id="selected-feature-fill"
         type="fill"
-        filter={["==", "$type", "Polygon"]}
+        filter={["==", ["geometry-type"], "Polygon"]}
         paint={{
           "fill-color": SELECTED_FEATURE_COLOR,
           "fill-opacity": 0.18,
@@ -29,16 +29,20 @@ const SelectedFeatureLayer: FC<SelectedFeatureLayerProps> = memo(({ selectedFeat
       <Layer
         id="selected-feature-line"
         type="line"
-        filter={["==", "$type", "LineString"]}
+        filter={["any", ["==", ["geometry-type"], "LineString"], ["==", ["geometry-type"], "Polygon"]]}
         paint={{
           "line-color": SELECTED_FEATURE_COLOR,
-          "line-width": 3,
+          "line-width": 4,
+        }}
+        layout={{
+          "line-join": "round",
+          "line-cap": "round",
         }}
       />
       <Layer
         id="selected-feature-point"
         type="circle"
-        filter={["==", "$type", "Point"]}
+        filter={["==", ["geometry-type"], "Point"]}
         paint={{
           "circle-color": SELECTED_FEATURE_COLOR,
           "circle-radius": 7,

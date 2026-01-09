@@ -55,7 +55,7 @@ export interface PopupInfo {
   vector?: {
     properties: Record<string, any>;
     layer?: string;
-  };
+  }[];
   rasterValues?: RasterValueRow[];
   rasterValuesLoading?: boolean;
 }

@@ -11,11 +11,9 @@ interface MapPopupProps {
 const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
   if (!popupInfo) return null;
 
-  const vectorEntries = popupInfo.vector
-    ? Object.entries(popupInfo.vector.properties ?? {}).slice(0, 5)
-    : [];
+  const vectorFeatures = popupInfo.vector ?? [];
   const rasterValues = popupInfo.rasterValues ?? [];
-  const showVector = vectorEntries.length > 0;
+  const showVector = vectorFeatures.length > 0;
   const showRaster = rasterValues.length > 0;
   const isRasterLoading = popupInfo.rasterValuesLoading === true;
 
@@ -27,26 +25,32 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
       closeButton
       closeOnClick={false}
     >
-      <div className="max-w-xs space-y-2">
+      <div className="max-w-xs space-y-4">
         {showVector && (
-          <div>
-            {popupInfo.vector?.layer && (
-              <div className="font-semibold text-sm mb-2 text-gray-700 border-b pb-1">
-                {popupInfo.vector.layer}
-              </div>
-            )}
-            <div className="text-xs max-h-64 overflow-auto">
-              {vectorEntries.map(([k, v]) => (
-                <div key={k} className="mb-1">
-                  <span className="font-medium text-gray-600">{k}:</span>{" "}
-                  <span className="text-gray-800">{String(v)}</span>
+          <div className="space-y-4">
+            {vectorFeatures.map((vFeature, index) => {
+              const vectorEntries = Object.entries(vFeature.properties ?? {}).slice(0, 5);
+              return (
+                <div key={index} className={index > 0 ? "pt-2 border-t border-gray-100" : ""}>
+                  {vFeature.layer && (
+                    <div className="font-semibold text-sm mb-2 text-gray-700 border-b pb-1">
+                      {vFeature.layer}
+                    </div>
+                  )}
+                  <div className="text-xs max-h-64 overflow-auto">
+                    {vectorEntries.map(([k, v]) => (
+                      <div key={k} className="mb-1">
+                        <span className="font-medium text-gray-600">{k}:</span>{" "}
+                        <span className="text-gray-800">{String(v)}</span>
+                      </div>
+                    ))}
+                    {Object.keys(vFeature.properties ?? {}).length > 5 && (
+                      <div className="text-sm text-gray-500">…and more</div>
+                    )}
+                  </div>
                 </div>
-              ))}
-              {popupInfo.vector &&
-                Object.keys(popupInfo.vector.properties).length > 5 && (
-                  <div className="text-sm text-gray-500">…and more</div>
-                )}
-            </div>
+              );
+            })}
           </div>
         )}
 

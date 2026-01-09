@@ -32,7 +32,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const { id: sessionId } = useParams<{ id: string }>();
 
   usePMTiles();
-  const { popupInfo, selectedFeature, handleFeatureClick, handleClosePopup } = useMapClick();
+  const { popupInfo, selectedFeatures, handleFeatureClick, handleClosePopup } = useMapClick();
 
   useEffect(() => {
     dispatch(setSelectedLayers([]));
@@ -66,7 +66,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         <BasemapToggle />
         <ThematicLayers />
         <VectorLayers />
-        <SelectedFeatureLayer selectedFeature={selectedFeature} />
+        <SelectedFeatureLayer selectedFeatures={selectedFeatures} />
         <RasterLayers />
         <Popup popupInfo={popupInfo} onClose={handleClosePopup} />
       </ReactMap>
