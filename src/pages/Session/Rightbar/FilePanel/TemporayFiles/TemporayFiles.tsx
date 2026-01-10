@@ -29,7 +29,6 @@ import {
  import api from "../../../../../axios/Axios";
  import { useAuth } from "../../../../../hooks/useAuth";
  import { useZoomToLayer } from "../../../../../hooks/useZoomToLayer";
- import { useTileServerPrecheck } from "../../../../../hooks/useTileServerPrecheck";
  import {
     addLayer,
     removeLayer,
@@ -78,7 +77,6 @@ import {
     const { isAuthenticated } = useAuth();
     const dispatch = useDispatch();
     const { zoomToLayer } = useZoomToLayer();
-    const checkTileServer = useTileServerPrecheck();
 
     const selectedLayers = useSelector(selectSelectedLayers);
     const layerProgress = useSelector(selectLayerProgress);
@@ -196,8 +194,6 @@ import {
             }
             dispatch(removeLayer({ name: file.name, layerType }));
         } else {
-            const ok = await checkTileServer();
-            if (!ok) return;
             if (layerType === "raster") {
                 const queryKey = ["raster", file.name, sessionId];
                 const queryState = queryClient.getQueryState(queryKey);
@@ -232,8 +228,6 @@ import {
         if (isSelected) {
             dispatch(removeLayer(mapLayer));
         } else {
-            const ok = await checkTileServer();
-            if (!ok) return;
             const queryKey = ["thematic-tile", sessionId, cfg.dataset];
             const queryState = queryClient.getQueryState(queryKey);
             if (queryState?.status === "error") {

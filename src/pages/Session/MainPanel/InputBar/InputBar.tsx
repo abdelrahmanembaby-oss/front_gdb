@@ -298,11 +298,11 @@ const InputBar = React.memo<InputBarProps>(({
         }`}
     >
       <div className="w-full p-4 border-gray-300 bg-white relative">
-        <div className="border border-gray-200 shadow-sm rounded-2xl p-2 flex justify-between items-center gap-3">
+        <div className="border border-gray-200 shadow-sm rounded-2xl p-2 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => setShowToolCalls(!showToolCalls)}
-            className={`cursor-pointer flex items-center gap-2 rounded-full border p-3 text-xs whitespace-nowrap transition-all ${showToolCalls
+            className={`cursor-pointer flex items-center gap-2 rounded-full border p-3 text-xs whitespace-nowrap transition-all w-full sm:w-auto justify-center sm:justify-start ${showToolCalls
                 ? "border-orange-200 text-gray-700 bg-orange-50 shadow-sm"
                 : "border-gray-200 text-gray-500 bg-transparent hover:border-gray-300 hover:bg-gray-50"
               }`}
@@ -326,6 +326,7 @@ const InputBar = React.memo<InputBarProps>(({
                 : ""
               }`}
             isDisabled={disableInputBar}
+            className="w-full sm:flex-1 sm:min-w-0"
           />
 
           {isStreaming || hasActiveTasks ? (
@@ -338,6 +339,7 @@ const InputBar = React.memo<InputBarProps>(({
               isIconOnly
               aria-label="Stop"
               color="default"
+              className="self-end sm:self-auto"
             >
               {stopTasksMutation.isPending ? (
                 <AiOutlineLoading3Quarters className="h-5 w-5 animate-spin" />
@@ -352,7 +354,7 @@ const InputBar = React.memo<InputBarProps>(({
               isIconOnly
               aria-label="Send"
               color="default"
-              className="bg-[#2C798C]"
+              className="bg-[#2C798C] self-end sm:self-auto"
             >
               <FiSend className="text-white h-5 w-5" />
             </Button>

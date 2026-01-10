@@ -28,7 +28,6 @@ import {
   setIsExpanded,
 } from "../../../../redux/slices/mapSlice";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
-import { useTileServerPrecheck } from "@/hooks/useTileServerPrecheck";
 import type { SessionFile } from "../../../../types/session.types";
 import { FILE_TYPE_ICONS } from "../../../../utils/data";
 import { getBasename } from "../../../../utils/files";
@@ -60,7 +59,6 @@ const GdbLayerItem: React.FC<{
   const { zoomToLayer } = useZoomToLayer();
   const queryClient = useQueryClient();
   const { id: sessionId } = useParams<{ id: string }>();
-  const checkTileServer = useTileServerPrecheck();
   const selectedLayers = useSelector(selectSelectedLayers);
   const layerKey = useMemo(
     () => encodeGdbLayerName(gdbPath, layerName),
@@ -77,8 +75,6 @@ const GdbLayerItem: React.FC<{
       dispatch(removeLayer({ name: layerKey, layerType: "vector" }));
       return;
     }
-    const ok = await checkTileServer();
-    if (!ok) return;
     const queryKey = ["vector", layerKey, sessionId];
     const queryState = queryClient.getQueryState(queryKey);
     if (queryState?.status === "error") {

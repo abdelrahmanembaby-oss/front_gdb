@@ -26,7 +26,6 @@ import {
   setIsExpanded,
 } from "../../../../redux/slices/mapSlice";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
-import { useTileServerPrecheck } from "@/hooks/useTileServerPrecheck";
 import type { MapConfig } from "../../../../types/map.types";
 
 interface MapConfigItemProps {
@@ -39,7 +38,6 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
   const dispatch = useDispatch();
   const { zoomToLayer } = useZoomToLayer();
   const queryClient = useQueryClient();
-  const checkTileServer = useTileServerPrecheck();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   // Check if this map is selected
@@ -57,8 +55,6 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
     if (isSelected) {
       dispatch(removeLayer(mapLayer));
     } else {
-      const ok = await checkTileServer();
-      if (!ok) return;
       const queryKey = ["thematic-tile", sessionId, mapConfig.dataset];
       const queryState = queryClient.getQueryState(queryKey);
       if (queryState?.status === "error") {

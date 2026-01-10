@@ -10,7 +10,6 @@ import {
   setIsExpanded,
 } from "../../../../redux/slices/mapSlice";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
-import { useTileServerPrecheck } from "@/hooks/useTileServerPrecheck";
 import type { MapLayer } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
 import {
@@ -54,7 +53,6 @@ export const FileItem: React.FC<FileItemProps> = ({
   const queryClient = useQueryClient();
   const { zoomToLayer } = useZoomToLayer();
   const { id: sessionId } = useParams<{ id: string }>();
-  const checkTileServer = useTileServerPrecheck();
   const layerType: MapLayer["layerType"] = isRasterFile ? "raster" : "vector";
 
   const isSelected = selectedLayers.some(
@@ -118,8 +116,6 @@ export const FileItem: React.FC<FileItemProps> = ({
       }
       dispatch(removeLayer({ name: file.name, layerType }));
     } else {
-      const ok = await checkTileServer();
-      if (!ok) return;
       if (layerType === "raster") {
         const queryKey = ["raster", file.name, sessionId];
         const queryState = queryClient.getQueryState(queryKey);
