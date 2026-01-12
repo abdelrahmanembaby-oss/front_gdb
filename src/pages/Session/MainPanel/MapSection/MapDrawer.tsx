@@ -54,7 +54,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       {isExpanded && <LayerProgressPill layerProgress={layerProgress} />}
 
       <ReactMap
-        initialViewState={{ longitude: 0, latitude: 0, zoom: 2 }}
+        initialViewState={{ longitude: -98.5795, latitude: 39.8283, zoom: 9 }}
         style={{ width: "100%", height: "100%" }}
         mapStyle="mapbox://styles/mapbox/streets-v12"
         onClick={handleFeatureClick}

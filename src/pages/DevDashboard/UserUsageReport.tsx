@@ -48,6 +48,8 @@ export default function UserUsageReport() {
     data,
     isError,
     isFetching,
+    refetch,
+    isFetched,
   } = useQuery({
     queryKey: ["llm-usage-report", userId, year, month],
     queryFn: async () => {
@@ -61,7 +63,7 @@ export default function UserUsageReport() {
       );
       return res.data;
     },
-    enabled: Boolean(userId),
+    enabled: false,
   });
 
   const reportItem: LLMUsageMonthlyReportItem | undefined = useMemo(() => {
@@ -73,6 +75,14 @@ export default function UserUsageReport() {
     if (!reportItem) return [];
     return Object.entries(reportItem.by_model || {}).map(([model, cost]) => ({
       model,
+      cost,
+    }));
+  }, [reportItem]);
+
+  const bySessionRows = useMemo(() => {
+    if (!reportItem) return [];
+    return Object.entries(reportItem.by_session || {}).map(([session, cost]) => ({
+      session,
       cost,
     }));
   }, [reportItem]);
@@ -108,33 +118,67 @@ export default function UserUsageReport() {
         </div>
 
         <Card className="border border-slate-200 shadow-sm">
-          <CardBody className="p-6 flex flex-col gap-4 md:flex-row md:items-center">
+          <CardBody className="p-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-col gap-4 md:flex-row md:items-center md:flex-1">
             <Select
               label="Month"
               selectedKeys={[String(month)]}
+              className="w-full md:w-48"
+              classNames={{
+                trigger:
+                  "bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all",
+              }}
               onSelectionChange={(keys) => {
                 const selected = Number(Array.from(keys)[0]);
                 if (selected) setMonth(selected);
               }}
             >
               {MONTHS.map((label, index) => (
-                <SelectItem key={String(index + 1)}>{label}</SelectItem>
+                <SelectItem key={String(index + 1)}>
+                  {String(label)}
+                </SelectItem>
               ))}
             </Select>
             <Select
               label="Year"
               selectedKeys={[String(year)]}
+              className="w-full md:w-40"
+              classNames={{
+                trigger:
+                  "bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all",
+              }}
               onSelectionChange={(keys) => {
                 const selected = Number(Array.from(keys)[0]);
                 if (selected) setYear(selected);
               }}
             >
               {years.map((value) => (
-                <SelectItem key={String(value)}>{value}</SelectItem>
+                <SelectItem key={String(value)}>
+                  {String(value)}
+                </SelectItem>
               ))}
             </Select>
+            </div>
+            <Button
+              variant="flat"
+              color="secondary"
+              isLoading={isFetching}
+              isDisabled={!userId}
+              onPress={() => refetch()}
+            >
+              Calculate
+            </Button>
           </CardBody>
         </Card>
+        {isFetching && (
+          <Card className="border border-amber-200 bg-amber-50/70 shadow-sm">
+            <CardBody className="px-6 py-4">
+              <div className="text-sm uppercase tracking-wide text-amber-700">
+                Calculating user report...
+              </div>
+            </CardBody>
+          </Card>
+        )}
 
         {isError && (
           <Card className="border border-red-200">
@@ -150,7 +194,9 @@ export default function UserUsageReport() {
               <h3 className="text-lg font-semibold text-slate-700 mb-4">
                 Tokens
               </h3>
-              {isFetching ? (
+              {!isFetched ? (
+                <p className="text-slate-500">Click Calculate to load report.</p>
+              ) : isFetching ? (
                 <Skeleton className="h-20 w-full rounded-lg" />
               ) : reportItem ? (
                 <div className="space-y-2 text-slate-600">
@@ -172,7 +218,9 @@ export default function UserUsageReport() {
               <h3 className="text-lg font-semibold text-slate-700 mb-4">
                 Cost
               </h3>
-              {isFetching ? (
+              {!isFetched ? (
+                <p className="text-slate-500">Click Calculate to load report.</p>
+              ) : isFetching ? (
                 <Skeleton className="h-20 w-full rounded-lg" />
               ) : reportItem ? (
                 <div className="text-3xl font-bold text-slate-800">
@@ -185,27 +233,21 @@ export default function UserUsageReport() {
           </Card>
         </div>
 
-        <Card className="border border-slate-200 shadow-sm">
-          <CardBody className="p-0 relative">
-            {isFetching && (
-              <div className="absolute inset-0 bg-white/60 flex flex-col gap-4 justify-center items-center backdrop-blur-sm rounded-lg z-10">
-                {[...Array(3)].map((_, i) => (
-                  <Skeleton
-                    key={i}
-                    className="h-12 w-full rounded-lg max-w-4xl"
-                  />
-                ))}
-              </div>
-            )}
-
-            <Table aria-label="Cost by model">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card className="border border-slate-200 shadow-sm">
+            <CardBody className="p-0">
+              <Table aria-label="Cost by model">
               <TableHeader>
                 <TableColumn>Model</TableColumn>
                 <TableColumn>Cost (USD)</TableColumn>
               </TableHeader>
               <TableBody
                 emptyContent={
-                  isFetching ? "Loading report..." : "No model breakdown available"
+                  !isFetched
+                    ? "Click Calculate to load report"
+                    : isFetching
+                    ? "Loading report..."
+                    : "No model breakdown available"
                 }
               >
                 {byModelRows.map((row) => (
@@ -216,8 +258,38 @@ export default function UserUsageReport() {
                 ))}
               </TableBody>
             </Table>
-          </CardBody>
-        </Card>
+            </CardBody>
+          </Card>
+
+          <Card className="border border-slate-200 shadow-sm">
+            <CardBody className="p-0">
+              <Table aria-label="Cost by session">
+                <TableHeader>
+                  <TableColumn>Session</TableColumn>
+                  <TableColumn>Cost (USD)</TableColumn>
+                </TableHeader>
+                <TableBody
+                  emptyContent={
+                    !isFetched
+                      ? "Click Calculate to load report"
+                      : isFetching
+                      ? "Loading report..."
+                      : "No session breakdown available"
+                  }
+                >
+                  {bySessionRows.map((row) => (
+                    <TableRow key={row.session}>
+                      <TableCell className="max-w-[240px] truncate">
+                        {row.session}
+                      </TableCell>
+                      <TableCell>${row.cost.toFixed(4)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardBody>
+          </Card>
+        </div>
       </div>
     </div>
   );

@@ -71,6 +71,7 @@ export interface LLMUsageMonthlyReportItem {
   total_tokens: number;
   total_cost_usd: number;
   by_model: Record<string, number>;
+  by_session?: Record<string, number>;
 }
 
 export interface LLMUsageMonthlyReportResponse {
