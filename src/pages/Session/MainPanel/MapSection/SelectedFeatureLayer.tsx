@@ -2,6 +2,7 @@ import { Layer, Source } from "@vis.gl/react-maplibre";
 import { FC, memo } from "react";
 
 const SELECTED_FEATURE_COLOR = "#ffb200";
+const SELECTED_FEATURE_BORDER_COLOR = "#ef4444";
 
 interface SelectedFeatureLayerProps {
   selectedFeatures: GeoJSON.FeatureCollection | null;
@@ -31,7 +32,7 @@ const SelectedFeatureLayer: FC<SelectedFeatureLayerProps> = memo(({ selectedFeat
         type="line"
         filter={["any", ["==", ["geometry-type"], "LineString"], ["==", ["geometry-type"], "Polygon"]]}
         paint={{
-          "line-color": SELECTED_FEATURE_COLOR,
+          "line-color": SELECTED_FEATURE_BORDER_COLOR,
           "line-width": 4,
         }}
         layout={{
@@ -47,7 +48,7 @@ const SelectedFeatureLayer: FC<SelectedFeatureLayerProps> = memo(({ selectedFeat
           "circle-color": SELECTED_FEATURE_COLOR,
           "circle-radius": 7,
           "circle-stroke-width": 2,
-          "circle-stroke-color": "#ffffff",
+          "circle-stroke-color": SELECTED_FEATURE_BORDER_COLOR,
         }}
       />
     </Source>
