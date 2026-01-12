@@ -1,6 +1,6 @@
 import { Button, Card, CardBody, Link } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
-import { FaCode, FaCog, FaHome } from "react-icons/fa";
+import { FaCode, FaCog, FaHome, FaChartLine } from "react-icons/fa";
 
 export default function DevDashboardHome() {
   const navigate = useNavigate();
@@ -29,7 +29,7 @@ export default function DevDashboardHome() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto mt-16">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto mt-16">
           {/* Codes Card */}
           <Card
             className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
@@ -83,9 +83,37 @@ export default function DevDashboardHome() {
               </Button>
             </CardBody>
           </Card>
+
+          {/* Usage Reports Card */}
+          <Card
+            className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
+            isPressable
+            onPress={() => navigate("/devdashboard/usage")}
+          >
+            <CardBody className="p-12 text-center">
+              <div className="mb-6 flex justify-center">
+                <div className="bg-amber-100 p-6 rounded-full">
+                  <FaChartLine size={64} className="text-amber-600" />
+                </div>
+              </div>
+              <h2 className="text-3xl font-bold text-slate-800 mb-4">
+                Usage Reports
+              </h2>
+              <p className="text-slate-600 text-lg mb-6">
+                Search users and review monthly LLM usage
+              </p>
+              <Button
+                color="warning"
+                size="lg"
+                className="w-full"
+                onPress={() => navigate("/devdashboard/usage")}
+              >
+                View Reports
+              </Button>
+            </CardBody>
+          </Card>
         </div>
       </div>
     </div>
   );
 }
-

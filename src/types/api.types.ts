@@ -48,6 +48,37 @@ export interface PaginatedToolResponse {
   page_size: number;
 }
 
+export interface DevUser {
+  id: number;
+  email: string;
+  first_name: string;
+  last_name?: string | null;
+  created_at?: string | null;
+}
+
+export interface PaginatedDevUserResponse {
+  items: DevUser[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface LLMUsageMonthlyReportItem {
+  user_id?: number | null;
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number;
+  total_tokens: number;
+  total_cost_usd: number;
+  by_model: Record<string, number>;
+}
+
+export interface LLMUsageMonthlyReportResponse {
+  items: LLMUsageMonthlyReportItem[];
+  year: number;
+  month: number;
+}
+
 export type TaskDetails = {
   task_id: string;
   name: string;
