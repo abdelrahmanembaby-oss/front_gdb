@@ -121,6 +121,7 @@ export default function DevUsageUsers() {
               color="primary"
               startContent={<FaSearch />}
               onPress={handleSearch}
+              isDisabled={!searchInput.trim()}
             >
               Search
             </Button>

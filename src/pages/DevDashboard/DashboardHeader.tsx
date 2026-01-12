@@ -44,7 +44,7 @@ export default function DashboardHeader({ codeType, onCodeTypeChange }: Dashboar
             color="primary"
             size="lg"
             startContent={<FaMagic />}
-            onPress={() => navigate("/generate-tool")}
+            onPress={() => navigate("/devdashboard/generate-tool")}
             className="shadow-sm"
           >
             Generate Tool

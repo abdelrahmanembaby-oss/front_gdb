@@ -45,7 +45,7 @@ const App = () => {
             path="/devdashboard/usage/:userId"
             element={<DevDashboardUserUsage />}
           />
-          <Route path="/generate-tool" element={<GenerateTool />} />
+          <Route path="/devdashboard/generate-tool" element={<GenerateTool />} />
           <Route path="/reset-password" element={<ResetPassword />} />
         </Routes>
       </Suspense>

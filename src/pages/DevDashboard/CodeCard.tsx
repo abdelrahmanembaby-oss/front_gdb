@@ -13,7 +13,7 @@ export default function CodeCard({ entry, index }: CodeCardProps) {
   const navigate = useNavigate();
 
   const handleGenerateTool = () => {
-    navigate("/generate-tool", {
+    navigate("/devdashboard/generate-tool", {
       state: {
         code: entry.code,
         description: entry.description

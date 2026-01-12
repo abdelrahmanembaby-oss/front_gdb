@@ -6,6 +6,7 @@ import {
   removeLayer,
   removeLayerProgress,
   selectIsExpanded,
+  selectLayerProgress,
   selectSelectedLayers,
   updateLayerProgress,
 } from "@/redux/slices/mapSlice";
@@ -23,6 +24,7 @@ const RasterLayers = React.memo(() => {
   const dispatch = useDispatch();
   const selectedLayers = useSelector(selectSelectedLayers);
   const isExpanded = useSelector(selectIsExpanded);
+  const layerProgress = useSelector(selectLayerProgress);
   const rasterLayers = useMemo(
     () => selectedLayers.filter((l) => l.layerType === "raster"),
     [selectedLayers]
@@ -50,6 +52,13 @@ const RasterLayers = React.memo(() => {
         switch (msg.data.status) {
           case "PROGRESS":
             if (!isSelected) return;
+            if (
+              layerProgress[filename]?.progress !== null &&
+              layerProgress[filename]?.progress !== undefined &&
+              (msg.data.progress ?? 0) < (layerProgress[filename]?.progress ?? 0)
+            ) {
+              return;
+            }
             dispatch(
               updateLayerProgress({
                 filename,
@@ -126,7 +135,7 @@ const RasterLayers = React.memo(() => {
         }
       }
     },
-    [fetchRasterAccess, queryClient, sessionId, dispatch, selectedLayers]
+    [fetchRasterAccess, queryClient, sessionId, dispatch, selectedLayers, layerProgress]
   );
 
   useEffect(() => {
@@ -144,6 +153,10 @@ const RasterLayers = React.memo(() => {
         });
 
         if (res.data.is_processing) {
+          const existingProgress = layerProgress[layer.name]?.progress;
+          if (existingProgress !== null && existingProgress !== undefined && existingProgress > 0) {
+            return null;
+          }
           dispatch(
             updateLayerProgress({
               filename: layer.name,
@@ -187,7 +200,7 @@ const RasterLayers = React.memo(() => {
         isExpanded &&
         !!sessionId &&
         selectedLayers.some((l) => l.name === layer.name),
-      refetchInterval: (query) => (query.state.data === null ? 5000 : false),
+      refetchInterval: (query) => (query.state.data === null ? 20000 : false),
       staleTime: Infinity,
       cacheTime: Infinity,
       gcTime: Infinity,
