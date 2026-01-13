@@ -32,6 +32,7 @@ import type { SessionFile } from "../../../../types/session.types";
 import { FILE_TYPE_ICONS } from "../../../../utils/data";
 import { getBasename } from "../../../../utils/files";
 import { encodeGdbLayerName } from "../../../../utils/gdb";
+import { LayerType } from "@/constants/layerTypes";
 
 interface GdbFileItemProps {
   file: SessionFile;
@@ -66,13 +67,13 @@ const GdbLayerItem: React.FC<{
   );
 
   const isSelected = selectedLayers.some(
-    (layer) => layer.name === layerKey && layer.layerType === "vector"
+    (layer) => layer.name === layerKey && layer.layerType === LayerType.VECTOR
   );
   const VectorIcon = FILE_TYPE_ICONS.VECTOR.icon;
 
   const toggleSelection = async () => {
     if (isSelected) {
-      dispatch(removeLayer({ name: layerKey, layerType: "vector" }));
+      dispatch(removeLayer({ name: layerKey, layerType: LayerType.VECTOR }));
       return;
     }
     const queryKey = ["vector", layerKey, sessionId];
@@ -80,7 +81,7 @@ const GdbLayerItem: React.FC<{
     if (queryState?.status === "error") {
       await queryClient.invalidateQueries({ queryKey });
     }
-    dispatch(addLayer({ name: layerKey, layerType: "vector" }));
+    dispatch(addLayer({ name: layerKey, layerType: LayerType.VECTOR }));
     dispatch(setIsExpanded(true));
   };
 
@@ -89,7 +90,7 @@ const GdbLayerItem: React.FC<{
   };
 
   const handleZoomToLayer = () => {
-    zoomToLayer({ layerType: "vector", name: layerKey });
+    zoomToLayer({ layerType: LayerType.VECTOR, name: layerKey });
   };
 
   return (

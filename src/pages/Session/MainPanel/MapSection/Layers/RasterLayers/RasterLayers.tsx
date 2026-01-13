@@ -16,6 +16,9 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import React, { useCallback, useEffect, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
+import { TaskStatus } from "@/constants/taskStatus";
+import { LayerType } from "@/constants/layerTypes";
+import { SSEEventType } from "@/constants/sseEvents";
 import RasterLayer from "./RasterLayer";
 
 type RasterData = RasterAccess;
@@ -26,7 +29,7 @@ const RasterLayers = React.memo(() => {
   const isExpanded = useSelector(selectIsExpanded);
   const layerProgress = useSelector(selectLayerProgress);
   const rasterLayers = useMemo(
-    () => selectedLayers.filter((l) => l.layerType === "raster"),
+    () => selectedLayers.filter((l) => l.layerType === LayerType.RASTER),
     [selectedLayers]
   );
   const { id: sessionId } = useParams<{ id: string }>();
@@ -40,17 +43,17 @@ const RasterLayers = React.memo(() => {
   // SSE progress handler for COG
   const handleSSEMessage = useCallback(
     async (msg: any) => {
-      if (msg.type !== "TASK_STATE") return;
+      if (msg.type !== SSEEventType.TASK_STATE) return;
 
       const filename = msg.data.filename;
       const isSelected = selectedLayers.some(
-        (layer) => layer.layerType === "raster" && layer.name === filename
+        (layer) => layer.layerType === LayerType.RASTER && layer.name === filename
       );
 
       // Raster (COG) conversion progress
       if (msg.data.name === "convert_tif_to_cog") {
         switch (msg.data.status) {
-          case "PROGRESS":
+          case TaskStatus.PROGRESS:
             if (!isSelected) return;
             if (
               layerProgress[filename]?.progress !== null &&
@@ -71,7 +74,7 @@ const RasterLayers = React.memo(() => {
               })
             );
             break;
-          case "SUCCESS":
+          case TaskStatus.SUCCESS:
             dispatch(
               updateLayerProgress({
                 filename,
@@ -106,7 +109,7 @@ const RasterLayers = React.memo(() => {
               dispatch(removeLayerProgress(filename));
             }, 2000);
             break;
-          case "FAILURE":
+          case TaskStatus.FAILURE:
             addToast({
               title: `Failed to display ${filename}`,
               color: "danger",
@@ -122,15 +125,15 @@ const RasterLayers = React.memo(() => {
               })
             );
             dispatch(removeLayerProgress(filename));
-            dispatch(removeLayer({ name: filename, layerType: "raster" }));
+            dispatch(removeLayer({ name: filename, layerType: LayerType.RASTER }));
             break;
-          case "REVOKED":
+          case TaskStatus.REVOKED:
             addToast({
               title: `Conversion cancelled for ${getBasename(filename)}`,
               color: "default",
             });
             dispatch(removeLayerProgress(filename));
-            dispatch(removeLayer({ name: filename, layerType: "raster" }));
+            dispatch(removeLayer({ name: filename, layerType: LayerType.RASTER }));
             break;
         }
       }
@@ -194,7 +197,7 @@ const RasterLayers = React.memo(() => {
           });
         }
         dispatch(removeLayerProgress(layer.name));
-        dispatch(removeLayer({ name: layer.name, layerType: "raster" }));
+        dispatch(removeLayer({ name: layer.name, layerType: LayerType.RASTER }));
       },
       enabled:
         isExpanded &&

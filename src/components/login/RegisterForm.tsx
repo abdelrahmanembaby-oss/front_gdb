@@ -74,6 +74,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
         onChange={onPasswordChange}
         autoComplete="new-password"
         isDisabled={otpSent}
+        description="Min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special."
       />
 
       <PasswordInput
@@ -113,4 +114,3 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
     </form>
   );
 };
-

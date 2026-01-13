@@ -27,6 +27,7 @@ import {
 } from "../../../../redux/slices/mapSlice";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import type { MapConfig } from "../../../../types/map.types";
+import { LayerType } from "@/constants/layerTypes";
 
 interface MapConfigItemProps {
   mapConfig: MapConfig;
@@ -42,13 +43,13 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
 
   // Check if this map is selected
   const isSelected = selectedLayers.some(
-    (l) => l.layerType === "thematic" && l.mapConfig?.id === mapConfig.id
+    (l) => l.layerType === LayerType.THEMATIC && l.mapConfig?.id === mapConfig.id
   );
 
   const handleToggle = async () => {
     const mapLayer = {
       name: mapConfig.dataset,
-      layerType: "thematic" as const,
+      layerType: LayerType.THEMATIC as const,
       mapConfig: mapConfig,
     };
 
@@ -66,7 +67,7 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
   };
 
   const handleZoomToLayer = () => {
-    zoomToLayer({ layerType: "thematic", mapConfig });
+    zoomToLayer({ layerType: LayerType.THEMATIC, mapConfig });
   };
 
   const handleDelete = async () => {
@@ -83,7 +84,7 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
         dispatch(
           removeLayer({
             name: mapConfig.dataset,
-            layerType: "thematic",
+            layerType: LayerType.THEMATIC,
             mapConfig
           })
         );

@@ -2,6 +2,8 @@
  * Map-related types
  */
 
+import type { LayerType } from "../constants/layerTypes";
+
 export interface MapConfig {
   id: string;
   name: string;
@@ -33,7 +35,7 @@ export interface MapConfig {
 
 export interface MapLayer {
   name: string;
-  layerType?: "raster" | "vector" | "thematic";
+  layerType?: LayerType;
   mapConfig?: MapConfig; // Only for thematic maps
 }
 

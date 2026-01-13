@@ -12,18 +12,12 @@ import {
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import type { MapLayer } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
-import {
-  FILE_TYPE_ICONS,
-  MAP_FILE_EXTS,
-  RASTER_FILE_EXTS,
-  TABLE_FILE_EXTS,
-  VECTOR_FILE_EXTS,
-} from "../../../../utils/data";
-import { getBasename } from "../../../../utils/files";
+import { classifyFile, getBasename } from "../../../../utils/files";
 import { FileItemActions } from "./FileItemActions";
 import api from "../../../../axios/Axios";
 import { useParams } from "react-router-dom";
 import { addToast } from "@heroui/react";
+import { LayerType } from "@/constants/layerTypes";
 interface FileItemProps {
   file: SessionFile;
   onViewTable: () => void;
@@ -37,15 +31,11 @@ export const FileItem: React.FC<FileItemProps> = ({
   onDownload,
   onDelete,
 }) => {
-  const ext = "." + (file.name.split(".").pop() || "").toLowerCase();
-  const isTableFile = TABLE_FILE_EXTS.includes(ext);
-  const isMapFile = MAP_FILE_EXTS.includes(ext);
-  const isRasterFile = RASTER_FILE_EXTS.some((e) =>
-    file.name.toLowerCase().endsWith(e)
-  );
-  const isVectorFile = VECTOR_FILE_EXTS.some((e) =>
-    file.name.toLowerCase().endsWith(e)
-  );
+  const classification = classifyFile(file.name, { isGeoParquet: file.is_geoparquet });
+  const isTableFile = classification.isTable;
+  const isMapFile = classification.isMap;
+  const isRasterFile = classification.isRaster;
+  const isVectorFile = classification.isVector;
 
   const selectedLayers = useSelector(selectSelectedLayers);
   const layerProgress = useSelector(selectLayerProgress);
@@ -53,7 +43,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   const queryClient = useQueryClient();
   const { zoomToLayer } = useZoomToLayer();
   const { id: sessionId } = useParams<{ id: string }>();
-  const layerType: MapLayer["layerType"] = isRasterFile ? "raster" : "vector";
+  const layerType: MapLayer["layerType"] = isRasterFile ? LayerType.RASTER : LayerType.VECTOR;
 
   const isSelected = selectedLayers.some(
     (f) => f.name === file.name && f.layerType === layerType
@@ -61,14 +51,8 @@ export const FileItem: React.FC<FileItemProps> = ({
 
   // Determine which icon to show (from original version)
   const getFileTypeIcon = () => {
-    let fileType: keyof typeof FILE_TYPE_ICONS = "DEFAULT";
-    if (isRasterFile) {
-      fileType = "RASTER";
-    } else if (isVectorFile) {
-      fileType = "VECTOR";
-    }
-    const IconComponent = FILE_TYPE_ICONS[fileType].icon;
-    const config = FILE_TYPE_ICONS[fileType];
+    const IconComponent = classification.icon.icon;
+    const config = classification.icon;
     return (
       <IconComponent
         size={config.size}
@@ -80,10 +64,7 @@ export const FileItem: React.FC<FileItemProps> = ({
 
   // Get type text for display (keeping from new version)
   const getTypeText = () => {
-    if (isRasterFile) return "Raster";
-    if (isVectorFile) return "Vector";
-    if (isTableFile) return "Table";
-    return "File";
+    return classification.label;
   };
 
   const cancelRasterTask = useCallback(
@@ -111,12 +92,12 @@ export const FileItem: React.FC<FileItemProps> = ({
       (f) => f.name === file.name && f.layerType === layerType
     );
     if (isCurrentlySelected) {
-      if (layerType === "raster" && layerProgress[file.name]?.isProcessing) {
+      if (layerType === LayerType.RASTER && layerProgress[file.name]?.isProcessing) {
         await cancelRasterTask(file.name);
       }
       dispatch(removeLayer({ name: file.name, layerType }));
     } else {
-      if (layerType === "raster") {
+      if (layerType === LayerType.RASTER) {
         const queryKey = ["raster", file.name, sessionId];
         const queryState = queryClient.getQueryState(queryKey);
         if (queryState?.status === "error") {

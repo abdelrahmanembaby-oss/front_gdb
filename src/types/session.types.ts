@@ -13,5 +13,5 @@ export type SessionFile = {
   last_modified?: string;
   created_at?: string;
   is_temp: boolean;
+  is_geoparquet?: boolean;
 };
-

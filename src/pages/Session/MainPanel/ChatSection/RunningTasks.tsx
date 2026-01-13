@@ -11,6 +11,11 @@ import {
   selectProcessingTasks,
   startProcessing,
 } from "../../../../redux/slices/sessionSlice";
+import {
+  ACTIVE_TASK_STATUSES,
+  TaskStatus,
+} from "../../../../constants/taskStatus";
+import { SSEEventType } from "../../../../constants/sseEvents";
 import type { Message, SSEMessage } from "../../../../types/chat.types";
 import type { TaskDetails } from "../../../../types/api.types";
 
@@ -26,14 +31,35 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
   const dispatch = useDispatch();
   const processingTasks = useSelector(selectProcessingTasks);
 
+  useEffect(() => {
+    if (!sessionId) return;
+    const hasActiveTasks = tasks.some((task) =>
+      ACTIVE_TASK_STATUSES.has(task.status)
+    );
+    if (!hasActiveTasks) return;
+
+    const intervalId = window.setInterval(() => {
+      queryClient.invalidateQueries({ queryKey: ["session-tasks", sessionId] });
+    }, 30000);
+
+    return () => window.clearInterval(intervalId);
+  }, [tasks, sessionId, queryClient]);
+
   const handleSSEMessage = useCallback(
     (msg: SSEMessage) => {
       const data = msg.data;
       if (!data) return;
 
       switch (msg.type) {
-        case "TASK_STATE":
-          if (!["PENDING", "PROGRESS", "RETRY", "REVOKED"].includes(data.status)) {
+        case SSEEventType.TASK_STATE:
+          if (
+            ![
+              TaskStatus.PENDING,
+              TaskStatus.PROGRESS,
+              TaskStatus.RETRY,
+              TaskStatus.REVOKED,
+            ].includes(data.status)
+          ) {
             dispatch(startProcessing(data.task_id));
 
             setTimeout(() => {
@@ -50,15 +76,15 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
                 updated[idx] = { ...updated[idx], ...data };
                 return updated;
               } else {
-                if (data.status === "PENDING") {
-                  return [...old, data];
-                }
+              if (data.status === TaskStatus.PENDING) {
+                return [...old, data];
+              }
               }
               return old;
             }
           );
 
-          if (data.status === "REVOKED") {
+          if (data.status === TaskStatus.REVOKED) {
             addToast({
               title: "Task Canceled",
               color: "success",
@@ -67,7 +93,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
           }
           break;
 
-        case "AGENT_TASK_COMPLETED":
+        case SSEEventType.AGENT_TASK_COMPLETED:
           dispatch(finishProcessing(data.task_id));
           break;
 
@@ -84,9 +110,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
   }, [subscribe, handleSSEMessage]);
 
   const visibleTasks = tasks.filter(
-    (t) =>
-      ["PENDING", "PROGRESS", "RETRY"].includes(t.status) ||
-      processingTasks[t.task_id]
+    (t) => ACTIVE_TASK_STATUSES.has(t.status) || processingTasks[t.task_id]
   );
 
   return (

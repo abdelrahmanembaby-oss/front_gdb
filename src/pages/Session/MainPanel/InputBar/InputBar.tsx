@@ -13,6 +13,7 @@ import { useSessionTasks } from "../../../../hooks/useSessionTasks";
 import { selectIsUploading } from "../../../../redux/slices/sessionSlice";
 import type { PaginatedToolResponse, TaskDetails } from "../../../../types/api.types";
 import { getBasename } from "../../../../utils/files";
+import { ACTIVE_TASK_STATUSES } from "../../../../constants/taskStatus";
 import { SearchResultsPopup } from "./Search/SearchResultsPopup";
 
 export interface SessionFile {
@@ -93,7 +94,7 @@ const InputBar = React.memo<InputBarProps>(({
   const workflows = useMemo(() => workflowsData?.items.map((w) => w.name) || [], [workflowsData]);
 
   const activeTasks = useMemo(
-    () => tasks.filter((t: TaskDetails) => ["PENDING", "PROGRESS", "RETRY"].includes(t.status)),
+    () => tasks.filter((t: TaskDetails) => ACTIVE_TASK_STATUSES.has(t.status)),
     [tasks]
   );
   const hasActiveTasks = activeTasks?.length > 0;

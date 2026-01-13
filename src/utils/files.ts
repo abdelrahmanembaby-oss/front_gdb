@@ -1,5 +1,17 @@
 import type { SessionFile } from "../types/session.types";
-import { SUPPORTED_FORMATS } from "./data";
+import {
+    EXCEL_FILE_EXTS,
+    FILE_TYPE_ICONS,
+    MAP_FILE_EXTS,
+    PDF_FILE_EXTS,
+    POWERPOINT_FILE_EXTS,
+    RASTER_FILE_EXTS,
+    SUPPORTED_FORMATS,
+    TABLE_FILE_EXTS,
+    VECTOR_FILE_EXTS,
+    WORD_FILE_EXTS,
+} from "./data";
+import type { FileType, FileTypeIconConfig } from "./data";
 
 export function getBasename(path?: string | null): string {
     if (!path) return "";
@@ -9,6 +21,101 @@ export function getBasename(path?: string | null): string {
 
     return parts || "";
 }
+
+export type FileClassification = {
+    ext: string;
+    fileType: FileType;
+    icon: FileTypeIconConfig;
+    label: string;
+    isRaster: boolean;
+    isVector: boolean;
+    isTable: boolean;
+    isMap: boolean;
+    isPdf: boolean;
+    isWord: boolean;
+    isExcel: boolean;
+    isPowerPoint: boolean;
+    isGdb: boolean;
+};
+
+export type FileClassificationOptions = {
+    isGeoParquet?: boolean;
+};
+
+export const classifyFile = (
+    name: string,
+    options: FileClassificationOptions = {}
+): FileClassification => {
+    const lowerName = name.toLowerCase();
+    const ext = "." + (lowerName.split(".").pop() || "");
+
+    const isRaster = RASTER_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    let isVector = VECTOR_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    const isTable = TABLE_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    let isMap = MAP_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    const isPdf = PDF_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    const isWord = WORD_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    const isExcel = EXCEL_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    const isPowerPoint = POWERPOINT_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    const isGdb = lowerName.endsWith(".gdb");
+
+    let fileType: FileType = "DEFAULT";
+    if (isRaster) {
+        fileType = "RASTER";
+    } else if (isVector) {
+        fileType = "VECTOR";
+    } else if (isPdf) {
+        fileType = "PDF";
+    } else if (isWord) {
+        fileType = "WORD";
+    } else if (isExcel) {
+        fileType = "EXCEL";
+    } else if (isPowerPoint) {
+        fileType = "POWERPOINT";
+    }
+
+    let label = "File";
+    if (isRaster) {
+        label = "Raster";
+    } else if (isVector) {
+        label = "Vector";
+    } else if (isTable) {
+        label = "Table";
+    } else if (isPdf) {
+        label = "PDF";
+    } else if (isWord) {
+        label = "Word";
+    } else if (isExcel) {
+        label = "Excel";
+    } else if (isPowerPoint) {
+        label = "PowerPoint";
+    }
+
+    if (ext == ".parquet" && options.isGeoParquet) {
+        isVector = true;
+        isMap = true;
+        fileType = "VECTOR";
+        label = "Vector";
+    }
+
+    const icon = FILE_TYPE_ICONS[fileType];
+
+    return {
+        ext,
+        fileType,
+        icon,
+        label,
+        isRaster,
+        isVector,
+        isTable,
+        isMap,
+        isPdf,
+        isWord,
+        isExcel,
+        isPowerPoint,
+        isGdb,
+    };
+};
 
 
 export const filterToPrimaryFiles = (fileList: SessionFile[]) => {

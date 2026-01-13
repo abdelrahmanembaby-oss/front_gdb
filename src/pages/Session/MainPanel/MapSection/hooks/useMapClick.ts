@@ -6,6 +6,7 @@ import { useRasterTileAccess } from "@/hooks/useRasterTileAccess";
 import maplibregl from "maplibre-gl";
 import { extractBandValues } from "@/utils/mapUtils";
 import type { PopupInfo, RasterValueRow } from "@/types/map.types";
+import { LayerType } from "@/constants/layerTypes";
 
 export const useMapClick = () => {
   const [popupInfo, setPopupInfo] = useState<PopupInfo | null>(null);
@@ -20,17 +21,17 @@ export const useMapClick = () => {
   const { fetchRasterAccess, getRasterAccess } = useRasterTileAccess(sessionId);
 
   const thematicLayers = useMemo(
-    () => selectedLayers.filter((l) => l.layerType === "thematic"),
+    () => selectedLayers.filter((l) => l.layerType === LayerType.THEMATIC),
     [selectedLayers]
   );
 
   const vectorLayers = useMemo(
-    () => selectedLayers.filter((l) => l.layerType === "vector"),
+    () => selectedLayers.filter((l) => l.layerType === LayerType.VECTOR),
     [selectedLayers]
   );
 
   const rasterLayers = useMemo(
-    () => selectedLayers.filter((l) => l.layerType === "raster"),
+    () => selectedLayers.filter((l) => l.layerType === LayerType.RASTER),
     [selectedLayers]
   );
 

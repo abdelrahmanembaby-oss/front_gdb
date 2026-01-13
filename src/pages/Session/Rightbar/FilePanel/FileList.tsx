@@ -2,6 +2,7 @@ import { Skeleton } from "@heroui/react";
 import React from "react";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
+import { classifyFile } from "../../../../utils/files";
 import { FileItem } from "./FileItem";
 import { GdbFileItem } from "./GdbFileItem";
 import { MapConfigItem } from "./MapConfigItem";
@@ -52,7 +53,7 @@ export const FileList: React.FC<FileListProps> = ({
   return (
     <ul className="space-y-1.5">
       {files.map((file) => (
-        file.name.toLowerCase().endsWith(".gdb") ? (
+        classifyFile(file.name).isGdb ? (
           <GdbFileItem
             key={file.name}
             file={file}
