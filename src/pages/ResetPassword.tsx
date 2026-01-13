@@ -6,6 +6,11 @@ import { ErrorMessage } from "../components/login/ErrorMessage";
 import { PasswordInput } from "../components/login/PasswordInput";
 import { ToastMessage } from "../components/login/ToastMessage";
 
+const PASSWORD_POLICY =
+  "Min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special.";
+const isStrongPassword = (value: string) =>
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(value);
+
 const ResetPassword: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -39,9 +44,8 @@ const ResetPassword: React.FC = () => {
       return;
     }
 
-    // Validate password length
-    if (newPassword.length < 8) {
-      setError("Password must be at least 8 characters long.");
+    if (!isStrongPassword(newPassword)) {
+      setError(PASSWORD_POLICY);
       return;
     }
 
@@ -98,6 +102,7 @@ const ResetPassword: React.FC = () => {
               label="New Password"
               autoComplete="new-password"
               isRequired
+              description={PASSWORD_POLICY}
             />
 
             <PasswordInput
@@ -135,4 +140,3 @@ const ResetPassword: React.FC = () => {
 };
 
 export default ResetPassword;
-
