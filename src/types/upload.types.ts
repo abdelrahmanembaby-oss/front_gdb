@@ -25,6 +25,8 @@ export interface FormatConfig {
   primaryExt: string;
   required: string[];
   optional?: string[];
+  isDirectory?: boolean;
+  active?: boolean;
 }
 
 export interface UploadProgressProps {

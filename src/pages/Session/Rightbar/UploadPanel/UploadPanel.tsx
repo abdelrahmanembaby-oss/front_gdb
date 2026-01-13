@@ -6,6 +6,7 @@ import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
 import { useUploadState } from "../../../../hooks/useUploadState";
+import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { UploadTaskManager } from "../../../../services/UploadTaskManager";
 import type { SessionFile } from "../../../../types/session.types";
 import { type UploadPanelProps } from "../../../../types/upload.types";
@@ -25,6 +26,8 @@ import { UploadProgress } from "./UploadProgress";
 
 const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const { id: sessionId } = useParams<{ id: string }>();
+  const supportedFormatsQuery = useSupportedFormats();
+  const supportedFormats = supportedFormatsQuery.data ?? SUPPORTED_FORMATS;
   const {
     mgr,
     selectedFormat,
@@ -47,7 +50,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     uploadPct,
     busy,
     uploadDurationMs,
-  } = useUploadState();
+  } = useUploadState(supportedFormats);
 
   const [failedDetails, setFailedDetails] = useState<Record<string, string[]>>({});
   const [showRenameModal, setShowRenameModal] = useState(false);
@@ -123,7 +126,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const handleFormatSelect = (format: string) => {
     setSelectedFormat(format);
-    const cfg = SUPPORTED_FORMATS[format];
+    const cfg = supportedFormats[format];
     if (cfg) {
       setPrimaryExt(cfg.primaryExt);
       setRequiredFiles([cfg.primaryExt, ...cfg.required]);
@@ -282,11 +285,24 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
       </div>
 
       <div className="flex-1 overflow-y-auto px-5 py-4">
-        <FormatSelector selectedFormat={selectedFormat} onFormatChange={handleFormatSelect} supportedFormats={SUPPORTED_FORMATS} />
+        {supportedFormatsQuery.isError && (
+          <p className="text-xs text-yellow-700 mb-2">
+            Using cached upload formats because the server list is unavailable.
+          </p>
+        )}
+        <FormatSelector
+          selectedFormat={selectedFormat}
+          onFormatChange={handleFormatSelect}
+          supportedFormats={supportedFormats}
+        />
 
         {selectedFormat && (
           <>
-            <FileInput selectedFormat={selectedFormat} supportedFormats={SUPPORTED_FORMATS} onFileChange={handleFileChange} />
+            <FileInput
+              selectedFormat={selectedFormat}
+              supportedFormats={supportedFormats}
+              onFileChange={handleFileChange}
+            />
             <FileList files={files} missingExts={missingExts} />
 
             <div className="flex gap-2 mt-4">

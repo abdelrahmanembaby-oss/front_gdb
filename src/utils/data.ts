@@ -40,7 +40,7 @@ export const SUPPORTED_FORMATS: Record<
     active: true,
   },
   GPKG: { primaryExt: ".gpkg", required: [], optional: [], active: true },
-  CSV: { primaryExt: ".csv", required: [], active: true },
+  CSV: { primaryExt: ".csv", required: [], optional: [".tsv"], active: true },
   PDF: { primaryExt: ".pdf", required: [], active: true },
   Word: { primaryExt: ".docx", required: [], optional: [".doc"], active: true },
   Excel: { primaryExt: ".xlsx", required: [], optional: [".xls"], active: true },
@@ -48,7 +48,7 @@ export const SUPPORTED_FORMATS: Record<
   "Raster (GeoTIFF)": {
     primaryExt: ".tif",
     required: [],
-    optional: [".tfw"],
+    optional: [".tfw", ".tiff"],
     active: true,
   },
   GeoJSON: {

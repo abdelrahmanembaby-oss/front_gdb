@@ -5,11 +5,13 @@ import { UploadTaskManager } from "../services/UploadTaskManager";
 import {
   type PersistedUploadState,
   type UploadPhase,
+  type FormatConfig,
 } from "../types/upload.types";
-import { SUPPORTED_FORMATS } from "../utils/data";
 import { useParams } from "react-router-dom";
 
-export const useUploadState = () => {
+export const useUploadState = (
+  supportedFormats: Record<string, FormatConfig>
+) => {
   const { id: sessionId } = useParams<{ id: string }>();
 
   const mgr = useMemo(() => UploadTaskManager.instance, []);
@@ -42,13 +44,13 @@ export const useUploadState = () => {
 
       if (!primaryExt && s.primaryExt) {
         setPrimaryExt(s.primaryExt);
-        const fmt = Object.entries(SUPPORTED_FORMATS).find(
+        const fmt = Object.entries(supportedFormats).find(
           ([, v]) => v.primaryExt === s.primaryExt
         )?.[0];
         if (fmt) {
           setRequiredFiles([
-            SUPPORTED_FORMATS[fmt].primaryExt,
-            ...SUPPORTED_FORMATS[fmt].required,
+            supportedFormats[fmt].primaryExt,
+            ...supportedFormats[fmt].required,
           ]);
         }
       }
@@ -68,7 +70,15 @@ export const useUploadState = () => {
     });
 
     return () => unsub();
-  }, [mgr, sessionId, selectedFormat, primaryExt, completeGroups.length, Object.keys(completedGroupNames).length]);
+  }, [
+    mgr,
+    sessionId,
+    selectedFormat,
+    primaryExt,
+    supportedFormats,
+    completeGroups.length,
+    Object.keys(completedGroupNames).length,
+  ]);
 
   const resetLocalState = () => {
     setSelectedFormat("");
