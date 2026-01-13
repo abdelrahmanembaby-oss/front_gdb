@@ -1,7 +1,7 @@
 import type { BasemapOption } from "@/types/map.types";
 import { BsGrid3X3Gap } from "react-icons/bs";
 import { TbVectorTriangle } from "react-icons/tb";
-import { FaMap } from "react-icons/fa";
+import { FaMap, FaFilePdf, FaFileWord, FaFileExcel, FaFilePowerpoint } from "react-icons/fa";
 import { AiOutlineFile } from "react-icons/ai";
 import type { IconType } from "react-icons";
 import { config } from "@/config/config";
@@ -41,6 +41,10 @@ export const SUPPORTED_FORMATS: Record<
   },
   GPKG: { primaryExt: ".gpkg", required: [], optional: [], active: true },
   CSV: { primaryExt: ".csv", required: [], active: true },
+  PDF: { primaryExt: ".pdf", required: [], active: true },
+  Word: { primaryExt: ".docx", required: [], optional: [".doc"], active: true },
+  Excel: { primaryExt: ".xlsx", required: [], optional: [".xls"], active: true },
+  PowerPoint: { primaryExt: ".pptx", required: [], optional: [".ppt"], active: true },
   "Raster (GeoTIFF)": {
     primaryExt: ".tif",
     required: [],
@@ -115,7 +119,20 @@ export const VECTOR_FILE_EXTS = [
   ".fgb",
 ];
 
-export type FileType = "RASTER" | "VECTOR" | "THEMATIC" | "DEFAULT";
+export const PDF_FILE_EXTS = [".pdf"];
+export const WORD_FILE_EXTS = [".doc", ".docx"];
+export const EXCEL_FILE_EXTS = [".xls", ".xlsx"];
+export const POWERPOINT_FILE_EXTS = [".ppt", ".pptx"];
+
+export type FileType =
+  | "RASTER"
+  | "VECTOR"
+  | "THEMATIC"
+  | "PDF"
+  | "WORD"
+  | "EXCEL"
+  | "POWERPOINT"
+  | "DEFAULT";
 
 export interface FileTypeIconConfig {
   icon: IconType;
@@ -142,6 +159,30 @@ export const FILE_TYPE_ICONS: Record<FileType, FileTypeIconConfig> = {
     size: 14,
     className: "text-blue-600",
     title: "Thematic Map",
+  },
+  PDF: {
+    icon: FaFilePdf,
+    size: 14,
+    className: "text-red-600",
+    title: "PDF",
+  },
+  WORD: {
+    icon: FaFileWord,
+    size: 14,
+    className: "text-blue-600",
+    title: "Word",
+  },
+  EXCEL: {
+    icon: FaFileExcel,
+    size: 14,
+    className: "text-green-600",
+    title: "Excel",
+  },
+  POWERPOINT: {
+    icon: FaFilePowerpoint,
+    size: 14,
+    className: "text-orange-600",
+    title: "PowerPoint",
   },
   DEFAULT: {
     icon: AiOutlineFile,

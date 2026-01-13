@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { MapConfig } from "@/types/map.types";
+import { LayerType } from "@/constants/layerTypes";
 import {
   addLayer,
   requestZoomToLayer,
@@ -9,8 +10,8 @@ import {
 } from "@/redux/slices/mapSlice";
 
 type ZoomTarget =
-  | { layerType: "raster" | "vector"; name: string }
-  | { layerType: "thematic"; mapConfig: MapConfig };
+  | { layerType: LayerType.RASTER | LayerType.VECTOR; name: string }
+  | { layerType: LayerType.THEMATIC; mapConfig: MapConfig };
 
 const buildZoomId = (prefix: string) => `${Date.now()}-${prefix}`;
 
@@ -20,17 +21,17 @@ export const useZoomToLayer = () => {
 
   const ensureVisible = useCallback(
     (target: ZoomTarget) => {
-      if (target.layerType === "thematic") {
+      if (target.layerType === LayerType.THEMATIC) {
         const isSelected = selectedLayers.some(
           (layer) =>
-            layer.layerType === "thematic" &&
+            layer.layerType === LayerType.THEMATIC &&
             layer.mapConfig?.id === target.mapConfig.id
         );
         if (!isSelected) {
           dispatch(
             addLayer({
               name: target.mapConfig.dataset,
-              layerType: "thematic",
+              layerType: LayerType.THEMATIC,
               mapConfig: target.mapConfig,
             })
           );
@@ -54,11 +55,11 @@ export const useZoomToLayer = () => {
     (target: ZoomTarget) => {
       ensureVisible(target);
 
-      if (target.layerType === "thematic") {
+      if (target.layerType === LayerType.THEMATIC) {
         dispatch(
           requestZoomToLayer({
             id: buildZoomId(target.mapConfig.id),
-            layerType: "thematic",
+            layerType: LayerType.THEMATIC,
             bounds: target.mapConfig.bounds,
           })
         );

@@ -12,6 +12,7 @@ import { useState } from "react";
 import { FaChevronDown, FaChevronUp } from "react-icons/fa";
 import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
+import { LayerType } from "@/constants/layerTypes";
 
 const Legend: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
@@ -19,8 +20,8 @@ const Legend: React.FC = () => {
   const isExpanded = useSelector(selectIsExpanded);
   const { id: sessionId } = useParams<{ id: string }>();
 
-  const vectorLayers = selectedLayers.filter((l) => l.layerType === "vector");
-  const rasterLayers = selectedLayers.filter((l) => l.layerType === "raster");
+  const vectorLayers = selectedLayers.filter((l) => l.layerType === LayerType.VECTOR);
+  const rasterLayers = selectedLayers.filter((l) => l.layerType === LayerType.RASTER);
 
   // Vector queries (cached, won't duplicate)
   const vectorQueries = useQueries({
@@ -108,7 +109,7 @@ const Legend: React.FC = () => {
     .map((d) => ({ name: d.name }));
 
   const thematicItems = selectedLayers
-    .filter((l) => l.layerType === "thematic" && l.mapConfig)
+    .filter((l) => l.layerType === LayerType.THEMATIC && l.mapConfig)
     .map((l) => ({ name: l.name, mapConfig: l.mapConfig }));
 
   const hasContent =

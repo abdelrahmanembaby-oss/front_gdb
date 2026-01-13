@@ -9,6 +9,7 @@ interface PasswordInputProps {
   label?: string;
   isRequired?: boolean;
   isDisabled?: boolean;
+  description?: string;
 }
 
 export const PasswordInput: React.FC<PasswordInputProps> = ({
@@ -18,6 +19,7 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
   label = "Password",
   isRequired = true,
   isDisabled = false,
+  description,
 }) => {
   const [showPassword, setShowPassword] = React.useState(false);
 
@@ -28,6 +30,7 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       isDisabled={isDisabled}
+      description={description}
       endContent={
         <button
           type="button"
@@ -47,4 +50,3 @@ export const PasswordInput: React.FC<PasswordInputProps> = ({
     />
   );
 };
-

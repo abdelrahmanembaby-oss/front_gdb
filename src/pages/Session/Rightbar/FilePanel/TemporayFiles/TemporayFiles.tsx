@@ -38,14 +38,11 @@ import {
  } from "../../../../../redux/slices/mapSlice";
  import type { MapConfig } from "../../../../../types/map.types";
  import type { SessionFile } from "../../../../../types/session.types";
+ import { LayerType } from "@/constants/layerTypes";
  import {
     FILE_TYPE_ICONS,
-    MAP_FILE_EXTS,
-    RASTER_FILE_EXTS,
-    TABLE_FILE_EXTS,
-    VECTOR_FILE_EXTS,
  } from "../../../../../utils/data";
- import { filterToPrimaryFiles, getBasename } from "../../../../../utils/files";
+ import { classifyFile, filterToPrimaryFiles, getBasename } from "../../../../../utils/files";
 
  interface TemporaryFilesProps {
     searchQuery?: string;
@@ -83,33 +80,15 @@ import {
 
     // Helper function to get file type icon
     const getFileTypeIcon = (filename: string) => {
-        const isRasterFile = RASTER_FILE_EXTS.some((ext) =>
-            filename.toLowerCase().endsWith(ext)
-        );
-        const isVectorFile = VECTOR_FILE_EXTS.some((ext) =>
-            filename.toLowerCase().endsWith(ext)
-        );
-
-        let fileType: keyof typeof FILE_TYPE_ICONS = "DEFAULT";
-        if (isRasterFile) {
-            fileType = "RASTER";
-        } else if (isVectorFile) {
-            fileType = "VECTOR";
-        }
-        const IconComponent = FILE_TYPE_ICONS[fileType].icon;
-        const config = FILE_TYPE_ICONS[fileType];
+        const classification = classifyFile(filename);
+        const IconComponent = classification.icon.icon;
+        const config = classification.icon;
         return <IconComponent size={config.size} className={config.className} title={config.title} />;
     };
 
     // Get type text for display (keeping from new version)
     const getTypeText = (filename: string) => {
-        const isRaster = RASTER_FILE_EXTS.some((ext) => filename.toLowerCase().endsWith(ext));
-        const isVector = VECTOR_FILE_EXTS.some((ext) => filename.toLowerCase().endsWith(ext));
-        const isTable = TABLE_FILE_EXTS.some((ext) => filename.toLowerCase().endsWith(ext));
-        if (isRaster) return "Raster";
-        if (isVector) return "Vector";
-        if (isTable) return "Table";
-        return "File";
+        return classifyFile(filename).label;
     };
 
     const { data: allFiles = [], isLoading: loadingTempFiles } = useQuery({
@@ -180,21 +159,18 @@ import {
     );
 
     const handleToggleFile = async (file: SessionFile) => {
-        const isRaster = RASTER_FILE_EXTS.some((ext) =>
-            file.name.toLowerCase().endsWith(ext)
-        );
-        const layerType = isRaster ? "raster" : "vector";
+        const layerType = classifyFile(file.name).isRaster ? LayerType.RASTER : LayerType.VECTOR;
         const isCurrentlySelected = selectedLayers.some(
             (f) => f.name === file.name && f.layerType === layerType
         );
 
         if (isCurrentlySelected) {
-            if (layerType === "raster" && layerProgress[file.name]?.isProcessing) {
+            if (layerType === LayerType.RASTER && layerProgress[file.name]?.isProcessing) {
                 await cancelRasterTask(file.name);
             }
             dispatch(removeLayer({ name: file.name, layerType }));
         } else {
-            if (layerType === "raster") {
+            if (layerType === LayerType.RASTER) {
                 const queryKey = ["raster", file.name, sessionId];
                 const queryState = queryClient.getQueryState(queryKey);
                 if (queryState?.status === "error") {
@@ -216,13 +192,13 @@ import {
 
         const mapLayer = {
             name: cfg.dataset,
-            layerType: "thematic" as const,
+            layerType: LayerType.THEMATIC as const,
             mapConfig: cfg,
         };
 
         // For thematic layers, check by mapConfig.id
         const isSelected = selectedLayers.some(
-            (l) => l.layerType === "thematic" && l.mapConfig?.id === cfg.id
+            (l) => l.layerType === LayerType.THEMATIC && l.mapConfig?.id === cfg.id
         );
 
         if (isSelected) {
@@ -239,17 +215,15 @@ import {
     };
 
     const handleZoomFile = (file: SessionFile) => {
-        const isRaster = RASTER_FILE_EXTS.some((ext) =>
-            file.name.toLowerCase().endsWith(ext)
-        );
+        const isRaster = classifyFile(file.name).isRaster;
         zoomToLayer({
-            layerType: isRaster ? "raster" : "vector",
+            layerType: isRaster ? LayerType.RASTER : LayerType.VECTOR,
             name: file.name,
         });
     };
 
     const handleZoomMap = (cfg: MapConfig) => {
-        zoomToLayer({ layerType: "thematic", mapConfig: cfg });
+        zoomToLayer({ layerType: LayerType.THEMATIC, mapConfig: cfg });
     };
 
     const openMapDeleteModal = (cfg: MapConfig) => {
@@ -271,7 +245,7 @@ import {
             dispatch(
                 removeLayer({
                     name: mapToDelete.dataset,
-                    layerType: "thematic",
+                    layerType: LayerType.THEMATIC,
                     mapConfig: mapToDelete,
                 })
             );
@@ -314,13 +288,11 @@ import {
                         {unifiedItems.map((item, idx) => {
                             if (item.type === "file") {
                                 const file = item.data;
-                                const ext = "." + (file.name.split(".").pop() || "");
-                                const isTableFile = TABLE_FILE_EXTS.includes(ext);
-                                const isMapFile = MAP_FILE_EXTS.includes(ext);
-                                const isRaster = RASTER_FILE_EXTS.some((ext) =>
-                                    file.name.toLowerCase().endsWith(ext)
-                                );
-                                const layerType = isRaster ? "raster" : "vector";
+                                const classification = classifyFile(file.name);
+                                const isTableFile = classification.isTable;
+                                const isMapFile = classification.isMap;
+                                const isRaster = classification.isRaster;
+                                const layerType = isRaster ? LayerType.RASTER : LayerType.VECTOR;
                                 const isSelected = selectedLayers.some(
                                     (f) => f.name === file.name && f.layerType === layerType
                                 );
@@ -423,7 +395,7 @@ import {
                                 // For thematic layers, check by mapConfig.id
                                 const isSelected = selectedLayers.some(
                                     (l) =>
-                                        l.layerType === "thematic" && l.mapConfig?.id === cfg.id
+                                        l.layerType === LayerType.THEMATIC && l.mapConfig?.id === cfg.id
                                 );
 
                                 return (

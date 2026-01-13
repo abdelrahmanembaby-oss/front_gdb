@@ -14,7 +14,7 @@ interface SessionSlice {
   modelsError: string | null;
   leftbarCollapsed: boolean;
   isUploading: boolean;
-  processingTasks: Record<string, boolean>;
+  processingTasks: Record<number, boolean>;
   activePanel: PanelType | null;
 }
 
@@ -51,10 +51,10 @@ const sessionSlice = createSlice({
     toggleLeftbarCollapsed: (state) => {
       state.leftbarCollapsed = !state.leftbarCollapsed;
     },
-    startProcessing: (state, action: PayloadAction<string>) => {
+    startProcessing: (state, action: PayloadAction<number>) => {
       state.processingTasks[action.payload] = true;
     },
-    finishProcessing: (state, action: PayloadAction<string>) => {
+    finishProcessing: (state, action: PayloadAction<number>) => {
       delete state.processingTasks[action.payload];
     },
     setIsUploading: (state, action: PayloadAction<boolean>) => {

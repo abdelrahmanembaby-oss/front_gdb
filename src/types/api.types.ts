@@ -81,7 +81,7 @@ export interface LLMUsageMonthlyReportResponse {
 }
 
 export type TaskDetails = {
-  task_id: string;
+  task_id: number;
   name: string;
   description: string;
   status: string;
@@ -89,6 +89,10 @@ export type TaskDetails = {
   session_id: string;
   message?: string;
   details?: Record<string, unknown> | string | null;
+  external_id?: string | null;
+  executor?: string | null;
+  progress_message?: string | null;
+  progress_percent?: number | null;
   toolcall_id?: string;
 };
 

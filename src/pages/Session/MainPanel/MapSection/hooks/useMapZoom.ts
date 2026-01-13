@@ -5,6 +5,7 @@ import { selectZoomRequest, clearZoomRequest } from "@/redux/slices/mapSlice";
 import { useRasterTileAccess } from "@/hooks/useRasterTileAccess";
 import { useParams } from "react-router-dom";
 import maplibregl from "maplibre-gl";
+import { LayerType } from "@/constants/layerTypes";
 
 export const useMapZoom = () => {
   const { current: map } = useMap();
@@ -25,7 +26,7 @@ export const useMapZoom = () => {
       map.fitBounds(bounds, { padding: 40, duration: 500 });
     };
 
-    if (zoomRequest.layerType === "thematic") {
+    if (zoomRequest.layerType === LayerType.THEMATIC) {
       if (zoomRequest.bounds) {
         fitBounds(zoomRequest.bounds);
       }
@@ -33,7 +34,7 @@ export const useMapZoom = () => {
       return;
     }
 
-    if (zoomRequest.layerType === "raster" && zoomRequest.name) {
+    if (zoomRequest.layerType === LayerType.RASTER && zoomRequest.name) {
       (async () => {
         const access = await getRasterAccess(zoomRequest.name!);
         if (!access) {
@@ -70,7 +71,7 @@ export const useMapZoom = () => {
       return;
     }
 
-    if (zoomRequest.layerType === "vector" && zoomRequest.name) {
+    if (zoomRequest.layerType === LayerType.VECTOR && zoomRequest.name) {
       const sourceId = zoomRequest.name;
       let attempts = 0;
       const maxAttempts = 12;

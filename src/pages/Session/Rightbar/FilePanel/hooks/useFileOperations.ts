@@ -9,6 +9,7 @@ import {
 import type { SessionFile } from "../../../../../types/session.types";
 import type { MapLayer } from "../../../../../types/map.types";
 import { getBasename } from "../../../../../utils/files";
+import { LayerType } from "@/constants/layerTypes";
 
 export const useFileOperations = (
   sessionId: string | undefined,
@@ -37,7 +38,8 @@ export const useFileOperations = (
       queryClient.removeQueries({
         predicate: (query) => {
           const key = query.queryKey as string[];
-          const typeMatch = key[0] === "raster" || key[0] === "vector";
+          const typeMatch =
+            key[0] === LayerType.RASTER || key[0] === LayerType.VECTOR;
           const nameMatch = key[1] === file.name;
           const sessionMatch = key[2] === sessionId;
           return typeMatch && nameMatch && sessionMatch;

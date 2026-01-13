@@ -21,6 +21,9 @@ import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import VectorLayer from "./VectorLayer";
 import { getTileBaseUrl } from "@/utils/tileServer";
+import { TaskStatus } from "@/constants/taskStatus";
+import { LayerType } from "@/constants/layerTypes";
+import { SSEEventType } from "@/constants/sseEvents";
 
 interface VectorData {
   name: string;
@@ -32,7 +35,7 @@ const VectorLayers: React.FC = () => {
   const selectedLayers = useSelector(selectSelectedLayers);
   const isExpanded = useSelector(selectIsExpanded);
   const vectorLayersMetadata = useSelector(selectVectorLayersMetadata);
-  const vectorLayers = selectedLayers.filter((l) => l.layerType === "vector");
+  const vectorLayers = selectedLayers.filter((l) => l.layerType === LayerType.VECTOR);
   const { id: sessionId } = useParams<{ id: string }>();
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
@@ -137,7 +140,7 @@ const VectorLayers: React.FC = () => {
 
   const handleSSEMessage = useCallback(
     async (msg: any) => {
-      if (msg.type !== "TASK_STATE") return;
+      if (msg.type !== SSEEventType.TASK_STATE) return;
 
       const filename = msg.data.filename;
       const layer = msg.data.layer as string | undefined;
@@ -146,7 +149,7 @@ const VectorLayers: React.FC = () => {
 
       if (msg.data.name === "convert_to_pmtiles") {
         switch (msg.data.status) {
-          case "PROGRESS":
+          case TaskStatus.PROGRESS:
             dispatch(
               updateLayerProgress({
                 filename: layerKey,
@@ -159,7 +162,7 @@ const VectorLayers: React.FC = () => {
             );
             break;
 
-          case "SUCCESS":
+          case TaskStatus.SUCCESS:
             dispatch(
               updateLayerProgress({
                 filename: layerKey,
@@ -195,7 +198,7 @@ const VectorLayers: React.FC = () => {
             }, 2000);
             break;
 
-          case "FAILURE":
+          case TaskStatus.FAILURE:
             addToast({
               title: `Failed to display ${displayName}`,
               color: "danger",
@@ -210,7 +213,7 @@ const VectorLayers: React.FC = () => {
                 },
               })
             );
-            dispatch(removeLayer({ name: layerKey, layerType: "vector" }));
+            dispatch(removeLayer({ name: layerKey, layerType: LayerType.VECTOR }));
             break;
         }
       }

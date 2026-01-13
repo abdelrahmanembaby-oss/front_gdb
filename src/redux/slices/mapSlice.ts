@@ -5,6 +5,7 @@ import {
 } from "@reduxjs/toolkit";
 import type { MapLayer } from "../../types/map.types";
 import type { RootState } from "../store";
+import { LayerType } from "../../constants/layerTypes";
 
 
 interface LayerProgress {
@@ -12,7 +13,7 @@ interface LayerProgress {
     isProcessing: boolean;
     progress: number | null;
     message: string;
-    taskId?: string;
+    taskId?: number;
   };
 }
 
@@ -24,7 +25,7 @@ interface VectorLayerMetadata {
 
 interface ZoomRequest {
   id: string;
-  layerType: "raster" | "vector" | "thematic";
+  layerType: LayerType;
   name?: string;
   bounds?: [[number, number], [number, number]];
 }
@@ -57,10 +58,10 @@ const mapSlice = createSlice({
     addLayer: (state, action: PayloadAction<MapLayer>) => {
       const { name, layerType, mapConfig } = action.payload;
 
-      if (layerType === "thematic" && mapConfig?.id) {
+      if (layerType === LayerType.THEMATIC && mapConfig?.id) {
         // For thematic layers, check by mapConfig.id to allow multiple with same name
         if (!state.selectedLayers.some(
-          (layer) => layer.layerType === "thematic" && layer.mapConfig?.id === mapConfig.id
+          (layer) => layer.layerType === LayerType.THEMATIC && layer.mapConfig?.id === mapConfig.id
         )) {
           state.selectedLayers.push(action.payload);
         }
@@ -77,10 +78,10 @@ const mapSlice = createSlice({
     removeLayer: (state, action: PayloadAction<MapLayer>) => {
       const { name, layerType, mapConfig } = action.payload;
 
-      if (layerType === "thematic" && mapConfig?.id) {
+      if (layerType === LayerType.THEMATIC && mapConfig?.id) {
         // Remove thematic layers based on mapConfig.id
         state.selectedLayers = state.selectedLayers.filter(
-          (layer) => !(layer.layerType === "thematic" && layer.mapConfig?.id === mapConfig.id)
+          (layer) => !(layer.layerType === LayerType.THEMATIC && layer.mapConfig?.id === mapConfig.id)
         );
       } else {
         // Remove other layers based on name and layerType
@@ -114,7 +115,7 @@ const mapSlice = createSlice({
           isProcessing: boolean;
           progress: number | null;
           message: string;
-          taskId?: string;
+          taskId?: number;
         };
       }>
     ) => {
@@ -178,17 +179,17 @@ export const selectIsExpanded = createSelector(
 
 export const selectThematicLayers = createSelector(
   [selectSelectedLayers],
-  (layers) => layers.filter((l) => l.layerType === "thematic")
+  (layers) => layers.filter((l) => l.layerType === LayerType.THEMATIC)
 );
 
 export const selectRasterLayers = createSelector(
   [selectSelectedLayers],
-  (layers) => layers.filter((l) => l.layerType === "raster")
+  (layers) => layers.filter((l) => l.layerType === LayerType.RASTER)
 );
 
 export const selectVectorLayers = createSelector(
   [selectSelectedLayers],
-  (layers) => layers.filter((l) => l.layerType === "vector")
+  (layers) => layers.filter((l) => l.layerType === LayerType.VECTOR)
 );
 
 export const selectLayerProgress = createSelector(
