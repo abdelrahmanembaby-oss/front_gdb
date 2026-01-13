@@ -20,6 +20,10 @@ import { ToastMessage } from "./ToastMessage";
 import type { LoginTab } from "./types";
 
 const COMPANY_EMAIL_DOMAIN = "@techg-x.com";
+const PASSWORD_POLICY =
+  "Min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special.";
+const isStrongPassword = (value: string) =>
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(value);
 
 const isCompanyEmail = (value: string) =>
   value.trim().toLowerCase().endsWith(COMPANY_EMAIL_DOMAIN);
@@ -98,6 +102,11 @@ const LoginModal: React.FC = () => {
              // Basic validation before sending OTP
              if (!password || !firstName || !confirmPassword) {
                  setError("Please fill in all required fields.");
+                 setBusy(false);
+                 return;
+             }
+             if (!isStrongPassword(password)) {
+                 setError(PASSWORD_POLICY);
                  setBusy(false);
                  return;
              }
