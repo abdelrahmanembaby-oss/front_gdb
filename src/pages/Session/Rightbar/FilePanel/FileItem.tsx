@@ -31,7 +31,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   onDownload,
   onDelete,
 }) => {
-  const classification = classifyFile(file.name);
+  const classification = classifyFile(file.name, { isGeoParquet: file.is_geoparquet });
   const isTableFile = classification.isTable;
   const isMapFile = classification.isMap;
   const isRasterFile = classification.isRaster;

@@ -79,16 +79,16 @@ import {
     const layerProgress = useSelector(selectLayerProgress);
 
     // Helper function to get file type icon
-    const getFileTypeIcon = (filename: string) => {
-        const classification = classifyFile(filename);
+    const getFileTypeIcon = (filename: string, isGeoParquet?: boolean) => {
+        const classification = classifyFile(filename, { isGeoParquet });
         const IconComponent = classification.icon.icon;
         const config = classification.icon;
         return <IconComponent size={config.size} className={config.className} title={config.title} />;
     };
 
     // Get type text for display (keeping from new version)
-    const getTypeText = (filename: string) => {
-        return classifyFile(filename).label;
+    const getTypeText = (filename: string, isGeoParquet?: boolean) => {
+        return classifyFile(filename, { isGeoParquet }).label;
     };
 
     const { data: allFiles = [], isLoading: loadingTempFiles } = useQuery({
@@ -159,7 +159,9 @@ import {
     );
 
     const handleToggleFile = async (file: SessionFile) => {
-        const layerType = classifyFile(file.name).isRaster ? LayerType.RASTER : LayerType.VECTOR;
+        const layerType = classifyFile(file.name, { isGeoParquet: file.is_geoparquet }).isRaster
+            ? LayerType.RASTER
+            : LayerType.VECTOR;
         const isCurrentlySelected = selectedLayers.some(
             (f) => f.name === file.name && f.layerType === layerType
         );
@@ -215,7 +217,7 @@ import {
     };
 
     const handleZoomFile = (file: SessionFile) => {
-        const isRaster = classifyFile(file.name).isRaster;
+        const isRaster = classifyFile(file.name, { isGeoParquet: file.is_geoparquet }).isRaster;
         zoomToLayer({
             layerType: isRaster ? LayerType.RASTER : LayerType.VECTOR,
             name: file.name,
@@ -288,7 +290,9 @@ import {
                         {unifiedItems.map((item, idx) => {
                             if (item.type === "file") {
                                 const file = item.data;
-                                const classification = classifyFile(file.name);
+                                const classification = classifyFile(file.name, {
+                                    isGeoParquet: file.is_geoparquet,
+                                });
                                 const isTableFile = classification.isTable;
                                 const isMapFile = classification.isMap;
                                 const isRaster = classification.isRaster;
@@ -320,7 +324,9 @@ import {
                                                         )}
                                                     </button>
                                                 )}
-                                                <div className="flex-shrink-0">{getFileTypeIcon(file.name)}</div>
+                                                <div className="flex-shrink-0">
+                                                    {getFileTypeIcon(file.name, file.is_geoparquet)}
+                                                </div>
                                                 <div className="flex flex-col min-w-0">
                                                     <span className="text-xs font-semibold text-gray-800 truncate">
                                                         {getBasename(file.name)}
@@ -328,7 +334,7 @@ import {
                                                     <div className="flex items-center text-[10px] text-gray-500 gap-1">
                                                         <span>{file.size}</span>
                                                         <span className="w-0.5 h-0.5 rounded-full bg-gray-400" />
-                                                        <span>{getTypeText(file.name)}</span>
+                                                        <span>{getTypeText(file.name, file.is_geoparquet)}</span>
                                                     </div>
                                                 </div>
                                             </div>

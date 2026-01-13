@@ -38,14 +38,21 @@ export type FileClassification = {
     isGdb: boolean;
 };
 
-export const classifyFile = (name: string): FileClassification => {
+export type FileClassificationOptions = {
+    isGeoParquet?: boolean;
+};
+
+export const classifyFile = (
+    name: string,
+    options: FileClassificationOptions = {}
+): FileClassification => {
     const lowerName = name.toLowerCase();
     const ext = "." + (lowerName.split(".").pop() || "");
 
     const isRaster = RASTER_FILE_EXTS.some((e) => lowerName.endsWith(e));
-    const isVector = VECTOR_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    let isVector = VECTOR_FILE_EXTS.some((e) => lowerName.endsWith(e));
     const isTable = TABLE_FILE_EXTS.some((e) => lowerName.endsWith(e));
-    const isMap = MAP_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    let isMap = MAP_FILE_EXTS.some((e) => lowerName.endsWith(e));
     const isPdf = PDF_FILE_EXTS.some((e) => lowerName.endsWith(e));
     const isWord = WORD_FILE_EXTS.some((e) => lowerName.endsWith(e));
     const isExcel = EXCEL_FILE_EXTS.some((e) => lowerName.endsWith(e));
@@ -82,6 +89,13 @@ export const classifyFile = (name: string): FileClassification => {
         label = "Excel";
     } else if (isPowerPoint) {
         label = "PowerPoint";
+    }
+
+    if (ext == ".parquet" && options.isGeoParquet) {
+        isVector = true;
+        isMap = true;
+        fileType = "VECTOR";
+        label = "Vector";
     }
 
     const icon = FILE_TYPE_ICONS[fileType];
