@@ -3,6 +3,8 @@ export const SSEEventType = {
   AGENT_TASK_COMPLETED: "AGENT_TASK_COMPLETED",
   STREAM_ABORTED: "STREAM_ABORTED",
   CONNECTED: "CONNECTED",
+  STREAM_ERROR: "STREAM_ERROR",
+  STREAM_RESTORED: "STREAM_RESTORED",
 } as const;
 
 export type SSEEventType = (typeof SSEEventType)[keyof typeof SSEEventType];
