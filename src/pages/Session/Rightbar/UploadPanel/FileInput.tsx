@@ -22,7 +22,9 @@ export const FileInput: React.FC<FileInputProps> = ({
   if (!selectedFormat) return null;
 
   const config = supportedFormats[selectedFormat];
-  const requiredFiles = [config.primaryExt, ...config.required];
+  const primaryExts = [config.primaryExt, ...(config.alternatePrimaryExts || [])];
+  const primaryLabel = primaryExts.length > 1 ? primaryExts.join(" or ") : primaryExts[0];
+  const requiredFiles = primaryLabel ? [primaryLabel, ...config.required] : [...config.required];
 
   const isZarr = config.primaryExt?.toLowerCase() === ".zarr";
 

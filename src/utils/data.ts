@@ -17,6 +17,7 @@ export const SUPPORTED_FORMATS: Record<
     primaryExt: string;
     required: string[];
     optional?: string[];
+    alternatePrimaryExts?: string[];
     isDirectory?: boolean;
     active: boolean;
   }
@@ -40,15 +41,16 @@ export const SUPPORTED_FORMATS: Record<
     active: true,
   },
   GPKG: { primaryExt: ".gpkg", required: [], optional: [], active: true },
-  CSV: { primaryExt: ".csv", required: [], optional: [".tsv"], active: true },
+  CSV: { primaryExt: ".csv", required: [], alternatePrimaryExts: [".tsv"], active: true },
   PDF: { primaryExt: ".pdf", required: [], active: true },
-  Word: { primaryExt: ".docx", required: [], optional: [".doc"], active: true },
-  Excel: { primaryExt: ".xlsx", required: [], optional: [".xls"], active: true },
-  PowerPoint: { primaryExt: ".pptx", required: [], optional: [".ppt"], active: true },
+  Word: { primaryExt: ".docx", required: [], alternatePrimaryExts: [".doc"], active: true },
+  Excel: { primaryExt: ".xlsx", required: [], alternatePrimaryExts: [".xls"], active: true },
+  PowerPoint: { primaryExt: ".pptx", required: [], alternatePrimaryExts: [".ppt"], active: true },
   "Raster (GeoTIFF)": {
     primaryExt: ".tif",
     required: [],
-    optional: [".tfw", ".tiff"],
+    optional: [".tfw"],
+    alternatePrimaryExts: [".tiff"],
     active: true,
   },
   GeoJSON: {

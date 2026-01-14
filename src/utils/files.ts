@@ -119,27 +119,50 @@ export const classifyFile = (
 
 
 export const filterToPrimaryFiles = (fileList: SessionFile[]) => {
-    const primaryExts = Object.values(SUPPORTED_FORMATS).map((fmt) =>
-        fmt.primaryExt.toLowerCase()
-    );
+    const primaryExts = new Set<string>();
+    const alternateToPrimary = new Map<string, string>();
 
-    const seenBaseNames = new Set<string>();
+    Object.values(SUPPORTED_FORMATS).forEach((fmt) => {
+        const primary = fmt.primaryExt.toLowerCase();
+        primaryExts.add(primary);
+        (fmt.alternatePrimaryExts || []).forEach((alt) => {
+            alternateToPrimary.set(alt.toLowerCase(), primary);
+        });
+    });
+
+    const chosenByBase = new Map<string, SessionFile>();
+    const chosenExtByBase = new Map<string, string>();
+
+    const pickPrimaryCandidate = (file: SessionFile, ext: string, base: string) => {
+        const canonicalPrimary = alternateToPrimary.get(ext) || ext;
+        const existingExt = chosenExtByBase.get(base);
+        if (!existingExt) {
+            chosenByBase.set(base, file);
+            chosenExtByBase.set(base, ext);
+            return;
+        }
+        const existingIsPrimary = existingExt === canonicalPrimary;
+        const currentIsPrimary = ext === canonicalPrimary;
+        if (currentIsPrimary && !existingIsPrimary) {
+            chosenByBase.set(base, file);
+            chosenExtByBase.set(base, ext);
+        }
+    };
 
     return fileList.filter((file) => {
         const lowerName = file.name.toLowerCase();
         const ext = "." + (lowerName.split(".").pop() || "");
+        const base = getBasename(lowerName);
 
-        // Show primary files only once per base name
-        if (primaryExts.includes(ext)) {
-            if (seenBaseNames.has(file.name)) return false; // exact name check
-            seenBaseNames.add(file.name);
-            return true;
+        if (primaryExts.has(ext) || alternateToPrimary.has(ext)) {
+            pickPrimaryCandidate(file, ext, base);
+            return chosenByBase.get(base) === file;
         }
 
-        // Check if file belongs to a known multi-file format (like .dbf/.shx)
         const isKnown = Object.values(SUPPORTED_FORMATS).some((fmt) => {
             const allKnown = [
                 fmt.primaryExt.toLowerCase(),
+                ...(fmt.alternatePrimaryExts || []).map((e) => e.toLowerCase()),
                 ...fmt.required.map((e) => e.toLowerCase()),
                 ...(fmt.optional?.map((e) => e.toLowerCase()) || []),
             ];

@@ -129,7 +129,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     const cfg = supportedFormats[format];
     if (cfg) {
       setPrimaryExt(cfg.primaryExt);
-      setRequiredFiles([cfg.primaryExt, ...cfg.required]);
+      const required = cfg.alternatePrimaryExts?.length ? cfg.required : [cfg.primaryExt, ...cfg.required];
+      setRequiredFiles(required);
     } else {
       setPrimaryExt("");
       setRequiredFiles([]);
@@ -185,7 +186,9 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
       return;
     }
 
-    setMissingExts(getMissingExts(filesToUpload, requiredFiles, selectedFormat));
+    const cfg = supportedFormats[selectedFormat];
+    const primaryExts = cfg ? [cfg.primaryExt, ...(cfg.alternatePrimaryExts || [])] : [];
+    setMissingExts(getMissingExts(filesToUpload, requiredFiles, selectedFormat, primaryExts));
 
     try {
       mgr.startUpload(
@@ -212,9 +215,12 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
     const { renamedFiles, renameMessages, renameMap } = handleFileRenaming(realFiles, existingFilenames);
     const groups = buildGroupsByRawBasename(renamedFiles, renameMap);
+    const cfg = supportedFormats[selectedFormat];
+    const primaryExts = cfg ? [cfg.primaryExt, ...(cfg.alternatePrimaryExts || [])] : [];
     const { completed, failed, details, displayMap } = validateGroupsPerRaw(
       groups,
       primaryExt,
+      primaryExts,
       requiredFiles
     );
 
@@ -223,7 +229,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     setFailedDetails(details);
     setCompletedGroupNames(displayMap);
 
-    setMissingExts(getMissingExts(renamedFiles, requiredFiles, selectedFormat));
+    setMissingExts(getMissingExts(renamedFiles, requiredFiles, selectedFormat, primaryExts));
 
     const filesToUpload: File[] = [];
     const isZarrFormat = selectedFormat === "ZARR";

@@ -25,6 +25,7 @@ export interface FormatConfig {
   primaryExt: string;
   required: string[];
   optional?: string[];
+  alternatePrimaryExts?: string[];
   isDirectory?: boolean;
   active?: boolean;
 }

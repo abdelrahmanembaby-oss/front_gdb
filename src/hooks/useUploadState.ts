@@ -48,10 +48,11 @@ export const useUploadState = (
           ([, v]) => v.primaryExt === s.primaryExt
         )?.[0];
         if (fmt) {
-          setRequiredFiles([
-            supportedFormats[fmt].primaryExt,
-            ...supportedFormats[fmt].required,
-          ]);
+          const cfg = supportedFormats[fmt];
+          const required = cfg.alternatePrimaryExts?.length
+            ? cfg.required
+            : [cfg.primaryExt, ...cfg.required];
+          setRequiredFiles(required);
         }
       }
 
