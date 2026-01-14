@@ -16,6 +16,8 @@ interface FileListProps {
   onDownload: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
   onExportGdbLayer?: (gdbPath: string, layer: string, format: string) => void;
+  exportProgress?: Record<string, { status: string; progress: number | null; format?: string; taskId?: number }>;
+  onCancelExport?: (gdbPath: string, layer: string) => void;
 }
 
 export const FileList: React.FC<FileListProps> = ({
@@ -27,6 +29,8 @@ export const FileList: React.FC<FileListProps> = ({
   onDownload,
   onDelete,
   onExportGdbLayer,
+  exportProgress,
+  onCancelExport,
 }) => {
 
   if (isLoading) {
@@ -61,6 +65,8 @@ export const FileList: React.FC<FileListProps> = ({
             onDownload={onDownload}
             onDelete={onDelete}
             onExportLayer={onExportGdbLayer}
+            exportProgress={exportProgress}
+            onCancelExport={onCancelExport}
           />
         ) : (
           <FileItem
