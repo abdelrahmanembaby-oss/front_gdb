@@ -40,6 +40,8 @@ interface GdbFileItemProps {
   onDownload: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
   onExportLayer?: (gdbPath: string, layer: string, format: string) => void;
+  exportProgress?: Record<string, { status: string; progress: number | null; format?: string; taskId?: number }>;
+  onCancelExport?: (gdbPath: string, layer: string) => void;
 }
 
 const EXPORT_FORMATS = [
@@ -55,7 +57,9 @@ const GdbLayerItem: React.FC<{
   isTemp: boolean;
   onViewTable: (file: SessionFile) => void;
   onExportLayer?: (gdbPath: string, layer: string, format: string) => void;
-}> = ({ gdbPath, layerName, isTemp, onViewTable, onExportLayer }) => {
+  exportProgress?: Record<string, { status: string; progress: number | null; format?: string; taskId?: number }>;
+  onCancelExport?: (gdbPath: string, layer: string) => void;
+}> = ({ gdbPath, layerName, isTemp, onViewTable, onExportLayer, exportProgress, onCancelExport }) => {
   const dispatch = useDispatch();
   const { zoomToLayer } = useZoomToLayer();
   const queryClient = useQueryClient();
@@ -70,6 +74,8 @@ const GdbLayerItem: React.FC<{
     (layer) => layer.name === layerKey && layer.layerType === LayerType.VECTOR
   );
   const VectorIcon = FILE_TYPE_ICONS.VECTOR.icon;
+  const exportKey = `${gdbPath}::${layerName}`;
+  const exportState = exportProgress?.[exportKey];
 
   const toggleSelection = async () => {
     if (isSelected) {
@@ -118,6 +124,35 @@ const GdbLayerItem: React.FC<{
             <div className="flex items-center text-[10px] text-gray-500 gap-1">
               <span>Layer</span>
             </div>
+            {exportState && (
+              <div className="text-[10px] text-blue-600 flex items-center gap-2">
+                {exportState.status === "SUCCESS"
+                  ? "Export complete"
+                  : exportState.status === "FAILURE"
+                    ? "Export failed"
+                    : exportState.status === "REVOKED"
+                      ? "Export cancelled"
+                      : "Exporting"}{" "}
+                {exportState.progress !== null && exportState.progress !== undefined
+                  ? `(${Math.round(exportState.progress)}%)`
+                  : ""}
+                {onCancelExport &&
+                  exportState.status !== "SUCCESS" &&
+                  exportState.status !== "FAILURE" &&
+                  exportState.status !== "REVOKED" && (
+                    <button
+                      type="button"
+                      className="text-[10px] text-red-600 hover:text-red-700"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onCancelExport(gdbPath, layerName);
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -164,6 +199,8 @@ export const GdbFileItem: React.FC<GdbFileItemProps> = ({
   onDownload,
   onDelete,
   onExportLayer,
+  exportProgress,
+  onCancelExport,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const [isOpen, setIsOpen] = useState(false);
@@ -255,6 +292,8 @@ export const GdbFileItem: React.FC<GdbFileItemProps> = ({
                   isTemp={file.is_temp}
                   onViewTable={onViewTable}
                   onExportLayer={onExportLayer}
+                  exportProgress={exportProgress}
+                  onCancelExport={onCancelExport}
                 />
               ))}
             </ul>

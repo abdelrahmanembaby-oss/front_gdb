@@ -1,21 +1,15 @@
 import { config } from "@/config/config";
-import {
-  selectLayerProgress,
-  setIsExpanded,
-  setSelectedLayers,
-} from "@/redux/slices/mapSlice";
+import { setIsExpanded, setSelectedLayers } from "@/redux/slices/mapSlice";
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 import { isMapboxURL, transformMapboxUrl } from "maplibregl-mapbox-request-transformer";
 import React, { useCallback, useEffect } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
 import { useParams } from "react-router-dom";
 import BasemapToggle from "./BasemapToggle";
-import LayerProgressPill from "./LayerProgressPill";
 import RasterLayers from "./Layers/RasterLayers/RasterLayers";
 import ThematicLayers from "./Layers/ThematicLayers/ThematicLayers";
 import VectorLayers from "./Layers/VectorLayers/VectorLayers";
-import Legend from "./Legend";
 import Popup from "./Popup";
 import MapEffects from "./MapEffects";
 import SelectedFeatureLayer from "./SelectedFeatureLayer";
@@ -28,7 +22,6 @@ interface MapDrawerProps {
 
 const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const dispatch = useDispatch();
-  const layerProgress = useSelector(selectLayerProgress);
   const { id: sessionId } = useParams<{ id: string }>();
 
   usePMTiles();
@@ -51,8 +44,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
 
   return (
     <div className="relative w-full h-full">
-      {isExpanded && <LayerProgressPill layerProgress={layerProgress} />}
-
       <ReactMap
         initialViewState={{ longitude: -98.5795, latitude: 39.8283, zoom: 9 }}
         style={{ width: "100%", height: "100%" }}
@@ -71,7 +62,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         <Popup popupInfo={popupInfo} onClose={handleClosePopup} />
       </ReactMap>
 
-      <Legend />
     </div>
   );
 });

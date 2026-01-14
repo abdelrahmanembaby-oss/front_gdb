@@ -13,7 +13,7 @@ import {
 import { getBasename } from "@/utils/files";
 import { addToast } from "@heroui/react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import React, { useCallback, useEffect, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import { TaskStatus } from "@/constants/taskStatus";
@@ -36,6 +36,20 @@ const RasterLayers = React.memo(() => {
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
   const handleTileServerUnavailable = useTileServerUnavailable();
+  const lastProgressRef = useRef<Record<string, number>>({});
+  const lastDispatchAtRef = useRef<Record<string, number>>({});
+
+  const shouldDispatchProgress = useCallback((key: string, next: number) => {
+    const now = Date.now();
+    const lastProgress = lastProgressRef.current[key] ?? -1;
+    const lastDispatchAt = lastDispatchAtRef.current[key] ?? 0;
+    if (next < lastProgress) return false;
+    if (next >= 100) return true;
+    if (next - lastProgress < 2 && now - lastDispatchAt < 400) return false;
+    lastProgressRef.current[key] = next;
+    lastDispatchAtRef.current[key] = now;
+    return true;
+  }, []);
 
   const { fetchRasterAccess, scheduleRasterRefresh } =
     useRasterTileAccess(sessionId);
@@ -55,13 +69,7 @@ const RasterLayers = React.memo(() => {
         switch (msg.data.status) {
           case TaskStatus.PROGRESS:
             if (!isSelected) return;
-            if (
-              layerProgress[filename]?.progress !== null &&
-              layerProgress[filename]?.progress !== undefined &&
-              (msg.data.progress ?? 0) < (layerProgress[filename]?.progress ?? 0)
-            ) {
-              return;
-            }
+            if (!shouldDispatchProgress(filename, msg.data.progress ?? 0)) return;
             dispatch(
               updateLayerProgress({
                 filename,
@@ -75,6 +83,8 @@ const RasterLayers = React.memo(() => {
             );
             break;
           case TaskStatus.SUCCESS:
+            lastProgressRef.current[filename] = 100;
+            lastDispatchAtRef.current[filename] = Date.now();
             dispatch(
               updateLayerProgress({
                 filename,
@@ -110,6 +120,8 @@ const RasterLayers = React.memo(() => {
             }, 2000);
             break;
           case TaskStatus.FAILURE:
+            lastProgressRef.current[filename] = -1;
+            lastDispatchAtRef.current[filename] = Date.now();
             addToast({
               title: `Failed to display ${filename}`,
               color: "danger",
@@ -128,6 +140,8 @@ const RasterLayers = React.memo(() => {
             dispatch(removeLayer({ name: filename, layerType: LayerType.RASTER }));
             break;
           case TaskStatus.REVOKED:
+            lastProgressRef.current[filename] = -1;
+            lastDispatchAtRef.current[filename] = Date.now();
             addToast({
               title: `Conversion cancelled for ${getBasename(filename)}`,
               color: "default",

@@ -53,7 +53,7 @@ const InputBar = React.memo<InputBarProps>(({
   const [toolSelectedIndex, setToolSelectedIndex] = useState(0);
 
   const isUploading = useSelector(selectIsUploading);
-  const { isConnected } = useSSE();
+  const { streamStatus } = useSSE();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { data: tasks = [] } = useSessionTasks(sessionId);
   const { isAuthenticated } = useAuth();
@@ -117,9 +117,9 @@ const InputBar = React.memo<InputBarProps>(({
       isLoading ||
       isUploading ||
       isStreaming ||
-      (!isConnected && !!sessionId) ||
+      (streamStatus === "disconnected" && !!sessionId) ||
       (!text && !hasActiveTasks),
-    [isLoading, isUploading, isStreaming, isConnected, sessionId, text, hasActiveTasks]
+    [isLoading, isUploading, isStreaming, streamStatus, sessionId, text, hasActiveTasks]
   );
 
   const disableInputBar = useMemo(

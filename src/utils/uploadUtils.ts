@@ -16,7 +16,12 @@ export const getAcceptedFileTypes = (
   const cfg = supportedFormats[format];
   if (!cfg) return "";
 
-  return [cfg.primaryExt, ...cfg.required, ...(cfg.optional || [])].join(",");
+  return [
+    cfg.primaryExt,
+    ...(cfg.alternatePrimaryExts || []),
+    ...cfg.required,
+    ...(cfg.optional || []),
+  ].join(",");
 };
 
 export const rawBasename = (name: string): string => name.replace(/\.[^.]+$/, "");
@@ -79,6 +84,7 @@ export const buildGroupsByRawBasename = (
 export const validateGroupsPerRaw = (
   groups: Record<string, UploadGroup>,
   primaryExt: string,
+  primaryExts: string[],
   requiredFiles: string[]
 ): {
   completed: string[];
@@ -87,6 +93,7 @@ export const validateGroupsPerRaw = (
   displayMap: Record<string, string[]>;
 } => {
   const required = (requiredFiles || []).map((r) => r.toLowerCase());
+  const primarySet = (primaryExts || []).map((ext) => ext.toLowerCase());
   const completed: string[] = [];
   const failed: string[] = [];
   const details: Record<string, string[]> = {};
@@ -100,7 +107,7 @@ export const validateGroupsPerRaw = (
       displayMap[key] = Array.from(group.displayNames);
     } else {
       const allNames = Array.from(group.displayNames);
-      const primaryFiles = allNames.filter((name) => extOf(name) === primaryExt.toLowerCase());
+      const primaryFiles = allNames.filter((name) => primarySet.includes(extOf(name)));
       displayMap[key] = primaryFiles.length > 0 ? primaryFiles : allNames;
     }
 
@@ -114,11 +121,16 @@ export const validateGroupsPerRaw = (
     } else {
       const provided = Array.from(group.exts);
       const missing = required.filter((ext) => !provided.includes(ext));
-      if (missing.length === 0) {
+      const hasPrimary = primarySet.length === 0 || primarySet.some((ext) => provided.includes(ext));
+      if (hasPrimary && missing.length === 0) {
         completed.push(key);
       } else {
         failed.push(key);
-        details[key] = missing;
+        const missingList = [...missing];
+        if (!hasPrimary && primarySet.length > 0) {
+          missingList.unshift(primarySet.join(" or "));
+        }
+        details[key] = missingList;
       }
     }
   });
@@ -129,11 +141,19 @@ export const validateGroupsPerRaw = (
 export const getMissingExts = (
   files: File[],
   requiredFiles: string[],
-  selectedFormat: string
+  selectedFormat: string,
+  primaryExts: string[]
 ): string[] => {
   if (selectedFormat === "ZARR") return [];
   const providedExts = files.map((f) => extOf(f.name));
-  return (requiredFiles || []).filter((ext) => !providedExts.includes(ext.toLowerCase()));
+  const missing = (requiredFiles || []).filter((ext) => !providedExts.includes(ext.toLowerCase()));
+  if (primaryExts?.length) {
+    const primaryOk = primaryExts.some((ext) => providedExts.includes(ext.toLowerCase()));
+    if (!primaryOk) {
+      missing.unshift(primaryExts.join(" or "));
+    }
+  }
+  return missing;
 };
 
 export const handleFileRenaming = (

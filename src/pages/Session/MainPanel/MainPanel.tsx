@@ -11,6 +11,8 @@ import ChatSection from "./ChatSection/ChatSection";
 import InputBar from "./InputBar/InputBar";
 import MapDrawer from "./MapSection/MapDrawer";
 import ToggleMapButton from "./MapSection/ToggleMapButton";
+import LayerProgressOverlay from "./MapSection/LayerProgressOverlay";
+import Legend from "./MapSection/Legend";
 
 import {
   selectIsExpanded,
@@ -27,7 +29,7 @@ export default function MainPanel() {
   const location = useLocation();
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
-  const { isConnected } = useSSE();
+  const { isConnected, streamStatus, streamError, reconnect } = useSSE();
   const dispatch = useDispatch();
   const isMapExpanded = useSelector(selectIsExpanded);
 
@@ -375,6 +377,8 @@ export default function MainPanel() {
                   }}
                 >
                   <MapDrawer isExpanded={isMapExpanded} />
+                  <LayerProgressOverlay isExpanded={isMapExpanded} />
+                  {isMapExpanded && <Legend />}
 
                   {isMapExpanded && (
                     <div
@@ -403,6 +407,21 @@ export default function MainPanel() {
             isStreaming={isStreaming}
           />
         </div>
+
+        {streamStatus === "degraded" && (
+          <div className="mx-6 mb-3 flex items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
+            <span>
+              {streamError || "Stream paused; retrying."}
+            </span>
+            <button
+              type="button"
+              className="rounded-md border border-amber-400 bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-200"
+              onClick={reconnect}
+            >
+              Reconnect now
+            </button>
+          </div>
+        )}
 
         <InputBar
           key={sessionId}

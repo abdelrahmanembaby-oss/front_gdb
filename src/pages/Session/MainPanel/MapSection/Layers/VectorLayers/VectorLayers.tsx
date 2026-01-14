@@ -16,7 +16,7 @@ import { encodeGdbLayerName, parseGdbLayerName } from "@/utils/gdb";
 import { addToast } from "@heroui/react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { PMTiles } from "pmtiles";
-import React, { useCallback, useEffect } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import VectorLayer from "./VectorLayer";
@@ -40,6 +40,20 @@ const VectorLayers: React.FC = () => {
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
   const handleTileServerUnavailable = useTileServerUnavailable();
+  const lastProgressRef = useRef<Record<string, number>>({});
+  const lastDispatchAtRef = useRef<Record<string, number>>({});
+
+  const shouldDispatchProgress = useCallback((key: string, next: number) => {
+    const now = Date.now();
+    const lastProgress = lastProgressRef.current[key] ?? -1;
+    const lastDispatchAt = lastDispatchAtRef.current[key] ?? 0;
+    if (next < lastProgress) return false;
+    if (next >= 100) return true;
+    if (next - lastProgress < 2 && now - lastDispatchAt < 400) return false;
+    lastProgressRef.current[key] = next;
+    lastDispatchAtRef.current[key] = now;
+    return true;
+  }, []);
   const tileBaseUrl = getTileBaseUrl();
 
   const fetchTileAccess = useCallback(
@@ -150,6 +164,9 @@ const VectorLayers: React.FC = () => {
       if (msg.data.name === "convert_to_pmtiles") {
         switch (msg.data.status) {
           case TaskStatus.PROGRESS:
+            if (!shouldDispatchProgress(layerKey, msg.data.progress ?? 0)) {
+              break;
+            }
             dispatch(
               updateLayerProgress({
                 filename: layerKey,
@@ -163,6 +180,8 @@ const VectorLayers: React.FC = () => {
             break;
 
           case TaskStatus.SUCCESS:
+            lastProgressRef.current[layerKey] = 100;
+            lastDispatchAtRef.current[layerKey] = Date.now();
             dispatch(
               updateLayerProgress({
                 filename: layerKey,
@@ -199,6 +218,8 @@ const VectorLayers: React.FC = () => {
             break;
 
           case TaskStatus.FAILURE:
+            lastProgressRef.current[layerKey] = -1;
+            lastDispatchAtRef.current[layerKey] = Date.now();
             addToast({
               title: `Failed to display ${displayName}`,
               color: "danger",
