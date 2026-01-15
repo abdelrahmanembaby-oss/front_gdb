@@ -106,7 +106,12 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
         return;
       }
       const state = mgr.getState(sessionId);
-      if (state && (state.phase === "failed" || state.phase === "canceled")) {
+      if (
+        state &&
+        (state.phase === "failed" ||
+          state.phase === "canceled" ||
+          state.phase === "done")
+      ) {
         mgr.clear(sessionId);
       }
     } catch { }

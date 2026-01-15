@@ -80,6 +80,59 @@ export interface LLMUsageMonthlyReportResponse {
   month: number;
 }
 
+export interface LLMUsageDaySummary {
+  total_cost_usd: number;
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number;
+  total_tokens: number;
+  by_model: Record<string, number>;
+}
+
+export interface LLMUsageSessionSummary {
+  total_cost_usd: number;
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number;
+  total_tokens: number;
+  prompt_count: number;
+}
+
+export interface LLMUsagePromptItem {
+  observation_id?: string | null;
+  started_at?: string | null;
+  session_id?: string | null;
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  cost_usd: number;
+  prompt?: string | null;
+  prompt_truncated?: boolean;
+}
+
+export interface LLMUsageRangeReportItem {
+  user_id?: number | null;
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number;
+  total_tokens: number;
+  total_cost_usd: number;
+  by_model: Record<string, number>;
+  by_day: Record<string, LLMUsageDaySummary>;
+  by_session: Record<string, LLMUsageSessionSummary>;
+  prompts: LLMUsagePromptItem[];
+  prompt_total: number;
+  prompt_page: number;
+  prompt_page_size: number;
+}
+
+export interface LLMUsageRangeReportResponse {
+  items: LLMUsageRangeReportItem[];
+  start_date: string;
+  end_date: string;
+}
+
 export type TaskDetails = {
   task_id: number;
   name: string;

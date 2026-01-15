@@ -80,7 +80,7 @@ export default function DevUsageUsers() {
       <meta name="robots" content="noindex, nofollow" />
       <meta
         name="description"
-        content="Search users and view monthly LLM usage reports."
+        content="Search users and view LLM usage reports."
       />
       <div className="max-w-7xl mx-auto space-y-6">
         <div className="flex items-center justify-between">
@@ -98,7 +98,7 @@ export default function DevUsageUsers() {
                 Usage Reports
               </h1>
               <p className="text-slate-600">
-                Search users and open their monthly usage breakdown
+                Search users and open their usage breakdown
               </p>
             </div>
           </div>
