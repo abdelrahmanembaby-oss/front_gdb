@@ -67,7 +67,7 @@ export const FileItem: React.FC<FileItemProps> = ({
     return classification.label;
   };
 
-  const cancelRasterTask = useCallback(
+  const cancelTask = useCallback(
     async (filename: string) => {
       const taskId = layerProgress[filename]?.taskId;
       if (!taskId || !sessionId) return;
@@ -92,8 +92,8 @@ export const FileItem: React.FC<FileItemProps> = ({
       (f) => f.name === file.name && f.layerType === layerType
     );
     if (isCurrentlySelected) {
-      if (layerType === LayerType.RASTER && layerProgress[file.name]?.isProcessing) {
-        await cancelRasterTask(file.name);
+      if (layerProgress[file.name]?.isProcessing) {
+        await cancelTask(file.name);
       }
       dispatch(removeLayer({ name: file.name, layerType }));
     } else {

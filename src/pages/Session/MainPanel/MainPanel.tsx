@@ -13,6 +13,7 @@ import MapDrawer from "./MapSection/MapDrawer";
 import ToggleMapButton from "./MapSection/ToggleMapButton";
 import LayerProgressOverlay from "./MapSection/LayerProgressOverlay";
 import Legend from "./MapSection/Legend";
+import { useInitialTaskSync } from "@/hooks/useInitialTaskSync";
 
 import {
   selectIsExpanded,
@@ -25,6 +26,7 @@ import type { SessionInfo } from "../../../types/session.types";
 
 export default function MainPanel() {
   const { id: sessionId } = useParams<{ id: string }>();
+  useInitialTaskSync(sessionId);
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
