@@ -63,23 +63,6 @@ export interface PaginatedDevUserResponse {
   page_size: number;
 }
 
-export interface LLMUsageMonthlyReportItem {
-  user_id?: number | null;
-  input_tokens: number;
-  output_tokens: number;
-  cached_tokens: number;
-  total_tokens: number;
-  total_cost_usd: number;
-  by_model: Record<string, number>;
-  by_session?: Record<string, number>;
-}
-
-export interface LLMUsageMonthlyReportResponse {
-  items: LLMUsageMonthlyReportItem[];
-  year: number;
-  month: number;
-}
-
 export interface LLMUsageDaySummary {
   total_cost_usd: number;
   input_tokens: number;
@@ -119,16 +102,58 @@ export interface LLMUsageRangeReportItem {
   total_tokens: number;
   total_cost_usd: number;
   by_model: Record<string, number>;
+  by_tool: Record<string, number>;
   by_day: Record<string, LLMUsageDaySummary>;
   by_session: Record<string, LLMUsageSessionSummary>;
   prompts: LLMUsagePromptItem[];
   prompt_total: number;
   prompt_page: number;
-  prompt_page_size: number;
 }
 
 export interface LLMUsageRangeReportResponse {
   items: LLMUsageRangeReportItem[];
+  start_date: string;
+  end_date: string;
+}
+
+export interface LLMUsageSessionListItem {
+  session_id: string;
+  prompt_count: number;
+  total_cost_usd: number;
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number;
+  total_tokens: number;
+  last_activity_at?: string | null;
+}
+
+export interface LLMUsageSessionListResponse {
+  items: LLMUsageSessionListItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  start_date: string;
+  end_date: string;
+}
+
+export interface LLMUsageSessionPromptItem {
+  prompt: string;
+  prompt_truncated?: boolean;
+  prompt_created_at?: string | null;
+  total_cost_usd: number;
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number;
+  total_tokens: number;
+  by_model: Record<string, number>;
+}
+
+export interface LLMUsageSessionPromptsResponse {
+  items: LLMUsageSessionPromptItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  session_id: string;
   start_date: string;
   end_date: string;
 }
