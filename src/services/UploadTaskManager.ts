@@ -2,6 +2,7 @@ import api from "../axios/Axios";
 import { type PersistedUploadState } from "../types/upload.types";
 
 type Listener = (state: PersistedUploadState) => void;
+type GlobalListener = (sessionId: string, state: PersistedUploadState) => void;
 
 export class UploadTaskManager {
   private static _instance: UploadTaskManager;
@@ -13,6 +14,7 @@ export class UploadTaskManager {
   private inFlight = new Map<string, Promise<void>>();
   private controllers = new Map<string, AbortController>();
   private listeners = new Map<string, Set<Listener>>();
+  private globalListeners = new Set<GlobalListener>();
   private startedAt = new Map<string, number>();
   private states = new Map<string, PersistedUploadState>(); // ✅ replaces sessionStorage
 
@@ -35,6 +37,11 @@ export class UploadTaskManager {
     const next = { ...this.getState(sessionId), ...patch };
     this.states.set(sessionId, next);
     this.listeners.get(sessionId)?.forEach((cb) => cb(next));
+    
+    // Notify global listeners on completion phases
+    if (["done", "failed", "canceled"].includes(next.phase)) {
+      this.globalListeners.forEach((cb) => cb(sessionId, next));
+    }
   }
 
   subscribe(sessionId: string, fn: Listener) {
@@ -48,6 +55,13 @@ export class UploadTaskManager {
       if (!s) return;
       s.delete(fn);
       if (!s.size) this.listeners.delete(sessionId);
+    };
+  }
+
+  subscribeGlobal(fn: GlobalListener) {
+    this.globalListeners.add(fn);
+    return () => {
+      this.globalListeners.delete(fn);
     };
   }
 

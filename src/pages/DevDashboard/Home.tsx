@@ -100,7 +100,7 @@ export default function DevDashboardHome() {
                 Usage Reports
               </h2>
               <p className="text-slate-600 text-lg mb-6">
-                Search users and review monthly LLM usage
+                Search users and review LLM usage ranges
               </p>
               <Button
                 color="warning"

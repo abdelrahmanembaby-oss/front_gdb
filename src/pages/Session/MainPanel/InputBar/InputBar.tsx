@@ -10,7 +10,6 @@ import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
 import { useSSE } from "../../../../hooks/useSSE";
 import { useSessionTasks } from "../../../../hooks/useSessionTasks";
-import { selectIsUploading } from "../../../../redux/slices/sessionSlice";
 import type { PaginatedToolResponse, TaskDetails } from "../../../../types/api.types";
 import { getBasename } from "../../../../utils/files";
 import { ACTIVE_TASK_STATUSES } from "../../../../constants/taskStatus";
@@ -52,7 +51,6 @@ const InputBar = React.memo<InputBarProps>(({
   const [workflowSelectedIndex, setWorkflowSelectedIndex] = useState(0);
   const [toolSelectedIndex, setToolSelectedIndex] = useState(0);
 
-  const isUploading = useSelector(selectIsUploading);
   const { streamStatus } = useSSE();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { data: tasks = [] } = useSessionTasks(sessionId);
@@ -115,16 +113,15 @@ const InputBar = React.memo<InputBarProps>(({
   const disableSendButton = useMemo(
     () =>
       isLoading ||
-      isUploading ||
       isStreaming ||
       (streamStatus === "disconnected" && !!sessionId) ||
       (!text && !hasActiveTasks),
-    [isLoading, isUploading, isStreaming, streamStatus, sessionId, text, hasActiveTasks]
+    [isLoading, isStreaming, streamStatus, sessionId, text, hasActiveTasks]
   );
 
   const disableInputBar = useMemo(
-    () => isLoading || isUploading || isStreaming || hasActiveTasks,
-    [isLoading, isUploading, isStreaming, hasActiveTasks]
+    () => isLoading || isStreaming || hasActiveTasks,
+    [isLoading, isStreaming, hasActiveTasks]
   );
 
   const getFileIcon = useCallback((filename: string) => {

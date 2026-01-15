@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import LoadingOverlay from "./components/LoadingOverlay";
 import LoginModal from "./components/login";
+import GlobalUploadNotifier from "./components/GlobalUploadNotifier";
 import { SSEProvider } from "./context/SSEContext/SSEProvider";
 import Session from "./pages/Session";
 
@@ -50,6 +51,7 @@ const App = () => {
         </Routes>
       </Suspense>
       <LoginModal />
+      <GlobalUploadNotifier />
     </>
   );
 };
