@@ -138,7 +138,7 @@ import {
 
     const isLoading = loadingTempFiles;
 
-    const cancelRasterTask = useCallback(
+    const cancelTask = useCallback(
         async (filename: string) => {
             const taskId = layerProgress[filename]?.taskId;
             if (!taskId || !sessionId) return;
@@ -167,8 +167,8 @@ import {
         );
 
         if (isCurrentlySelected) {
-            if (layerType === LayerType.RASTER && layerProgress[file.name]?.isProcessing) {
-                await cancelRasterTask(file.name);
+            if (layerProgress[file.name]?.isProcessing) {
+                await cancelTask(file.name);
             }
             dispatch(removeLayer({ name: file.name, layerType }));
         } else {

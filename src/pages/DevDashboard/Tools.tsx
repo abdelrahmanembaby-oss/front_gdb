@@ -16,11 +16,12 @@ import {
   TableColumn,
   TableHeader,
   TableRow,
-  useDisclosure
+  useDisclosure,
+  addToast
 } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash } from "react-icons/fa";
+import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaSync } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { PaginatedToolResponse, Tool } from "../../types/api.types";
@@ -107,6 +108,33 @@ export default function Tools() {
       onDeleteClose();
       setEditingItem(null);
     },
+  });
+
+  const syncMutation = useMutation({
+    mutationFn: async () => {
+      const res = await api.post<{
+        added: number;
+        updated: number;
+        deleted: number;
+        total_active: number;
+      }>("/dev/sync-tools");
+      return res.data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["tools"] });
+      addToast({
+        title: "Tools Synchronized",
+        description: `Added: ${data.added}, Updated: ${data.updated}, Deleted: ${data.deleted}`,
+        color: "success",
+      });
+    },
+    onError: () => {
+       addToast({
+        title: "Sync Failed",
+        description: "Could not synchronize tools.",
+        color: "danger",
+      });
+    }
   });
 
   const handleAdd = () => {
@@ -223,6 +251,16 @@ export default function Tools() {
                 <SelectItem key="tool">Tools</SelectItem>
                 <SelectItem key="workflow">Workflow Tools</SelectItem>
               </Select>
+
+              <Button
+                color="secondary"
+                startContent={<FaSync />}
+                onPress={() => syncMutation.mutate()}
+                isLoading={syncMutation.isPending}
+                size="lg"
+              >
+                Sync Tools
+              </Button>
 
               <Button
                 color="primary"

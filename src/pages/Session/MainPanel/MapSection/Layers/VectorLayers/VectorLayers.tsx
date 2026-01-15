@@ -274,6 +274,7 @@ const VectorLayers: React.FC = () => {
                 isProcessing: true,
                 progress: 0,
                 message: `Preparing ${gdbInfo?.layer ?? getBasename(layer.name)}`,
+                taskId: res.data.task_id,
               },
             })
           );
