@@ -118,6 +118,8 @@ export interface LLMUsageRangeReportResponse {
 
 export interface LLMUsageSessionListItem {
   session_id: string;
+  session_name?: string | null;
+  session_exists?: boolean;
   prompt_count: number;
   total_cost_usd: number;
   input_tokens: number;
