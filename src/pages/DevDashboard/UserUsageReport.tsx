@@ -489,7 +489,20 @@ export default function UserUsageReport() {
                   <CardBody className="p-0">
                     <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                       <div>
-                        <div className="text-sm text-slate-500">Session</div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="text-base font-semibold text-slate-800">
+                            {session.session_exists
+                              ? session.session_name === "New Session"
+                                ? "Unnamed Session"
+                                : session.session_name || "Unnamed Session"
+                              : "Unknown Session"}
+                          </div>
+                          {!session.session_exists && (
+                            <span className="px-2 py-0.5 text-xs font-semibold uppercase tracking-wide rounded-full bg-rose-50 text-rose-600 border border-rose-200">
+                              Deleted
+                            </span>
+                          )}
+                        </div>
                         <div className="font-semibold text-slate-800 break-all">
                           {session.session_id}
                         </div>
