@@ -9,7 +9,7 @@ interface GeoToolsSectionProps {
 
 const GeoToolsSection: React.FC<GeoToolsSectionProps> = ({ searchQuery = "" }) => {
   const { data: toolsData, isLoading } = useQuery({
-    queryKey: ["tools", "all"],
+    queryKey: ["tools", "tool"],
     queryFn: async () => {
       const res = await api.get<PaginatedToolResponse>("/dev/tool", {
         params: { type: "tool" },

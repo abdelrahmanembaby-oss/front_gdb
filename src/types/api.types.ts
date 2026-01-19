@@ -37,8 +37,29 @@ export interface Tool {
   name: string;
   display_name: string;
   type: "tool" | "workflow";
+  description?: string;
+  code?: string;
+  import_path?: string;
+  function_name?: string;
+  is_dynamic?: boolean;
+  is_background?: boolean;
+  is_active?: boolean;
+  status?: "pending" | "approved" | "rejected";
   created_at: string | null;
   updated_at: string | null;
+}
+
+export interface ToolCreateRequest {
+  name: string;
+  display_name: string;
+  type: "tool" | "workflow";
+  description?: string;
+  code?: string;
+  function_name?: string;
+  is_dynamic?: boolean;
+  is_background?: boolean;
+  is_active?: boolean;
+  status?: "pending" | "approved" | "rejected";
 }
 
 export interface PaginatedToolResponse {

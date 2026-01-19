@@ -9,7 +9,7 @@ interface WorkflowToolsSectionProps {
 
 const WorkflowToolsSection: React.FC<WorkflowToolsSectionProps> = ({ searchQuery = "" }) => {
   const { data: workflowToolsData, isLoading } = useQuery({
-    queryKey: ["workflow-tools", "all"],
+    queryKey: ["tools", "workflow"],
     queryFn: async () => {
       const res = await api.get<PaginatedToolResponse>("/dev/tool", {
         params: { type: "workflow" },

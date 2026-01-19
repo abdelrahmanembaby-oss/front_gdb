@@ -17,14 +17,16 @@ import {
   TableHeader,
   TableRow,
   useDisclosure,
-  addToast
+  addToast,
+  Textarea,
+  Checkbox
 } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaSync } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
-import type { PaginatedToolResponse, Tool } from "../../types/api.types";
+import type { PaginatedToolResponse, Tool, ToolCreateRequest } from "../../types/api.types";
 
 export default function Tools() {
   const navigate = useNavigate();
@@ -35,6 +37,14 @@ export default function Tools() {
   const [modalMode, setModalMode] = useState<"add" | "edit" | null>(null);
   const [name, setName] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [description, setDescription] = useState("");
+  const [functionName, setFunctionName] = useState("main");
+  const [code, setCode] = useState("");
+  const [importPath, setImportPath] = useState("");
+  const [isBackground, setIsBackground] = useState(false);
+  const [isActive, setIsActive] = useState(true);
+  const [isDynamic, setIsDynamic] = useState(false);
+  const [status, setStatus] = useState<"pending" | "approved" | "rejected">("approved");
 
   const {
     isOpen: isFormOpen,
@@ -61,29 +71,19 @@ export default function Tools() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (payload: {
-      name: string;
-      display_name: string;
-      type: "tool" | "workflow";
-    }) => {
+    mutationFn: async (payload: ToolCreateRequest & { import_path?: string }) => {
       const res = await api.post("/dev/tool", payload);
       return res.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tools", toolType] });
       onFormClose();
-      setModalMode(null);
-      setName("");
+      resetForm();
     },
   });
 
   const updateMutation = useMutation({
-    mutationFn: async (payload: {
-      id: string;
-      name?: string;
-      display_name?: string;
-      type?: "tool" | "workflow";
-    }) => {
+    mutationFn: async (payload: ToolCreateRequest & { id: string, import_path?: string }) => {
       const endpoint = `/dev/tool/${payload.id}`;
       const { id, ...body } = payload;
       const res = await api.put(endpoint, body);
@@ -92,9 +92,7 @@ export default function Tools() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tools", toolType] });
       onFormClose();
-      setModalMode(null);
-      setEditingItem(null);
-      setName("");
+      resetForm();
     },
   });
 
@@ -137,12 +135,27 @@ export default function Tools() {
     }
   });
 
-  const handleAdd = () => {
+  const resetForm = () => {
+    setModalMode(null);
+    setEditingItem(null);
     setName("");
     setDisplayName("");
+    setDescription("");
+    setFunctionName("main");
+    setCode("");
+    setImportPath("");
+    setIsBackground(false);
+    setIsActive(true);
+    setIsDynamic(false);
+    setStatus("approved");
+  };
+
+  const handleAdd = () => {
+    resetForm();
     setFormType(toolType);
-    setEditingItem(null);
     setModalMode("add");
+    setIsDynamic(true);
+    setIsActive(true);
     onFormOpen();
   };
 
@@ -151,6 +164,14 @@ export default function Tools() {
     setName(item.name);
     setDisplayName(item.display_name || "");
     setFormType(item.type);
+    setDescription(item.description || "");
+    setFunctionName(item.function_name || "main");
+    setCode(item.code || "");
+    setImportPath(item.import_path || "");
+    setIsBackground(item.is_background || false);
+    setIsActive(item.is_active !== undefined ? item.is_active : true);
+    setIsDynamic(item.is_dynamic || false);
+    setStatus(item.status || "approved");
     setModalMode("edit");
     onFormOpen();
   };
@@ -162,19 +183,25 @@ export default function Tools() {
 
   const handleSave = () => {
     if (!name.trim()) return;
+    
+    const payload: any = {
+      name,
+      display_name: displayName.trim() || name.trim(),
+      type: formType,
+      description,
+      function_name: functionName,
+      code: isDynamic ? (code || undefined) : undefined,
+      import_path: !isDynamic ? (importPath || undefined) : undefined,
+      is_background: isBackground,
+      is_active: isActive,
+      is_dynamic: isDynamic,
+      status
+    };
+
     if (modalMode === "edit" && editingItem) {
-      updateMutation.mutate({
-        id: editingItem.id,
-        name,
-        display_name: displayName.trim() || name.trim(),
-        type: formType,
-      });
+      updateMutation.mutate({ ...payload, id: editingItem.id });
     } else {
-      createMutation.mutate({
-        name,
-        display_name: displayName.trim() || name.trim(),
-        type: formType,
-      });
+      createMutation.mutate(payload);
     }
   };
 
@@ -185,8 +212,7 @@ export default function Tools() {
   };
 
   const handleFormClose = () => {
-    setModalMode(null);
-    setEditingItem(null);
+    resetForm();
     onFormClose();
   };
 
@@ -281,6 +307,9 @@ export default function Tools() {
               <TableHeader>
                 <TableColumn>NAME</TableColumn>
                 <TableColumn>DISPLAY NAME</TableColumn>
+                <TableColumn>IS DYNAMIC</TableColumn>
+                <TableColumn>IS BACKGROUND</TableColumn>
+                <TableColumn>IS ACTIVE</TableColumn>
                 <TableColumn>CREATED AT</TableColumn>
                 <TableColumn>ACTIONS</TableColumn>
               </TableHeader>
@@ -297,6 +326,15 @@ export default function Tools() {
                     <TableCell>{item.name}</TableCell>
                     <TableCell>
                       {item.display_name || "—"}
+                    </TableCell>
+                    <TableCell>
+                      {item.is_dynamic ? "Yes" : "No"}
+                    </TableCell>
+                    <TableCell>
+                      {item.is_background ? "Yes" : "No"}
+                    </TableCell>
+                    <TableCell>
+                      {item.is_active ? "Yes" : "No"}
                     </TableCell>
                     <TableCell>
                       {item.created_at
@@ -333,41 +371,111 @@ export default function Tools() {
         </Card>
 
         {/* Add/Edit Modal */}
-        <Modal isOpen={isFormOpen} onClose={handleFormClose}>
+        <Modal isOpen={isFormOpen} onClose={handleFormClose} size="2xl" scrollBehavior="inside">
           <ModalContent>
             <ModalHeader>
               {modalMode === "edit" ? "Edit Tool" : "Add Tool"}
             </ModalHeader>
-            <ModalBody>
-              <Input
-                label="Name"
-                placeholder="Enter name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    handleSave();
-                  }
-                }}
-                autoFocus
-              />
-              <Select
-                label="Type"
-                selectedKeys={[formType]}
-                onSelectionChange={(keys) => {
-                  const selected = Array.from(keys)[0] as string;
-                  setFormType(selected as "tool" | "workflow");
-                }}
-              >
-                <SelectItem key="tool">Tool</SelectItem>
-                <SelectItem key="workflow">Workflow</SelectItem>
-              </Select>
+            <ModalBody className="gap-4">
+              <div className="flex gap-4">
+                <Input
+                  label="Internal Name"
+                  placeholder="e.g. my_tool"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  isRequired
+                  className="flex-1"
+                />
+                <Select
+                  label="Type"
+                  selectedKeys={[formType]}
+                  onSelectionChange={(keys) => {
+                    const selected = Array.from(keys)[0] as string;
+                    setFormType(selected as "tool" | "workflow");
+                  }}
+                  className="flex-1"
+                >
+                  <SelectItem key="tool">Tool</SelectItem>
+                  <SelectItem key="workflow">Workflow</SelectItem>
+                </Select>
+              </div>
+              
               <Input
                 label="Display Name"
-                placeholder="e.g. Run Python"
+                placeholder="e.g. My Tool"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
+                isRequired
               />
+
+              <div className="flex gap-4">
+                  <Input
+                    label="Function Name"
+                    placeholder="main"
+                    value={functionName}
+                    onChange={(e) => setFunctionName(e.target.value)}
+                    className="flex-1"
+                  />
+                  <Select
+                    label="Status"
+                    selectedKeys={[status]}
+                    onSelectionChange={(keys) => {
+                        const selected = Array.from(keys)[0] as "pending" | "approved" | "rejected";
+                        setStatus(selected);
+                    }}
+                    className="flex-1"
+                  >
+                    <SelectItem key="pending">Pending</SelectItem>
+                    <SelectItem key="approved">Approved</SelectItem>
+                    <SelectItem key="rejected">Rejected</SelectItem>
+                  </Select>
+              </div>
+
+              <div className="flex items-center gap-6">
+                 <Checkbox isSelected={isBackground} onValueChange={setIsBackground}>
+                    Run in Background (Celery)
+                 </Checkbox>
+                 <Checkbox isSelected={isDynamic} onValueChange={setIsDynamic}>
+                    Is Dynamic (Load from DB)
+                 </Checkbox>
+                 <Checkbox isSelected={isActive} onValueChange={setIsActive}>
+                    Is Active
+                 </Checkbox>
+              </div>
+
+              <Textarea
+                label="Description"
+                placeholder="Describe what the tool does..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                minRows={2}
+              />
+
+              {!isDynamic ? (
+                <Input
+                  label="Import Path"
+                  placeholder="e.g. app.core.agents.tools.gis:my_tool"
+                  value={importPath}
+                  onChange={(e) => setImportPath(e.target.value)}
+                  isRequired
+                  description="Required for static tools defined in the codebase"
+                />
+              ) : (
+                <div className="space-y-1">
+                  <label className="text-sm font-medium">Python Code</label>
+                  <Textarea
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      minRows={10}
+                      maxRows={20}
+                      classNames={{
+                          input: "font-mono text-sm"
+                      }}
+                      placeholder="def main(): ..."
+                  />
+                </div>
+              )}
+
             </ModalBody>
             <ModalFooter>
               <Button variant="light" onPress={handleFormClose}>
