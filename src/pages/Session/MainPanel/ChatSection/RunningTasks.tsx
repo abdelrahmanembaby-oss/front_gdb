@@ -72,6 +72,16 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
             (old = []) => {
               const idx = old.findIndex((t) => t.task_id === data.task_id);
               if (idx >= 0) {
+                const currentTask = old[idx];
+                // Prevent regression: If task is already finished, don't revert to active
+                // unless it's a legitimate RETRY (which we handle) or user action
+                const isFinished = !ACTIVE_TASK_STATUSES.has(currentTask.status);
+                const isIncomingActive = ACTIVE_TASK_STATUSES.has(data.status);
+                
+                if (isFinished && isIncomingActive) {
+                   return old;
+                }
+
                 const updated = [...old];
                 updated[idx] = { ...updated[idx], ...data };
                 return updated;
