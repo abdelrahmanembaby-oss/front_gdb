@@ -215,10 +215,6 @@ export default function GenerateTool() {
     }
   };
 
-  const handleCopyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-  };
-
   return (
     <div className="flex flex-col h-screen bg-slate-50">
       {/* Header */}
@@ -329,20 +325,6 @@ export default function GenerateTool() {
                             <MarkdownRenderer>{msg.content}</MarkdownRenderer>
                             {msg.content.includes("```") && (
                                 <div className="flex gap-2 mt-2">
-                                    <Button
-                                    size="sm"
-                                    variant="flat"
-                                    color="primary"
-                                    startContent={<FaCopy />}
-                                    onPress={() => {
-                                        const codeMatch = msg.content.match(/```[\s\S]*?\n([\s\S]*?)```/);
-                                        if (codeMatch && codeMatch[1]) {
-                                        handleCopyToClipboard(codeMatch[1].trim());
-                                        }
-                                    }}
-                                    >
-                                    Copy Code
-                                    </Button>
                                     <Button
                                     size="sm"
                                     variant="flat"
