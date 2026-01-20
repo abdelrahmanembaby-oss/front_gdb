@@ -77,15 +77,20 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
         </ModalHeader>
         <ModalBody>
           {isLoading ? (
-            <div className="space-y-3">
-              <Skeleton className="h-6 w-2/3 rounded-md bg-default-300" />
-              {[...Array(5)].map((_, i) => (
-                <div key={i} className="flex space-x-2">
-                  <Skeleton className="h-4 w-1/4 rounded-md bg-default-200" />
-                  <Skeleton className="h-4 w-1/2 rounded-md bg-default-200" />
-                  <Skeleton className="h-4 w-1/6 rounded-md bg-default-200" />
-                </div>
-              ))}
+            <div className="space-y-4">
+              <div className="space-y-3">
+                <Skeleton className="h-6 w-2/3 rounded-md bg-default-300" />
+                {[...Array(5)].map((_, i) => (
+                  <div key={i} className="flex space-x-2">
+                    <Skeleton className="h-4 w-1/4 rounded-md bg-default-200" />
+                    <Skeleton className="h-4 w-1/2 rounded-md bg-default-200" />
+                    <Skeleton className="h-4 w-1/6 rounded-md bg-default-200" />
+                  </div>
+                ))}
+              </div>
+              <p className="text-base font-semibold text-default-700 animate-pulse text-center bg-default-50 py-2 rounded-lg border border-default-100 shadow-sm">
+                Fetching data, this may take a moment...
+              </p>
             </div>
           ) : isError ? (
             <p className="text-red-500 text-sm">
