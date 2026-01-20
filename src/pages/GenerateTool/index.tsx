@@ -1,7 +1,7 @@
 import { Button, Textarea, Input, Checkbox, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from "@heroui/react";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { FaArrowLeft, FaCopy, FaHome, FaMagic, FaCode, FaFileCode } from "react-icons/fa";
+import { FaArrowLeft, FaCopy, FaHome, FaMagic, FaCode, FaFileCode, FaCheck } from "react-icons/fa";
 import { FiSend, FiSave } from "react-icons/fi";
 import { useLocation, useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
@@ -84,6 +84,77 @@ interface ToolGenerationMessage {
   role: "user" | "assistant";
   content: string;
 }
+
+const MessageBubble = ({ msg, onEditManual }: { msg: ToolGenerationMessage, onEditManual: (code: string) => void }) => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(msg.content);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const hasCodeBlocks = msg.content.includes("```");
+  // Simple heuristic to see if the whole message might be code without backticks
+  const looksLikeCode = !hasCodeBlocks && (msg.content.includes("def ") || msg.content.includes("import "));
+
+  const extractCode = () => {
+    if (hasCodeBlocks) {
+      const match = msg.content.match(/```[\s\S]*?\n([\s\S]*?)```/);
+      return match ? match[1].trim() : msg.content.trim();
+    }
+    return msg.content.trim();
+  };
+
+  return (
+    <div
+      className={`flex items-end ${
+        msg.role === "user" ? "justify-end pr-6" : "justify-start"
+      }`}
+    >
+      <div
+        className={`relative group space-y-1 p-3 sm:p-4 rounded-2xl text-sm shadow leading-snug w-fit max-w-2xl min-w-[9rem] ${
+          msg.role === "user"
+            ? "bg-blue-50 text-gray-900 rounded-br-none"
+            : "bg-gray-100 text-gray-900 rounded-bl-none"
+        }`}
+      >
+        {msg.role === "assistant" && (
+          <Button
+            isIconOnly
+            size="sm"
+            variant="flat"
+            onPress={handleCopy}
+            className="absolute -top-2 -right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-white shadow-sm border border-slate-200"
+          >
+            {copied ? <FaCheck className="text-green-500" /> : <FaCopy className="text-slate-500" />}
+          </Button>
+        )}
+
+        {msg.role === "assistant" ? (
+          <div className="space-y-3">
+            <MarkdownRenderer>{msg.content}</MarkdownRenderer>
+            {(hasCodeBlocks || looksLikeCode) && (
+              <div className="flex gap-2 mt-2">
+                <Button
+                  size="sm"
+                  variant="flat"
+                  color="secondary"
+                  startContent={<FaCode />}
+                  onPress={() => onEditManual(extractCode())}
+                >
+                  Edit in Manual Mode
+                </Button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="whitespace-pre-wrap">{msg.content}</div>
+        )}
+      </div>
+    </div>
+  );
+};
 
 export default function GenerateTool() {
   const navigate = useNavigate();
@@ -307,50 +378,14 @@ export default function GenerateTool() {
                 ) : (
                 <div className="w-full max-w-6xl mx-auto space-y-5">
                     {messages.map((msg, idx) => (
-                    <div
-                        key={idx}
-                        className={`flex items-end ${
-                        msg.role === "user" ? "justify-end pr-6" : "justify-start"
-                        }`}
-                    >
-                        <div
-                        className={`relative space-y-1 p-3 sm:p-4 rounded-2xl text-sm shadow leading-snug w-fit max-w-2xl min-w-[9rem] ${
-                            msg.role === "user"
-                            ? "bg-blue-50 text-gray-900 rounded-br-none"
-                            : "bg-gray-100 text-gray-900 rounded-bl-none"
-                        }`}
-                        >
-                        {msg.role === "assistant" ? (
-                            <div className="space-y-3">
-                            <MarkdownRenderer>{msg.content}</MarkdownRenderer>
-                            {msg.content.includes("```") && (
-                                <div className="flex gap-2 mt-2">
-                                    <Button
-                                    size="sm"
-                                    variant="flat"
-                                    color="secondary"
-                                    startContent={<FaCode />}
-                                    onPress={() => {
-                                        const codeMatch = msg.content.match(/```[\s\S]*?\n([\s\S]*?)```/);
-                                        if (codeMatch && codeMatch[1]) {
-                                            setManualForm(prev => ({
-                                                ...prev,
-                                                code: codeMatch[1].trim()
-                                            }));
-                                            setMode("manual");
-                                        }
-                                    }}
-                                    >
-                                    Edit in Manual Mode
-                                    </Button>
-                                </div>
-                            )}
-                            </div>
-                        ) : (
-                            <div className="whitespace-pre-wrap">{msg.content}</div>
-                        )}
-                        </div>
-                    </div>
+                      <MessageBubble 
+                        key={idx} 
+                        msg={msg} 
+                        onEditManual={(code) => {
+                          setManualForm(prev => ({ ...prev, code }));
+                          setMode("manual");
+                        }} 
+                      />
                     ))}
 
                     {generateToolMutation.isPending && (
