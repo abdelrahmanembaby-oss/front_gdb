@@ -5,6 +5,7 @@ export type User = {
   email: string;
   first_name: string;
   last_name?: string;
+  roles: string[];
 };
 
 export type TokenPair = {
@@ -19,7 +20,9 @@ export type AuthContextShape = {
   user: User | null;
   tokens: TokenPair | null;
   isAuthenticated: boolean;
+  isLoading: boolean;
   isLoginOpen: boolean;
+  hasRole: (role: string | string[]) => boolean;
   openLogin: () => void;
   closeLogin: () => void;
   login: (email: string, password: string) => Promise<void>;

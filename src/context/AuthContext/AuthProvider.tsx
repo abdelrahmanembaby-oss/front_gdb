@@ -12,20 +12,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [tokens, setTokens] = useState<TokenPair | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        setTokens(parsed.tokens ?? null);
-        setUser(parsed.user ?? null);
-      } catch (err) {
-        console.error("Failed to parse auth from localStorage", err);
+    const validateSession = async () => {
+      const accessToken = localStorage.getItem("access_token");
+      const refreshToken = localStorage.getItem("refresh_token");
+
+      if (!accessToken || !refreshToken) {
+        setIsLoading(false);
+        return;
       }
-    }
+
+      try {
+        // Validate token and get user with roles from backend
+        const { data } = await api.get<{ id: number; email: string; first_name: string; last_name?: string; roles: string[] }>("/auth/me");
+
+        const tokens: TokenPair = {
+          access_token: accessToken,
+          refresh_token: refreshToken,
+          token_type: "bearer",
+          expires_at: "", // Not needed for validation
+          refresh_expires_at: "", // Not needed for validation
+        };
+
+        setUser(data);
+        setTokens(tokens);
+      } catch (err) {
+        // Token invalid or expired, clear auth
+        console.error("Session validation failed", err);
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem("access_token");
+        localStorage.removeItem("refresh_token");
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    validateSession();
   }, []);
 
   const persist = (tokens: TokenPair | null, user: User | null) => {
@@ -91,12 +117,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     navigate("/", { replace: true });
   };
 
+  const hasRole = useMemo(() => {
+    return (role: string | string[]): boolean => {
+      if (!user || !user.roles) return false;
+      const roles = Array.isArray(role) ? role : [role];
+      return roles.some((r) => user.roles.includes(r));
+    };
+  }, [user]);
+
   const value = useMemo(
     () => ({
       user,
       tokens,
       isAuthenticated: !!tokens?.access_token,
+      isLoading,
       isLoginOpen,
+      hasRole,
       openLogin: () => setIsLoginOpen(true),
       closeLogin: () => setIsLoginOpen(false),
       login,
@@ -104,7 +140,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       register,
       logout,
     }),
-    [tokens, user, isLoginOpen]
+    [tokens, user, isLoading, isLoginOpen, hasRole]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

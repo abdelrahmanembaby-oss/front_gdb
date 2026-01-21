@@ -1,4 +1,4 @@
-import { Button, Textarea, Input, Checkbox, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from "@heroui/react";
+import { Button, Textarea, Input, Checkbox, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, Select, SelectItem } from "@heroui/react";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { FaArrowLeft, FaCopy, FaHome, FaMagic, FaCode, FaFileCode, FaCheck } from "react-icons/fa";
@@ -10,9 +10,8 @@ import ThreeDotsLoading from "../../components/ThreeDotsLoading";
 import type { ToolGenerationRequest, ToolGenerationResponse, ToolCreateRequest } from "../../types/api.types";
 
 const TEMPLATES = {
-  basic: `from langchain_core.tools import tool
+  basic: `from app.sdk import context
 
-@tool("my_tool", parse_docstring=True)
 def my_tool(input_arg: str) -> str:
     """
     A simple tool that processes input.
@@ -20,63 +19,74 @@ def my_tool(input_arg: str) -> str:
     Args:
         input_arg: The input string to process.
     """
-    return f"Processed: {input_arg}"
+    try:
+        # Example processing logic
+        result = f"Processed: {input_arg}"
+        
+        # Log to UI if needed
+        context.report_progress(f"Finished processing {input_arg}", percent=100)
+        
+        return result
+    except Exception as e:
+        return f"ERROR: {str(e)}"
 `,
-  background: `from typing import Annotated
-from langchain_core.tools import InjectedToolArg
+  background: `from app.sdk import context
 import time
 
 # Note: Check "Run in Background" below!
 
-def heavy_task(
-    duration: int,
-    session_id: Annotated[str, InjectedToolArg]
-) -> str:
+def heavy_task(duration: int = 10) -> str:
     """
-    A long-running task that reports progress.
-    """
-    # Import inside function for runtime availability
-    from app.core.redis_pub import publish_to_channel
-    from app.constants.task_status import TaskStatus
+    A long-running task that reports progress using the SDK.
     
-    # Simulate work
-    total_steps = 5
-    step_duration = duration / total_steps
-    
-    for i in range(1, total_steps + 1):
-        time.sleep(step_duration)
-        
-        # Publish progress to frontend
-        publish_to_channel(f"session:{session_id}", {
-            "type": "TASK_STATE",
-            "data": {
-                "status": TaskStatus.PROGRESS.value, 
-                "progress_percent": i * 20,
-                "message": f"Processing step {i}/{total_steps}"
-            }
-        })
-        
-    return "Task completed successfully"
-`,
-  file_access: `from langchain_core.tools import tool
-from typing import Annotated
-from langchain_core.tools import InjectedToolArg
-import os
-from app.utils.files import get_session_dir
-
-@tool("list_files", parse_docstring=True)
-def list_files(
-    session_id: Annotated[str, InjectedToolArg]
-) -> str:
-    """
-    List files in the current session directory.
+    Args:
+        duration: Total duration in seconds.
     """
     try:
-        session_path = get_session_dir(session_id)
-        files = [f for f in os.listdir(session_path) if not f.startswith('.')]
-        return "Files: " + ", ".join(files)
+        context.report_progress("Starting heavy task...", percent=0)
+        
+        total_steps = 5
+        step_duration = duration / total_steps
+        
+        for i in range(1, total_steps + 1):
+            time.sleep(step_duration)
+            
+            percent = int((i / total_steps) * 100)
+            context.report_progress(
+                f"Processing step {i}/{total_steps}", 
+                percent=percent
+            )
+            
+        return "Task completed successfully"
     except Exception as e:
-        return f"Error: {str(e)}"
+        return f"ERROR: {str(e)}"
+`,
+  file_access: `from app.sdk import storage
+from typing import List
+
+def list_files(directory: str = ".") -> str:
+    """
+    List files in a specific directory within the session workspace.
+    
+    Args:
+        directory: Subdirectory to list (default: root of workspace).
+    """
+    try:
+        if not storage.exists(directory):
+            return f"ERROR: Directory '{directory}' does not exist."
+
+        # storage.list_dir returns a list of filenames relative to the directory
+        files = storage.list_dir(directory)
+        
+        # Filter hidden files if desired
+        visible_files = [f for f in files if not f.startswith('.')]
+        
+        if not visible_files:
+            return "No files found."
+            
+        return "Files:\\n" + "\\n".join(visible_files)
+    except Exception as e:
+        return f"ERROR: {str(e)}"
 `
 };
 
@@ -84,77 +94,6 @@ interface ToolGenerationMessage {
   role: "user" | "assistant";
   content: string;
 }
-
-const MessageBubble = ({ msg, onEditManual }: { msg: ToolGenerationMessage, onEditManual: (code: string) => void }) => {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(msg.content);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const hasCodeBlocks = msg.content.includes("```");
-  // Simple heuristic to see if the whole message might be code without backticks
-  const looksLikeCode = !hasCodeBlocks && (msg.content.includes("def ") || msg.content.includes("import "));
-
-  const extractCode = () => {
-    if (hasCodeBlocks) {
-      const match = msg.content.match(/```[\s\S]*?\n([\s\S]*?)```/);
-      return match ? match[1].trim() : msg.content.trim();
-    }
-    return msg.content.trim();
-  };
-
-  return (
-    <div
-      className={`flex items-end ${
-        msg.role === "user" ? "justify-end pr-6" : "justify-start"
-      }`}
-    >
-      <div
-        className={`relative group space-y-1 p-3 sm:p-4 rounded-2xl text-sm shadow leading-snug w-fit max-w-2xl min-w-[9rem] ${
-          msg.role === "user"
-            ? "bg-blue-50 text-gray-900 rounded-br-none"
-            : "bg-gray-100 text-gray-900 rounded-bl-none"
-        }`}
-      >
-        {msg.role === "assistant" && (
-          <Button
-            isIconOnly
-            size="sm"
-            variant="flat"
-            onPress={handleCopy}
-            className="absolute -top-2 -right-2 z-10 opacity-0 group-hover:opacity-100 transition-opacity bg-white shadow-sm border border-slate-200"
-          >
-            {copied ? <FaCheck className="text-green-500" /> : <FaCopy className="text-slate-500" />}
-          </Button>
-        )}
-
-        {msg.role === "assistant" ? (
-          <div className="space-y-3">
-            <MarkdownRenderer>{msg.content}</MarkdownRenderer>
-            {(hasCodeBlocks || looksLikeCode) && (
-              <div className="flex gap-2 mt-2">
-                <Button
-                  size="sm"
-                  variant="flat"
-                  color="secondary"
-                  startContent={<FaCode />}
-                  onPress={() => onEditManual(extractCode())}
-                >
-                  Edit in Manual Mode
-                </Button>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="whitespace-pre-wrap">{msg.content}</div>
-        )}
-      </div>
-    </div>
-  );
-};
 
 export default function GenerateTool() {
   const navigate = useNavigate();
@@ -175,6 +114,7 @@ export default function GenerateTool() {
     function_name: "main",
     is_dynamic: true,
     is_background: false,
+    is_active: true,
     status: "approved"
   });
 
@@ -378,14 +318,84 @@ export default function GenerateTool() {
                 ) : (
                 <div className="w-full max-w-6xl mx-auto space-y-5">
                     {messages.map((msg, idx) => (
-                      <MessageBubble 
-                        key={idx} 
-                        msg={msg} 
-                        onEditManual={(code) => {
-                          setManualForm(prev => ({ ...prev, code }));
-                          setMode("manual");
-                        }} 
-                      />
+                    <div
+                        key={idx}
+                        className={`flex items-end ${
+                        msg.role === "user" ? "justify-end pr-6" : "justify-start"
+                        }`}
+                    >
+                        <div
+                        className={`relative space-y-1 p-3 sm:p-4 rounded-2xl text-sm shadow leading-snug w-fit max-w-2xl min-w-[9rem] ${
+                            msg.role === "user"
+                            ? "bg-blue-50 text-gray-900 rounded-br-none"
+                            : "bg-gray-100 text-gray-900 rounded-bl-none"
+                        }`}
+                        >
+                        {msg.role === "assistant" ? (
+                            <div className="space-y-3">
+                            <MarkdownRenderer>{msg.content}</MarkdownRenderer>
+                            {msg.content.includes("```") && (
+                                <div className="flex gap-2 mt-2">
+                                    <Button
+                                    size="sm"
+                                    variant="flat"
+                                    color="secondary"
+                                    startContent={<FaCode />}
+                                    onPress={() => {
+                                        try {
+                                            // 1. Simple, permissive regex to find all code blocks
+                                            // matches ``` followed by anything, then content, then ```
+                                            const allMatches = [...msg.content.matchAll(/```([\s\S]*?)```/g)];
+                                            
+                                            if (allMatches.length > 0) {
+                                                // 2. Take the LAST block (usually the final, corrected version)
+                                                let rawCode = allMatches[allMatches.length - 1][1].trim();
+
+                                                // 3. Clean up language identifier if present (python, py, etc.)
+                                                // Check first line
+                                                const firstLineBreak = rawCode.indexOf('\n');
+                                                if (firstLineBreak > -1) {
+                                                    const firstLine = rawCode.substring(0, firstLineBreak).trim().toLowerCase();
+                                                    // If first line is just a language tag, strip it
+                                                    if (["python", "py", "bash", "sh"].includes(firstLine)) {
+                                                        rawCode = rawCode.substring(firstLineBreak).trim();
+                                                    }
+                                                } else {
+                                                    // Single line case: just strip "python" if it starts with it
+                                                    if (rawCode.toLowerCase().startsWith("python")) {
+                                                        rawCode = rawCode.substring(6).trim();
+                                                    }
+                                                }
+
+                                                // 4. Update State
+                                                setManualForm(prev => ({
+                                                    ...prev,
+                                                    code: rawCode
+                                                }));
+                                                setMode("manual");
+                                            } else {
+                                                console.warn("No code blocks found in message.");
+                                                // Fallback: If no backticks, maybe the whole message is code? 
+                                                // (Unlikely, but better than empty if user clicked edit)
+                                                // For now, just switch so they can paste it manually.
+                                                setMode("manual");
+                                            }
+                                        } catch (e) {
+                                            console.error("Error extracting code:", e);
+                                            setMode("manual");
+                                        }
+                                    }}
+                                    >
+                                    Edit in Manual Mode
+                                    </Button>
+                                </div>
+                            )}
+                            </div>
+                        ) : (
+                            <div className="whitespace-pre-wrap">{msg.content}</div>
+                        )}
+                        </div>
+                    </div>
                     ))}
 
                     {generateToolMutation.isPending && (
@@ -468,6 +478,18 @@ export default function GenerateTool() {
                         onChange={(e) => setManualForm({...manualForm, name: e.target.value})}
                         isRequired
                     />
+                     <Select
+                        label="Type"
+                        selectedKeys={[manualForm.type]}
+                        onChange={(e) => setManualForm({...manualForm, type: e.target.value as "tool" | "workflow"})}
+                        isRequired
+                    >
+                        <SelectItem key="tool">Tool</SelectItem>
+                        <SelectItem key="workflow">Workflow</SelectItem>
+                    </Select>
+                </div>
+                
+                 <div className="grid grid-cols-1 gap-4">
                     <Input 
                         label="Display Name" 
                         placeholder="e.g. My Custom Tool" 
@@ -485,14 +507,31 @@ export default function GenerateTool() {
                         onChange={(e) => setManualForm({...manualForm, function_name: e.target.value})}
                     />
                     
-                    <div className="flex items-end pb-2">
-                        <Checkbox 
-                            isSelected={manualForm.is_background} 
-                            onValueChange={(isSelected) => setManualForm({...manualForm, is_background: isSelected})}
-                        >
-                            Run in Background (Celery)
-                        </Checkbox>
-                    </div>
+                     <Select
+                        label="Status"
+                        selectedKeys={[manualForm.status || "approved"]}
+                        onChange={(e) => setManualForm({...manualForm, status: e.target.value as "pending" | "approved" | "rejected"})}
+                    >
+                        <SelectItem key="pending">Pending</SelectItem>
+                        <SelectItem key="approved">Approved</SelectItem>
+                        <SelectItem key="rejected">Rejected</SelectItem>
+                    </Select>
+                </div>
+
+                <div className="flex flex-wrap gap-6 pt-2">
+                     <Checkbox 
+                        isSelected={manualForm.is_background} 
+                        onValueChange={(isSelected) => setManualForm({...manualForm, is_background: isSelected})}
+                    >
+                        Run in Background (Celery)
+                    </Checkbox>
+                    
+                     <Checkbox 
+                        isSelected={manualForm.is_active} 
+                        onValueChange={(isSelected) => setManualForm({...manualForm, is_active: isSelected})}
+                    >
+                        Is Active
+                    </Checkbox>
                 </div>
 
                 <Textarea 

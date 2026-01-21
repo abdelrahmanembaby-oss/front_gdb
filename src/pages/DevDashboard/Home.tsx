@@ -1,9 +1,11 @@
 import { Button, Card, CardBody, Link } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
-import { FaCode, FaCog, FaHome, FaChartLine } from "react-icons/fa";
+import { FaCode, FaCog, FaHome, FaChartLine, FaUserShield } from "react-icons/fa";
+import { useAuth } from "../../hooks/useAuth";
 
 export default function DevDashboardHome() {
   const navigate = useNavigate();
+  const { hasRole } = useAuth();
 
   return (
     <div className="min-h-screen bg-slate-50 p-8">
@@ -29,7 +31,7 @@ export default function DevDashboardHome() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto mt-16">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto mt-16">
           {/* Codes Card */}
           <Card
             className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
@@ -112,6 +114,37 @@ export default function DevDashboardHome() {
               </Button>
             </CardBody>
           </Card>
+
+          {/* User Management Card - Only for Super Admins */}
+          {/* {hasRole("super_admin") && (
+            <Card
+              className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
+              isPressable
+              onPress={() => navigate("/devdashboard/user-management")}
+            >
+              <CardBody className="p-12 text-center">
+                <div className="mb-6 flex justify-center">
+                  <div className="bg-purple-100 p-6 rounded-full">
+                    <FaUserShield size={64} className="text-purple-600" />
+                  </div>
+                </div>
+                <h2 className="text-3xl font-bold text-slate-800 mb-4">
+                  User Management
+                </h2>
+                <p className="text-slate-600 text-lg mb-6">
+                  Manage user roles and permissions
+                </p>
+                <Button
+                  color="secondary"
+                  size="lg"
+                  className="w-full"
+                  onPress={() => navigate("/devdashboard/user-management")}
+                >
+                  Manage Users
+                </Button>
+              </CardBody>
+            </Card>
+          )} */}
         </div>
       </div>
     </div>
