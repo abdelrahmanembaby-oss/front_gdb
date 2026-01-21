@@ -40,16 +40,6 @@ export default function DashboardHeader({ codeType, onCodeTypeChange }: Dashboar
         </div>
 
         <div className="flex items-center gap-4">
-          <Button
-            color="primary"
-            size="lg"
-            startContent={<FaMagic />}
-            onPress={() => navigate("/devdashboard/generate-tool")}
-            className="shadow-sm"
-          >
-            Generate Tool
-          </Button>
-
           <Select
             size="lg"
             label="Code Type"

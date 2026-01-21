@@ -133,7 +133,7 @@ export default function GenerateTool() {
   useEffect(() => {
     if (codeFromState) {
       if (mode === "generate") {
-        const initialPrompt = `Please create a LangChain tool from this Python code:\n\n\`\`\`python\n${codeFromState}\n\`\`\`\n\n${descriptionFromState ? `Description: ${descriptionFromState}` : ""}`;
+        const initialPrompt = `Please create a tool from this Python code:\n\n\`\`\`python\n${codeFromState}\n\`\`\`\n\n${descriptionFromState ? `Description: ${descriptionFromState}` : ""}`;
         setInputText(initialPrompt);
       } else {
         // Pre-fill manual form if mode is manual (optional, but good UX)
@@ -191,7 +191,7 @@ export default function GenerateTool() {
     },
     onSuccess: () => {
         alert("Tool saved successfully!");
-        navigate("/devdashboard/codes");
+        navigate("/devdashboard/tools");
     },
     onError: (error: any) => {
         alert("Failed to save tool: " + (error?.response?.data?.detail || "Unknown error"));
@@ -242,19 +242,19 @@ export default function GenerateTool() {
             </Button>
             <Button
               startContent={<FaArrowLeft />}
-              onPress={() => navigate("/devdashboard/codes")}
+              onPress={() => navigate("/devdashboard/tools")}
               variant="flat"
               size="sm"
               className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
             >
-              Back to Codes
+              Back to Tools
             </Button>
             <div>
               <h1 className="text-2xl font-bold text-slate-800">
-                LangChain Tool Generator
+                Tool Generator
               </h1>
               <p className="text-sm text-slate-600">
-                Convert your Python code to LangChain tools with AI
+                Convert your Python code to tools with AI
               </p>
             </div>
           </div>
@@ -299,7 +299,7 @@ export default function GenerateTool() {
                         Welcome to Tool Generator
                     </h2>
                     <p className="text-slate-600 text-lg mb-6">
-                        Start a conversation to convert your Python code into LangChain tools.
+                        Start a conversation to convert your Python code into tools.
                         Just describe what you want or paste your code below!
                     </p>
                     <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-left">
@@ -307,7 +307,7 @@ export default function GenerateTool() {
                         <strong>Tip:</strong> You can:
                         </p>
                         <ul className="text-sm text-slate-600 list-disc list-inside space-y-1">
-                        <li>Paste Python code and ask to convert it to a LangChain tool</li>
+                        <li>Paste Python code and ask to convert it to a tool</li>
                         <li>Describe functionality and let AI generate the tool</li>
                         <li>Refine and iterate on generated tools through conversation</li>
                         <li>Copy the final code and use it in your project</li>

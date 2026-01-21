@@ -291,7 +291,7 @@ export default function Tools() {
               <Button
                 color="primary"
                 startContent={<FaPlus />}
-                onPress={handleAdd}
+                onPress={() => navigate("/devdashboard/generate-tool")}
                 size="lg"
               >
                 Add Tool
