@@ -1,7 +1,7 @@
 import { Card, CardBody, Pagination, Skeleton, Input, Button } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
-import { useState, useMemo } from "react";
-import { FaCode, FaProjectDiagram, FaSearch, FaArrowLeft } from "react-icons/fa";
+import { useState } from "react";
+import { FaCode, FaProjectDiagram, FaSearch } from "react-icons/fa";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { PaginatedPythonCodeResponse } from "../../types/api.types";
@@ -207,64 +207,3 @@ export default function Codes() {
     </div>
   );
 }
-
-        {/* Code Cards Grid */}
-        <div className="space-y-6 relative">
-          {/* Overlay loader (smooth) */}
-          {isFetching && (
-            <div className="absolute inset-0 bg-white/60 flex flex-col gap-4 justify-center items-center backdrop-blur-sm rounded-lg z-10">
-              {[...Array(3)].map((_, i) => (
-                <Skeleton key={i} className="h-40 w-full rounded-lg max-w-3xl" />
-              ))}
-            </div>
-          )}
-
-          {!isFetching &&
-            data?.items.map((entry, idx) => (
-              <CodeCard key={entry.id} entry={entry} index={idx} />
-            ))}
-
-          {data?.items.length === 0 && !isFetching && (
-            <Card className="shadow-sm border border-slate-200">
-              <CardBody className="text-center p-12">
-                <div className="text-slate-300 mb-4 flex justify-center">
-                  {codeType === "tool" ? (
-                    <FaCode size={64} />
-                  ) : (
-                    <FaProjectDiagram size={64} />
-                  )}
-                </div>
-                <h3 className="text-xl font-semibold text-slate-700 mb-2">
-                  No {codeType}s found
-                </h3>
-                <p className="text-slate-500">
-                  Start by creating your first {codeType}
-                </p>
-              </CardBody>
-            </Card>
-          )}
-        </div>
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="mt-8 flex justify-center">
-            <Card className="shadow-sm border border-slate-200">
-              <CardBody className="p-4">
-                <Pagination
-                  total={totalPages}
-                  page={page}
-                  showControls
-                  classNames={{
-                    cursor: "bg-slate-800 text-white font-semibold",
-                  }}
-                  onChange={(newPage) => setPage(newPage)}
-                />
-              </CardBody>
-            </Card>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-

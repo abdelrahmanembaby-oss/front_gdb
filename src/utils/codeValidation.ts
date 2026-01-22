@@ -1,0 +1,111 @@
+export interface ToolMetadata {
+  isBackground: boolean;
+  functionName: string;
+  type: 'tool' | 'workflow';
+}
+
+export interface ValidationResult {
+  valid: boolean;
+  message?: string;
+  severity?: 'error' | 'warning';
+  lineNumbers?: number[]; // 1-based line numbers for markers
+}
+
+const findLineNumber = (code: string, regex: RegExp): number => {
+    const lines = code.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+        if (regex.test(lines[i])) return i + 1;
+    }
+    return 0; // Not found
+};
+
+export interface ValidationRule {
+  id: string;
+  name: string;
+  validate: (code: string, metadata: ToolMetadata) => ValidationResult;
+  severity: 'error' | 'warning';
+  enabled: boolean;
+}
+
+const rules: ValidationRule[] = [
+  {
+    id: 'function-definition',
+    name: 'Function Definition Check',
+    severity: 'error',
+    enabled: true,
+    validate: (code, metadata) => {
+        if (!metadata.functionName) return { valid: true };
+        
+        // Simple regex to find "def functionName("
+        const regex = new RegExp(`def\\s+${metadata.functionName}\\s*\\(`, 'm');
+        if (!regex.test(code)) {
+            return {
+                valid: false,
+                message: `Code must define the entry point function '${metadata.functionName}'.`,
+                severity: 'error',
+                lineNumbers: [1]
+            };
+        }
+        return { valid: true };
+    }
+  },
+  {
+    id: 'background-progress',
+    name: 'Background Task Progress Reporting',
+    severity: 'error',
+    enabled: true,
+    validate: (code, metadata) => {
+      if (!metadata.isBackground) return { valid: true };
+      
+      const matches = code.match(/context\.report_progress\s*\(/g);
+      const count = matches ? matches.length : 0;
+      
+      if (count < 2) {
+        // Try to attach error to the function definition line
+        const funcRegex = new RegExp(`def\\s+${metadata.functionName}\\s*\\(`, 'm');
+        const funcLine = findLineNumber(code, funcRegex);
+        
+        return {
+          valid: false,
+          message: `Background tasks must report progress at least twice (e.g. 0% at start, 100% at end). Found ${count} calls.`,
+          severity: 'error',
+          lineNumbers: [funcLine || 1]
+        };
+      }
+      return { valid: true };
+    }
+  },
+  {
+      id: 'sdk-import',
+      name: 'SDK Import Check',
+      severity: 'error',
+      enabled: true,
+      validate: (code, metadata) => {
+          // If using context, must import it
+          if ((metadata.isBackground || code.includes('context.')) && !code.includes('from app.sdk import context')) {
+              return {
+                  valid: false,
+                  message: "Missing import: 'from app.sdk import context'",
+                  severity: 'error',
+                  lineNumbers: [1]
+              }
+          }
+          return { valid: true };
+      }
+  }
+];
+
+export const validateCode = (code: string, metadata: ToolMetadata): ValidationResult[] => {
+    const results: ValidationResult[] = [];
+    for (const rule of rules) {
+        if (!rule.enabled) continue;
+        const result = rule.validate(code, metadata);
+        if (!result.valid) {
+            results.push({
+                ...result,
+                severity: result.severity || rule.severity 
+            });
+        }
+    }
+    return results;
+};

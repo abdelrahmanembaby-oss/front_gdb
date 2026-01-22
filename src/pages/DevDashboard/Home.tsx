@@ -35,8 +35,7 @@ export default function DevDashboardHome() {
           {/* Codes Card */}
           <Card
             className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-            isPressable
-            onPress={() => navigate("/devdashboard/codes")}
+            onClick={() => navigate("/devdashboard/codes")}
           >
             <CardBody className="p-12 text-center">
               <div className="mb-6 flex justify-center">
@@ -62,8 +61,7 @@ export default function DevDashboardHome() {
           {/* Tools Card */}
           <Card
             className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-            isPressable
-            onPress={() => navigate("/devdashboard/tools")}
+            onClick={() => navigate("/devdashboard/tools")}
           >
             <CardBody className="p-12 text-center">
               <div className="mb-6 flex justify-center">
@@ -89,8 +87,7 @@ export default function DevDashboardHome() {
           {/* Usage Reports Card */}
           <Card
             className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-            isPressable
-            onPress={() => navigate("/devdashboard/usage")}
+            onClick={() => navigate("/devdashboard/usage")}
           >
             <CardBody className="p-12 text-center">
               <div className="mb-6 flex justify-center">
@@ -119,8 +116,7 @@ export default function DevDashboardHome() {
           {hasRole("super_admin") && (
             <Card
               className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-              isPressable
-              onPress={() => navigate("/devdashboard/user-management")}
+              onClick={() => navigate("/devdashboard/user-management")}
             >
               <CardBody className="p-12 text-center">
                 <div className="mb-6 flex justify-center">
