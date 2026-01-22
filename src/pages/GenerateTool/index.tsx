@@ -1,17 +1,30 @@
 import { Button, Checkbox, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Input, Select, SelectItem, Textarea, addToast } from "@heroui/react";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { FaArrowLeft, FaCode, FaFileCode, FaHome, FaMagic } from "react-icons/fa";
+import { FaArrowLeft, FaCode, FaFileCode, FaHome, FaMagic, FaTrash } from "react-icons/fa";
 import { FiSave, FiSend } from "react-icons/fi";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 import api from "../../axios/Axios";
 import { MarkdownRenderer } from "../../components/MarkdownRenderer";
 import PythonCodeEditor, { usePythonCodeValidation } from "../../components/PythonCodeEditor";
 import ThreeDotsLoading from "../../components/ThreeDotsLoading";
+import type { RootState } from "../../redux/store";
+import { 
+    setMessages, 
+    addMessage, 
+    setThreadId, 
+    setMode, 
+    updateManualForm, 
+    applyGeneratedResult, 
+    selectMessageResult,
+    setLoading,
+    resetState,
+    type ToolGenerationMessage
+} from "../../redux/slices/toolGenerationSlice";
 import type { ToolCreateRequest, ToolGenerationRequest, ToolGenerationResponse } from "../../types/api.types";
 
-const TEMPLATES = {
-    basic: `from app.sdk import context
+const TEMPLATES = {    basic: `from app.sdk import context
 
 def my_tool(input_arg: str) -> str:
     """
@@ -91,36 +104,22 @@ def list_files(directory: str = ".") -> str:
 `
 };
 
-interface ToolGenerationMessage {
-    role: "user" | "assistant";
-    content: string;
-}
-
-
 export default function GenerateTool() {
     const navigate = useNavigate();
     const location = useLocation();
-    const [messages, setMessages] = useState<ToolGenerationMessage[]>([]);
-    const [inputText, setInputText] = useState("");
-    const [threadId, setThreadId] = useState<string | null>(null);
+    const dispatch = useDispatch();
+    
+    // Redux State
+    const { messages, threadId, mode, manualForm, isLoading } = useSelector(
+        (state: RootState) => state.toolGeneration
+    );
+
     const bottomRef = useRef<HTMLDivElement | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-    const [mode, setMode] = useState<"generate" | "manual">("generate");
-    const [manualForm, setManualForm] = useState<ToolCreateRequest>({
-        name: "",
-        display_name: "",
-        type: "tool",
-        description: "",
-        code: "",
-        function_name: "main",
-        is_dynamic: true,
-        is_background: false,
-        is_active: true,
-        status: "approved"
-    });
-
-    // Validation State - using hook from PythonCodeEditor
+    // Local state for input just for typing
+    const [inputText, setInputText] = useState("");
+    
+    // Validation State
     const { hasValidationErrors } = usePythonCodeValidation(
         manualForm.code || "",
         {
@@ -130,11 +129,10 @@ export default function GenerateTool() {
         }
     );
 
-
     const handleTemplateSelect = (key: string) => {
         const code = TEMPLATES[key as keyof typeof TEMPLATES];
         if (code) {
-            setManualForm(prev => ({ ...prev, code }));
+            dispatch(updateManualForm({ code }));
         }
     };
 
@@ -142,7 +140,7 @@ export default function GenerateTool() {
     const codeFromState = location.state?.code;
     const descriptionFromState = location.state?.description;
 
-    // Set initial prompt when code is passed (Run once when codeFromState is detected)
+    // Set initial prompt when code is passed
     useEffect(() => {
         if (codeFromState) {
             // 1. Pre-fill AI Generator prompt
@@ -150,16 +148,15 @@ export default function GenerateTool() {
             setInputText(initialPrompt);
 
             // 2. Pre-fill Manual Form
-            setManualForm(prev => ({
-                ...prev,
+            dispatch(updateManualForm({
                 code: codeFromState,
-                description: descriptionFromState || prev.description
+                description: descriptionFromState || manualForm.description
             }));
 
-            // 3. Clear navigation state so switching tabs doesn't re-trigger this
+            // 3. Clear navigation state
             navigate(location.pathname, { replace: true, state: {} });
         }
-    }, [codeFromState, descriptionFromState]); // Removed 'mode' dependency
+    }, [codeFromState, descriptionFromState, dispatch, navigate, location.pathname, manualForm.description]);
 
     useEffect(() => {
         if (mode === "generate") {
@@ -178,22 +175,29 @@ export default function GenerateTool() {
             return res.data;
         },
         onSuccess: (data) => {
-            setThreadId(data.thread_id);
-            setMessages((prev) => [
-                ...prev,
-                { role: "assistant", content: data.assistant_response },
-            ]);
+            dispatch(setThreadId(data.thread_id));
+            dispatch(applyGeneratedResult(data.result));
+            dispatch(setLoading(false));
+            
+            // If code was generated, show toast
+            if (data.result.code) {
+                 addToast({
+                    title: "Tool Generated",
+                    description: "Configuration form has been updated with generated code.",
+                    color: "success"
+                });
+            }
         },
         onError: (error: any) => {
             const errorMessage =
                 error?.response?.data?.detail || "Failed to generate tool. Please try again.";
-            setMessages((prev) => [
-                ...prev,
-                {
-                    role: "assistant",
-                    content: `Error: ${errorMessage}`,
-                },
-            ]);
+            
+            dispatch(addMessage({
+                role: "assistant",
+                content: `Error: ${errorMessage}`,
+                timestamp: Date.now()
+            }));
+            dispatch(setLoading(false));
         },
     });
 
@@ -220,10 +224,11 @@ export default function GenerateTool() {
     });
 
     const handleSend = () => {
-        if (!inputText.trim() || generateToolMutation.isPending) return;
+        if (!inputText.trim() || isLoading) return;
 
         // Add user message
-        setMessages((prev) => [...prev, { role: "user", content: inputText }]);
+        dispatch(addMessage({ role: "user", content: inputText, timestamp: Date.now() }));
+        dispatch(setLoading(true));
 
         // Call API
         generateToolMutation.mutate(inputText);
@@ -300,7 +305,7 @@ export default function GenerateTool() {
                             variant={mode === "generate" ? "solid" : "light"}
                             color={mode === "generate" ? "primary" : "default"}
                             startContent={<FaMagic />}
-                            onPress={() => setMode("generate")}
+                            onPress={() => dispatch(setMode("generate"))}
                         >
                             AI Generator
                         </Button>
@@ -309,15 +314,35 @@ export default function GenerateTool() {
                             variant={mode === "manual" ? "solid" : "light"}
                             color={mode === "manual" ? "primary" : "default"}
                             startContent={<FaCode />}
-                            onPress={() => setMode("manual")}
+                            onPress={() => dispatch(setMode("manual"))}
                         >
                             Manual Entry
                         </Button>
                     </div>
 
                     {mode === "generate" && threadId && (
-                        <div className="text-xs text-slate-500">
-                            Thread ID: {threadId.slice(0, 8)}...
+                        <div className="flex items-center gap-3">
+                            <Button
+                                size="sm"
+                                variant="flat"
+                                color="danger"
+                                startContent={<FaTrash />}
+                                onPress={() => {
+                                    if (window.confirm("Are you sure you want to clear the chat history and reset the configuration?")) {
+                                        dispatch(resetState());
+                                        addToast({
+                                            title: "Chat Cleared",
+                                            description: "History and configuration have been reset.",
+                                            color: "success"
+                                        });
+                                    }
+                                }}
+                            >
+                                Clear Chat
+                            </Button>
+                            <div className="text-xs text-slate-500">
+                                Thread ID: {threadId.slice(0, 8)}...
+                            </div>
                         </div>
                     )}
                 </div>
@@ -335,7 +360,7 @@ export default function GenerateTool() {
                                     </h2>
                                     <p className="text-slate-600 text-lg mb-6">
                                         Start a conversation to convert your Python code into tools.
-                                        Just describe what you want or paste your code below!
+                                        The AI will automatically populate the configuration form.
                                     </p>
                                     <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-left">
                                         <p className="text-sm text-slate-700 mb-2">
@@ -344,8 +369,7 @@ export default function GenerateTool() {
                                         <ul className="text-sm text-slate-600 list-disc list-inside space-y-1">
                                             <li>Paste Python code and ask to convert it to a tool</li>
                                             <li>Describe functionality and let AI generate the tool</li>
-                                            <li>Refine and iterate on generated tools through conversation</li>
-                                            <li>Copy the final code and use it in your project</li>
+                                            <li>Review the generated tool in the "Manual Entry" tab</li>
                                         </ul>
                                     </div>
                                 </div>
@@ -360,74 +384,26 @@ export default function GenerateTool() {
                                         <div
                                             className={`relative space-y-1 p-3 sm:p-4 rounded-2xl text-sm shadow leading-snug w-fit max-w-2xl min-w-[9rem] ${msg.role === "user" ? "bg-blue-50 text-gray-900 rounded-br-none" : "bg-gray-100 text-gray-900 rounded-bl-none"}`}
                                         >
-                                            {msg.role === "assistant" ? (
-                                                <div className="space-y-3">
-                                                    <MarkdownRenderer>{msg.content}</MarkdownRenderer>
-                                                    {msg.content.includes("```") && (
-                                                        <div className="flex gap-2 mt-2">
-                                                            <Button
-                                                                size="sm"
-                                                                variant="flat"
-                                                                color="secondary"
-                                                                startContent={<FaCode />}
-                                                                onPress={() => {
-                                                                    try {
-                                                                        // 1. Simple, permissive regex to find all code blocks
-                                                                        // matches ``` followed by anything, then content, then ```
-                                                                        const allMatches = [...msg.content.matchAll(/```([\s\S]*?)```/g)];
-
-                                                                        if (allMatches.length > 0) {
-                                                                            // 2. Take the LAST block (usually the final, corrected version)
-                                                                            let rawCode = allMatches[allMatches.length - 1][1].trim();
-
-                                                                            // 3. Clean up language identifier if present (python, py, etc.)
-                                                                            // Check first line
-                                                                            const firstLineBreak = rawCode.indexOf('\n');
-                                                                            if (firstLineBreak > -1) {
-                                                                                const firstLine = rawCode.substring(0, firstLineBreak).trim().toLowerCase();
-                                                                                // If first line is just a language tag, strip it
-                                                                                if (["python", "py", "bash", "sh"].includes(firstLine)) {
-                                                                                    rawCode = rawCode.substring(firstLineBreak).trim();
-                                                                                }
-                                                                            } else {
-                                                                                // Single line case: just strip "python" if it starts with it
-                                                                                if (rawCode.toLowerCase().startsWith("python")) {
-                                                                                    rawCode = rawCode.substring(6).trim();
-                                                                                }
-                                                                            }
-
-                                                                            // 4. Update State
-                                                                            setManualForm(prev => ({
-                                                                                ...prev,
-                                                                                code: rawCode
-                                                                            }));
-                                                                            setMode("manual");
-                                                                        } else {
-                                                                            console.warn("No code blocks found in message.");
-                                                                            // Fallback: If no backticks, maybe the whole message is code? 
-                                                                            // (Unlikely, but better than empty if user clicked edit)
-                                                                            // For now, just switch so they can paste it manually.
-                                                                            setMode("manual");
-                                                                        }
-                                                                    } catch (e) {
-                                                                        console.error("Error extracting code:", e);
-                                                                        setMode("manual");
-                                                                    }
-                                                                }}
-                                                            >
-                                                                Edit in Manual Mode
-                                                            </Button>
-                                                        </div>
-                                                    )}
+                                            <div className="whitespace-pre-wrap"><MarkdownRenderer>{msg.content}</MarkdownRenderer></div>
+                                            
+                                            {msg.role === "assistant" && msg.result && (
+                                                <div className="pt-2">
+                                                    <Button
+                                                        size="sm"
+                                                        color="primary"
+                                                        variant="flat"
+                                                        startContent={<FaCode />}
+                                                        onPress={() => dispatch(selectMessageResult(msg.result!))}
+                                                    >
+                                                        Review & Edit Configuration
+                                                    </Button>
                                                 </div>
-                                            ) : (
-                                                <div className="whitespace-pre-wrap">{msg.content}</div>
                                             )}
                                         </div>
                                     </div>
                                 ))}
 
-                                {generateToolMutation.isPending && (
+                                {isLoading && (
                                     <div className="flex items-end justify-start">
                                         <div className="relative space-y-1 p-3 sm:p-4 rounded-2xl text-sm shadow leading-snug w-fit bg-gray-100 text-gray-900 rounded-bl-none">
                                             <ThreeDotsLoading />
@@ -453,12 +429,12 @@ export default function GenerateTool() {
                                     minRows={1}
                                     maxRows={10}
                                     placeholder="Describe your tool or paste Python code here..."
-                                    isDisabled={generateToolMutation.isPending}
+                                    isDisabled={isLoading}
                                     className="flex-1"
                                 />
 
                                 <Button
-                                    isDisabled={!inputText.trim() || generateToolMutation.isPending}
+                                    isDisabled={!inputText.trim() || isLoading}
                                     onPress={handleSend}
                                     isIconOnly
                                     aria-label="Send"
@@ -504,7 +480,7 @@ export default function GenerateTool() {
                                 label="Tool Name (Internal)"
                                 placeholder="e.g. my_custom_tool"
                                 value={manualForm.name}
-                                onChange={(e) => setManualForm({ ...manualForm, name: e.target.value })}
+                                onChange={(e) => dispatch(updateManualForm({ name: e.target.value }))}
                                 isRequired
                             />
                             <Select
@@ -513,7 +489,7 @@ export default function GenerateTool() {
                                 onSelectionChange={(keys) => {
                                     const selected = Array.from(keys)[0] as "tool" | "workflow";
                                     if (selected) {
-                                        setManualForm({ ...manualForm, type: selected });
+                                        dispatch(updateManualForm({ type: selected }));
                                     }
                                 }}
                                 isRequired
@@ -528,7 +504,7 @@ export default function GenerateTool() {
                                 label="Display Name"
                                 placeholder="e.g. My Custom Tool"
                                 value={manualForm.display_name}
-                                onChange={(e) => setManualForm({ ...manualForm, display_name: e.target.value })}
+                                onChange={(e) => dispatch(updateManualForm({ display_name: e.target.value }))}
                                 isRequired
                             />
                         </div>
@@ -538,7 +514,7 @@ export default function GenerateTool() {
                                 label="Function Name"
                                 placeholder="Entry point function name (default: main)"
                                 value={manualForm.function_name}
-                                onChange={(e) => setManualForm({ ...manualForm, function_name: e.target.value })}
+                                onChange={(e) => dispatch(updateManualForm({ function_name: e.target.value }))}
                             />
 
                             <Select
@@ -547,7 +523,7 @@ export default function GenerateTool() {
                                 onSelectionChange={(keys) => {
                                     const selected = Array.from(keys)[0] as "pending" | "approved" | "rejected";
                                     if (selected) {
-                                        setManualForm({ ...manualForm, status: selected });
+                                        dispatch(updateManualForm({ status: selected }));
                                     }
                                 }}
                             >
@@ -560,14 +536,14 @@ export default function GenerateTool() {
                         <div className="flex flex-wrap gap-6 pt-2">
                             <Checkbox
                                 isSelected={!!manualForm.is_background}
-                                onValueChange={(isSelected) => setManualForm({ ...manualForm, is_background: isSelected })}
+                                onValueChange={(isSelected) => dispatch(updateManualForm({ is_background: isSelected }))}
                             >
                                 Run in Background (Celery)
                             </Checkbox>
 
                             <Checkbox
                                 isSelected={!!manualForm.is_active}
-                                onValueChange={(isSelected) => setManualForm({ ...manualForm, is_active: isSelected })}
+                                onValueChange={(isSelected) => dispatch(updateManualForm({ is_active: isSelected }))}
                             >
                                 Is Active
                             </Checkbox>
@@ -577,13 +553,13 @@ export default function GenerateTool() {
                             label="Description"
                             placeholder="Describe what this tool does (for LLM context)"
                             value={manualForm.description}
-                            onChange={(e) => setManualForm({ ...manualForm, description: e.target.value })}
+                            onChange={(e) => dispatch(updateManualForm({ description: e.target.value }))}
                             minRows={2}
                         />
 
                         <PythonCodeEditor
                             value={manualForm.code || ""}
-                            onChange={(value: string) => setManualForm(prev => ({ ...prev, code: value }))}
+                            onChange={(value: string) => dispatch(updateManualForm({ code: value }))}
                             metadata={{
                                 isBackground: !!manualForm.is_background,
                                 functionName: manualForm.function_name || "main",
