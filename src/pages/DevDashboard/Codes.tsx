@@ -147,11 +147,19 @@ export default function Codes() {
       <meta name="robots" content="noindex, nofollow" />
       <meta name="description" content="Internal tools dashboard for developers." />
       <div className="max-w-7xl mx-auto space-y-6">
-        <DashboardHeader
-          codeType={codeType}
-          onCodeTypeChange={handleCodeTypeChange}
-          onAddCode={onOpen}
-        />
+        <div className="flex justify-between items-center">
+          <DashboardHeader
+            codeType={codeType}
+            onCodeTypeChange={handleCodeTypeChange}
+          />
+          <Button
+            color="primary"
+            startContent={<FaPlus />}
+            onPress={onOpen}
+          >
+            Add Code
+          </Button>
+        </div>
 
         <Card className="border border-slate-200 shadow-sm">
           <CardBody className="p-6 flex flex-col gap-4 md:flex-row md:items-center">
