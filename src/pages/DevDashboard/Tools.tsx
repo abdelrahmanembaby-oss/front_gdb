@@ -557,7 +557,7 @@ export default function Tools() {
 
               <div className="flex items-center gap-6">
                  <Checkbox isSelected={isBackground} onValueChange={setIsBackground}>
-                    Run in Background (Celery)
+                    Run in Background
                  </Checkbox>
                  <Checkbox isSelected={isDynamic} onValueChange={setIsDynamic}>
                     Is Dynamic (Load from DB)

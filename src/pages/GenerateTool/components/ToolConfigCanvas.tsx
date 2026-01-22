@@ -122,7 +122,7 @@ export const ToolConfigCanvas = forwardRef<ToolConfigCanvasHandle, ToolConfigCan
                             onValueChange={(val) => dispatch(updateManualForm({ is_background: val }))}
                             color="primary"
                         >
-                            <span className="text-sm font-medium">Run in Background (Celery)</span>
+                            <span className="text-sm font-medium">Run in Background</span>
                         </Checkbox>
                         <Checkbox
                             isSelected={!!manualForm.is_active}
