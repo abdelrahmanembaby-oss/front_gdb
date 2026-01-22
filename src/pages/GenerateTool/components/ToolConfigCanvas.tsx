@@ -1,4 +1,3 @@
-import { useRef, useImperativeHandle, forwardRef } from "react";
 import { Button, Checkbox, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Input, Select, SelectItem, Textarea } from "@heroui/react";
 import { FaCode, FaFileCode } from "react-icons/fa";
 import { useDispatch } from "react-redux";
@@ -11,28 +10,14 @@ interface ToolConfigCanvasProps {
     onTemplateSelect: (key: string) => void;
 }
 
-export interface ToolConfigCanvasHandle {
-    scrollToTop: () => void;
-}
-
-export const ToolConfigCanvas = forwardRef<ToolConfigCanvasHandle, ToolConfigCanvasProps>(({
+export const ToolConfigCanvas = ({
     manualForm,
     onTemplateSelect
-}, ref) => {
+}: ToolConfigCanvasProps) => {
     const dispatch = useDispatch();
-    const scrollRef = useRef<HTMLDivElement>(null);
-
-    useImperativeHandle(ref, () => ({
-        scrollToTop: () => {
-            scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-        }
-    }));
 
     return (
-        <main 
-            ref={scrollRef}
-            className="h-full overflow-y-auto bg-white p-6 xl:p-10 scrollbar-thin scrollbar-thumb-slate-200"
-        >
+        <main className="h-full overflow-y-auto bg-white p-6 xl:p-10 scrollbar-thin scrollbar-thumb-slate-200">
             <div className="max-w-5xl mx-auto space-y-8">
                 
                 {/* Tool Metadata Section */}
@@ -122,7 +107,7 @@ export const ToolConfigCanvas = forwardRef<ToolConfigCanvasHandle, ToolConfigCan
                             onValueChange={(val) => dispatch(updateManualForm({ is_background: val }))}
                             color="primary"
                         >
-                            <span className="text-sm font-medium">Run in Background</span>
+                            <span className="text-sm font-medium">Run in Background (Celery)</span>
                         </Checkbox>
                         <Checkbox
                             isSelected={!!manualForm.is_active}
@@ -167,6 +152,4 @@ export const ToolConfigCanvas = forwardRef<ToolConfigCanvasHandle, ToolConfigCan
             </div>
         </main>
     );
-});
-
-ToolConfigCanvas.displayName = "ToolConfigCanvas";
+};

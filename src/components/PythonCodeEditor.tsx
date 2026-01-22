@@ -82,25 +82,26 @@ export default function PythonCodeEditor({
 
     return (
         <div className="space-y-2">
-            <div className="flex items-center justify-between">
-                <label className="text-sm font-medium text-slate-700">Python Code</label>
+            <div className="border border-slate-200 rounded-md overflow-hidden flex-shrink-0 relative group" style={{ height }}>
                 {showFormatButton && (
-                    <Tooltip content="Format code using Black formatter">
-                        <Button
-                            size="sm"
-                            variant="light"
-                            color="primary"
-                            startContent={<FaAlignLeft />}
-                            onPress={handleFormatCode}
-                            isLoading={formatCodeMutation.isPending}
-                            isDisabled={!value?.trim() || formatCodeMutation.isPending || disabled}
-                        >
-                            Format Code
-                        </Button>
-                    </Tooltip>
+                    <div className="absolute top-3 right-5 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Tooltip content="Format code using Black formatter" placement="left">
+                            <Button
+                                size="sm"
+                                variant="flat"
+                                color="primary"
+                                isIconOnly
+                                radius="full"
+                                onPress={handleFormatCode}
+                                isLoading={formatCodeMutation.isPending}
+                                isDisabled={!value?.trim() || formatCodeMutation.isPending || disabled}
+                                className="bg-slate-800/50 hover:bg-slate-800 border border-slate-700 text-white backdrop-blur-sm shadow-lg"
+                            >
+                                <FaAlignLeft size={14} />
+                            </Button>
+                        </Tooltip>
+                    </div>
                 )}
-            </div>
-            <div className="border border-slate-200 rounded-lg overflow-hidden flex-shrink-0" style={{ height }}>
                 <Editor
                     height="100%"
                     defaultLanguage="python"

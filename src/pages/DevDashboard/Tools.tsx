@@ -26,7 +26,7 @@ import {
 import PythonCodeEditor, { usePythonCodeValidation } from "../../components/PythonCodeEditor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
-import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaSync, FaSearch } from "react-icons/fa";
+import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaSync, FaSearch, FaCode } from "react-icons/fa";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { PaginatedToolResponse, Tool, ToolCreateRequest } from "../../types/api.types";
@@ -585,18 +585,23 @@ export default function Tools() {
                   description="Required for static tools defined in the codebase"
                 />
               ) : (
-                <PythonCodeEditor
-                    value={code}
-                    onChange={setCode}
-                    metadata={{
-                        isBackground: isBackground,
-                        functionName: functionName || "main",
-                        type: formType
-                    }}
-                    height="300px"
-                    showFormatButton={true}
-                    showValidation={true}
-                />
+                <div className="space-y-2">
+                    <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <FaCode className="text-slate-400" /> Python Implementation
+                    </h3>
+                    <PythonCodeEditor
+                        value={code}
+                        onChange={setCode}
+                        metadata={{
+                            isBackground: isBackground,
+                            functionName: functionName || "main",
+                            type: formType
+                        }}
+                        height="300px"
+                        showFormatButton={true}
+                        showValidation={true}
+                    />
+                </div>
               )}
 
             </ModalBody>
