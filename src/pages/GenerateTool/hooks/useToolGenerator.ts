@@ -97,7 +97,7 @@ def list_files(directory: str = ".") -> str:
 `
 };
 
-export function useToolGenerator() {
+export function useToolGenerator(onResultApplied?: () => void) {
     const navigate = useNavigate();
     const location = useLocation();
     const dispatch = useDispatch();
@@ -121,6 +121,7 @@ export function useToolGenerator() {
         const code = TEMPLATES[key as keyof typeof TEMPLATES];
         if (code) {
             dispatch(updateManualForm({ code }));
+            onResultApplied?.();
         }
     };
 
@@ -139,8 +140,9 @@ export function useToolGenerator() {
             }));
 
             navigate(location.pathname, { replace: true, state: {} });
+            onResultApplied?.();
         }
-    }, [location.state, dispatch, navigate, location.pathname, manualForm.description]);
+    }, [location.state, dispatch, navigate, location.pathname, manualForm.description, onResultApplied]);
 
     const generateToolMutation = useMutation({
         mutationFn: async (userPrompt: string) => {
@@ -163,6 +165,7 @@ export function useToolGenerator() {
                     description: "The tool configuration has been updated based on the AI response.",
                     color: "success"
                 });
+                onResultApplied?.();
             }
         },
         onError: (error: any) => {

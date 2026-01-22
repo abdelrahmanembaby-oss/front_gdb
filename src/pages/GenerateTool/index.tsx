@@ -1,11 +1,17 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from "react-resizable-panels";
 import { useToolGenerator } from "./hooks/useToolGenerator";
 import { ToolGeneratorHeader } from "./components/ToolGeneratorHeader";
 import { AiAssistantSidebar } from "./components/AiAssistantSidebar";
-import { ToolConfigCanvas } from "./components/ToolConfigCanvas";
+import { ToolConfigCanvas, type ToolConfigCanvasHandle } from "./components/ToolConfigCanvas";
+import { useDispatch } from "react-redux";
+import { selectMessageResult } from "../../redux/slices/toolGenerationSlice";
+import type { ToolGenerationResult } from "../../types/api.types";
 
 export default function GenerateTool() {
+    const dispatch = useDispatch();
+    const canvasRef = useRef<ToolConfigCanvasHandle>(null);
+
     const {
         messages,
         threadId,
@@ -19,7 +25,17 @@ export default function GenerateTool() {
         handleSend,
         handleSaveTool,
         handleClearChat
-    } = useToolGenerator();
+    } = useToolGenerator(() => {
+        // Callback when result is applied (AI generation or initial load)
+        canvasRef.current?.scrollToTop();
+    });
+
+    const handleApplyRevision = (result: ToolGenerationResult) => {
+        dispatch(selectMessageResult(result));
+        setTimeout(() => {
+            canvasRef.current?.scrollToTop();
+        }, 100);
+    };
 
     const [sidebarSize, setSidebarSize] = useState(() => {
         const saved = localStorage.getItem("tool-copilot-layout");
@@ -65,6 +81,7 @@ export default function GenerateTool() {
                             inputText={inputText}
                             setInputText={setInputText}
                             onSend={handleSend}
+                            onApplyRevision={handleApplyRevision}
                         />
                     </Panel>
 
@@ -85,6 +102,7 @@ export default function GenerateTool() {
                         minSize="40%"
                     >
                         <ToolConfigCanvas 
+                            ref={canvasRef}
                             manualForm={manualForm}
                             onTemplateSelect={handleTemplateSelect}
                         />

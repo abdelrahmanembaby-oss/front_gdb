@@ -4,8 +4,8 @@ import { FaMagic, FaCode } from "react-icons/fa";
 import { FiSend } from "react-icons/fi";
 import { MarkdownRenderer } from "../../../components/MarkdownRenderer";
 import ThreeDotsLoading from "../../../components/ThreeDotsLoading";
-import { useDispatch } from "react-redux";
-import { selectMessageResult, type ToolGenerationMessage } from "../../../redux/slices/toolGenerationSlice";
+import { type ToolGenerationMessage } from "../../../redux/slices/toolGenerationSlice";
+import type { ToolGenerationResult } from "../../../types/api.types";
 
 interface AiAssistantSidebarProps {
     messages: ToolGenerationMessage[];
@@ -13,6 +13,7 @@ interface AiAssistantSidebarProps {
     inputText: string;
     setInputText: (text: string) => void;
     onSend: () => void;
+    onApplyRevision: (result: ToolGenerationResult) => void;
 }
 
 export const AiAssistantSidebar = ({
@@ -20,9 +21,9 @@ export const AiAssistantSidebar = ({
     isLoading,
     inputText,
     setInputText,
-    onSend
+    onSend,
+    onApplyRevision
 }: AiAssistantSidebarProps) => {
-    const dispatch = useDispatch();
     const bottomRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
@@ -82,7 +83,7 @@ export const AiAssistantSidebar = ({
                                             variant="flat"
                                             fullWidth
                                             startContent={<FaCode />}
-                                            onPress={() => dispatch(selectMessageResult(msg.result!))}
+                                            onPress={() => onApplyRevision(msg.result!)}
                                             className="bg-blue-50 hover:bg-blue-100"
                                         >
                                             Apply this Version
