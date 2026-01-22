@@ -19,6 +19,7 @@ import {
   selectIsExpanded,
   setIsExpanded,
   toggleExpanded,
+  clearLayers,
 } from "../../../redux/slices/mapSlice";
 import { setActivePanel } from "../../../redux/slices/sessionSlice";
 import type { Message } from "../../../types/chat.types";
@@ -96,6 +97,7 @@ export default function MainPanel() {
       pendingStreamRef.current = null;
 
       dispatch(setActivePanel(null));
+      dispatch(clearLayers());
     }
   }, [isAuthenticated]);
 
@@ -169,6 +171,7 @@ export default function MainPanel() {
         currentSessionIdRef.current = sessionId;
         initialMessageProcessedRef.current = false;
         pendingStreamRef.current = null;
+        dispatch(clearLayers());
       }
 
       if (!sessionId) {

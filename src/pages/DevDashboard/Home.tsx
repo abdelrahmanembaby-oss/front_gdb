@@ -116,7 +116,7 @@ export default function DevDashboardHome() {
           </Card>
 
           {/* User Management Card - Only for Super Admins */}
-          {/* {hasRole("super_admin") && (
+          {hasRole("super_admin") && (
             <Card
               className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
               isPressable
@@ -144,7 +144,7 @@ export default function DevDashboardHome() {
                 </Button>
               </CardBody>
             </Card>
-          )} */}
+          )}
         </div>
       </div>
     </div>

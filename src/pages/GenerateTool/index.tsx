@@ -1,4 +1,4 @@
-import { Button, Textarea, Input, Checkbox, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, Select, SelectItem } from "@heroui/react";
+import { Button, Textarea, Input, Checkbox, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, Select, SelectItem, addToast } from "@heroui/react";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { FaArrowLeft, FaCopy, FaHome, FaMagic, FaCode, FaFileCode, FaCheck } from "react-icons/fa";
@@ -84,7 +84,7 @@ def list_files(directory: str = ".") -> str:
         if not visible_files:
             return "No files found."
             
-        return "Files:\\n" + "\\n".join(visible_files)
+        return "Files:\n" + "\n".join(visible_files)
     except Exception as e:
         return f"ERROR: {str(e)}"
 `
@@ -129,24 +129,24 @@ export default function GenerateTool() {
   const codeFromState = location.state?.code;
   const descriptionFromState = location.state?.description;
 
-  // Set initial prompt when code is passed
+  // Set initial prompt when code is passed (Run once when codeFromState is detected)
   useEffect(() => {
     if (codeFromState) {
-      if (mode === "generate") {
-        const initialPrompt = `Please create a tool from this Python code:\n\n\`\`\`python\n${codeFromState}\n\`\`\`\n\n${descriptionFromState ? `Description: ${descriptionFromState}` : ""}`;
-        setInputText(initialPrompt);
-      } else {
-        // Pre-fill manual form if mode is manual (optional, but good UX)
-        setManualForm(prev => ({
-            ...prev,
-            code: codeFromState,
-            description: descriptionFromState || prev.description
-        }));
-      }
-      // Clear the state after using it (commented out to allow switching modes with state)
-      // window.history.replaceState({}, document.title);
+      // 1. Pre-fill AI Generator prompt
+      const initialPrompt = `Please create a tool from this Python code:\n\n\`\`\`python\n${codeFromState}\n\`\`\`\n\n${descriptionFromState ? `Description: ${descriptionFromState}` : ""}`;
+      setInputText(initialPrompt);
+      
+      // 2. Pre-fill Manual Form
+      setManualForm(prev => ({
+          ...prev,
+          code: codeFromState,
+          description: descriptionFromState || prev.description
+      }));
+      
+      // 3. Clear navigation state so switching tabs doesn't re-trigger this
+      navigate(location.pathname, { replace: true, state: {} });
     }
-  }, [codeFromState, descriptionFromState, mode]);
+  }, [codeFromState, descriptionFromState]); // Removed 'mode' dependency
 
   useEffect(() => {
     if (mode === "generate") {
@@ -190,11 +190,19 @@ export default function GenerateTool() {
         return res.data;
     },
     onSuccess: () => {
-        alert("Tool saved successfully!");
+        addToast({
+            title: "Success",
+            description: "Tool saved successfully!",
+            color: "success"
+        });
         navigate("/devdashboard/tools");
     },
     onError: (error: any) => {
-        alert("Failed to save tool: " + (error?.response?.data?.detail || "Unknown error"));
+        addToast({
+            title: "Error",
+            description: "Failed to save tool: " + (error?.response?.data?.detail || "Unknown error"),
+            color: "danger"
+        });
     }
   });
 
@@ -213,7 +221,11 @@ export default function GenerateTool() {
 
   const handleSaveManual = () => {
       if (!manualForm.name || !manualForm.code) {
-          alert("Name and Code are required");
+          addToast({
+              title: "Required Fields",
+              description: "Name and Code are required",
+              color: "warning"
+          });
           return;
       }
       createToolMutation.mutate(manualForm);
@@ -320,16 +332,10 @@ export default function GenerateTool() {
                     {messages.map((msg, idx) => (
                     <div
                         key={idx}
-                        className={`flex items-end ${
-                        msg.role === "user" ? "justify-end pr-6" : "justify-start"
-                        }`}
+                        className={`flex items-end ${msg.role === "user" ? "justify-end pr-6" : "justify-start"}`}
                     >
                         <div
-                        className={`relative space-y-1 p-3 sm:p-4 rounded-2xl text-sm shadow leading-snug w-fit max-w-2xl min-w-[9rem] ${
-                            msg.role === "user"
-                            ? "bg-blue-50 text-gray-900 rounded-br-none"
-                            : "bg-gray-100 text-gray-900 rounded-bl-none"
-                        }`}
+                        className={`relative space-y-1 p-3 sm:p-4 rounded-2xl text-sm shadow leading-snug w-fit max-w-2xl min-w-[9rem] ${msg.role === "user" ? "bg-blue-50 text-gray-900 rounded-br-none" : "bg-gray-100 text-gray-900 rounded-bl-none"}`}
                         >
                         {msg.role === "assistant" ? (
                             <div className="space-y-3">
@@ -481,7 +487,12 @@ export default function GenerateTool() {
                      <Select
                         label="Type"
                         selectedKeys={[manualForm.type]}
-                        onChange={(e) => setManualForm({...manualForm, type: e.target.value as "tool" | "workflow"})}
+                        onSelectionChange={(keys) => {
+                            const selected = Array.from(keys)[0] as "tool" | "workflow";
+                            if (selected) {
+                                setManualForm({...manualForm, type: selected});
+                            }
+                        }}
                         isRequired
                     >
                         <SelectItem key="tool">Tool</SelectItem>
@@ -510,7 +521,12 @@ export default function GenerateTool() {
                      <Select
                         label="Status"
                         selectedKeys={[manualForm.status || "approved"]}
-                        onChange={(e) => setManualForm({...manualForm, status: e.target.value as "pending" | "approved" | "rejected"})}
+                        onSelectionChange={(keys) => {
+                            const selected = Array.from(keys)[0] as "pending" | "approved" | "rejected";
+                            if (selected) {
+                                setManualForm({...manualForm, status: selected});
+                            }
+                        }}
                     >
                         <SelectItem key="pending">Pending</SelectItem>
                         <SelectItem key="approved">Approved</SelectItem>

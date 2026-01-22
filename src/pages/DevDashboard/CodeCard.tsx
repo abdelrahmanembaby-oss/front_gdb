@@ -32,14 +32,6 @@ export default function CodeCard({ entry, index }: CodeCardProps) {
         <div className="flex items-start justify-between mb-4">
           <div className="flex-1">
             <div className="flex items-center gap-3 mb-3">
-              <Chip
-                color={entry.type === "tool" ? "primary" : "secondary"}
-                variant="flat"
-                startContent={entry.type === "tool" ? <FaCode size={12} /> : <FaProjectDiagram size={12} />}
-                className="font-semibold"
-              >
-                {entry.type.toUpperCase()}
-              </Chip>
               {entry.created_at && (
                 <div className="flex items-center gap-2 text-slate-500 text-sm">
                   <FaCalendarAlt size={13} />

@@ -19,18 +19,24 @@ import {
   useDisclosure,
   addToast,
   Textarea,
-  Checkbox
+  Checkbox,
+  Pagination,
+  Skeleton
 } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaSync } from "react-icons/fa";
-import { useNavigate } from "react-router-dom";
+import { useState, useMemo } from "react";
+import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaSync, FaSearch } from "react-icons/fa";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { PaginatedToolResponse, Tool, ToolCreateRequest } from "../../types/api.types";
+
+const DEFAULT_PAGE_SIZE = 10;
 
 export default function Tools() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  
   const [toolType, setToolType] = useState<"tool" | "workflow">("tool");
   const [formType, setFormType] = useState<"tool" | "workflow">("tool");
   const [editingItem, setEditingItem] = useState<Tool | null>(null);
@@ -45,6 +51,12 @@ export default function Tools() {
   const [isActive, setIsActive] = useState(true);
   const [isDynamic, setIsDynamic] = useState(false);
   const [status, setStatus] = useState<"pending" | "approved" | "rejected">("approved");
+  
+  // Search and Pagination from URL
+  const page = Number(searchParams.get("page") || "1");
+  const pageSize = Number(searchParams.get("page_size") || DEFAULT_PAGE_SIZE);
+  const query = searchParams.get("q") || "";
+  const [searchInput, setSearchInput] = useState(query);
 
   const {
     isOpen: isFormOpen,
@@ -59,16 +71,43 @@ export default function Tools() {
   } = useDisclosure();
 
   // Fetch tools or workflow tools based on selection
-  const { data: toolsData, isLoading: toolsLoading } = useQuery({
-    queryKey: ["tools", toolType],
+  const { data: toolsData, isLoading: toolsLoading, isFetching } = useQuery({
+    queryKey: ["tools", toolType, page, pageSize, query],
     queryFn: async () => {
       const res = await api.get<PaginatedToolResponse>("/dev/tool", {
-        params: { type: toolType },
+        params: { 
+          type: toolType,
+          page,
+          page_size: pageSize,
+          q: query || undefined
+        },
       });
       return res.data;
     },
     enabled: true,
   });
+
+  const totalPages = useMemo(() => {
+    if (!toolsData) return 1;
+    return Math.max(1, Math.ceil(toolsData.total / pageSize));
+  }, [toolsData, pageSize]);
+
+  const handleSearch = () => {
+    const next = new URLSearchParams(searchParams);
+    if (searchInput.trim()) {
+      next.set("q", searchInput.trim());
+    } else {
+      next.delete("q");
+    }
+    next.set("page", "1");
+    setSearchParams(next);
+  };
+
+  const handlePageChange = (newPage: number) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("page", String(newPage));
+    setSearchParams(next);
+  };
 
   const createMutation = useMutation({
     mutationFn: async (payload: ToolCreateRequest & { import_path?: string }) => {
@@ -76,7 +115,7 @@ export default function Tools() {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tools", toolType] });
+      queryClient.invalidateQueries({ queryKey: ["tools"] });
       onFormClose();
       resetForm();
     },
@@ -90,7 +129,7 @@ export default function Tools() {
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tools", toolType] });
+      queryClient.invalidateQueries({ queryKey: ["tools"] });
       onFormClose();
       resetForm();
     },
@@ -102,7 +141,7 @@ export default function Tools() {
       await api.delete(endpoint);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tools", toolType] });
+      queryClient.invalidateQueries({ queryKey: ["tools"] });
       onDeleteClose();
       setEditingItem(null);
     },
@@ -224,86 +263,150 @@ export default function Tools() {
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-8">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-4">
-              <Button
-                startContent={<FaHome />}
-                onPress={() => navigate("/")}
-                variant="flat"
-                className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
-              >
-                Home
-              </Button>
-              <Button
-                startContent={<FaArrowLeft />}
-                onPress={() => navigate("/devdashboard")}
-                variant="flat"
-                className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
-              >
-                Back to Dashboard
-              </Button>
-              <div>
-                <h1 className="text-4xl font-bold text-slate-800 mb-2">
-                  Developer Dashboard - Tools
-                </h1>
-                <p className="text-slate-600">
-                  Manage tools and workflow tools
-                </p>
+          <div className="flex flex-col gap-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <Button
+                  startContent={<FaHome />}
+                  onPress={() => navigate("/")}
+                  variant="flat"
+                  className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+                >
+                  Home
+                </Button>
+                <Button
+                  startContent={<FaArrowLeft />}
+                  onPress={() => navigate("/devdashboard")}
+                  variant="flat"
+                  className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+                >
+                  Back to Dashboard
+                </Button>
+                <div>
+                  <h1 className="text-4xl font-bold text-slate-800 mb-2">
+                    Developer Dashboard - Tools
+                  </h1>
+                  <p className="text-slate-600">
+                    Manage tools and workflow tools
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4">
+                <Button
+                  color="secondary"
+                  startContent={<FaSync />}
+                  onPress={() => syncMutation.mutate()}
+                  isLoading={syncMutation.isPending}
+                  size="lg"
+                >
+                  Sync Tools
+                </Button>
+
+                <Button
+                  color="primary"
+                  startContent={<FaPlus />}
+                  onPress={() => navigate("/devdashboard/generate-tool")}
+                  size="lg"
+                >
+                  Add Tool
+                </Button>
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
-              <Select
-                size="lg"
-                label="Tool Type"
-                selectedKeys={[toolType]}
-                onSelectionChange={(keys) => {
-                  const selected = Array.from(keys)[0] as string;
-                  const nextType = selected as "tool" | "workflow";
-                  setToolType(nextType);
-                  setFormType(nextType);
-                  setName("");
-                  setDisplayName("");
-                  setEditingItem(null);
-                  setModalMode(null);
-                  onFormClose();
-                }}
-                className="w-[200px]"
-                classNames={{
-                  trigger:
-                    "bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all",
-                }}
-              >
-                <SelectItem key="tool">Tools</SelectItem>
-                <SelectItem key="workflow">Workflow Tools</SelectItem>
-              </Select>
-
-              <Button
-                color="secondary"
-                startContent={<FaSync />}
-                onPress={() => syncMutation.mutate()}
-                isLoading={syncMutation.isPending}
-                size="lg"
-              >
-                Sync Tools
-              </Button>
-
-              <Button
-                color="primary"
-                startContent={<FaPlus />}
-                onPress={() => navigate("/devdashboard/generate-tool")}
-                size="lg"
-              >
-                Add Tool
-              </Button>
-            </div>
+            <Card className="border border-slate-200 shadow-sm">
+              <CardBody className="p-6 flex flex-col gap-4 md:flex-row md:items-center">
+                <Input
+                  className="flex-1"
+                  label="Search tools"
+                  placeholder="Name or display name"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      handleSearch();
+                    }
+                  }}
+                />
+                <Button
+                  color="primary"
+                  startContent={<FaSearch />}
+                  onPress={handleSearch}
+                  isDisabled={!searchInput.trim()}
+                  size="lg"
+                >
+                  Search
+                </Button>
+                {query && (
+                  <Button
+                    variant="light"
+                    onPress={() => {
+                      setSearchInput("");
+                      const next = new URLSearchParams(searchParams);
+                      next.delete("q");
+                      next.set("page", "1");
+                      setSearchParams(next);
+                    }}
+                    size="lg"
+                  >
+                    Clear
+                  </Button>
+                )}
+                <Select
+                  label="Tool Type"
+                  selectedKeys={[toolType]}
+                  onSelectionChange={(keys) => {
+                    const selected = Array.from(keys)[0] as string;
+                    const nextType = selected as "tool" | "workflow";
+                    setToolType(nextType);
+                    setFormType(nextType);
+                    const next = new URLSearchParams(searchParams);
+                    next.set("page", "1");
+                    setSearchParams(next);
+                    setName("");
+                    setDisplayName("");
+                    setEditingItem(null);
+                    setModalMode(null);
+                    onFormClose();
+                  }}
+                  className="w-[200px]"
+                >
+                  <SelectItem key="tool">Tools</SelectItem>
+                  <SelectItem key="workflow">Workflow Tools</SelectItem>
+                </Select>
+              </CardBody>
+            </Card>
           </div>
         </div>
 
         {/* Table */}
         <Card className="shadow-sm border border-slate-200">
-          <CardBody className="p-0">
-            <Table aria-label="Tools table">
+          <CardBody className="p-0 relative">
+            {isFetching && (
+              <div className="absolute inset-0 bg-white/60 flex flex-col gap-4 justify-center items-center backdrop-blur-sm rounded-lg z-10">
+                {[...Array(3)].map((_, i) => (
+                  <Skeleton
+                    key={i}
+                    className="h-12 w-full rounded-lg max-w-5xl"
+                  />
+                ))}
+              </div>
+            )}
+            <Table aria-label="Tools table" bottomContent={
+              totalPages > 1 ? (
+                <div className="flex w-full justify-center p-4">
+                  <Pagination
+                    isCompact
+                    showControls
+                    showShadow
+                    color="primary"
+                    page={page}
+                    total={totalPages}
+                    onChange={handlePageChange}
+                  />
+                </div>
+              ) : null
+            }>
               <TableHeader>
                 <TableColumn>NAME</TableColumn>
                 <TableColumn>DISPLAY NAME</TableColumn>
