@@ -568,8 +568,8 @@ export default function Tools() {
               </div>
 
               <Textarea
-                label="Description"
-                placeholder="Describe what the tool does..."
+                label="Human Description"
+                placeholder="What does this tool do? (Visible to users in the platform)"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 minRows={2}

@@ -134,8 +134,8 @@ export const ToolConfigCanvas = forwardRef<ToolConfigCanvasHandle, ToolConfigCan
                     </div>
 
                     <Textarea
-                        label="LLM Description"
-                        placeholder="What does this tool do? (Instructions for the Agent)"
+                        label="Human Description"
+                        placeholder="What does this tool do? (Visible to users in the platform)"
                         value={manualForm.description}
                         onChange={(e) => dispatch(updateManualForm({ description: e.target.value }))}
                         minRows={2}
