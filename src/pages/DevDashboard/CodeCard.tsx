@@ -1,8 +1,11 @@
-import { Button, Card, CardBody, Chip } from "@heroui/react";
-import { FaCalendarAlt, FaClock, FaCode, FaMagic, FaProjectDiagram } from "react-icons/fa";
+import { Button, Card, CardBody, Chip, useDisclosure, addToast } from "@heroui/react";
+import { FaCalendarAlt, FaClock, FaCode, FaMagic, FaProjectDiagram, FaTrash } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { CodeBlock } from "../../components/CodeBlock";
+import { ConfirmationModal } from "../../components/ConfirmationModal";
 import type { PythonCode } from "../../types/api.types";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import api from "../../axios/Axios";
 
 interface CodeCardProps {
   entry: PythonCode;
@@ -11,6 +14,30 @@ interface CodeCardProps {
 
 export default function CodeCard({ entry, index }: CodeCardProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { isOpen, onOpen, onClose } = useDisclosure();
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      await api.delete(`/dev/python-codes/${entry.id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["python-codes"] });
+      addToast({
+        title: "Success",
+        description: "Code deleted successfully!",
+        color: "success"
+      });
+      onClose();
+    },
+    onError: (error: any) => {
+      addToast({
+        title: "Error",
+        description: error?.response?.data?.detail || "Failed to delete code",
+        color: "danger"
+      });
+    }
+  });
 
   const handleGenerateTool = () => {
     navigate("/devdashboard/generate-tool", {
@@ -56,16 +83,26 @@ export default function CodeCard({ entry, index }: CodeCardProps) {
               {entry.description || `${entry.type.charAt(0).toUpperCase() + entry.type.slice(1)} #${entry.id.slice(0, 8)}`}
             </h3>
           </div>
-          <Button
-            color="primary"
-            variant="flat"
-            size="sm"
-            startContent={<FaMagic />}
-            onPress={handleGenerateTool}
-            className="ml-4"
-          >
-            Generate Tool
-          </Button>
+          <div className="flex gap-2 ml-4">
+            <Button
+              color="primary"
+              variant="flat"
+              size="sm"
+              startContent={<FaMagic />}
+              onPress={handleGenerateTool}
+            >
+              Generate Tool
+            </Button>
+            <Button
+              color="danger"
+              variant="flat"
+              size="sm"
+              isIconOnly
+              onPress={onOpen}
+            >
+              <FaTrash size={14} />
+            </Button>
+          </div>
         </div>
 
         <div className="bg-slate-50 rounded-lg p-4 border border-slate-200">
@@ -78,6 +115,16 @@ export default function CodeCard({ entry, index }: CodeCardProps) {
           </div>
           <CodeBlock className="max-h-[400px] rounded-lg" code={entry.code} />
         </div>
+
+        <ConfirmationModal
+          isOpen={isOpen}
+          onClose={onClose}
+          onConfirm={() => deleteMutation.mutate()}
+          title="Delete Python Code"
+          message="Are you sure you want to delete this code entry? This action cannot be undone."
+          confirmLabel="Delete"
+          confirmColor="danger"
+        />
       </CardBody>
     </Card>
   );

@@ -203,8 +203,20 @@ export interface ToolGenerationRequest {
   temperature?: number;
 }
 
+export interface ToolGenerationResult {
+  name: string;
+  display_name: string;
+  description: string;
+  type: "tool" | "workflow";
+  is_background: boolean;
+  code?: string;
+  function_name: string;
+  message?: string;
+  is_active: boolean;
+  is_dynamic: boolean;
+}
+
 export interface ToolGenerationResponse {
-  assistant_response: string;
+  result: ToolGenerationResult;
   thread_id: string;
-  model_used: string;
 }

@@ -23,9 +23,10 @@ import {
   Pagination,
   Skeleton
 } from "@heroui/react";
+import PythonCodeEditor, { usePythonCodeValidation } from "../../components/PythonCodeEditor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
-import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaSync, FaSearch } from "react-icons/fa";
+import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaSync, FaSearch, FaCode } from "react-icons/fa";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { PaginatedToolResponse, Tool, ToolCreateRequest } from "../../types/api.types";
@@ -220,8 +221,28 @@ export default function Tools() {
     onDeleteOpen();
   };
 
+  // Validation for dynamic tools
+  const { hasValidationErrors } = usePythonCodeValidation(
+    isDynamic ? code : "",
+    {
+      isBackground: isBackground,
+      functionName: functionName || "main",
+      type: formType
+    }
+  );
+
   const handleSave = () => {
     if (!name.trim()) return;
+    
+    // Check validation errors for dynamic tools
+    if (isDynamic && hasValidationErrors) {
+      addToast({
+        title: "Validation Errors",
+        description: "Please fix the validation errors before saving.",
+        color: "danger"
+      });
+      return;
+    }
     
     const payload: any = {
       name,
@@ -474,12 +495,12 @@ export default function Tools() {
         </Card>
 
         {/* Add/Edit Modal */}
-        <Modal isOpen={isFormOpen} onClose={handleFormClose} size="2xl" scrollBehavior="inside">
+        <Modal isOpen={isFormOpen} onClose={handleFormClose} size="4xl" scrollBehavior="inside">
           <ModalContent>
             <ModalHeader>
               {modalMode === "edit" ? "Edit Tool" : "Add Tool"}
             </ModalHeader>
-            <ModalBody className="gap-4">
+            <ModalBody className="gap-4 overflow-y-auto max-h-[80vh]">
               <div className="flex gap-4">
                 <Input
                   label="Internal Name"
@@ -536,7 +557,7 @@ export default function Tools() {
 
               <div className="flex items-center gap-6">
                  <Checkbox isSelected={isBackground} onValueChange={setIsBackground}>
-                    Run in Background (Celery)
+                    Run in Background
                  </Checkbox>
                  <Checkbox isSelected={isDynamic} onValueChange={setIsDynamic}>
                     Is Dynamic (Load from DB)
@@ -564,18 +585,22 @@ export default function Tools() {
                   description="Required for static tools defined in the codebase"
                 />
               ) : (
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Python Code</label>
-                  <Textarea
-                      value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                      minRows={10}
-                      maxRows={20}
-                      classNames={{
-                          input: "font-mono text-sm"
-                      }}
-                      placeholder="def main(): ..."
-                  />
+                <div className="space-y-2">
+                    <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <FaCode className="text-slate-400" /> Python Implementation
+                    </h3>
+                    <PythonCodeEditor
+                        value={code}
+                        onChange={setCode}
+                        metadata={{
+                            isBackground: isBackground,
+                            functionName: functionName || "main",
+                            type: formType
+                        }}
+                        height="300px"
+                        showFormatButton={true}
+                        showValidation={true}
+                    />
                 </div>
               )}
 
@@ -592,6 +617,7 @@ export default function Tools() {
                     ? updateMutation.isPending
                     : createMutation.isPending
                 }
+                isDisabled={isDynamic && hasValidationErrors}
               >
                 {modalMode === "edit" ? "Save" : "Add"}
               </Button>

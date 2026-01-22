@@ -19,6 +19,7 @@ const DevDashboardUserManagement = lazy(
 );
 const GenerateTool = lazy(() => import("./pages/GenerateTool"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const NotFound = lazy(() => import("./pages/NotFound"));
 
 const App = () => {
   return (
@@ -99,6 +100,7 @@ const App = () => {
             }
           />
           <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
       <LoginModal />

@@ -81,15 +81,32 @@ const rules: ValidationRule[] = [
       severity: 'error',
       enabled: true,
       validate: (code, metadata) => {
-          // If using context, must import it
-          if ((metadata.isBackground || code.includes('context.')) && !code.includes('from app.sdk import context')) {
-              return {
-                  valid: false,
-                  message: "Missing import: 'from app.sdk import context'",
-                  severity: 'error',
-                  lineNumbers: [1]
+          // Check for context usage
+          if (metadata.isBackground || code.includes('context.')) {
+              const contextImported = /from\s+app\.sdk\s+import\s+[^#\n]*\bcontext\b/.test(code);
+              if (!contextImported) {
+                  return {
+                      valid: false,
+                      message: "Missing required import: 'from app.sdk import context'",
+                      severity: 'error',
+                      lineNumbers: [1]
+                  }
               }
           }
+
+          // Check for storage usage
+          if (code.includes('storage.')) {
+              const storageImported = /from\s+app\.sdk\s+import\s+[^#\n]*\bstorage\b/.test(code);
+              if (!storageImported) {
+                  return {
+                      valid: false,
+                      message: "Missing required import: 'from app.sdk import storage'",
+                      severity: 'error',
+                      lineNumbers: [1]
+                  }
+              }
+          }
+          
           return { valid: true };
       }
   }

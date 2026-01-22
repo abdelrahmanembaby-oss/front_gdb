@@ -1,7 +1,7 @@
-import { Card, CardBody, Pagination, Skeleton, Input, Button } from "@heroui/react";
-import { useQuery } from "@tanstack/react-query";
+import { Card, CardBody, Pagination, Skeleton, Input, Button, Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, Textarea, Select, SelectItem, addToast, useDisclosure } from "@heroui/react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { FaCode, FaProjectDiagram, FaSearch } from "react-icons/fa";
+import { FaCode, FaPlus, FaProjectDiagram, FaSearch } from "react-icons/fa";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { PaginatedPythonCodeResponse } from "../../types/api.types";
@@ -13,9 +13,16 @@ const DEFAULT_PAGE_SIZE = 10;
 
 export default function Codes() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { isOpen, onOpen, onClose } = useDisclosure();
   
   const [codeType, setCodeType] = useState<"tool" | "workflow">("tool");
+
+  // Form State
+  const [newCode, setNewCode] = useState("");
+  const [newDescription, setNewDescription] = useState("");
+  const [newType, setNewType] = useState<"tool" | "workflow">("tool");
   
   // Search and Pagination from URL
   const page = Number(searchParams.get("page") || "1");
@@ -44,6 +51,52 @@ export default function Codes() {
       return res.data;
     },
   });
+
+  const createMutation = useMutation({
+    mutationFn: async (payload: { code: string; description: string; type: string }) => {
+      const res = await api.post("/dev/python-codes", payload);
+      return res.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["python-codes"] });
+      addToast({
+        title: "Success",
+        description: "Code added successfully!",
+        color: "success"
+      });
+      handleClose();
+    },
+    onError: (error: any) => {
+      addToast({
+        title: "Error",
+        description: error?.response?.data?.detail || "Failed to add code",
+        color: "danger"
+      });
+    }
+  });
+
+  const handleClose = () => {
+    setNewCode("");
+    setNewDescription("");
+    setNewType("tool");
+    onClose();
+  };
+
+  const handleSave = () => {
+    if (!newCode.trim()) {
+      addToast({
+        title: "Required",
+        description: "Code content is required",
+        color: "warning"
+      });
+      return;
+    }
+    createMutation.mutate({
+      code: newCode,
+      description: newDescription,
+      type: newType
+    });
+  };
 
   const handleCodeTypeChange = (type: "tool" | "workflow") => {
     setCodeType(type);
@@ -97,6 +150,7 @@ export default function Codes() {
         <DashboardHeader
           codeType={codeType}
           onCodeTypeChange={handleCodeTypeChange}
+          onAddCode={onOpen}
         />
 
         <Card className="border border-slate-200 shadow-sm">
@@ -203,6 +257,59 @@ export default function Codes() {
             </Card>
           </div>
         )}
+        {/* Add Code Modal */}
+        <Modal 
+          isOpen={isOpen} 
+          onClose={handleClose}
+          size="2xl"
+          scrollBehavior="inside"
+        >
+          <ModalContent>
+            <ModalHeader>Add Python Code</ModalHeader>
+            <ModalBody className="space-y-4">
+              <Select
+                label="Type"
+                selectedKeys={[newType]}
+                onSelectionChange={(keys) => {
+                  const selected = Array.from(keys)[0] as "tool" | "workflow";
+                  if (selected) setNewType(selected);
+                }}
+              >
+                <SelectItem key="tool">Tool</SelectItem>
+                <SelectItem key="workflow">Workflow</SelectItem>
+              </Select>
+
+              <Textarea
+                label="Description"
+                placeholder="What does this code do?"
+                value={newDescription}
+                onChange={(e) => setNewDescription(e.target.value)}
+                minRows={2}
+              />
+
+              <Textarea
+                label="Python Code"
+                placeholder="Paste your raw Python code here..."
+                value={newCode}
+                onChange={(e) => setNewCode(e.target.value)}
+                minRows={10}
+                className="font-mono"
+              />
+            </ModalBody>
+            <ModalFooter>
+              <Button variant="light" onPress={handleClose}>
+                Cancel
+              </Button>
+              <Button 
+                color="primary" 
+                onPress={handleSave}
+                isLoading={createMutation.isPending}
+              >
+                Add
+              </Button>
+            </ModalFooter>
+          </ModalContent>
+        </Modal>
       </div>
     </div>
   );
