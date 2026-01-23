@@ -18,10 +18,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     const validateSession = async () => {
+      // Always try to fetch user if we have a token, otherwise just stop loading
       const accessToken = localStorage.getItem("access_token");
-      const refreshToken = localStorage.getItem("refresh_token");
-
-      if (!accessToken || !refreshToken) {
+      
+      if (!accessToken) {
         setIsLoading(false);
         return;
       }
@@ -30,6 +30,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         // Validate token and get user with roles from backend
         const { data } = await api.get<{ id: number; email: string; first_name: string; last_name?: string; roles: string[] }>("/auth/me");
 
+        const refreshToken = localStorage.getItem("refresh_token") || "";
         const tokens: TokenPair = {
           access_token: accessToken,
           refresh_token: refreshToken,
@@ -40,12 +41,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
         setUser(data);
         setTokens(tokens);
-      } catch (err) {
-        // Token invalid or expired, clear auth
-        console.error("Session validation failed", err);
-        localStorage.removeItem(STORAGE_KEY);
-        localStorage.removeItem("access_token");
-        localStorage.removeItem("refresh_token");
+      } catch (err: any) {
+        // Only clear auth if it's explicitly an auth error (401/403)
+        // If the backend is down (500, network error), keep the token
+        if (err.response && (err.response.status === 401 || err.response.status === 403)) {
+          console.warn("Session expired or invalid, logging out.", err);
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem("access_token");
+          localStorage.removeItem("refresh_token");
+          setTokens(null);
+          setUser(null);
+        } else {
+          console.warn("Backend unavailable or network error. Keeping session state.", err);
+          // Optimistically keep the user "logged in" with cached data if available, 
+          // or just fail silently but don't wipe tokens.
+          // Ideally we could load user from localStorage cache if we had it.
+        }
       } finally {
         setIsLoading(false);
       }
