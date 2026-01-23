@@ -48,6 +48,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     setCompletedGroupNames,
     phase,
     uploadPct,
+    processingPct,
     busy,
     uploadDurationMs,
   } = useUploadState(supportedFormats);
@@ -338,7 +339,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
               )}
             </div>
 
-            <UploadProgress uploadPct={uploadPct} phase={phase} />
+            <UploadProgress uploadPct={uploadPct} processingPct={processingPct} phase={phase} />
           </>
         )}
 

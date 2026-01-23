@@ -26,6 +26,7 @@ export const useUploadState = (
   const [uploadDurationMs, setUploadDurationMs] = useState<number | null>(null);
   const [phase, setPhase] = useState<UploadPhase>("idle");
   const [uploadPct, setUploadPct] = useState(0);
+  const [processingPct, setProcessingPct] = useState(0);
   const dispatch = useDispatch();
   const busy = phase === "uploading" || phase === "processing";
 
@@ -37,6 +38,7 @@ export const useUploadState = (
     const unsub = mgr.subscribe(sessionId, (s: PersistedUploadState) => {
       setPhase(s.phase);
       setUploadPct(s.uploadPct);
+      setProcessingPct(s.processingPct);
 
       if (!selectedFormat && s.selectedFormat) {
         setSelectedFormat(s.selectedFormat);
@@ -117,6 +119,7 @@ export const useUploadState = (
     uploadDurationMs,
     phase,
     uploadPct,
+    processingPct,
     busy,
     resetLocalState,
   };

@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { SSEContext, type MessageHandler } from "./SSEContext";
 import { SSEEventType } from "../../constants/sseEvents";
+import { UploadTaskManager } from "../../services/UploadTaskManager";
 
 export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -62,6 +63,12 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
           setStreamError(null);
           return;
         }
+
+        // Forward task state updates to UploadTaskManager if needed
+        if (sessionId && data.type === SSEEventType.TASK_STATE) {
+          UploadTaskManager.instance.handleSSEEvent(sessionId, data);
+        }
+
         listenersRef.current.forEach((cb) => cb(data));
       } catch (err) {
         console.error("Failed to parse SSE message:", err);

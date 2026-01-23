@@ -33,6 +33,28 @@ export const useFileOperations = (
         dispatch(setIsExpanded(!!newSelectedLayers.length));
       }
 
+      // Optimistically update the cache to remove the deleted file and all its sidecars
+      queryClient.setQueryData<SessionFile[]>(
+        ["allFiles", sessionId],
+        (old) => {
+          if (!old) return old;
+          
+          // Find the base name of the file being deleted
+          const targetBase = getBasename(file.name).toLowerCase();
+          const targetStem = targetBase.replace(/\.[^.]+$/, "");
+          
+          return old.filter((f) => {
+            const currentBase = getBasename(f.name).toLowerCase();
+            const currentStem = currentBase.replace(/\.[^.]+$/, "");
+            
+            // If they share the same stem, it's likely a sidecar or the file itself
+            // This matches the format-aware deletion logic in the backend
+            return currentStem !== targetStem;
+          });
+        }
+      );
+
+      // Still invalidate to ensure we are in sync with server
       queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
 
       queryClient.removeQueries({

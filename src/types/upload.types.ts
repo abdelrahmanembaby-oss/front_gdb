@@ -13,6 +13,8 @@ export type UploadPhase =
 export interface PersistedUploadState {
   phase: UploadPhase;
   uploadPct: number;
+  processingPct: number; // Added: 0-100 for background tasks
+  processingTasks: number[]; // Added: Task IDs from backend
   selectedFormat: string | null;
   primaryExt: string | null;
   completedGroups: string[];
@@ -32,6 +34,7 @@ export interface FormatConfig {
 
 export interface UploadProgressProps {
   uploadPct: number;
+  processingPct: number; // Added: 0-100 for background tasks
   phase: UploadPhase;
 }
 
