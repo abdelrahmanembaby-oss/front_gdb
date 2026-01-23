@@ -303,6 +303,7 @@ const VectorLayers: React.FC = () => {
         isExpanded &&
         !!sessionId &&
         selectedLayers.some((l) => l.name === layer.name),
+      refetchInterval: (query) => (query.state.data === null ? 20000 : false),
       onError: (err: unknown) => {
         handleTileServerUnavailable(err);
       },

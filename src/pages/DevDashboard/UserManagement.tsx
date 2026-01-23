@@ -267,20 +267,24 @@ export default function UserManagement() {
                                   No Roles
                                 </Chip>
                               ) : (
-                                user.roles.map((role) => (
+                                user.roles.sort().map((role) => (
                                   <Chip
                                     key={role}
                                     size="sm"
                                     color={
                                       role === "super_admin"
                                         ? "warning"
-                                        : "success"
+                                        : role === "admin"
+                                        ? "success"
+                                        : "secondary"
                                     }
                                     variant="flat"
                                   >
                                     {role === "super_admin"
                                       ? "Super Admin"
-                                      : "Admin"}
+                                      : role === "admin"
+                                      ? "Admin"
+                                      : "Developer"}
                                   </Chip>
                                 ))
                               )}
@@ -288,49 +292,43 @@ export default function UserManagement() {
                           </td>
                           <td className="px-6 py-4">
                             {!isCurrentUser && (
-                              <div className="flex gap-2">
-                                <Button
+                              <div className="flex gap-2 min-w-[200px]">
+                                <Select
                                   size="sm"
-                                  color={hasAdmin ? "danger" : "success"}
-                                  variant="flat"
-                                  startContent={
-                                    hasAdmin ? <FaUserMinus /> : <FaUserPlus />
-                                  }
-                                  onPress={() =>
+                                  placeholder="Manage Roles"
+                                  className="max-w-xs"
+                                  onSelectionChange={(keys) => {
+                                    const selected = Array.from(keys)[0] as string;
+                                    if (!selected) return;
+                                    
+                                    const [action, role] = selected.split(":");
                                     handleRoleToggle(
                                       user.id,
-                                      "admin",
-                                      hasAdmin,
+                                      role,
+                                      action === "remove",
                                       `${user.first_name} ${user.last_name || ""}`
-                                    )
-                                  }
-                                  isLoading={updateRoleMutation.isPending}
+                                    );
+                                  }}
                                 >
-                                  {hasAdmin ? "Remove" : "Add"} Admin
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  color={hasSuperAdmin ? "danger" : "warning"}
-                                  variant="flat"
-                                  startContent={
-                                    hasSuperAdmin ? (
-                                      <FaUserMinus />
-                                    ) : (
-                                      <FaUserPlus />
-                                    )
-                                  }
-                                  onPress={() =>
-                                    handleRoleToggle(
-                                      user.id,
-                                      "super_admin",
-                                      hasSuperAdmin,
-                                      `${user.first_name} ${user.last_name || ""}`
-                                    )
-                                  }
-                                  isLoading={updateRoleMutation.isPending}
-                                >
-                                  {hasSuperAdmin ? "Remove" : "Add"} Super Admin
-                                </Button>
+                                  <SelectItem 
+                                    key={hasSuperAdmin ? "remove:super_admin" : "add:super_admin"}
+                                    color={hasSuperAdmin ? "danger" : "warning"}
+                                  >
+                                    {hasSuperAdmin ? "Remove" : "Add"} Super Admin
+                                  </SelectItem>
+                                  <SelectItem 
+                                    key={hasAdmin ? "remove:admin" : "add:admin"}
+                                    color={hasAdmin ? "danger" : "success"}
+                                  >
+                                    {hasAdmin ? "Remove" : "Add"} Admin
+                                  </SelectItem>
+                                  <SelectItem 
+                                    key={user.roles.includes("developer") ? "remove:developer" : "add:developer"}
+                                    color={user.roles.includes("developer") ? "danger" : "secondary"}
+                                  >
+                                    {user.roles.includes("developer") ? "Remove" : "Add"} Developer
+                                  </SelectItem>
+                                </Select>
                               </div>
                             )}
                             {isCurrentUser && (
@@ -384,7 +382,13 @@ export default function UserManagement() {
         onClose={closeConfirmModal}
         onConfirm={confirmRoleChange}
         title={`Confirm Role ${confirmModal.action === "add" ? "Assignment" : "Removal"}`}
-        message={`Are you sure you want to ${confirmModal.action === "add" ? "add" : "remove"} the ${confirmModal.role === "super_admin" ? "Super Admin" : "Admin"} role ${confirmModal.action === "add" ? "to" : "from"}`}
+        message={`Are you sure you want to ${confirmModal.action === "add" ? "add" : "remove"} the ${
+          confirmModal.role === "super_admin" 
+            ? "Super Admin" 
+            : confirmModal.role === "admin" 
+            ? "Admin" 
+            : "Developer"
+        } role ${confirmModal.action === "add" ? "to" : "from"}`}
         itemName={confirmModal.userName || undefined}
         confirmLabel={confirmModal.action === "add" ? "Add Role" : "Remove Role"}
         confirmColor={confirmModal.action === "add" ? "success" : "danger"}

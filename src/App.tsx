@@ -46,7 +46,7 @@ const App = () => {
           <Route
             path="/devdashboard"
             element={
-              <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
+              <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
                 <DevDashboardHome />
               </ProtectedRoute>
             }
@@ -54,7 +54,7 @@ const App = () => {
           <Route
             path="/devdashboard/codes"
             element={
-              <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
+              <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
                 <DevDashboardCodes />
               </ProtectedRoute>
             }
@@ -62,7 +62,7 @@ const App = () => {
           <Route
             path="/devdashboard/tools"
             element={
-              <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
+              <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
                 <DevDashboardTools />
               </ProtectedRoute>
             }
@@ -94,7 +94,7 @@ const App = () => {
           <Route
             path="/devdashboard/generate-tool"
             element={
-              <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
+              <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
                 <GenerateTool />
               </ProtectedRoute>
             }

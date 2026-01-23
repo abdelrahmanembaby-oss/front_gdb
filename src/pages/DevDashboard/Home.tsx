@@ -84,33 +84,35 @@ export default function DevDashboardHome() {
             </CardBody>
           </Card>
 
-          {/* Usage Reports Card */}
-          <Card
-            className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-            onClick={() => navigate("/devdashboard/usage")}
-          >
-            <CardBody className="p-12 text-center">
-              <div className="mb-6 flex justify-center">
-                <div className="bg-amber-100 p-6 rounded-full">
-                  <FaChartLine size={64} className="text-amber-600" />
+          {/* Usage Reports Card - Only for Admins and Super Admins */}
+          {hasRole(["admin", "super_admin"]) && (
+            <Card
+              className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
+              onClick={() => navigate("/devdashboard/usage")}
+            >
+              <CardBody className="p-12 text-center">
+                <div className="mb-6 flex justify-center">
+                  <div className="bg-amber-100 p-6 rounded-full">
+                    <FaChartLine size={64} className="text-amber-600" />
+                  </div>
                 </div>
-              </div>
-              <h2 className="text-3xl font-bold text-slate-800 mb-4">
-                Usage Reports
-              </h2>
-              <p className="text-slate-600 text-lg mb-6">
-                Search users and review LLM usage ranges
-              </p>
-              <Button
-                color="warning"
-                size="lg"
-                className="w-full"
-                onPress={() => navigate("/devdashboard/usage")}
-              >
-                View Reports
-              </Button>
-            </CardBody>
-          </Card>
+                <h2 className="text-3xl font-bold text-slate-800 mb-4">
+                  Usage Reports
+                </h2>
+                <p className="text-slate-600 text-lg mb-6">
+                  Search users and review LLM usage ranges
+                </p>
+                <Button
+                  color="warning"
+                  size="lg"
+                  className="w-full"
+                  onPress={() => navigate("/devdashboard/usage")}
+                >
+                  View Reports
+                </Button>
+              </CardBody>
+            </Card>
+          )}
 
           {/* User Management Card - Only for Super Admins */}
           {hasRole("super_admin") && (
