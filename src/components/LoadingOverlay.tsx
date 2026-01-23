@@ -1,4 +1,4 @@
-import loadingGif from "../assets/images/techgx-loading.gif";
+import loadingGif from "../assets/images/griidai-loading.gif";
 
 const LoadingOverlay = () => {
   return (

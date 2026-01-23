@@ -131,8 +131,11 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
         return (
           <div
             key={task.task_id}
-            className="flex justify-start transition-all duration-300 ease-in-out"
+            className="flex items-start gap-2 justify-start transition-all duration-300 ease-in-out"
           >
+            <div className="w-6 h-6 flex-shrink-0 mt-1">
+              <BrandLoading />
+            </div>
             <div className="w-full max-w-md border rounded-xl p-4 shadow-sm bg-yellow-50 border-yellow-200 text-yellow-800 mb-2">
               <div className="font-medium mb-2">Task In Progress</div>
               {task.description && (
@@ -146,7 +149,6 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
                 {task.status}
               </div>
               <div className="flex items-center gap-2 text-sm text-gray-600">
-                <BrandLoading />
                 <span>
                   {isProcessingResults
                     ? "Generating response based on results…"

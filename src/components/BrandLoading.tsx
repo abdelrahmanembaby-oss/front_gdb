@@ -1,8 +1,8 @@
-import loadingGif from "../assets/images/techgx-loading.gif";
+import loadingGif from "../assets/images/griidai-loading.gif";
 
 const BrandLoading = () => {
   return (
-    <div className="h-6">
+    <div className="w-full h-full">
       <img
         className="h-full w-full object-contain"
         src={loadingGif}
