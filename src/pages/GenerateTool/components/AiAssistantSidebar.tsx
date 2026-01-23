@@ -86,7 +86,7 @@ export const AiAssistantSidebar = ({
                                             onPress={() => onApplyRevision(msg.result!)}
                                             className="bg-blue-50 hover:bg-blue-100"
                                         >
-                                            Apply this Version
+                                            Apply this config
                                         </Button>
                                     </div>
                                 )}

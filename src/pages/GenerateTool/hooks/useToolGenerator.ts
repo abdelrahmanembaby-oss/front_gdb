@@ -127,22 +127,29 @@ export function useToolGenerator(onResultApplied?: () => void) {
 
     // Initial load from state
     useEffect(() => {
-        const codeFromState = location.state?.code;
-        const descriptionFromState = location.state?.description;
+        const state = location.state as { code?: string; description?: string } | null;
+        if (!state?.code) return;
 
-        if (codeFromState) {
-            const initialPrompt = `Please create a tool from this Python code:\n\n\`\`\`python\n${codeFromState}\n\`\`\`\n\n${descriptionFromState ? `Description: ${descriptionFromState}` : ""}`;
-            setInputText(initialPrompt);
+        const { code, description } = state;
+        const initialPrompt = `Please create a tool from this Python code:\n\n\`\`\`python\n${code}\n\`\`\`\n\n${description ? `Description: ${description}` : ""}`;
+        
+        setInputText(initialPrompt);
 
-            dispatch(updateManualForm({
-                code: codeFromState,
-                description: descriptionFromState || manualForm.description
-            }));
+        dispatch(updateManualForm({
+            code: code,
+            description: description || manualForm.description
+        }));
 
-            navigate(location.pathname, { replace: true, state: {} });
+        // Clear state to prevent re-triggering on subsequent renders
+        navigate(location.pathname, { replace: true, state: {} });
+        
+        // Use a timeout to ensure state update and navigation are processed before scrolling
+        const timer = setTimeout(() => {
             onResultApplied?.();
-        }
-    }, [location.state, dispatch, navigate, location.pathname, manualForm.description, onResultApplied]);
+        }, 100);
+
+        return () => clearTimeout(timer);
+    }, [location.state, dispatch, navigate, location.pathname, onResultApplied]);
 
     const generateToolMutation = useMutation({
         mutationFn: async (userPrompt: string) => {

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Panel, Group as PanelGroup, Separator as PanelResizeHandle } from "react-resizable-panels";
 import { useToolGenerator } from "./hooks/useToolGenerator";
 import { ToolGeneratorHeader } from "./components/ToolGeneratorHeader";
@@ -11,6 +11,11 @@ import type { ToolGenerationResult } from "../../types/api.types";
 export default function GenerateTool() {
     const dispatch = useDispatch();
     const canvasRef = useRef<ToolConfigCanvasHandle>(null);
+
+    const onResultApplied = useCallback(() => {
+        // Callback when result is applied (AI generation or initial load)
+        canvasRef.current?.scrollToTop();
+    }, []);
 
     const {
         messages,
@@ -25,10 +30,7 @@ export default function GenerateTool() {
         handleSend,
         handleSaveTool,
         handleClearChat
-    } = useToolGenerator(() => {
-        // Callback when result is applied (AI generation or initial load)
-        canvasRef.current?.scrollToTop();
-    });
+    } = useToolGenerator(onResultApplied);
 
     const handleApplyRevision = (result: ToolGenerationResult) => {
         dispatch(selectMessageResult(result));
