@@ -1,5 +1,5 @@
 import React, { useRef } from "react";
-import { Button } from "@heroui/react";
+import { FiUpload, FiFolder } from "react-icons/fi";
 import { type FileInputProps } from "../../../../types/upload.types";
 import { getAcceptedFileTypes } from "../../../../utils/uploadUtils";
 
@@ -30,25 +30,39 @@ export const FileInput: React.FC<FileInputProps> = ({
 
   return (
     <div>
-      {!isZarr && (
-        <p className="text-sm text-gray-700 mb-2">
-          Required files: <strong>{requiredFiles.join(", ")}</strong>
-        </p>
-      )}
+      {/* Requirements info */}
+      <div className="mb-3 p-2.5 bg-gray-50 border border-gray-200 rounded-lg">
+        {!isZarr ? (
+          <div className="text-xs text-gray-600">
+            <span className="text-gray-500">Required:</span>{" "}
+            <span className="font-medium text-gray-700">{requiredFiles.join(", ")}</span>
+          </div>
+        ) : (
+          <div className="text-xs text-gray-600">
+            <span className="text-gray-500">Select a</span>{" "}
+            <span className="font-medium text-gray-700">.zarr</span>{" "}
+            <span className="text-gray-500">folder</span>
+          </div>
+        )}
+      </div>
 
-      {isZarr && (
-        <p className="text-sm text-gray-700 mb-2">
-          Select a <strong>.zarr</strong> folder (directory upload)
-        </p>
-      )}
-
-      <Button
-        onPress={handleButtonClick}
-        className="w-full mb-2"
-        variant="bordered"
+      {/* File picker button */}
+      <button
+        onClick={handleButtonClick}
+        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 border-2 border-dashed border-gray-300 rounded-lg text-sm font-medium text-gray-600 hover:border-gray-400 hover:text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
       >
-        Choose Files
-      </Button>
+        {isZarr ? (
+          <>
+            <FiFolder size={16} />
+            <span>Select Folder</span>
+          </>
+        ) : (
+          <>
+            <FiUpload size={16} />
+            <span>Choose Files</span>
+          </>
+        )}
+      </button>
 
       {!isZarr && (
         <input

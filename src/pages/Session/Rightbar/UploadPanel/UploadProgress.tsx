@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import type { UploadProgressProps, FileProgress } from "../../../../types/upload.types";
-import { FiChevronDown, FiChevronUp, FiCheck, FiX, FiLoader } from "react-icons/fi";
+import { FiChevronDown, FiChevronUp, FiCheck, FiX, FiLoader, FiClock } from "react-icons/fi";
 
 const formatBytes = (bytes: number): string => {
   if (bytes === 0) return "0 B";
@@ -13,50 +13,84 @@ const formatBytes = (bytes: number): string => {
 const FileProgressItem: React.FC<{ file: FileProgress }> = ({ file }) => {
   const pct = file.size > 0 ? Math.round((file.loaded / file.size) * 100) : 0;
 
-  const statusIcon = {
-    pending: <span className="text-gray-400 text-xs">⏳</span>,
-    uploading: <FiLoader className="text-blue-500 animate-spin" size={12} />,
-    completed: <FiCheck className="text-green-500" size={12} />,
-    failed: <FiX className="text-red-500" size={12} />,
-  }[file.status];
-
-  const barColor = {
-    pending: "bg-gray-300",
-    uploading: "bg-blue-500",
-    completed: "bg-green-500",
-    failed: "bg-red-400",
+  const statusConfig = {
+    pending: {
+      icon: <FiClock className="text-gray-400" size={12} />,
+      barColor: "bg-gray-300",
+      textColor: "text-gray-500",
+    },
+    uploading: {
+      icon: <FiLoader className="text-blue-500 animate-spin" size={12} />,
+      barColor: "bg-blue-500",
+      textColor: "text-blue-600",
+    },
+    completed: {
+      icon: <FiCheck className="text-green-600" size={12} />,
+      barColor: "bg-green-500",
+      textColor: "text-green-600",
+    },
+    failed: {
+      icon: <FiX className="text-red-500" size={12} />,
+      barColor: "bg-red-400",
+      textColor: "text-red-600",
+    },
   }[file.status];
 
   return (
-    <div className="py-1.5">
-      <div className="flex items-center gap-2 text-xs">
-        {statusIcon}
-        <span className="flex-1 truncate text-gray-700" title={file.filename}>
+    <div className="py-2 first:pt-1 last:pb-1 w-full min-w-0">
+      <div className="flex items-center gap-2 text-xs w-full min-w-0">
+        <span className="flex-shrink-0">{statusConfig.icon}</span>
+        <span className="flex-1 truncate text-gray-700 font-medium min-w-0" title={file.filename}>
           {file.filename}
         </span>
-        <span className="text-gray-500 whitespace-nowrap">
-          {file.status === "uploading" && `${formatBytes(file.loaded)} / `}
-          {formatBytes(file.size)}
+        <span className="text-gray-400 whitespace-nowrap text-[11px] flex-shrink-0 ml-auto">
+          {file.status === "uploading" ? `${formatBytes(file.loaded)} / ${formatBytes(file.size)}` : formatBytes(file.size)}
         </span>
         {file.status === "uploading" && (
-          <span className="text-blue-600 font-medium w-8 text-right">{pct}%</span>
+          <span className={`${statusConfig.textColor} font-semibold w-9 text-right flex-shrink-0`}>{pct}%</span>
         )}
       </div>
-      {file.status === "uploading" && (
-        <div className="h-1 w-full overflow-hidden rounded-full bg-gray-200 mt-1">
+      {(file.status === "uploading" || file.status === "completed") && (
+        <div className="h-1 w-full max-w-[calc(100%-20px)] overflow-hidden rounded-full bg-gray-100 mt-1.5 ml-5">
           <div
-            className={`h-full ${barColor} transition-all duration-150`}
-            style={{ width: `${pct}%` }}
+            className={`h-full ${statusConfig.barColor} transition-all duration-200 ease-out`}
+            style={{ width: `${file.status === "completed" ? 100 : pct}%` }}
           />
         </div>
       )}
       {file.status === "failed" && file.error && (
-        <p className="text-xs text-red-500 mt-0.5 truncate" title={file.error}>
+        <p className="text-[11px] text-red-500 mt-1 ml-5 truncate w-full" title={file.error}>
           {file.error}
         </p>
       )}
     </div>
   );
+};
+
+/** Get human-readable status message based on phase and progress */
+const getStatusMessage = (
+  phase: string,
+  isProcessing: boolean,
+  uploadPct: number,
+  processingPct: number,
+  completedCount: number,
+  totalCount: number
+): string => {
+  if (isProcessing) {
+    if (processingPct < 30) return "Optimizing files for map display...";
+    if (processingPct < 70) return "Converting to cloud-optimized format...";
+    if (processingPct < 95) return "Finalizing processing...";
+    return "Almost done...";
+  }
+
+  if (phase === "uploading") {
+    if (completedCount === 0 && uploadPct < 5) return "Starting upload...";
+    if (completedCount === totalCount) return "Completing upload...";
+    if (uploadPct > 90) return "Finishing up...";
+    return `Uploading ${completedCount + 1} of ${totalCount} files...`;
+  }
+
+  return "Preparing...";
 };
 
 export const UploadProgress: React.FC<UploadProgressProps> = ({
@@ -81,42 +115,71 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
   if (!showProgressBar) return null;
 
   const completedCount = fileProgresses.filter(f => f.status === "completed").length;
+  const failedCount = fileProgresses.filter(f => f.status === "failed").length;
   const totalCount = fileProgresses.length;
+
+  const statusMessage = getStatusMessage(
+    phase,
+    isProcessing,
+    uploadPct,
+    processingPct,
+    completedCount,
+    totalCount
+  );
+
+  // Determine progress bar color based on state
+  const progressBarColor = failedCount > 0 ? "bg-amber-500" : isProcessing ? "bg-indigo-500" : "bg-blue-500";
 
   return (
     <div className="mt-4">
-      {/* Overall progress */}
-      <div className="mb-1 flex justify-between text-xs text-gray-600">
-        <span>{isProcessing ? "Processing..." : "Uploading files..."}</span>
-        <span>{totalProgress}%</span>
+      {/* Status message and percentage */}
+      <div className="mb-2 flex justify-between items-center text-xs">
+        <span className="text-gray-600 font-medium">{statusMessage}</span>
+        <span className="text-gray-500 tabular-nums">{totalProgress}%</span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
+
+      {/* Main progress bar */}
+      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
         <div
-          className="h-full bg-blue-500 transition-all duration-300"
+          className={`h-full ${progressBarColor} transition-all duration-300 ease-out`}
           style={{ width: `${totalProgress}%` }}
         />
       </div>
 
-      {/* Per-file progress (collapsible) */}
+      {/* Per-file progress (collapsible) - only during upload phase */}
       {fileProgresses.length > 0 && isUploading && (
-        <div className="mt-3 border border-gray-200 rounded-md overflow-hidden">
+        <div className="mt-3 border border-gray-200 rounded-lg overflow-hidden bg-white shadow-sm">
           <button
             onClick={() => setExpanded(!expanded)}
-            className="w-full flex items-center justify-between px-3 py-2 bg-gray-50 hover:bg-gray-100 text-xs text-gray-600 transition-colors"
+            className="w-full flex items-center justify-between px-3 py-2.5 bg-gray-50/80 hover:bg-gray-100/80 text-xs text-gray-600 transition-colors cursor-pointer"
           >
-            <span>
-              {completedCount}/{totalCount} files uploaded
+            <span className="font-medium">
+              {failedCount > 0 ? (
+                <span className="text-amber-600">
+                  {completedCount} uploaded, {failedCount} failed
+                </span>
+              ) : (
+                <span>{completedCount} of {totalCount} files uploaded</span>
+              )}
             </span>
             {expanded ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />}
           </button>
           {expanded && (
-            <div className="px-3 py-1 max-h-40 overflow-y-auto divide-y divide-gray-100">
+            <div className="px-3 max-h-44 overflow-y-auto overflow-x-hidden divide-y divide-gray-50 bg-white">
               {fileProgresses.map((file) => (
                 <FileProgressItem key={file.filename} file={file} />
               ))}
             </div>
           )}
         </div>
+      )}
+
+      {/* Processing phase indicator */}
+      {isProcessing && (
+        <p className="mt-2 text-[11px] text-gray-500 flex items-center gap-1.5">
+          <FiLoader className="animate-spin" size={10} />
+          <span>Files are being optimized for fast map rendering</span>
+        </p>
       )}
     </div>
   );

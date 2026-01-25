@@ -1,7 +1,7 @@
 import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useState } from "react";
-import { FiX } from "react-icons/fi";
+import { FiX, FiUploadCloud, FiAlertCircle, FiCheckCircle, FiXCircle } from "react-icons/fi";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
@@ -283,27 +283,48 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const anyCompleted = completeGroups && completeGroups.length > 0;
   const anyFailed = incompleteGroups && incompleteGroups.length > 0;
-  const uploadActuallyFinished =
-    phase === "done"
+  const uploadActuallyFinished = phase === "done";
+  const uploadFailed = phase === "failed";
+  const uploadCanceled = phase === "canceled";
+  const hasFiles = files && files.length > 0 && files.some((f: any) => !f?.__placeholder);
+
+  // Determine button state and label
+  const getUploadButtonConfig = () => {
+    if (phase === "uploading") return { label: "Uploading...", disabled: true };
+    if (phase === "processing") return { label: "Processing...", disabled: true };
+    if (!hasFiles) return { label: "Upload", disabled: true };
+    return { label: "Upload", disabled: false };
+  };
+  const buttonConfig = getUploadButtonConfig();
 
   return (
     <div className="w-80 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
-      <div className="flex justify-between items-center py-4 px-5 bg-white">
-        <h2 className="font-semibold text-gray-800 text-base">File Upload</h2>
+      {/* Header */}
+      <div className="flex justify-between items-center py-4 px-5 bg-white border-b border-gray-100">
+        <div className="flex items-center gap-2">
+          <FiUploadCloud className="text-gray-600" size={18} />
+          <h2 className="font-semibold text-gray-800 text-base">Upload Files</h2>
+        </div>
         <button
           onClick={handlePanelClose}
-          className="cursor-pointer p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition"
+          className="cursor-pointer p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition-colors"
+          aria-label="Close upload panel"
         >
           <FiX size={18} />
         </button>
       </div>
 
       <div className="flex-1 overflow-y-auto px-5 py-4">
+        {/* Server format warning */}
         {supportedFormatsQuery.isError && (
-          <p className="text-xs text-yellow-700 mb-2">
-            Using cached upload formats because the server list is unavailable.
-          </p>
+          <div className="flex items-start gap-2 p-2.5 mb-3 bg-amber-50 border border-amber-200 rounded-lg">
+            <FiAlertCircle className="text-amber-600 flex-shrink-0 mt-0.5" size={14} />
+            <p className="text-xs text-amber-700">
+              Using cached formats. Server list unavailable.
+            </p>
+          </div>
         )}
+
         <FormatSelector
           selectedFormat={selectedFormat}
           onFormatChange={handleFormatSelect}
@@ -319,53 +340,62 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             />
             <FileList files={files} missingExts={missingExts} />
 
+            {/* Action buttons */}
             <div className="flex gap-2 mt-4">
               <Button
                 onPress={handleUpload}
-                isDisabled={busy || phase === "uploading"}
-                className="flex-1 bg-black text-white"
+                isDisabled={buttonConfig.disabled}
+                className={`flex-1 ${buttonConfig.disabled ? "bg-gray-300" : "bg-gray-900 hover:bg-gray-800"} text-white font-medium transition-colors`}
               >
-                {busy || phase === "uploading" ? "Uploading…" : "Upload"}
+                {buttonConfig.label}
               </Button>
 
-              {phase === "uploading" && (
+              {(phase === "uploading" || phase === "processing") && (
                 <Button
                   onPress={() => {
                     if (sessionId) UploadTaskManager.instance.cancelUpload(sessionId, files);
                   }}
-                  color="danger"
-                  className="flex-1"
+                  variant="bordered"
+                  className="flex-1 border-red-300 text-red-600 hover:bg-red-50"
                 >
                   Cancel
                 </Button>
               )}
             </div>
 
+            {/* Resume indicator */}
             {isResuming && phase === "uploading" && (
-              <p className="text-xs text-blue-600 mt-2 animate-pulse">
-                🔄 Resuming previous upload session...
-              </p>
+              <div className="flex items-center gap-2 mt-3 p-2 bg-blue-50 border border-blue-200 rounded-lg">
+                <span className="text-blue-500 text-sm">↻</span>
+                <p className="text-xs text-blue-700">
+                  Resuming previous upload...
+                </p>
+              </div>
             )}
 
             <UploadProgress uploadPct={uploadPct} processingPct={processingPct} phase={phase} fileProgresses={fileProgresses} />
           </>
         )}
 
+        {/* Success state */}
         {uploadActuallyFinished && anyCompleted && (
-          <div className="mt-4">
-            <p className="text-sm text-green-700 font-semibold mb-1 flex items-center justify-between">
-              <span>Upload complete:</span>
+          <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <FiCheckCircle className="text-green-600" size={16} />
+                <span className="text-sm font-semibold text-green-700">Upload complete</span>
+              </div>
               {uploadDurationMs && (
-                <span className="text-gray-600 text-xs font-normal ml-2">
-                  ⏱ {formatMs(uploadDurationMs)}
+                <span className="text-xs text-green-600 tabular-nums">
+                  {formatMs(uploadDurationMs)}
                 </span>
               )}
-            </p>
-            <ul className="list-disc pl-5 text-sm text-gray-800">
+            </div>
+            <ul className="space-y-1 ml-6">
               {completeGroups.map((key) => {
                 const names = completedGroupNames[key] || [key];
                 return (
-                  <li key={key} className="text-green-700 break-all">
+                  <li key={key} className="text-sm text-green-700 break-all">
                     {names.join(", ")}
                   </li>
                 );
@@ -374,16 +404,43 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
           </div>
         )}
 
+        {/* Failed state */}
+        {uploadFailed && (
+          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <FiXCircle className="text-red-600" size={16} />
+              <span className="text-sm font-semibold text-red-700">Upload failed</span>
+            </div>
+            <p className="text-xs text-red-600 ml-6">
+              Something went wrong. Please try again or check your connection.
+            </p>
+          </div>
+        )}
 
-        {anyFailed && (
-          <div className="mt-4">
-            <p className="text-sm text-red-700 font-semibold mb-1">Upload incomplete:</p>
-            <ul className="list-disc pl-5 text-sm text-gray-800">
+        {/* Canceled state */}
+        {uploadCanceled && (
+          <div className="mt-4 p-3 bg-gray-50 border border-gray-200 rounded-lg">
+            <div className="flex items-center gap-2">
+              <FiXCircle className="text-gray-500" size={16} />
+              <span className="text-sm font-medium text-gray-600">Upload canceled</span>
+            </div>
+          </div>
+        )}
+
+        {/* Validation errors (missing files) */}
+        {anyFailed && !uploadFailed && !uploadCanceled && phase === "idle" && (
+          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <FiAlertCircle className="text-amber-600" size={16} />
+              <span className="text-sm font-semibold text-amber-700">Missing required files</span>
+            </div>
+            <ul className="space-y-1.5 ml-6">
               {Object.entries(failedDetails).map(([key, missing]) => {
                 const names = completedGroupNames[key] || [key];
                 return (
-                  <li key={key} className="text-red-700 break-all">
-                    {names.join(", ")} — missing: {missing.join(", ")}
+                  <li key={key} className="text-xs text-amber-700">
+                    <span className="font-medium">{names.join(", ")}</span>
+                    <span className="text-amber-600"> — needs: {missing.join(", ")}</span>
                   </li>
                 );
               })}
@@ -393,28 +450,49 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
       </div>
 
       <Modal size="md" isOpen={showRenameModal} onClose={() => setShowRenameModal(false)} scrollBehavior="inside">
-        <ModalContent className="w-full p-3">
-          <ModalHeader>
-            <h3 className="text-md font-semibold">Duplicate Files Detected</h3>
+        <ModalContent className="w-full">
+          <ModalHeader className="pb-2">
+            <div className="flex items-center gap-2">
+              <FiAlertCircle className="text-amber-500" size={20} />
+              <h3 className="text-base font-semibold text-gray-800">Files will be renamed</h3>
+            </div>
           </ModalHeader>
-          <ModalBody>
-            <p className="text-sm text-gray-600 mb-2">The following files already exist and will be renamed:</p>
-            <ul className="text-sm text-gray-800 list-disc pl-5">
-              {renameMessagesState.map((msg, idx) => (
-                <li key={idx} className="break-all">{msg}</li>
-              ))}
-            </ul>
-            <p className="text-sm text-gray-600 mt-2">Do you want to continue with these renamed files?</p>
+          <ModalBody className="py-3">
+            <p className="text-sm text-gray-600 mb-3">
+              These files already exist in your session and will be uploaded with new names:
+            </p>
+            <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 max-h-48 overflow-y-auto">
+              <ul className="space-y-2">
+                {renameMessagesState.map((msg, idx) => (
+                  <li key={idx} className="text-sm text-gray-700 flex items-start gap-2">
+                    <span className="text-gray-400 mt-0.5">→</span>
+                    <span className="break-all">{msg}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </ModalBody>
-          <ModalFooter className="justify-end gap-2">
-            <Button onPress={() => setShowRenameModal(false)}>Cancel</Button>
-            <Button color="primary" onPress={() => {
-              setShowRenameModal(false);
-              const uploadFiles = pendingRenamedFiles ?? [];
-              const completedKeys = pendingCompletedKeys ?? [];
-              const groupNames = pendingCompletedGroupNames ?? {};
-              performUpload(uploadFiles, completedKeys, groupNames);
-            }}>Continue</Button>
+          <ModalFooter className="pt-2 gap-2">
+            <Button
+              variant="light"
+              onPress={() => setShowRenameModal(false)}
+              className="text-gray-600"
+            >
+              Cancel
+            </Button>
+            <Button
+              color="primary"
+              onPress={() => {
+                setShowRenameModal(false);
+                const uploadFiles = pendingRenamedFiles ?? [];
+                const completedKeys = pendingCompletedKeys ?? [];
+                const groupNames = pendingCompletedGroupNames ?? {};
+                performUpload(uploadFiles, completedKeys, groupNames);
+              }}
+              className="bg-gray-900 hover:bg-gray-800"
+            >
+              Upload with new names
+            </Button>
           </ModalFooter>
         </ModalContent>
       </Modal>
