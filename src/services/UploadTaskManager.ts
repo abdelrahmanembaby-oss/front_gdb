@@ -1,6 +1,7 @@
 import api from "../axios/Axios";
 import { SSEEventType } from "../constants/sseEvents";
 import { type PersistedUploadState } from "../types/upload.types";
+import { MultipartUploadEngine } from "./MultipartUploadEngine";
 
 type Listener = (state: PersistedUploadState) => void;
 type GlobalListener = (sessionId: string, state: PersistedUploadState) => void;
@@ -222,45 +223,112 @@ export class UploadTaskManager {
       totalMs: null,
     });
 
-    const formData = new FormData();
-    formData.append("primary_ext", primaryExt);
-    files.forEach((f) => formData.append("files", f));
-
     const controller = new AbortController();
     this.controllers.set(sessionId, controller);
 
     const uploadPromise = (async () => {
       try {
-        const res = await api.post<{ processing_tasks?: number[] }>("/files", formData, {
-          params: { session_id: sessionId },
-          onUploadProgress: (e) => {
-            if (!e.total) return;
-            const pct = Math.round((e.loaded / e.total) * 100);
-            this.setState(sessionId, {
-              uploadPct: pct,
-              phase: pct < 100 ? "uploading" : "processing",
-            });
-          },
-          signal: controller.signal,
+        // 1. Prepare Metadata for Init
+        const primaryFile = files.find(f => f.name.toLowerCase().endsWith(primaryExt.toLowerCase())) || files[0];
+        const assetName = primaryFile.name.replace(/\.[^/.]+$/, ""); // strip extension
+
+        const filesMeta = files.map(f => {
+            const ext = "." + f.name.split(".").pop()?.toLowerCase();
+            let role = "other";
+            
+            if (ext === primaryExt.toLowerCase()) {
+                role = "primary";
+            } else if (selectedFormat === "Shapefile") {
+                 role = ext.replace(".", ""); // shp, shx, dbf
+            } else {
+                 role = "primary"; 
+            }
+
+            return {
+                role,
+                filename: f.name,
+                size_bytes: f.size,
+                upload_type: "single" 
+            };
         });
 
-        const tasks = res.data.processing_tasks ?? [];
+        // 2. Init Upload Session
+        const initRes = await api.post<{
+            asset_id: string;
+            files: Array<{ upload_id: string; filename: string; upload_url: string; upload_type: string }>;
+        }>("/uploads/init", {
+            session_id: sessionId,
+            name: assetName,
+            asset_type: selectedFormat.toLowerCase().replace(/ /g, "_"), 
+            files: filesMeta
+        }, { signal: controller.signal });
+
+        const instructions = initRes.data.files;
+        const totalBytes = files.reduce((acc, f) => acc + f.size, 0);
         
-        if (tasks.length === 0) {
-          this.setState(sessionId, { phase: "done", totalMs: performance.now() - t0 });
+        // Progress tracking
+        const fileProgress = new Map<string, number>();
+        const updateProgress = (filename: string, loaded: number) => {
+             fileProgress.set(filename, loaded);
+             const totalLoaded = Array.from(fileProgress.values()).reduce((a, b) => a + b, 0);
+             const pct = Math.round((totalLoaded / totalBytes) * 100);
+             this.setState(sessionId, { uploadPct: pct });
+        };
+
+        // 3. Upload Files in Parallel
+        const uploads = files.map(async (file) => {
+            const instr = instructions.find(i => i.filename === file.name);
+            if (!instr) throw new Error(`Missing instruction for ${file.name}`);
+
+            let parts: Array<{ PartNumber: number; ETag: string }> | undefined = undefined;
+
+            if (instr.upload_type === "multipart") {
+                // Use Multipart Engine
+                const engine = new MultipartUploadEngine(file, instr.upload_id, {
+                    signal: controller.signal,
+                    onProgress: (loaded) => updateProgress(file.name, loaded)
+                });
+                parts = await engine.run();
+                
+            } else {
+                // Single Upload
+                await api.post(instr.upload_url, file, {
+                    headers: { "Content-Type": file.type || "application/octet-stream" },
+                    signal: controller.signal,
+                    onUploadProgress: (e) => updateProgress(file.name, e.loaded)
+                });
+            }
+
+            // Complete
+            const res = await api.post<{ processing_tasks?: number[] }>(`/uploads/${instr.upload_id}/complete`, {
+                parts: parts
+            });
+            
+            if (res.data.processing_tasks && res.data.processing_tasks.length > 0) {
+                 const currentTasks = this.getState(sessionId).processingTasks || [];
+                 const newTasks = [...currentTasks, ...res.data.processing_tasks];
+                 const uniqueTasks = Array.from(new Set(newTasks));
+                 this.setState(sessionId, { processingTasks: uniqueTasks });
+            }
+        });
+
+        await Promise.all(uploads);
+        
+        const state = this.getState(sessionId);
+        if (state.processingTasks && state.processingTasks.length > 0) {
+             this.setState(sessionId, { phase: "processing" });
+             this.recalculateProcessingProgress(sessionId);
         } else {
-          // Switch to processing phase and immediately check the "Blind Stash" for progress
-          this.setState(sessionId, { 
-            phase: "processing", 
-            processingTasks: tasks 
-          });
-          this.recalculateProcessingProgress(sessionId);
+             this.setState(sessionId, { phase: "done", totalMs: performance.now() - t0, uploadPct: 100 });
         }
-        onFilesUploaded(); 
+        
+        onFilesUploaded();
+
       } catch (err) {
         if ((err as any).name === "CanceledError" || (err as any).message === "canceled") {
           this.setState(sessionId, { phase: "canceled" });
         } else {
+          console.error("Upload failed", err);
           this.setState(sessionId, { phase: "failed" });
         }
       } finally {
