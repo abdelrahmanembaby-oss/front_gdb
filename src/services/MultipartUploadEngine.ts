@@ -18,6 +18,7 @@ export class MultipartUploadEngine {
   private concurrency: number;
   private abortController: AbortController;
   private onProgress: (loaded: number, total: number) => void;
+  private onResumed: () => void;
   private storageKey: string;
 
   constructor(
@@ -28,6 +29,7 @@ export class MultipartUploadEngine {
       concurrency?: number; // Default 4
       signal?: AbortSignal;
       onProgress?: (loaded: number, total: number) => void;
+      onResumed?: () => void;
     }
   ) {
     this.file = file;
@@ -36,6 +38,7 @@ export class MultipartUploadEngine {
     this.concurrency = options.concurrency || 4;
     this.abortController = new AbortController();
     this.onProgress = options.onProgress || (() => {});
+    this.onResumed = options.onResumed || (() => {});
     
     // Unique key for localStorage: filename + size + session (if we had it, but name+size is decent)
     // Actually, we should probably scope it to the uploadId provided by backend, 
@@ -91,6 +94,7 @@ export class MultipartUploadEngine {
     if (savedState) {
         if (savedState.uploadId === this.uploadId) {
             console.log(`[MultipartUploadEngine] Found matching state for ${this.uploadId}. Resuming from ${savedState.parts.length} parts.`);
+            this.onResumed();
             savedState.parts.forEach(p => uploadedPartsMap.set(p.PartNumber, p));
         } else {
             console.warn(`[MultipartUploadEngine] Stale state found (ID: ${savedState.uploadId}). Manager gave us fresh ID: ${this.uploadId}. Clearing old state.`);

@@ -11,6 +11,7 @@ interface UploadInstruction {
   filename: string;
   upload_url: string;
   upload_type: string;
+  already_completed?: boolean;
 }
 
 type Listener = (state: PersistedUploadState) => void;
@@ -331,6 +332,12 @@ export class UploadTaskManager {
 
         const instructions = initRes.data.files;
         
+        // Check if we are resuming
+        const hasAlreadyCompleted = instructions.some(i => i.already_completed);
+        if (hasAlreadyCompleted) {
+          this.setState(sessionId, { isResuming: true });
+        }
+
         // Track server-side renaming for progress tracking
         const serverMap = new Map<string, string>();
         instructions.forEach((instr, idx) => {
@@ -340,6 +347,15 @@ export class UploadTaskManager {
 
         const uploadFile = async (file: File, instr: UploadInstruction) => {
           const fp = fileMap.get(file.name)!;
+
+          if (instr.already_completed) {
+            console.log(`[UploadTaskManager] File ${file.name} already completed on server. Skipping.`);
+            fp.status = "completed";
+            fp.loaded = fp.size;
+            this.updateOverallProgress(sessionId);
+            return;
+          }
+
           const isWeighted = file.name.toLowerCase().endsWith(".tif") || file.name.toLowerCase().endsWith(".tiff");
           
           fp.status = "uploading";
@@ -359,7 +375,8 @@ export class UploadTaskManager {
           if (instr.upload_type === "multipart") {
             const engine = new MultipartUploadEngine(file, instr.upload_id, {
               signal: controller.signal,
-              onProgress: (loaded) => onProgress(loaded)
+              onProgress: (loaded) => onProgress(loaded),
+              onResumed: () => this.setState(sessionId, { isResuming: true })
             });
             parts = await engine.run();
           } else {
