@@ -49,6 +49,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     phase,
     uploadPct,
     processingPct,
+    isResuming,
     busy,
     uploadDurationMs,
   } = useUploadState(supportedFormats);
@@ -329,7 +330,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
               {phase === "uploading" && (
                 <Button
                   onPress={() => {
-                    if (sessionId) UploadTaskManager.instance.cancelUpload(sessionId);
+                    if (sessionId) UploadTaskManager.instance.cancelUpload(sessionId, files);
                   }}
                   color="danger"
                   className="flex-1"
@@ -338,6 +339,12 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
                 </Button>
               )}
             </div>
+
+            {isResuming && phase === "uploading" && (
+              <p className="text-xs text-blue-600 mt-2 animate-pulse">
+                🔄 Resuming previous upload session...
+              </p>
+            )}
 
             <UploadProgress uploadPct={uploadPct} processingPct={processingPct} phase={phase} />
           </>

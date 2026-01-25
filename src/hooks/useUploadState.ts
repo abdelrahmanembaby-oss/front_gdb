@@ -27,6 +27,7 @@ export const useUploadState = (
   const [phase, setPhase] = useState<UploadPhase>("idle");
   const [uploadPct, setUploadPct] = useState(0);
   const [processingPct, setProcessingPct] = useState(0);
+  const [isResuming, setIsResuming] = useState(false);
   const dispatch = useDispatch();
   const busy = phase === "uploading" || phase === "processing";
 
@@ -39,6 +40,7 @@ export const useUploadState = (
       setPhase(s.phase);
       setUploadPct(s.uploadPct);
       setProcessingPct(s.processingPct);
+      setIsResuming(s.isResuming);
 
       if (!selectedFormat && s.selectedFormat) {
         setSelectedFormat(s.selectedFormat);
@@ -120,6 +122,7 @@ export const useUploadState = (
     phase,
     uploadPct,
     processingPct,
+    isResuming,
     busy,
     resetLocalState,
   };

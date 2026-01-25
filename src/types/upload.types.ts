@@ -15,6 +15,7 @@ export interface PersistedUploadState {
   uploadPct: number;
   processingPct: number; // Added: 0-100 for background tasks
   processingTasks: number[]; // Added: Task IDs from backend
+  isResuming: boolean; // Added: Flag for resume feedback
   selectedFormat: string | null;
   primaryExt: string | null;
   completedGroups: string[];

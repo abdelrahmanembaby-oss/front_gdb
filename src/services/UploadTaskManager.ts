@@ -345,18 +345,17 @@ export class UploadTaskManager {
                     });
                 }
 
-            // Complete
-            const res = await api.post<UploadCompleteResponse>(`/uploads/${instr.upload_id}/complete`, {
-                parts: parts
-            });
-            
-            if (res.data.processing_tasks && res.data.processing_tasks.length > 0) {
-                 const currentTasks = this.getState(sessionId).processingTasks || [];
-                 const newTasks = [...currentTasks, ...res.data.processing_tasks];
-                 const uniqueTasks = Array.from(new Set(newTasks));
-                 this.setState(sessionId, { processingTasks: uniqueTasks });
-            }
-        });
+                // Complete
+                const res = await api.post<UploadCompleteResponse>(`/uploads/${instr.upload_id}/complete`, {
+                    parts: parts
+                });
+                
+                if (res.data.processing_tasks && res.data.processing_tasks.length > 0) {
+                     const currentTasks = this.getState(sessionId).processingTasks || [];
+                     const newTasks = [...currentTasks, ...res.data.processing_tasks];
+                     const uniqueTasks = Array.from(new Set(newTasks));
+                     this.setState(sessionId, { processingTasks: uniqueTasks });
+                }
             } catch (err: any) {
                 // If 404 (Upload ID not found/expired), clear cache so retry works
                 if (err.response?.status === 404) {
@@ -395,8 +394,19 @@ export class UploadTaskManager {
     return uploadPromise;
   }
 
-  cancelUpload(sessionId: string) {
+  cancelUpload(sessionId: string, files?: File[]) {
     const controller = this.controllers.get(sessionId);
-    if (controller) controller.abort();
+    if (controller) {
+        controller.abort();
+        
+        // Task 3: When user explicitly cancels, we should assume they want to start over
+        // so we clear the resume cache.
+        if (files) {
+            files.forEach(file => {
+                const storageKey = `upload_instr_${file.name}_${file.size}`;
+                localStorage.removeItem(storageKey);
+            });
+        }
+    }
   }
 }
