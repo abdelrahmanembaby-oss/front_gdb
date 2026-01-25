@@ -84,13 +84,18 @@ export class MultipartUploadEngine {
     console.log(`[MultipartUploadEngine] Starting upload for ${this.file.name}`);
     console.log(`[MultipartUploadEngine] Size: ${this.file.size} bytes, Chunks: ${totalParts}, Chunk Size: ${this.chunkSize / 1024 / 1024}MB`);
     
-    // Resume Logic
+    // Resume Logic: Only resume if the saved uploadId matches our current one exactly
     const savedState = this.loadState();
     const uploadedPartsMap = new Map<number, UploadPart>();
     
-    if (savedState && savedState.uploadId === this.uploadId) {
-        console.log(`[MultipartUploadEngine] Found existing state for ${this.uploadId}. Resuming from ${savedState.parts.length} parts.`);
-        savedState.parts.forEach(p => uploadedPartsMap.set(p.PartNumber, p));
+    if (savedState) {
+        if (savedState.uploadId === this.uploadId) {
+            console.log(`[MultipartUploadEngine] Found matching state for ${this.uploadId}. Resuming from ${savedState.parts.length} parts.`);
+            savedState.parts.forEach(p => uploadedPartsMap.set(p.PartNumber, p));
+        } else {
+            console.warn(`[MultipartUploadEngine] Stale state found (ID: ${savedState.uploadId}). Manager gave us fresh ID: ${this.uploadId}. Clearing old state.`);
+            this.clearState();
+        }
     }
 
     const parts: UploadPart[] = new Array(totalParts);
