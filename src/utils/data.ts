@@ -22,7 +22,7 @@ export const SUPPORTED_FORMATS: Record<
     active: boolean;
   }
 > = {
-  Shapefile: {
+  vector_shapefile: {
     primaryExt: ".shp",
     required: [".shx", ".dbf", ".prj"],
     optional: [
@@ -40,8 +40,8 @@ export const SUPPORTED_FORMATS: Record<
     ],
     active: true,
   },
-  GPKG: { primaryExt: ".gpkg", required: [], optional: [], active: true },
-  FileGDB: {
+  vector_gpkg: { primaryExt: ".gpkg", required: [], optional: [], active: true },
+  container_gdb: {
     primaryExt: ".gdb",
     required: [],
     optional: [],
@@ -49,35 +49,28 @@ export const SUPPORTED_FORMATS: Record<
     isDirectory: true,
     active: true,
   },
-  CSV: { primaryExt: ".csv", required: [], alternatePrimaryExts: [".tsv"], active: true },
-  PDF: { primaryExt: ".pdf", required: [], active: true },
-  Word: { primaryExt: ".docx", required: [], alternatePrimaryExts: [".doc"], active: true },
-  Excel: { primaryExt: ".xlsx", required: [], alternatePrimaryExts: [".xls"], active: true },
-  PowerPoint: { primaryExt: ".pptx", required: [], alternatePrimaryExts: [".ppt"], active: true },
-  "Raster (GeoTIFF)": {
+  tabular_csv: { primaryExt: ".csv", required: [], alternatePrimaryExts: [".tsv"], active: true },
+  generic_document_pdf: { primaryExt: ".pdf", required: [], active: true },
+  generic_document_word: { primaryExt: ".docx", required: [], alternatePrimaryExts: [".doc"], active: true },
+  tabular_excel: { primaryExt: ".xlsx", required: [], alternatePrimaryExts: [".xls"], active: true },
+  generic_document_ppt: { primaryExt: ".pptx", required: [], alternatePrimaryExts: [".ppt"], active: true },
+  raster_geotiff: {
     primaryExt: ".tif",
     required: [],
     optional: [".tfw"],
     alternatePrimaryExts: [".tiff"],
     active: true,
   },
-  GeoJSON: {
+  vector_geojson: {
     primaryExt: ".geojson",
     required: [],
     optional: [],
     active: true,
   },
-  // "GDB (ZIP)": {
-  //   primaryExt: ".zip",
-  //   required: [],
-  //   optional: [],
-  //   active: true,
-  // },
-  KML: { primaryExt: ".kml", required: [], optional: [], active: false },
-  NetCDF: { primaryExt: ".nc", required: [], active: false },
-  ZARR: { primaryExt: ".zarr", required: [], isDirectory: true, active: false },
-  Parquet: { primaryExt: ".parquet", required: [], active: true },
-  XYZ: { primaryExt: ".xyz", required: [], isDirectory: true, active: false },
+  vector_kml: { primaryExt: ".kml", required: [], optional: [], active: false },
+  raster_netcdf: { primaryExt: ".nc", required: [], active: false },
+  raster_zarr: { primaryExt: ".zarr", required: [], isDirectory: true, active: false },
+  tabular_parquet: { primaryExt: ".parquet", required: [], active: true },
 };
 
 export const LAYER_Z_INDICES = {

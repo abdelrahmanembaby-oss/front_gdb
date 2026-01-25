@@ -174,11 +174,19 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     try {
       sessionStorage.removeItem(storageKey);
     } catch { }
-    resetUploadUiState(true);
-    setPendingRenamedFiles(null);
-    setPendingCompletedKeys(null);
-    setPendingCompletedGroupNames(null);
   }
+
+  // Trigger refresh when phase transitions to 'done' (processing complete)
+  useEffect(() => {
+    if (phase === "done") {
+      onFilesUploaded();
+      // Only clear the file list from UI when everything is truly done
+      resetUploadUiState(true);
+      setPendingRenamedFiles(null);
+      setPendingCompletedKeys(null);
+      setPendingCompletedGroupNames(null);
+    }
+  }, [phase]);
 
   const performUpload = (
     filesToUpload: File[],

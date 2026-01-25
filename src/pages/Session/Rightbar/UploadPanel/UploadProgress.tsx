@@ -24,6 +24,11 @@ const FileProgressItem: React.FC<{ file: FileProgress }> = ({ file }) => {
       barColor: "bg-blue-500",
       textColor: "text-blue-600",
     },
+    processing: {
+      icon: <FiLoader className="text-indigo-500 animate-spin" size={12} />,
+      barColor: "bg-indigo-500",
+      textColor: "text-indigo-600",
+    },
     completed: {
       icon: <FiCheck className="text-green-600" size={12} />,
       barColor: "bg-green-500",
@@ -34,7 +39,11 @@ const FileProgressItem: React.FC<{ file: FileProgress }> = ({ file }) => {
       barColor: "bg-red-400",
       textColor: "text-red-600",
     },
-  }[file.status];
+  }[file.status] || {
+    icon: <FiClock className="text-gray-400" size={12} />,
+    barColor: "bg-gray-300",
+    textColor: "text-gray-500",
+  };
 
   return (
     <div className="py-2 first:pt-1 last:pb-1 w-full min-w-0">
@@ -50,7 +59,7 @@ const FileProgressItem: React.FC<{ file: FileProgress }> = ({ file }) => {
           <span className={`${statusConfig.textColor} font-semibold w-9 text-right flex-shrink-0`}>{pct}%</span>
         )}
       </div>
-      {(file.status === "uploading" || file.status === "completed") && (
+      {(file.status === "uploading" || file.status === "processing" || file.status === "completed") && (
         <div className="h-1 w-full max-w-[calc(100%-20px)] overflow-hidden rounded-full bg-gray-100 mt-1.5 ml-5">
           <div
             className={`h-full ${statusConfig.barColor} transition-all duration-200 ease-out`}
@@ -103,11 +112,9 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
   const isUploading = phase === "uploading";
   const isProcessing = phase === "processing";
 
-  // Weighted calculation: 70% upload, 30% standardization/processing
-  const totalProgress = Math.min(
-    Math.round(uploadPct * 0.7 + (isProcessing ? processingPct * 0.3 : 0)),
-    100
-  );
+  // The Manager now handles the 70/30 weighting logic internally.
+  // We just show the uploadPct as the master progress.
+  const totalProgress = uploadPct;
 
   const showProgressBar =
     (isUploading || isProcessing) && totalProgress >= 0 && totalProgress <= 100;
@@ -146,8 +153,8 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
         />
       </div>
 
-      {/* Per-file progress (collapsible) - only during upload phase */}
-      {fileProgresses.length > 0 && isUploading && (
+      {/* Per-file progress (collapsible) - visible during upload AND processing */}
+      {fileProgresses.length > 0 && (isUploading || isProcessing) && (
         <div className="mt-3 border border-gray-200 rounded-lg overflow-hidden bg-white shadow-sm">
           <button
             onClick={() => setExpanded(!expanded)}
@@ -159,7 +166,7 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
                   {completedCount} uploaded, {failedCount} failed
                 </span>
               ) : (
-                <span>{completedCount} of {totalCount} files uploaded</span>
+                <span>{isProcessing ? "Optimizing files..." : `${completedCount} of ${totalCount} files uploaded`}</span>
               )}
             </span>
             {expanded ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />}
