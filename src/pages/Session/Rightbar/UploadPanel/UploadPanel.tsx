@@ -53,6 +53,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     busy,
     uploadDurationMs,
     fileProgresses,
+    failedFiles,
   } = useUploadState(supportedFormats);
 
   const [failedDetails, setFailedDetails] = useState<Record<string, string[]>>({});
@@ -286,6 +287,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const uploadActuallyFinished = phase === "done";
   const uploadFailed = phase === "failed";
   const uploadCanceled = phase === "canceled";
+  const uploadPartialSuccess = phase === "partial_success";
   const hasFiles = files && files.length > 0 && files.some((f: any) => !f?.__placeholder);
 
   // Determine button state and label
@@ -424,6 +426,35 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
               <FiXCircle className="text-gray-500" size={16} />
               <span className="text-sm font-medium text-gray-600">Upload canceled</span>
             </div>
+          </div>
+        )}
+
+        {/* Partial success state - some files succeeded, some failed */}
+        {uploadPartialSuccess && (
+          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <FiAlertCircle className="text-amber-600" size={16} />
+              <span className="text-sm font-semibold text-amber-700">Partial upload</span>
+            </div>
+            <p className="text-xs text-amber-700 ml-6 mb-2">
+              {fileProgresses.filter(f => f.status === "completed").length} file(s) uploaded successfully.
+              {failedFiles.length} file(s) failed:
+            </p>
+            <ul className="space-y-1 ml-6 mb-3">
+              {failedFiles.map((filename) => (
+                <li key={filename} className="text-xs text-red-600 flex items-center gap-1">
+                  <FiXCircle size={10} />
+                  <span className="truncate">{filename}</span>
+                </li>
+              ))}
+            </ul>
+            <Button
+              size="sm"
+              onPress={handleUpload}
+              className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium"
+            >
+              Retry Failed Files
+            </Button>
           </div>
         )}
 

@@ -8,7 +8,8 @@ export type UploadPhase =
   | "processing"
   | "done"
   | "failed"
-  | "canceled";
+  | "canceled"
+  | "partial_success"; // Some files succeeded, some failed - user can retry
 
 export type FileUploadStatus = "pending" | "uploading" | "completed" | "failed";
 
@@ -33,6 +34,7 @@ export interface PersistedUploadState {
   uploadMs: number | null;
   totalMs: number | null;
   fileProgresses: FileProgress[]; // Per-file progress tracking
+  failedFiles?: string[]; // Filenames that failed (for partial_success retry)
 }
 
 export interface FormatConfig {

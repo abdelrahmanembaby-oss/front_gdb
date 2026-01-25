@@ -30,6 +30,7 @@ export const useUploadState = (
   const [processingPct, setProcessingPct] = useState(0);
   const [isResuming, setIsResuming] = useState(false);
   const [fileProgresses, setFileProgresses] = useState<FileProgress[]>([]);
+  const [failedFiles, setFailedFiles] = useState<string[]>([]);
   const dispatch = useDispatch();
   const busy = phase === "uploading" || phase === "processing";
 
@@ -44,6 +45,7 @@ export const useUploadState = (
       setProcessingPct(s.processingPct);
       setIsResuming(s.isResuming ?? false);
       setFileProgresses(s.fileProgresses ?? []);
+      setFailedFiles(s.failedFiles ?? []);
 
       if (!selectedFormat && s.selectedFormat) {
         setSelectedFormat(s.selectedFormat);
@@ -127,6 +129,7 @@ export const useUploadState = (
     processingPct,
     isResuming,
     fileProgresses,
+    failedFiles,
     busy,
     resetLocalState,
   };

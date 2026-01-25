@@ -3,6 +3,38 @@ import { SSEEventType } from "../constants/sseEvents";
 import { type PersistedUploadState, type FileProgress } from "../types/upload.types";
 import { MultipartUploadEngine } from "./MultipartUploadEngine";
 import { type UploadCompleteResponse } from "../types/api.types";
+import { UploadQueue } from "./UploadQueue";
+
+/** Upload instruction from backend */
+interface UploadInstruction {
+  upload_id: string;
+  filename: string;
+  upload_url: string;
+  upload_type: string;
+}
+
+/** Wrapper for cached upload instruction with timestamp for staleness check */
+interface CachedUploadInstruction {
+  instruction: UploadInstruction;
+  cachedAt: number;
+}
+
+/** Context passed through the queue for each file */
+interface FileUploadContext {
+  instruction: UploadInstruction;
+}
+
+/** Configurable concurrency for parallel file uploads (default: 5) */
+const UPLOAD_CONCURRENCY = 5;
+
+/** TTL for cached upload instructions (24 hours in milliseconds) */
+const UPLOAD_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Prefix for upload instruction cache keys */
+const UPLOAD_INSTR_PREFIX = "upload_instr_";
+
+/** Prefix for multipart upload state keys */
+const MULTIPART_PREFIX = "multipart_upload_";
 
 type Listener = (state: PersistedUploadState) => void;
 type GlobalListener = (sessionId: string, state: PersistedUploadState) => void;
@@ -14,7 +46,10 @@ const getUploadInstrKey = (sessionId: string, filename: string, size: number) =>
 export class UploadTaskManager {
   private static _instance: UploadTaskManager;
   static get instance() {
-    if (!this._instance) this._instance = new UploadTaskManager();
+    if (!this._instance) {
+      this._instance = new UploadTaskManager();
+      this._instance.cleanupStaleCache();
+    }
     return this._instance;
   }
 
@@ -88,6 +123,67 @@ export class UploadTaskManager {
     this.stopSafetyPolling(sessionId);
 
     this.listeners.get(sessionId)?.forEach((cb) => cb({ ...this.defaultState }));
+  }
+
+  /**
+   * Cleans up stale localStorage entries for abandoned uploads.
+   * Removes upload instruction cache and multipart state older than 24 hours.
+   */
+  private cleanupStaleCache() {
+    const now = Date.now();
+    const keysToRemove: string[] = [];
+
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key) continue;
+
+      // Check upload instruction cache
+      if (key.startsWith(UPLOAD_INSTR_PREFIX)) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) continue;
+
+          const cached = JSON.parse(raw);
+          // Handle both old format (no timestamp) and new format (with timestamp)
+          const cachedAt = cached.cachedAt ?? cached.instruction?.cachedAt ?? 0;
+
+          if (cachedAt === 0 || now - cachedAt > UPLOAD_CACHE_TTL_MS) {
+            keysToRemove.push(key);
+          }
+        } catch {
+          // Invalid JSON, remove it
+          keysToRemove.push(key);
+        }
+      }
+
+      // Check multipart upload state
+      if (key.startsWith(MULTIPART_PREFIX)) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) continue;
+
+          const state = JSON.parse(raw);
+          const updatedAt = state.updatedAt ?? 0;
+
+          if (updatedAt === 0 || now - updatedAt > UPLOAD_CACHE_TTL_MS) {
+            keysToRemove.push(key);
+          }
+        } catch {
+          // Invalid JSON, remove it
+          keysToRemove.push(key);
+        }
+      }
+    }
+
+    // Remove stale entries
+    keysToRemove.forEach(key => {
+      localStorage.removeItem(key);
+      console.debug(`[UploadTaskManager] Cleaned up stale cache: ${key}`);
+    });
+
+    if (keysToRemove.length > 0) {
+      console.log(`[UploadTaskManager] Cleaned up ${keysToRemove.length} stale upload cache entries`);
+    }
   }
 
   /**
@@ -266,7 +362,19 @@ export class UploadTaskManager {
 
             if (cached) {
                 try {
-                    return JSON.parse(cached) as { upload_id: string; filename: string; upload_url: string; upload_type: string };
+                    const parsed = JSON.parse(cached);
+                    // Handle new format with timestamp wrapper
+                    if (parsed.instruction && parsed.cachedAt) {
+                        const age = Date.now() - parsed.cachedAt;
+                        if (age < UPLOAD_CACHE_TTL_MS) {
+                            return parsed.instruction as UploadInstruction;
+                        }
+                        // Stale, remove it
+                        localStorage.removeItem(storageKey);
+                        return null;
+                    }
+                    // Handle old format (direct instruction) - treat as valid but will be upgraded on next cache
+                    return parsed as UploadInstruction;
                 } catch (e) {
                     localStorage.removeItem(storageKey);
                 }
@@ -275,6 +383,12 @@ export class UploadTaskManager {
         }));
 
         const filesToInit = files.filter((_, i) => !instructions[i]);
+
+        // Set isResuming flag if we found cached instructions
+        const cachedCount = instructions.filter(i => i !== null).length;
+        if (cachedCount > 0) {
+            this.setState(sessionId, { isResuming: true });
+        }
         
         if (filesToInit.length > 0) {
             const filesMeta = filesToInit.map(f => {
@@ -307,8 +421,12 @@ export class UploadTaskManager {
                 const idx = files.findIndex(f => f.name === instr.filename);
                 if (idx >= 0) {
                     instructions[idx] = instr;
-                    // Cache it with session-scoped key
-                    localStorage.setItem(getUploadInstrKey(sessionId, files[idx].name, files[idx].size), JSON.stringify(instr));
+                    // Cache it with session-scoped key and timestamp for staleness check
+                    const cacheEntry: CachedUploadInstruction = {
+                        instruction: instr,
+                        cachedAt: Date.now()
+                    };
+                    localStorage.setItem(getUploadInstrKey(sessionId, files[idx].name, files[idx].size), JSON.stringify(cacheEntry));
                 }
             });
         }
@@ -388,71 +506,131 @@ export class UploadTaskManager {
             throw lastError;
         };
 
-        // 3. Upload Files in Parallel
-        const uploads = files.map(async (file) => {
-            const instr = validInstructions.find(i => i.filename === file.name);
-            if (!instr) throw new Error(`Missing instruction for ${file.name}`);
-
+        // 3. Upload Files via Queue with Concurrency Control
+        const uploadFn = async (
+            file: File,
+            context: FileUploadContext,
+            onProgress: (loaded: number) => void,
+            signal: AbortSignal
+        ): Promise<void> => {
+            const { instruction: instr } = context;
             let parts: Array<{ PartNumber: number; ETag: string }> | undefined = undefined;
 
-            try {
-                markFileStatus(file.name, "uploading");
-
-                if (instr.upload_type === "multipart") {
-                    const engine = new MultipartUploadEngine(file, instr.upload_id, {
-                        signal: controller.signal,
-                        onProgress: (loaded) => updateProgress(file.name, loaded)
-                    });
-                    parts = await engine.run();
-                } else {
-                    await withRetry(() => api.post(instr.upload_url, file, {
-                        headers: { "Content-Type": file.type || "application/octet-stream" },
-                        signal: controller.signal,
-                        onUploadProgress: (e) => updateProgress(file.name, e.loaded)
-                    }));
-                }
-
-                // Complete with retry
-                const res = await withRetry(() => api.post<UploadCompleteResponse>(`/uploads/${instr.upload_id}/complete`, {
-                    parts: parts
+            if (instr.upload_type === "multipart") {
+                const engine = new MultipartUploadEngine(file, instr.upload_id, {
+                    signal,
+                    onProgress: (loaded) => onProgress(loaded)
+                });
+                parts = await engine.run();
+            } else {
+                await withRetry(() => api.post(instr.upload_url, file, {
+                    headers: { "Content-Type": file.type || "application/octet-stream" },
+                    signal,
+                    onUploadProgress: (e) => onProgress(e.loaded)
                 }));
+            }
 
-                markFileStatus(file.name, "completed");
+            // Complete with retry
+            const res = await withRetry(() => api.post<UploadCompleteResponse>(`/uploads/${instr.upload_id}/complete`, {
+                parts: parts
+            }));
 
-                if (res.data.processing_tasks && res.data.processing_tasks.length > 0) {
-                    const currentTasks = this.getState(sessionId).processingTasks || [];
-                    const newTasks = [...currentTasks, ...res.data.processing_tasks];
-                    const uniqueTasks = Array.from(new Set(newTasks));
-                    this.setState(sessionId, { processingTasks: uniqueTasks });
+            // Track processing tasks
+            if (res.data.processing_tasks && res.data.processing_tasks.length > 0) {
+                const currentTasks = this.getState(sessionId).processingTasks || [];
+                const newTasks = [...currentTasks, ...res.data.processing_tasks];
+                const uniqueTasks = Array.from(new Set(newTasks));
+                this.setState(sessionId, { processingTasks: uniqueTasks });
+            }
+        };
+
+        // Build queue items
+        const queueItems = files.map(file => {
+            const instr = validInstructions.find(i => i.filename === file.name);
+            if (!instr) throw new Error(`Missing instruction for ${file.name}`);
+            return { file, context: { instruction: instr } };
+        });
+
+        // Create queue with concurrency control
+        const queue = new UploadQueue<FileUploadContext>(uploadFn, {
+            concurrency: UPLOAD_CONCURRENCY,
+            signal: controller.signal,
+            onFileStart: (file) => {
+                markFileStatus(file.name, "uploading");
+            },
+            onFileProgress: (file, _ctx, loaded) => {
+                updateProgress(file.name, loaded);
+            },
+            onFileComplete: (file, ctx, success, error) => {
+                if (success) {
+                    markFileStatus(file.name, "completed");
+                } else {
+                    // If 404 (Upload ID not found/expired), clear cache so retry works
+                    if ((error as any)?.response?.status === 404) {
+                        localStorage.removeItem(getUploadInstrKey(sessionId, file.name, file.size));
+                    }
+                    markFileStatus(file.name, "failed", error?.message || "Upload failed");
                 }
-            } catch (err: any) {
-                // If 404 (Upload ID not found/expired), clear cache so retry works
-                if (err.response?.status === 404) {
-                    localStorage.removeItem(getUploadInstrKey(sessionId, file.name, file.size));
-                }
-                markFileStatus(file.name, "failed", err.message || "Upload failed");
-                throw err;
             }
         });
 
-        await Promise.all(uploads);
-        
+        queue.enqueue(queueItems);
+        const results = await queue.process();
+
+        // Check results for partial success
+        const successResults = results.filter(r => r.success);
+        const failedResults = results.filter(r => !r.success && r.error?.message !== "Upload canceled");
+        const canceledResults = results.filter(r => !r.success && r.error?.message === "Upload canceled");
+
+        // If user canceled, mark as canceled
+        if (controller.signal.aborted || canceledResults.length > 0) {
+            this.setState(sessionId, { phase: "canceled", isResuming: false });
+            return;
+        }
+
+        // Partial success: some succeeded, some failed
+        if (failedResults.length > 0 && successResults.length > 0) {
+            const failedFileNames = failedResults.map(r => r.file.name);
+            console.warn(`[UploadTaskManager] Partial success: ${successResults.length} succeeded, ${failedResults.length} failed`);
+            this.setState(sessionId, {
+                phase: "partial_success",
+                isResuming: false,
+                failedFiles: failedFileNames
+            });
+            // Still call onFilesUploaded so UI refreshes the file list
+            onFilesUploaded();
+            return;
+        }
+
+        // All failed
+        if (failedResults.length > 0 && successResults.length === 0) {
+            const failedFileNames = failedResults.map(r => r.file.name);
+            console.error(`[UploadTaskManager] All uploads failed`);
+            this.setState(sessionId, {
+                phase: "failed",
+                isResuming: false,
+                failedFiles: failedFileNames
+            });
+            return;
+        }
+
+        // All succeeded - proceed to processing or done
         const state = this.getState(sessionId);
         if (state.processingTasks && state.processingTasks.length > 0) {
-             this.setState(sessionId, { phase: "processing" });
+             this.setState(sessionId, { phase: "processing", isResuming: false, failedFiles: undefined });
              this.recalculateProcessingProgress(sessionId);
         } else {
-             this.setState(sessionId, { phase: "done", totalMs: performance.now() - t0, uploadPct: 100 });
+             this.setState(sessionId, { phase: "done", totalMs: performance.now() - t0, uploadPct: 100, isResuming: false, failedFiles: undefined });
         }
-        
+
         onFilesUploaded();
 
       } catch (err) {
         if ((err as any).name === "CanceledError" || (err as any).message === "canceled") {
-          this.setState(sessionId, { phase: "canceled" });
+          this.setState(sessionId, { phase: "canceled", isResuming: false });
         } else {
           console.error("Upload failed", err);
-          this.setState(sessionId, { phase: "failed" });
+          this.setState(sessionId, { phase: "failed", isResuming: false });
         }
       } finally {
         this.inFlight.delete(sessionId);
