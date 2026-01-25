@@ -2,6 +2,7 @@ import api from "../axios/Axios";
 import { SSEEventType } from "../constants/sseEvents";
 import { type PersistedUploadState } from "../types/upload.types";
 import { MultipartUploadEngine } from "./MultipartUploadEngine";
+import { type UploadCompleteResponse } from "../types/api.types";
 
 type Listener = (state: PersistedUploadState) => void;
 type GlobalListener = (sessionId: string, state: PersistedUploadState) => void;
@@ -344,20 +345,18 @@ export class UploadTaskManager {
                     });
                 }
 
-                // Complete
-                const res = await api.post<{ processing_tasks?: number[] }>(`/uploads/${instr.upload_id}/complete`, {
-                    parts: parts
-                });
-                
-                // Cleanup cache on success
-                localStorage.removeItem(`upload_instr_${file.name}_${file.size}`);
-                
-                if (res.data.processing_tasks && res.data.processing_tasks.length > 0) {
-                     const currentTasks = this.getState(sessionId).processingTasks || [];
-                     const newTasks = [...currentTasks, ...res.data.processing_tasks];
-                     const uniqueTasks = Array.from(new Set(newTasks));
-                     this.setState(sessionId, { processingTasks: uniqueTasks });
-                }
+            // Complete
+            const res = await api.post<UploadCompleteResponse>(`/uploads/${instr.upload_id}/complete`, {
+                parts: parts
+            });
+            
+            if (res.data.processing_tasks && res.data.processing_tasks.length > 0) {
+                 const currentTasks = this.getState(sessionId).processingTasks || [];
+                 const newTasks = [...currentTasks, ...res.data.processing_tasks];
+                 const uniqueTasks = Array.from(new Set(newTasks));
+                 this.setState(sessionId, { processingTasks: uniqueTasks });
+            }
+        });
             } catch (err: any) {
                 // If 404 (Upload ID not found/expired), clear cache so retry works
                 if (err.response?.status === 404) {

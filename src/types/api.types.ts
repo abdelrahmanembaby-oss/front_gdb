@@ -220,3 +220,26 @@ export interface ToolGenerationResponse {
   result: ToolGenerationResult;
   thread_id: string;
 }
+
+export interface UploadCompleteResponse {
+  upload_status: string;
+  asset_status: string;
+  final_path: string;
+  processing_tasks: number[];
+}
+
+export interface MapConfig {
+  id: string;
+  session_id: string;
+  dataset: string;
+  name: string;
+  description?: string | null;
+  config: Record<string, any>;
+  is_permanent: boolean;
+  created_at?: string;
+  filename?: string; // Legacy/Compat
+}
+
+export interface MapConfigResponse {
+  maps: MapConfig[];
+}
