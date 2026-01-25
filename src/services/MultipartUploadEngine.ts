@@ -5,12 +5,10 @@ interface UploadPart {
   ETag: string;
 }
 
-interface UploadInstruction {
-  upload_id: string;
-  filename: string;
-  role: string;
-  upload_url: string; // This is the Base URL or ID for multipart
-  upload_type: string;
+interface StoredUploadState {
+  uploadId: string;
+  parts: UploadPart[];
+  updatedAt: number;
 }
 
 export class MultipartUploadEngine {
@@ -20,6 +18,7 @@ export class MultipartUploadEngine {
   private concurrency: number;
   private abortController: AbortController;
   private onProgress: (loaded: number, total: number) => void;
+  private storageKey: string;
 
   constructor(
     file: File,
@@ -37,6 +36,14 @@ export class MultipartUploadEngine {
     this.concurrency = options.concurrency || 4;
     this.abortController = new AbortController();
     this.onProgress = options.onProgress || (() => {});
+    
+    // Unique key for localStorage: filename + size + session (if we had it, but name+size is decent)
+    // Actually, we should probably scope it to the uploadId provided by backend, 
+    // BUT the whole point is we might not have the OLD uploadId if we refreshed.
+    // The caller (UploadTaskManager) needs to help us find the old uploadId.
+    // For this engine, we assume the caller provided the CORRECT uploadId (either new or resumed).
+    // We just track parts for THIS uploadId.
+    this.storageKey = `multipart_upload_${uploadId}`;
 
     if (options.signal) {
       options.signal.addEventListener("abort", () => {
@@ -45,13 +52,64 @@ export class MultipartUploadEngine {
     }
   }
 
+  private loadState(): StoredUploadState | null {
+    try {
+      const item = localStorage.getItem(this.storageKey);
+      if (!item) return null;
+      return JSON.parse(item);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  private savePart(part: UploadPart) {
+    const state = this.loadState() || { uploadId: this.uploadId, parts: [], updatedAt: Date.now() };
+    // Update or add part
+    const existingIdx = state.parts.findIndex(p => p.PartNumber === part.PartNumber);
+    if (existingIdx >= 0) {
+        state.parts[existingIdx] = part;
+    } else {
+        state.parts.push(part);
+    }
+    state.updatedAt = Date.now();
+    localStorage.setItem(this.storageKey, JSON.stringify(state));
+  }
+  
+  public clearState() {
+      localStorage.removeItem(this.storageKey);
+  }
+
   async run(): Promise<UploadPart[]> {
     const totalParts = Math.ceil(this.file.size / this.chunkSize);
+    
+    // Resume Logic
+    const savedState = this.loadState();
+    const uploadedPartsMap = new Map<number, UploadPart>();
+    
+    if (savedState && savedState.uploadId === this.uploadId) {
+        savedState.parts.forEach(p => uploadedPartsMap.set(p.PartNumber, p));
+    }
+
     const parts: UploadPart[] = new Array(totalParts);
     let loadedBytes = new Map<number, number>();
     
-    // Create a pool of pending part indices [0, 1, 2, ...]
-    const pendingParts = Array.from({ length: totalParts }, (_, i) => i + 1);
+    // Mark already uploaded parts as 'complete' in our local progress map
+    // so the progress bar starts at X% instead of 0%
+    uploadedPartsMap.forEach((part) => {
+        // Assume full chunk size for progress calculation
+        // For the last chunk, we need accurate size.
+        const start = (part.PartNumber - 1) * this.chunkSize;
+        const end = Math.min(start + this.chunkSize, this.file.size);
+        const size = end - start;
+        loadedBytes.set(part.PartNumber, size);
+        
+        parts[part.PartNumber - 1] = part;
+    });
+    this.reportProgress(loadedBytes);
+
+    // Create pool of PENDING parts (exclude already uploaded)
+    const pendingParts = Array.from({ length: totalParts }, (_, i) => i + 1)
+        .filter(p => !uploadedPartsMap.has(p));
     
     // Worker function: grabs next part from queue
     const worker = async () => {
@@ -76,15 +134,6 @@ export class MultipartUploadEngine {
           const uploadUrl = signRes.data.upload_url;
 
           // 2. Upload Chunk
-          // For GCS Signed URLs, it's a PUT. For Local API, it's POST.
-          // We can detect based on URL pattern or just try PUT?
-          // Local API implementation uses POST. GCS Signed uses PUT.
-          // Heuristic: If URL starts with "http", and contains "/part/", it's likely our local API.
-          // If it's a long GCS url, it's PUT.
-          // Actually, `api.post` uses our axios instance (with baseURL). 
-          // If the returned URL is absolute (GCS), we should use fetch or a clean axios call.
-          // Our local API returns relative path: `/api/v1/uploads/...`
-          
           let etag = "local-etag";
           
           if (uploadUrl.startsWith("/") || uploadUrl.includes("/api/v1/")) {
@@ -98,8 +147,7 @@ export class MultipartUploadEngine {
                 }
              });
           } else {
-             // GCS Signed URL -> PUT (Direct, no auth headers from our App)
-             // We use native fetch to avoid sending our App's Bearer token to GCS
+             // GCS Signed URL -> PUT
              const xhr = new XMLHttpRequest();
              await new Promise<void>((resolve, reject) => {
                  xhr.open("PUT", uploadUrl);
@@ -122,25 +170,29 @@ export class MultipartUploadEngine {
              });
           }
 
-          parts[partNumber - 1] = {
+          const partResult = {
              PartNumber: partNumber,
-             ETag: etag.replace(/"/g, "") // Strip quotes if GCS returns them
+             ETag: etag.replace(/"/g, "")
           };
+          
+          parts[partNumber - 1] = partResult;
+          this.savePart(partResult); // Save progress
 
         } catch (err) {
-           // Simple retry logic?
-           // For now, fail fast or push back to queue?
-           // Let's fail fast for MVP.
            console.error(`Part ${partNumber} failed`, err);
+           // Put back in queue? Or fail fast?
+           // For robust resume, we fail fast, user retries, we resume.
            throw err;
         }
       }
     };
 
     // Start workers
-    const workers = Array.from({ length: Math.min(this.concurrency, totalParts) }, () => worker());
+    const workers = Array.from({ length: Math.min(this.concurrency, pendingParts.length || 1) }, () => worker());
     await Promise.all(workers);
 
+    // Done
+    this.clearState();
     return parts;
   }
 

@@ -252,18 +252,65 @@ export class UploadTaskManager {
             };
         });
 
-        // 2. Init Upload Session
-        const initRes = await api.post<{
-            asset_id: string;
-            files: Array<{ upload_id: string; filename: string; upload_url: string; upload_type: string }>;
-        }>("/uploads/init", {
-            session_id: sessionId,
-            name: assetName,
-            asset_type: selectedFormat.toLowerCase().replace(/ /g, "_"), 
-            files: filesMeta
-        }, { signal: controller.signal });
+        // 2. Init Upload Session (or Resume)
+        const instructions = await Promise.all(files.map(async (file) => {
+            const storageKey = `upload_instr_${file.name}_${file.size}`;
+            const cached = localStorage.getItem(storageKey);
+            
+            if (cached) {
+                try {
+                    return JSON.parse(cached) as { upload_id: string; filename: string; upload_url: string; upload_type: string };
+                } catch (e) {
+                    localStorage.removeItem(storageKey);
+                }
+            }
+            return null;
+        }));
 
-        const instructions = initRes.data.files;
+        const filesToInit = files.filter((_, i) => !instructions[i]);
+        
+        if (filesToInit.length > 0) {
+            const filesMeta = filesToInit.map(f => {
+                const ext = "." + f.name.split(".").pop()?.toLowerCase();
+                let role = "other";
+                if (ext === primaryExt.toLowerCase()) role = "primary";
+                else if (selectedFormat === "Shapefile") role = ext.replace(".", "");
+                else role = "primary";
+
+                return {
+                    role,
+                    filename: f.name,
+                    size_bytes: f.size,
+                    upload_type: "single" 
+                };
+            });
+
+            const initRes = await api.post<{
+                asset_id: string;
+                files: Array<{ upload_id: string; filename: string; upload_url: string; upload_type: string }>;
+            }>("/uploads/init", {
+                session_id: sessionId,
+                name: assetName,
+                asset_type: selectedFormat.toLowerCase().replace(/ /g, "_"), 
+                files: filesMeta
+            }, { signal: controller.signal });
+            
+            // Merge new instructions with cached ones
+            initRes.data.files.forEach(instr => {
+                const idx = files.findIndex(f => f.name === instr.filename);
+                if (idx >= 0) {
+                    instructions[idx] = instr;
+                    // Cache it
+                    localStorage.setItem(`upload_instr_${files[idx].name}_${files[idx].size}`, JSON.stringify(instr));
+                }
+            });
+        }
+
+        const validInstructions = instructions.filter((i): i is NonNullable<typeof i> => !!i);
+        if (validInstructions.length !== files.length) {
+             throw new Error("Failed to initialize upload sessions");
+        }
+
         const totalBytes = files.reduce((acc, f) => acc + f.size, 0);
         
         // Progress tracking
@@ -277,38 +324,47 @@ export class UploadTaskManager {
 
         // 3. Upload Files in Parallel
         const uploads = files.map(async (file) => {
-            const instr = instructions.find(i => i.filename === file.name);
+            const instr = validInstructions.find(i => i.filename === file.name);
             if (!instr) throw new Error(`Missing instruction for ${file.name}`);
 
             let parts: Array<{ PartNumber: number; ETag: string }> | undefined = undefined;
 
-            if (instr.upload_type === "multipart") {
-                // Use Multipart Engine
-                const engine = new MultipartUploadEngine(file, instr.upload_id, {
-                    signal: controller.signal,
-                    onProgress: (loaded) => updateProgress(file.name, loaded)
-                });
-                parts = await engine.run();
-                
-            } else {
-                // Single Upload
-                await api.post(instr.upload_url, file, {
-                    headers: { "Content-Type": file.type || "application/octet-stream" },
-                    signal: controller.signal,
-                    onUploadProgress: (e) => updateProgress(file.name, e.loaded)
-                });
-            }
+            try {
+                if (instr.upload_type === "multipart") {
+                    const engine = new MultipartUploadEngine(file, instr.upload_id, {
+                        signal: controller.signal,
+                        onProgress: (loaded) => updateProgress(file.name, loaded)
+                    });
+                    parts = await engine.run();
+                } else {
+                    await api.post(instr.upload_url, file, {
+                        headers: { "Content-Type": file.type || "application/octet-stream" },
+                        signal: controller.signal,
+                        onUploadProgress: (e) => updateProgress(file.name, e.loaded)
+                    });
+                }
 
-            // Complete
-            const res = await api.post<{ processing_tasks?: number[] }>(`/uploads/${instr.upload_id}/complete`, {
-                parts: parts
-            });
-            
-            if (res.data.processing_tasks && res.data.processing_tasks.length > 0) {
-                 const currentTasks = this.getState(sessionId).processingTasks || [];
-                 const newTasks = [...currentTasks, ...res.data.processing_tasks];
-                 const uniqueTasks = Array.from(new Set(newTasks));
-                 this.setState(sessionId, { processingTasks: uniqueTasks });
+                // Complete
+                const res = await api.post<{ processing_tasks?: number[] }>(`/uploads/${instr.upload_id}/complete`, {
+                    parts: parts
+                });
+                
+                // Cleanup cache on success
+                localStorage.removeItem(`upload_instr_${file.name}_${file.size}`);
+                
+                if (res.data.processing_tasks && res.data.processing_tasks.length > 0) {
+                     const currentTasks = this.getState(sessionId).processingTasks || [];
+                     const newTasks = [...currentTasks, ...res.data.processing_tasks];
+                     const uniqueTasks = Array.from(new Set(newTasks));
+                     this.setState(sessionId, { processingTasks: uniqueTasks });
+                }
+            } catch (err: any) {
+                // If 404 (Upload ID not found/expired), clear cache so retry works
+                if (err.response?.status === 404) {
+                    localStorage.removeItem(`upload_instr_${file.name}_${file.size}`);
+                    // Should we auto-retry? For now, let user click retry.
+                }
+                throw err;
             }
         });
 
