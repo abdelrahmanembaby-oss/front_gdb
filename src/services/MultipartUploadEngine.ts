@@ -81,40 +81,41 @@ export class MultipartUploadEngine {
 
   async run(): Promise<UploadPart[]> {
     const totalParts = Math.ceil(this.file.size / this.chunkSize);
+    console.log(`[MultipartUploadEngine] Starting upload for ${this.file.name}`);
+    console.log(`[MultipartUploadEngine] Size: ${this.file.size} bytes, Chunks: ${totalParts}, Chunk Size: ${this.chunkSize / 1024 / 1024}MB`);
     
     // Resume Logic
     const savedState = this.loadState();
     const uploadedPartsMap = new Map<number, UploadPart>();
     
     if (savedState && savedState.uploadId === this.uploadId) {
+        console.log(`[MultipartUploadEngine] Found existing state for ${this.uploadId}. Resuming from ${savedState.parts.length} parts.`);
         savedState.parts.forEach(p => uploadedPartsMap.set(p.PartNumber, p));
     }
 
     const parts: UploadPart[] = new Array(totalParts);
     let loadedBytes = new Map<number, number>();
     
-    // Mark already uploaded parts as 'complete' in our local progress map
-    // so the progress bar starts at X% instead of 0%
     uploadedPartsMap.forEach((part) => {
-        // Assume full chunk size for progress calculation
-        // For the last chunk, we need accurate size.
         const start = (part.PartNumber - 1) * this.chunkSize;
         const end = Math.min(start + this.chunkSize, this.file.size);
         const size = end - start;
         loadedBytes.set(part.PartNumber, size);
-        
         parts[part.PartNumber - 1] = part;
     });
     this.reportProgress(loadedBytes);
 
-    // Create pool of PENDING parts (exclude already uploaded)
     const pendingParts = Array.from({ length: totalParts }, (_, i) => i + 1)
         .filter(p => !uploadedPartsMap.has(p));
     
-    // Worker function: grabs next part from queue
+    console.log(`[MultipartUploadEngine] Pending parts to upload: ${pendingParts.length}`);
+    
     const worker = async () => {
       while (pendingParts.length > 0) {
-        if (this.abortController.signal.aborted) throw new Error("Upload canceled");
+        if (this.abortController.signal.aborted) {
+            console.warn(`[MultipartUploadEngine] Abort detected. Stopping worker.`);
+            throw new Error("Upload canceled");
+        }
 
         const partNumber = pendingParts.shift()!;
         const start = (partNumber - 1) * this.chunkSize;
@@ -122,8 +123,8 @@ export class MultipartUploadEngine {
         const chunk = this.file.slice(start, end);
 
         try {
-          // 1. Get Signed URL / Local URL
-          const signRes = await api.get<{ upload_url: string }>(
+          console.debug(`[MultipartUploadEngine] Fetching signed URL for Part #${partNumber}`);
+          const signRes = await api.get<{ upload_url: string; provider: string }>(
             `/uploads/${this.uploadId}/sign-part`,
             {
               params: { partNumber },
@@ -132,12 +133,14 @@ export class MultipartUploadEngine {
           );
           
           const uploadUrl = signRes.data.upload_url;
+          const provider = signRes.data.provider; // "local" or "gcs"
+          const isLocal = provider === "local";
 
-          // 2. Upload Chunk
+          console.log(`[MultipartUploadEngine] Uploading Part #${partNumber} (${(chunk.size / 1024 / 1024).toFixed(2)}MB) to ${provider.toUpperCase()}`);
+
           let etag = "local-etag";
           
-          if (uploadUrl.startsWith("/") || uploadUrl.includes("/api/v1/")) {
-             // Local API -> POST
+          if (isLocal) {
              await api.post(uploadUrl, chunk, {
                 headers: { "Content-Type": "application/octet-stream" },
                 signal: this.abortController.signal,
@@ -147,7 +150,6 @@ export class MultipartUploadEngine {
                 }
              });
           } else {
-             // GCS Signed URL -> PUT
              const xhr = new XMLHttpRequest();
              await new Promise<void>((resolve, reject) => {
                  xhr.open("PUT", uploadUrl);
@@ -176,22 +178,20 @@ export class MultipartUploadEngine {
           };
           
           parts[partNumber - 1] = partResult;
-          this.savePart(partResult); // Save progress
+          this.savePart(partResult);
+          console.log(`[MultipartUploadEngine] Part #${partNumber} completed successfully.`);
 
         } catch (err) {
-           console.error(`Part ${partNumber} failed`, err);
-           // Put back in queue? Or fail fast?
-           // For robust resume, we fail fast, user retries, we resume.
+           console.error(`[MultipartUploadEngine] Part #${partNumber} FAILED:`, err);
            throw err;
         }
       }
     };
 
-    // Start workers
     const workers = Array.from({ length: Math.min(this.concurrency, pendingParts.length || 1) }, () => worker());
     await Promise.all(workers);
 
-    // Done
+    console.log(`[MultipartUploadEngine] All parts finished for ${this.file.name}.`);
     this.clearState();
     return parts;
   }
