@@ -6,13 +6,14 @@ import {
   type PersistedUploadState,
   type UploadPhase,
   type FormatConfig,
+  type FileProgress,
 } from "../types/upload.types";
 import { useParams } from "react-router-dom";
 
 export const useUploadState = (
   supportedFormats: Record<string, FormatConfig>
 ) => {
-  const { id: sessionId } = useParams<{ id: string }>();
+  const { id: sessionId = "" } = useParams<{ id: string }>();
 
   const mgr = useMemo(() => UploadTaskManager.instance, []);
   const [selectedFormat, setSelectedFormat] = useState("");
@@ -28,6 +29,7 @@ export const useUploadState = (
   const [uploadPct, setUploadPct] = useState(0);
   const [processingPct, setProcessingPct] = useState(0);
   const [isResuming, setIsResuming] = useState(false);
+  const [fileProgresses, setFileProgresses] = useState<FileProgress[]>([]);
   const dispatch = useDispatch();
   const busy = phase === "uploading" || phase === "processing";
 
@@ -40,7 +42,8 @@ export const useUploadState = (
       setPhase(s.phase);
       setUploadPct(s.uploadPct);
       setProcessingPct(s.processingPct);
-      setIsResuming(s.isResuming);
+      setIsResuming(s.isResuming ?? false);
+      setFileProgresses(s.fileProgresses ?? []);
 
       if (!selectedFormat && s.selectedFormat) {
         setSelectedFormat(s.selectedFormat);
@@ -123,6 +126,7 @@ export const useUploadState = (
     uploadPct,
     processingPct,
     isResuming,
+    fileProgresses,
     busy,
     resetLocalState,
   };

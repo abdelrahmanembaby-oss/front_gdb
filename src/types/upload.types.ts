@@ -10,6 +10,16 @@ export type UploadPhase =
   | "failed"
   | "canceled";
 
+export type FileUploadStatus = "pending" | "uploading" | "completed" | "failed";
+
+export interface FileProgress {
+  filename: string;
+  size: number;
+  loaded: number;
+  status: FileUploadStatus;
+  error?: string;
+}
+
 export interface PersistedUploadState {
   phase: UploadPhase;
   uploadPct: number;
@@ -22,6 +32,7 @@ export interface PersistedUploadState {
   completedGroupNames: Record<string, string[]>;
   uploadMs: number | null;
   totalMs: number | null;
+  fileProgresses: FileProgress[]; // Per-file progress tracking
 }
 
 export interface FormatConfig {
@@ -37,6 +48,7 @@ export interface UploadProgressProps {
   uploadPct: number;
   processingPct: number; // Added: 0-100 for background tasks
   phase: UploadPhase;
+  fileProgresses?: FileProgress[];
 }
 
 export interface FileListProps {

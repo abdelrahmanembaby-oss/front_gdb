@@ -152,6 +152,13 @@ export class MultipartUploadEngine {
           } else {
              const xhr = new XMLHttpRequest();
              await new Promise<void>((resolve, reject) => {
+                 // Handle abort signal for GCS uploads
+                 const abortHandler = () => {
+                     xhr.abort();
+                     reject(new Error("Upload canceled"));
+                 };
+                 this.abortController.signal.addEventListener("abort", abortHandler);
+
                  xhr.open("PUT", uploadUrl);
                  xhr.upload.onprogress = (e) => {
                      if (e.lengthComputable) {
@@ -160,6 +167,7 @@ export class MultipartUploadEngine {
                      }
                  };
                  xhr.onload = () => {
+                     this.abortController.signal.removeEventListener("abort", abortHandler);
                      if (xhr.status >= 200 && xhr.status < 300) {
                          etag = xhr.getResponseHeader("ETag") || "etag";
                          resolve();
@@ -167,7 +175,14 @@ export class MultipartUploadEngine {
                          reject(new Error(`Upload failed: ${xhr.statusText}`));
                      }
                  };
-                 xhr.onerror = () => reject(new Error("Network Error"));
+                 xhr.onerror = () => {
+                     this.abortController.signal.removeEventListener("abort", abortHandler);
+                     reject(new Error("Network Error"));
+                 };
+                 xhr.onabort = () => {
+                     this.abortController.signal.removeEventListener("abort", abortHandler);
+                     reject(new Error("Upload canceled"));
+                 };
                  xhr.send(chunk);
              });
           }

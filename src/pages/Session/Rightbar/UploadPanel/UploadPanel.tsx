@@ -52,6 +52,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     isResuming,
     busy,
     uploadDurationMs,
+    fileProgresses,
   } = useUploadState(supportedFormats);
 
   const [failedDetails, setFailedDetails] = useState<Record<string, string[]>>({});
@@ -346,7 +347,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
               </p>
             )}
 
-            <UploadProgress uploadPct={uploadPct} processingPct={processingPct} phase={phase} />
+            <UploadProgress uploadPct={uploadPct} processingPct={processingPct} phase={phase} fileProgresses={fileProgresses} />
           </>
         )}
 
