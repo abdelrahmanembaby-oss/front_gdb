@@ -19,6 +19,7 @@ import { useParams } from "react-router-dom";
 import { TaskStatus } from "@/constants/taskStatus";
 import { LayerType } from "@/constants/layerTypes";
 import { SSEEventType } from "@/constants/sseEvents";
+import { getTaskMetadata, getTaskProgress } from "@/utils/taskUtils";
 import RasterLayer from "./RasterLayer";
 
 type RasterData = RasterAccess;
@@ -59,30 +60,30 @@ const RasterLayers = React.memo(() => {
     async (msg: any) => {
       if (msg.type !== SSEEventType.TASK_STATE) return;
 
-      const payload = msg.data.payload || {};
-      const filename = msg.data.filename || payload.filename;
+      const task = msg.data;
+      const filename = getTaskMetadata(task, "filename");
       if (!filename) return;
 
       const isSelected = selectedLayers.some(
         (layer) => layer.layerType === LayerType.RASTER && layer.name === filename
       );
       
-      const rawProgress = msg.data.progress_percent ?? msg.data.progress;
+      const progress = getTaskProgress(task);
 
       // Raster (COG) conversion progress - listen for both names for safety
-      if (msg.data.name === "standardize_raster" || msg.data.name === "convert_tif_to_cog") {
-        switch (msg.data.status) {
+      if (task.name === "standardize_raster" || task.name === "convert_tif_to_cog") {
+        switch (task.status) {
           case TaskStatus.PROGRESS:
             if (!isSelected) return;
-            if (!shouldDispatchProgress(filename, rawProgress ?? 0)) return;
+            if (!shouldDispatchProgress(filename, progress)) return;
             dispatch(
               updateLayerProgress({
                 filename,
                 progress: {
                   isProcessing: true,
-                  progress: rawProgress ?? 0,
+                  progress: progress,
                   message: `Converting ${getBasename(filename)}`,
-                  taskId: msg.data.task_id,
+                  taskId: task.task_id,
                 },
               })
             );

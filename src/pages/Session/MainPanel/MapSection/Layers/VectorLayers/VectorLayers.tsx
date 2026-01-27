@@ -24,6 +24,7 @@ import { getTileBaseUrl } from "@/utils/tileServer";
 import { TaskStatus } from "@/constants/taskStatus";
 import { LayerType } from "@/constants/layerTypes";
 import { SSEEventType } from "@/constants/sseEvents";
+import { getTaskMetadata, getTaskProgress } from "@/utils/taskUtils";
 
 interface VectorData {
   name: string;
@@ -156,20 +157,20 @@ const VectorLayers: React.FC = () => {
     async (msg: any) => {
       if (msg.type !== SSEEventType.TASK_STATE) return;
 
-      const payload = msg.data.payload || {};
-      const filename = msg.data.filename || payload.filename;
-      const layer = (msg.data.layer || payload.layer) as string | undefined;
+      const task = msg.data;
+      const filename = getTaskMetadata(task, "filename");
+      const layer = getTaskMetadata(task, "layer") as string | undefined;
       
       if (!filename) return; // Cannot track without filename
 
       const layerKey = layer ? encodeGdbLayerName(filename, layer) : filename;
       const displayName = layer ?? getBasename(filename);
-      const rawProgress = msg.data.progress_percent ?? msg.data.progress;
+      const progress = getTaskProgress(task);
 
-      if (msg.data.name === "convert_to_pmtiles") {
-        switch (msg.data.status) {
+      if (task.name === "convert_to_pmtiles") {
+        switch (task.status) {
           case TaskStatus.PROGRESS:
-            if (!shouldDispatchProgress(layerKey, rawProgress ?? 0)) {
+            if (!shouldDispatchProgress(layerKey, progress)) {
               break;
             }
             dispatch(
@@ -177,7 +178,7 @@ const VectorLayers: React.FC = () => {
                 filename: layerKey,
                 progress: {
                   isProcessing: true,
-                  progress: rawProgress ?? 0,
+                  progress: progress,
                   message: `Converting ${displayName} to PMTiles`,
                 },
               })

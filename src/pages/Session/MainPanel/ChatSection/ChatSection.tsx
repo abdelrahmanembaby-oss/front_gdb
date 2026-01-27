@@ -13,6 +13,35 @@ interface ChatSectionProps {
   forceScrollToken: number;
 }
 
+const isSameDay = (d1: Date, d2: Date) => {
+  return (
+    d1.getFullYear() === d2.getFullYear() &&
+    d1.getMonth() === d2.getMonth() &&
+    d1.getDate() === d2.getDate()
+  );
+};
+
+const formatDateLabel = (dateStr?: string) => {
+  if (!dateStr) return "Today";
+  const date = new Date(dateStr);
+  const now = new Date();
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  if (isSameDay(date, now)) {
+    return "Today";
+  } else if (isSameDay(date, yesterday)) {
+    return "Yesterday";
+  } else {
+    return date.toLocaleDateString(undefined, {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  }
+};
+
 const ChatSection = React.memo<ChatSectionProps>(({
   messages,
   showToolCalls,
@@ -76,13 +105,41 @@ const ChatSection = React.memo<ChatSectionProps>(({
         <Disclaimer />
       ) : (
         <div className="w-full max-w-6xl mx-auto space-y-5">
-          {filteredMessages.map((msg) =>
-            showToolCalls ? (
-              <MessageWithTools key={msg.id} msg={msg} />
-            ) : (
-              <MessageWithoutTools key={msg.id} msg={msg} />
-            )
-          )}
+          {filteredMessages.map((msg, index) => {
+            const currentMsgDateStr = msg.additional_kwargs?.created_at;
+            const prevMsgDateStr =
+              index > 0
+                ? filteredMessages[index - 1].additional_kwargs?.created_at
+                : null;
+
+            const showDateSeparator = (() => {
+              if (index === 0) return true;
+              if (!currentMsgDateStr) return false;
+              if (!prevMsgDateStr) return true;
+
+              const currentDate = new Date(currentMsgDateStr);
+              const prevDate = new Date(prevMsgDateStr);
+
+              return !isSameDay(currentDate, prevDate);
+            })();
+
+            return (
+              <React.Fragment key={msg.id}>
+                {showDateSeparator && (
+                  <div className="flex justify-center my-6">
+                    <span className="text-xs font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-full border border-gray-200 shadow-sm">
+                      {formatDateLabel(currentMsgDateStr)}
+                    </span>
+                  </div>
+                )}
+                {showToolCalls ? (
+                  <MessageWithTools msg={msg} />
+                ) : (
+                  <MessageWithoutTools msg={msg} />
+                )}
+              </React.Fragment>
+            );
+          })}
           <RunningTasks setMessages={setMessages} />
           <div ref={bottomRef} className="h-4" />
         </div>

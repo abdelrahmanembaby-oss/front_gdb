@@ -18,6 +18,7 @@ import { filterToPrimaryFiles, getBasename } from "../../../../utils/files";
 import { useSSE } from "@/hooks/useSSE";
 import { SSEEventType } from "@/constants/sseEvents";
 import { TaskStatus } from "@/constants/taskStatus";
+import { getTaskMetadata, getTaskProgress } from "@/utils/taskUtils";
 import { FileSection } from "./FileSection";
 import { useFileDownload } from "./hooks/useFileDownload";
 import { useFileOperations } from "./hooks/useFileOperations";
@@ -98,29 +99,31 @@ const FilePanel = () => {
   useEffect(() => {
     const handleSSEMessage = (msg: any) => {
       if (msg.type !== SSEEventType.TASK_STATE) return;
-      if (msg.data?.name !== "export_gdb_layer") return;
+      
+      const task = msg.data;
+      if (task.name !== "export_gdb_layer") return;
 
-      const payload = msg.data.payload || {};
-      const gdbPath = msg.data?.filename || payload.filename;
-      const layer = msg.data?.layer || payload.layer;
+      const gdbPath = getTaskMetadata(task, "filename");
+      const layer = getTaskMetadata(task, "layer");
       if (!gdbPath || !layer) return;
       
       const key = exportKeyFor(gdbPath, layer);
-      const rawProgress = msg.data.progress_percent ?? msg.data.progress;
+      const progress = getTaskProgress(task);
+      const format = getTaskMetadata(task, "format");
 
-      if (msg.data.status === TaskStatus.SUCCESS) {
+      if (task.status === TaskStatus.SUCCESS) {
         setExportProgress((prev) => ({
           ...prev,
           [key]: {
             status: TaskStatus.SUCCESS,
             progress: 100,
-            format: msg.data.format || payload.format,
-            taskId: msg.data.task_id ?? prev[key]?.taskId,
+            format: format,
+            taskId: task.task_id ?? prev[key]?.taskId,
           },
         }));
         addToast({
           title: "Export completed",
-          description: `${layer} → ${msg.data.format || payload.format || "file"}`,
+          description: `${layer} → ${format || "file"}`,
           color: "success",
         });
         queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
@@ -135,19 +138,19 @@ const FilePanel = () => {
         return;
       }
 
-      if (msg.data.status === TaskStatus.FAILURE) {
+      if (task.status === TaskStatus.FAILURE) {
         setExportProgress((prev) => ({
           ...prev,
           [key]: {
             status: TaskStatus.FAILURE,
             progress: null,
-            format: msg.data.format || payload.format,
-            taskId: msg.data.task_id ?? prev[key]?.taskId,
+            format: format,
+            taskId: task.task_id ?? prev[key]?.taskId,
           },
         }));
         addToast({
           title: "Export failed",
-          description: `${layer} → ${msg.data.format || payload.format || "file"}`,
+          description: `${layer} → ${format || "file"}`,
           color: "danger",
         });
         setTimeout(() => {
@@ -163,10 +166,10 @@ const FilePanel = () => {
       setExportProgress((prev) => ({
         ...prev,
         [key]: {
-          status: msg.data.status,
-          progress: rawProgress ?? null,
-          format: msg.data.format || payload.format,
-          taskId: msg.data.task_id ?? prev[key]?.taskId,
+          status: task.status,
+          progress: progress ?? null,
+          format: format,
+          taskId: task.task_id ?? prev[key]?.taskId,
         },
       }));
     };

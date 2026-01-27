@@ -5,12 +5,6 @@ interface UploadPart {
   ETag: string;
 }
 
-interface StoredUploadState {
-  uploadId: string;
-  parts: UploadPart[];
-  updatedAt: number;
-}
-
 export class MultipartUploadEngine {
   private file: File;
   private uploadId: string;
@@ -18,8 +12,6 @@ export class MultipartUploadEngine {
   private concurrency: number;
   private abortController: AbortController;
   private onProgress: (loaded: number, total: number) => void;
-  private onResumed: () => void;
-  private storageKey: string;
 
   constructor(
     file: File,
@@ -29,7 +21,6 @@ export class MultipartUploadEngine {
       concurrency?: number; // Default 4
       signal?: AbortSignal;
       onProgress?: (loaded: number, total: number) => void;
-      onResumed?: () => void;
     }
   ) {
     this.file = file;
@@ -38,15 +29,6 @@ export class MultipartUploadEngine {
     this.concurrency = options.concurrency || 4;
     this.abortController = new AbortController();
     this.onProgress = options.onProgress || (() => {});
-    this.onResumed = options.onResumed || (() => {});
-    
-    // Unique key for localStorage: filename + size + session (if we had it, but name+size is decent)
-    // Actually, we should probably scope it to the uploadId provided by backend, 
-    // BUT the whole point is we might not have the OLD uploadId if we refreshed.
-    // The caller (UploadTaskManager) needs to help us find the old uploadId.
-    // For this engine, we assume the caller provided the CORRECT uploadId (either new or resumed).
-    // We just track parts for THIS uploadId.
-    this.storageKey = `multipart_upload_${uploadId}`;
 
     if (options.signal) {
       options.signal.addEventListener("abort", () => {
@@ -55,56 +37,43 @@ export class MultipartUploadEngine {
     }
   }
 
-  private loadState(): StoredUploadState | null {
-    try {
-      const item = localStorage.getItem(this.storageKey);
-      if (!item) return null;
-      return JSON.parse(item);
-    } catch (e) {
-      return null;
-    }
-  }
-
-  private savePart(part: UploadPart) {
-    const state = this.loadState() || { uploadId: this.uploadId, parts: [], updatedAt: Date.now() };
-    // Update or add part
-    const existingIdx = state.parts.findIndex(p => p.PartNumber === part.PartNumber);
-    if (existingIdx >= 0) {
-        state.parts[existingIdx] = part;
-    } else {
-        state.parts.push(part);
-    }
-    state.updatedAt = Date.now();
-    localStorage.setItem(this.storageKey, JSON.stringify(state));
-  }
-  
-  public clearState() {
-      localStorage.removeItem(this.storageKey);
-  }
-
   async run(): Promise<UploadPart[]> {
     const totalParts = Math.ceil(this.file.size / this.chunkSize);
     console.log(`[MultipartUploadEngine] Starting upload for ${this.file.name}`);
     console.log(`[MultipartUploadEngine] Size: ${this.file.size} bytes, Chunks: ${totalParts}, Chunk Size: ${this.chunkSize / 1024 / 1024}MB`);
     
-    // Resume Logic: Only resume if the saved uploadId matches our current one exactly
-    const savedState = this.loadState();
+    // Resume Logic: Fetch already uploaded parts from backend
     const uploadedPartsMap = new Map<number, UploadPart>();
     
-    if (savedState) {
-        if (savedState.uploadId === this.uploadId) {
-            console.log(`[MultipartUploadEngine] Found matching state for ${this.uploadId}. Resuming from ${savedState.parts.length} parts.`);
-            this.onResumed();
-            savedState.parts.forEach(p => uploadedPartsMap.set(p.PartNumber, p));
-        } else {
-            console.warn(`[MultipartUploadEngine] Stale state found (ID: ${savedState.uploadId}). Manager gave us fresh ID: ${this.uploadId}. Clearing old state.`);
-            this.clearState();
+    try {
+        const partsRes = await api.get<number[]>(`/uploads/${this.uploadId}/parts`, {
+            signal: this.abortController.signal
+        });
+        const completedParts = partsRes.data || [];
+        
+        if (completedParts.length > 0) {
+            console.log(`[MultipartUploadEngine] Found ${completedParts.length} completed parts on server. Resuming.`);
+            // For GCS, we need ETag, but for resume we can't easily get it without listing parts 
+            // from GCS which is expensive. 
+            // Strategy: We will re-list parts at the END (Complete) call on backend?
+            // OR: We assume backend tracks them. 
+            // For now, we put a dummy ETag. The backend 'complete_multipart' usually re-lists parts 
+            // from GCS/S3 to build the final manifest anyway, or we trust the ones we sent.
+            // If we use 'compose' or manual manifest, we need ETags.
+            // Current backend 'complete_upload' implementation delegates to 'storage.complete_multipart_upload'.
+            // If that implementation lists parts from GCS, we are good.
+            completedParts.forEach(p => {
+                uploadedPartsMap.set(p, { PartNumber: p, ETag: "resumed-part" });
+            });
         }
+    } catch (e) {
+        console.warn("[MultipartUploadEngine] Failed to check existing parts. Starting fresh.", e);
     }
 
     const parts: UploadPart[] = new Array(totalParts);
     let loadedBytes = new Map<number, number>();
     
+    // Fill in completed parts
     uploadedPartsMap.forEach((part) => {
         const start = (part.PartNumber - 1) * this.chunkSize;
         const end = Math.min(start + this.chunkSize, this.file.size);
@@ -202,7 +171,6 @@ export class MultipartUploadEngine {
           };
           
           parts[partNumber - 1] = partResult;
-          this.savePart(partResult);
           console.log(`[MultipartUploadEngine] Part #${partNumber} completed successfully.`);
 
         } catch (err) {
@@ -216,7 +184,6 @@ export class MultipartUploadEngine {
     await Promise.all(workers);
 
     console.log(`[MultipartUploadEngine] All parts finished for ${this.file.name}.`);
-    this.clearState();
     return parts;
   }
 

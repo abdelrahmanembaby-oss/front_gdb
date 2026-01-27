@@ -4,6 +4,7 @@ import { type PersistedUploadState, type FileProgress } from "../types/upload.ty
 import { MultipartUploadEngine } from "./MultipartUploadEngine";
 import { type UploadCompleteResponse } from "../types/api.types";
 import { SUPPORTED_FORMATS } from "../utils/data";
+import { getTaskMetadata, getTaskProgress } from "../utils/taskUtils";
 
 /** Upload instruction from backend */
 interface UploadInstruction {
@@ -108,17 +109,14 @@ export class UploadTaskManager {
   handleSSEEvent(sessionId: string, event: { type: string; data: any }) {
     if (event.type !== SSEEventType.TASK_STATE) return;
     
-    const taskId = event.data.task_id;
-    const taskName = event.data.name;
-    const status = event.data.status;
-    const payload = event.data.payload || {};
+    const task = event.data;
+    const taskId = task.task_id;
+    const taskName = task.name;
+    const status = task.status;
+    const progress = getTaskProgress(task);
     
-    // Support both new progress_percent and legacy progress fields
-    const rawProgress = event.data.progress_percent ?? event.data.progress;
-    const progress = rawProgress !== undefined ? rawProgress : (["SUCCESS", "FAILURE", "REVOKED"].includes(status) ? 100 : 0);
-    
-    // Rigorous filename extraction: Check direct data, then details, then payload
-    const serverFilename = event.data.filename || event.data.details?.filename || payload.filename;
+    // Use utility to extract filename from any nested depth
+    const serverFilename = getTaskMetadata(task, "filename");
 
     // Handle Standardization (Weighted 70/30)
     if (taskName === "standardize_raster" && serverFilename) {

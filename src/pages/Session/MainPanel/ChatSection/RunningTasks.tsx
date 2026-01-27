@@ -18,6 +18,7 @@ import {
 import { SSEEventType } from "../../../../constants/sseEvents";
 import type { Message, SSEMessage } from "../../../../types/chat.types";
 import type { TaskDetails } from "../../../../types/api.types";
+import { getTaskMetadata, getTaskProgress } from "@/utils/taskUtils";
 
 interface RunningTasksProps {
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
@@ -47,64 +48,67 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
 
   const handleSSEMessage = useCallback(
     (msg: SSEMessage) => {
-      const data = msg.data;
-      if (!data) return;
+      const task = msg.data;
+      if (!task) return;
 
       switch (msg.type) {
         case SSEEventType.TASK_STATE:
+          // Only show "processing results" for agent tool calls (tasks with toolcall_id)
+          // Internal tasks (standardize_raster, etc.) don't trigger agent responses
           if (
+            task.toolcall_id &&
             ![
               TaskStatus.PENDING,
               TaskStatus.PROGRESS,
               TaskStatus.RETRY,
               TaskStatus.REVOKED,
-            ].includes(data.status)
+            ].includes(task.status)
           ) {
-            dispatch(startProcessing(data.task_id));
+            dispatch(startProcessing(task.task_id));
 
             setTimeout(() => {
-              dispatch(finishProcessing(data.task_id));
+              dispatch(finishProcessing(task.task_id));
             }, 30000);
           }
 
           queryClient.setQueryData<TaskDetails[]>(
             ["session-tasks", sessionId, [], true],
             (old = []) => {
-              const idx = old.findIndex((t) => t.task_id === data.task_id);
+              const idx = old.findIndex((t) => t.task_id === task.task_id);
               if (idx >= 0) {
                 const currentTask = old[idx];
                 // Prevent regression: If task is already finished, don't revert to active
                 // unless it's a legitimate RETRY (which we handle) or user action
                 const isFinished = !ACTIVE_TASK_STATUSES.has(currentTask.status);
-                const isIncomingActive = ACTIVE_TASK_STATUSES.has(data.status);
+                const isIncomingActive = ACTIVE_TASK_STATUSES.has(task.status);
                 
                 if (isFinished && isIncomingActive) {
                    return old;
                 }
 
                 const updated = [...old];
-                updated[idx] = { ...updated[idx], ...data };
+                updated[idx] = { ...updated[idx], ...task };
                 return updated;
               } else {
-              if (data.status === TaskStatus.PENDING) {
-                return [...old, data];
+              if (task.status === TaskStatus.PENDING) {
+                return [...old, task];
               }
               }
               return old;
             }
           );
 
-          if (data.status === TaskStatus.REVOKED) {
+          if (task.status === TaskStatus.REVOKED) {
             addToast({
               title: "Task Canceled",
               color: "success",
-              description: `Task ${data.task_id} has been successfully canceled.`,
+              description: `Task ${task.task_id} has been successfully canceled.`,
             });
           }
           break;
 
         case SSEEventType.AGENT_TASK_COMPLETED:
-          dispatch(finishProcessing(data.task_id));
+          dispatch(finishProcessing(task.task_id));
           break;
 
         default:
@@ -127,6 +131,8 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
     <>
       {visibleTasks.map((task) => {
         const isProcessingResults = processingTasks[task.task_id];
+        const progress = getTaskProgress(task);
+        const filename = getTaskMetadata(task, "filename");
 
         return (
           <div
@@ -137,22 +143,29 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
               <BrandLoading />
             </div>
             <div className="w-full max-w-md border rounded-xl p-4 shadow-sm bg-yellow-50 border-yellow-200 text-yellow-800 mb-2">
-              <div className="font-medium mb-2">Task In Progress</div>
-              {task.description && (
+              <div className="font-medium mb-2">
+                {task.name === "standardize_raster" ? "Optimizing Raster" : 
+                 task.name === "convert_to_pmtiles" ? "Preparing Map" : 
+                 "Task In Progress"}
+              </div>
+              {filename && (
                 <div className="text-sm mb-2">
-                  <span className="font-semibold">Description:</span>{" "}
+                  <span className="font-semibold">File:</span> {filename}
+                </div>
+              )}
+              {task.description && (
+                <div className="text-sm mb-2 italic text-gray-600">
                   {task.description}
                 </div>
               )}
               <div className="text-sm mb-3">
-                <span className="font-semibold">Status:</span>{" "}
-                {task.status}
+                <span className="font-semibold">Status:</span> {task.status} {progress > 0 ? `(${progress}%)` : ""}
               </div>
               <div className="flex items-center gap-2 text-sm text-gray-600">
                 <span>
                   {isProcessingResults
                     ? "Generating response based on results…"
-                    : task.message ?? "Please wait while this finishes…"}
+                    : task.progress_message ?? "Please wait while this finishes…"}
                 </span>
               </div>
             </div>
