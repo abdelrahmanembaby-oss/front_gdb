@@ -25,7 +25,8 @@ export class UploadTaskManager {
   }
 
   private inFlight = new Map<string, Promise<void>>();
-  private controllers = new Map<string, AbortController>();
+  private controllers = new Map<string, Map<string, AbortController>>(); // sessionId -> filename -> controller
+  private uploadIds = new Map<string, Map<string, string>>(); // sessionId -> filename -> uploadId
   private listeners = new Map<string, Set<Listener>>();
   private globalListeners = new Set<GlobalListener>();
   private startedAt = new Map<string, number>();
@@ -88,7 +89,7 @@ export class UploadTaskManager {
   }
 
   clear(sessionId: string) {
-    this.cancelUpload(sessionId);
+    this.cancelSession(sessionId);
     this.inFlight.delete(sessionId);
     this.startedAt.delete(sessionId);
     this.states.delete(sessionId);
@@ -96,6 +97,7 @@ export class UploadTaskManager {
     this.completedTaskIds.delete(sessionId);
     this.fileProgressMaps.delete(sessionId);
     this.serverToLocalFilenameMap.delete(sessionId);
+    this.uploadIds.delete(sessionId);
     this.stopSafetyPolling(sessionId);
     this.listeners.get(sessionId)?.forEach((cb) => cb({ ...this.defaultState }));
   }
@@ -109,10 +111,14 @@ export class UploadTaskManager {
     const taskId = event.data.task_id;
     const taskName = event.data.name;
     const status = event.data.status;
-    const progress = event.data.progress !== undefined ? event.data.progress : (["SUCCESS", "FAILURE", "REVOKED"].includes(status) ? 100 : 0);
+    const payload = event.data.payload || {};
     
-    // Rigorous filename extraction: Check direct data, then details
-    const serverFilename = event.data.filename || event.data.details?.filename;
+    // Support both new progress_percent and legacy progress fields
+    const rawProgress = event.data.progress_percent ?? event.data.progress;
+    const progress = rawProgress !== undefined ? rawProgress : (["SUCCESS", "FAILURE", "REVOKED"].includes(status) ? 100 : 0);
+    
+    // Rigorous filename extraction: Check direct data, then details, then payload
+    const serverFilename = event.data.filename || event.data.details?.filename || payload.filename;
 
     // Handle Standardization (Weighted 70/30)
     if (taskName === "standardize_raster" && serverFilename) {
@@ -174,7 +180,11 @@ export class UploadTaskManager {
 
     if (avg === 100) {
       // CRITICAL: Do not transition to 'done' if we are still physically uploading other files
-      if (this.inFlight.has(sessionId)) {
+      // We check if all files in fileProgressMaps are 'completed'
+      const fileMap = this.fileProgressMaps.get(sessionId);
+      const allFilesDone = fileMap ? Array.from(fileMap.values()).every(f => f.status === "completed") : true;
+
+      if (!allFilesDone) {
         return;
       }
 
@@ -194,8 +204,19 @@ export class UploadTaskManager {
     const totalLoaded = progresses.reduce((a, b) => a + b.loaded, 0);
     const totalSize = progresses.reduce((a, b) => a + b.size, 0);
     
+    const allCompleted = progresses.every(f => f.status === "completed");
+    
+    // If all files are uploaded/processed, ensuring we hit 100%
+    if (allCompleted) {
+        this.setState(sessionId, {
+          uploadPct: 100,
+          fileProgresses: progresses
+        });
+        return;
+    }
+
     this.setState(sessionId, {
-      uploadPct: Math.round((totalLoaded / totalSize) * 100),
+      uploadPct: totalSize > 0 ? Math.round((totalLoaded / totalSize) * 100) : 0,
       fileProgresses: progresses
     });
   }
@@ -273,23 +294,36 @@ export class UploadTaskManager {
     completedGroupNames: Record<string, string[]>,
     onFilesUploaded: () => void
   ) {
-    this.cancelUpload(sessionId);
+    // Only clear global state if this is a fresh start, not a retry
+    // But for simplicity, we assume startUpload is called for a BATCH.
+    // Retry calls will likely come through a different method or just call this with one file.
+    // If calling with one file (retry), we shouldn't wipe the other files' progress.
+    
+    // We check if we already have progress for this session
+    let fileMap = this.fileProgressMaps.get(sessionId);
+    if (!fileMap) {
+        fileMap = new Map<string, FileProgress>();
+        this.fileProgressMaps.set(sessionId, fileMap);
+    }
+    
+    // Initialize/Reset progress for ONLY the files being uploaded now
+    files.forEach(f => fileMap!.set(f.name, { filename: f.name, size: f.size, loaded: 0, status: "pending" }));
     
     const t0 = performance.now();
     this.startedAt.set(sessionId, t0);
     
-    const controller = new AbortController();
-    this.controllers.set(sessionId, controller);
-
-    const fileMap = new Map<string, FileProgress>();
-    files.forEach(f => fileMap.set(f.name, { filename: f.name, size: f.size, loaded: 0, status: "pending" }));
-    this.fileProgressMaps.set(sessionId, fileMap);
+    // Initialize controller maps
+    if (!this.controllers.has(sessionId)) {
+        this.controllers.set(sessionId, new Map());
+    }
+    if (!this.uploadIds.has(sessionId)) {
+        this.uploadIds.set(sessionId, new Map());
+    }
 
     this.setState(sessionId, {
       phase: "uploading",
-      uploadPct: 0,
-      processingPct: 0,
-      processingTasks: [],
+      // Recalculate based on ALL files (existing + new)
+      ...this.calculateStateFromFiles(sessionId),
       isResuming: false,
       primaryExt,
       selectedFormat,
@@ -297,7 +331,6 @@ export class UploadTaskManager {
       completedGroupNames,
       uploadMs: null,
       totalMs: null,
-      fileProgresses: Array.from(fileMap.values()),
     });
 
     const uploadPromise = (async () => {
@@ -324,29 +357,36 @@ export class UploadTaskManager {
         }>("/uploads/init", {
           session_id: sessionId,
           name: files[0].name.replace(/\.[^/.]+$/, ""),
-          // Backend now infers AssetType based on extension if we send generic category.
-          // We send the selected format name, and backend handles the Enum mapping.
           asset_type: selectedFormat,
           files: filesMeta
-        }, { signal: controller.signal });
+        }); // Note: No global signal here, we manage per file
 
         const instructions = initRes.data.files;
         
-        // Check if we are resuming
+        // Check if we are resuming (any file)
         const hasAlreadyCompleted = instructions.some(i => i.already_completed);
         if (hasAlreadyCompleted) {
           this.setState(sessionId, { isResuming: true });
         }
 
         // Track server-side renaming for progress tracking
-        const serverMap = new Map<string, string>();
+        let serverMap = this.serverToLocalFilenameMap.get(sessionId);
+        if (!serverMap) {
+            serverMap = new Map<string, string>();
+            this.serverToLocalFilenameMap.set(sessionId, serverMap);
+        }
         instructions.forEach((instr, idx) => {
-          serverMap.set(instr.filename, files[idx].name);
+          serverMap!.set(instr.filename, files[idx].name);
+          // Store Upload ID for cancellation
+          this.uploadIds.get(sessionId)?.set(files[idx].name, instr.upload_id);
         });
-        this.serverToLocalFilenameMap.set(sessionId, serverMap);
 
         const uploadFile = async (file: File, instr: UploadInstruction) => {
-          const fp = fileMap.get(file.name)!;
+          const fp = fileMap!.get(file.name)!;
+          
+          // Create per-file AbortController
+          const fileController = new AbortController();
+          this.controllers.get(sessionId)?.set(file.name, fileController);
 
           if (instr.already_completed) {
             console.log(`[UploadTaskManager] File ${file.name} already completed on server. Skipping.`);
@@ -359,7 +399,7 @@ export class UploadTaskManager {
           const isWeighted = file.name.toLowerCase().endsWith(".tif") || file.name.toLowerCase().endsWith(".tiff");
           
           fp.status = "uploading";
-          this.setState(sessionId, { fileProgresses: Array.from(fileMap.values()) });
+          this.setState(sessionId, { fileProgresses: Array.from(fileMap!.values()) });
 
           const onProgress = (loaded: number) => {
             if (isWeighted) {
@@ -374,20 +414,19 @@ export class UploadTaskManager {
           let parts: any[] | undefined;
           if (instr.upload_type === "multipart") {
             const engine = new MultipartUploadEngine(file, instr.upload_id, {
-              signal: controller.signal,
-              onProgress: (loaded) => onProgress(loaded),
-              onResumed: () => this.setState(sessionId, { isResuming: true })
+              signal: fileController.signal,
+              onProgress: (loaded) => onProgress(loaded)
             });
             parts = await engine.run();
           } else {
             await api.post(instr.upload_url, file, {
               headers: { "Content-Type": file.type || "application/octet-stream" },
-              signal: controller.signal,
+              signal: fileController.signal,
               onUploadProgress: (e) => onProgress(e.loaded)
             });
           }
 
-          const res = await api.post<UploadCompleteResponse>(`/uploads/${instr.upload_id}/complete`, { parts }, { signal: controller.signal });
+          const res = await api.post<UploadCompleteResponse>(`/uploads/${instr.upload_id}/complete`, { parts }, { signal: fileController.signal });
           
           if (res.data.processing_tasks?.length) {
             const current = this.getState(sessionId).processingTasks;
@@ -401,56 +440,198 @@ export class UploadTaskManager {
             fp.loaded = fp.size;
           }
           this.updateOverallProgress(sessionId);
+          
+          // Cleanup controller
+          this.controllers.get(sessionId)?.delete(file.name);
         };
 
         const pool = [...files];
         const workers = Array.from({ length: 3 }, async () => {
-          while (pool.length > 0 && !controller.signal.aborted) {
+          while (pool.length > 0) {
             const file = pool.shift()!;
             const index = files.indexOf(file);
             const instr = instructions[index];
             try {
+              // Check if canceled before starting
+              if (this.controllers.get(sessionId)?.get(file.name)?.signal.aborted) {
+                  throw new Error("canceled");
+              }
               await uploadFile(file, instr);
             } catch (err: any) {
-              const fp = fileMap.get(file.name)!;
-              fp.status = "failed";
-              fp.error = err.message || "Failed";
+              const fp = fileMap!.get(file.name)!;
+              const isCancel = err.name === "CanceledError" || err.message === "canceled" || err.message === "Upload canceled";
+              
+              if (isCancel) {
+                  fp.status = "failed"; // Or "canceled" if we add that status
+                  fp.error = "Canceled";
+              } else {
+                  fp.status = "failed";
+                  fp.error = err.message || "Failed";
+              }
               this.updateOverallProgress(sessionId);
-              throw err;
+              // Don't re-throw, just let other workers continue
             }
           }
         });
 
         await Promise.all(workers);
 
-        if (controller.signal.aborted) throw new Error("canceled");
-
         const state = this.getState(sessionId);
-        if (state.phase === "processing") {
-          // Stay in processing phase. SSE will trigger 'done' and onFilesUploaded.
+        
+        // Check if ANY file failed
+        const anyFailed = Array.from(fileMap!.values()).some(f => f.status === "failed");
+        if (anyFailed) {
+             this.setState(sessionId, { phase: "partial_success" });
+             // We don't trigger onFilesUploaded yet if things failed, user might retry
+             // Or we do trigger it so at least the good files show up?
+             // Let's trigger it.
+             onFilesUploaded();
+        } else if (state.phase === "processing") {
+          // Stay in processing phase. SSE will trigger 'done'
           this.recalculateProcessingProgress(sessionId);
         } else {
           // No background tasks, we are truly done
           this.setState(sessionId, { phase: "done", totalMs: performance.now() - t0 });
-          onFilesUploaded(); // Refresh catalog immediately
+          onFilesUploaded();
         }
 
       } catch (err: any) {
-        console.error("[UploadTaskManager] Upload failed:", err);
-        const isCancel = err.name === "CanceledError" || err.message === "canceled" || controller.signal.aborted;
-        this.setState(sessionId, { phase: isCancel ? "canceled" : "failed" });
+        console.error("[UploadTaskManager] Init failed:", err);
+        this.setState(sessionId, { phase: "failed" });
       } finally {
         this.inFlight.delete(sessionId);
-        this.controllers.delete(sessionId);
+        // clean up happens in clear()
       }
     })();
 
     this.inFlight.set(sessionId, uploadPromise);
     return uploadPromise;
   }
+  
+  private calculateStateFromFiles(sessionId: string): Partial<PersistedUploadState> {
+      const fileMap = this.fileProgressMaps.get(sessionId);
+      if (!fileMap) return {};
+      const progresses = Array.from(fileMap.values());
+      const totalLoaded = progresses.reduce((a, b) => a + b.loaded, 0);
+      const totalSize = progresses.reduce((a, b) => a + b.size, 0);
+      return {
+          uploadPct: totalSize > 0 ? Math.round((totalLoaded / totalSize) * 100) : 0,
+          fileProgresses: progresses
+      };
+  }
 
-  cancelUpload(sessionId: string) {
-    this.controllers.get(sessionId)?.abort();
-    this.controllers.delete(sessionId);
+  async cancelFile(sessionId: string, filename: string) {
+      console.log(`[UploadTaskManager] Canceling file: ${filename}`);
+      const sessionControllers = this.controllers.get(sessionId);
+      const controller = sessionControllers?.get(filename);
+      
+      if (controller) {
+          controller.abort();
+          sessionControllers?.delete(filename);
+      }
+      
+      // Call Backend DELETE
+      const uploadId = this.uploadIds.get(sessionId)?.get(filename);
+      if (uploadId) {
+          try {
+              await api.delete(`/uploads/${uploadId}`);
+          } catch (e) {
+              console.warn("Failed to delete upload on server", e);
+          }
+      }
+      
+      // Update State
+      const fileMap = this.fileProgressMaps.get(sessionId);
+      const fp = fileMap?.get(filename);
+      if (fp) {
+          fp.status = "failed";
+          fp.error = "Canceled";
+          fp.loaded = 0;
+          this.updateOverallProgress(sessionId);
+      }
+  }
+
+  cancelSession(sessionId: string) {
+    const sessionControllers = this.controllers.get(sessionId);
+    if (sessionControllers) {
+        sessionControllers.forEach(c => c.abort());
+        this.controllers.delete(sessionId);
+    }
+    // Ideally we should call DELETE for all files, but this is usually called on unmount/clear
+    // where we might not want to wait for network.
+  }
+
+  /**
+   * Cancel upload - can cancel specific files or entire session.
+   * This is the method called from UploadPanel.
+   */
+  async cancelUpload(sessionId: string, files?: File[]) {
+    // Abort all in-flight requests first
+    const sessionControllers = this.controllers.get(sessionId);
+
+    if (files && files.length > 0 && sessionControllers) {
+      // Cancel specific files
+      for (const file of files) {
+        const controller = sessionControllers.get(file.name);
+        if (controller) {
+          controller.abort();
+          sessionControllers.delete(file.name);
+        }
+
+        // Call backend to mark as cancelled
+        const uploadId = this.uploadIds.get(sessionId)?.get(file.name);
+        if (uploadId && uploadId !== "already_completed") {
+          try {
+            await api.delete(`/uploads/${uploadId}`);
+          } catch (e) {
+            console.warn(`Failed to cancel upload ${uploadId} on server:`, e);
+          }
+        }
+
+        // Update file progress state
+        const fileMap = this.fileProgressMaps.get(sessionId);
+        const fp = fileMap?.get(file.name);
+        if (fp) {
+          fp.status = "cancelled";
+          fp.error = "Cancelled by user";
+          fp.loaded = 0;
+        }
+      }
+      this.updateOverallProgress(sessionId);
+    } else {
+      // Cancel entire session
+      if (sessionControllers) {
+        sessionControllers.forEach(c => c.abort());
+        this.controllers.delete(sessionId);
+      }
+
+      // Cancel all uploads on backend
+      const uploadIdMap = this.uploadIds.get(sessionId);
+      if (uploadIdMap) {
+        for (const [filename, uploadId] of uploadIdMap.entries()) {
+          if (uploadId && uploadId !== "already_completed") {
+            try {
+              await api.delete(`/uploads/${uploadId}`);
+            } catch (e) {
+              console.warn(`Failed to cancel upload ${uploadId} on server:`, e);
+            }
+          }
+        }
+      }
+
+      // Mark all files as cancelled
+      const fileMap = this.fileProgressMaps.get(sessionId);
+      if (fileMap) {
+        for (const fp of fileMap.values()) {
+          if (fp.status !== "completed") {
+            fp.status = "cancelled";
+            fp.error = "Cancelled by user";
+          }
+        }
+      }
+    }
+
+    this.setState(sessionId, { phase: "canceled" });
+    this.stopSafetyPolling(sessionId);
   }
 }

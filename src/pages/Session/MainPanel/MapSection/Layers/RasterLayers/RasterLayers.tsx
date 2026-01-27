@@ -59,23 +59,28 @@ const RasterLayers = React.memo(() => {
     async (msg: any) => {
       if (msg.type !== SSEEventType.TASK_STATE) return;
 
-      const filename = msg.data.filename;
+      const payload = msg.data.payload || {};
+      const filename = msg.data.filename || payload.filename;
+      if (!filename) return;
+
       const isSelected = selectedLayers.some(
         (layer) => layer.layerType === LayerType.RASTER && layer.name === filename
       );
+      
+      const rawProgress = msg.data.progress_percent ?? msg.data.progress;
 
-      // Raster (COG) conversion progress
-      if (msg.data.name === "convert_tif_to_cog") {
+      // Raster (COG) conversion progress - listen for both names for safety
+      if (msg.data.name === "standardize_raster" || msg.data.name === "convert_tif_to_cog") {
         switch (msg.data.status) {
           case TaskStatus.PROGRESS:
             if (!isSelected) return;
-            if (!shouldDispatchProgress(filename, msg.data.progress ?? 0)) return;
+            if (!shouldDispatchProgress(filename, rawProgress ?? 0)) return;
             dispatch(
               updateLayerProgress({
                 filename,
                 progress: {
                   isProcessing: true,
-                  progress: msg.data.progress ?? 0,
+                  progress: rawProgress ?? 0,
                   message: `Converting ${getBasename(filename)}`,
                   taskId: msg.data.task_id,
                 },

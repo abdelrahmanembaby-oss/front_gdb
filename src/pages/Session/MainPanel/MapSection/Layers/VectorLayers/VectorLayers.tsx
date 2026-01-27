@@ -156,15 +156,20 @@ const VectorLayers: React.FC = () => {
     async (msg: any) => {
       if (msg.type !== SSEEventType.TASK_STATE) return;
 
-      const filename = msg.data.filename;
-      const layer = msg.data.layer as string | undefined;
+      const payload = msg.data.payload || {};
+      const filename = msg.data.filename || payload.filename;
+      const layer = (msg.data.layer || payload.layer) as string | undefined;
+      
+      if (!filename) return; // Cannot track without filename
+
       const layerKey = layer ? encodeGdbLayerName(filename, layer) : filename;
       const displayName = layer ?? getBasename(filename);
+      const rawProgress = msg.data.progress_percent ?? msg.data.progress;
 
       if (msg.data.name === "convert_to_pmtiles") {
         switch (msg.data.status) {
           case TaskStatus.PROGRESS:
-            if (!shouldDispatchProgress(layerKey, msg.data.progress ?? 0)) {
+            if (!shouldDispatchProgress(layerKey, rawProgress ?? 0)) {
               break;
             }
             dispatch(
@@ -172,7 +177,7 @@ const VectorLayers: React.FC = () => {
                 filename: layerKey,
                 progress: {
                   isProcessing: true,
-                  progress: msg.data.progress ?? 0,
+                  progress: rawProgress ?? 0,
                   message: `Converting ${displayName} to PMTiles`,
                 },
               })

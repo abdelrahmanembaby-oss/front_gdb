@@ -100,10 +100,13 @@ const FilePanel = () => {
       if (msg.type !== SSEEventType.TASK_STATE) return;
       if (msg.data?.name !== "export_gdb_layer") return;
 
-      const gdbPath = msg.data?.filename;
-      const layer = msg.data?.layer;
+      const payload = msg.data.payload || {};
+      const gdbPath = msg.data?.filename || payload.filename;
+      const layer = msg.data?.layer || payload.layer;
       if (!gdbPath || !layer) return;
+      
       const key = exportKeyFor(gdbPath, layer);
+      const rawProgress = msg.data.progress_percent ?? msg.data.progress;
 
       if (msg.data.status === TaskStatus.SUCCESS) {
         setExportProgress((prev) => ({
@@ -111,13 +114,13 @@ const FilePanel = () => {
           [key]: {
             status: TaskStatus.SUCCESS,
             progress: 100,
-            format: msg.data.format,
+            format: msg.data.format || payload.format,
             taskId: msg.data.task_id ?? prev[key]?.taskId,
           },
         }));
         addToast({
           title: "Export completed",
-          description: `${layer} → ${msg.data.format ?? "file"}`,
+          description: `${layer} → ${msg.data.format || payload.format || "file"}`,
           color: "success",
         });
         queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
@@ -138,13 +141,13 @@ const FilePanel = () => {
           [key]: {
             status: TaskStatus.FAILURE,
             progress: null,
-            format: msg.data.format,
+            format: msg.data.format || payload.format,
             taskId: msg.data.task_id ?? prev[key]?.taskId,
           },
         }));
         addToast({
           title: "Export failed",
-          description: `${layer} → ${msg.data.format ?? "file"}`,
+          description: `${layer} → ${msg.data.format || payload.format || "file"}`,
           color: "danger",
         });
         setTimeout(() => {
@@ -161,8 +164,8 @@ const FilePanel = () => {
         ...prev,
         [key]: {
           status: msg.data.status,
-          progress: msg.data.progress ?? null,
-          format: msg.data.format,
+          progress: rawProgress ?? null,
+          format: msg.data.format || payload.format,
           taskId: msg.data.task_id ?? prev[key]?.taskId,
         },
       }));
