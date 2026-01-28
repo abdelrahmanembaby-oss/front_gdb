@@ -18,7 +18,7 @@ export class ResumableUploadEngine {
   ) {
     this.file = file;
     this.sessionUri = sessionUri;
-    this.chunkSize = options.chunkSize || 10 * 1024 * 1024;
+    this.chunkSize = options.chunkSize || 256 * 1024 * 1024;
     this.abortController = new AbortController();
     this.onProgress = options.onProgress || (() => {});
 
