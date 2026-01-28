@@ -1,6 +1,6 @@
 import api from "../axios/Axios";
 
-export class MultipartUploadEngine {
+export class ResumableUploadEngine {
   private file: File;
   private sessionUri: string; // The GCS Resumable Session URI
   private chunkSize: number;

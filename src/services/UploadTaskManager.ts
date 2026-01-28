@@ -1,7 +1,7 @@
 import api from "../axios/Axios";
 import { SSEEventType } from "../constants/sseEvents";
 import { type PersistedUploadState, type FileProgress } from "../types/upload.types";
-import { MultipartUploadEngine } from "./MultipartUploadEngine";
+import { ResumableUploadEngine } from "./ResumableUploadEngine";
 import { type UploadCompleteResponse } from "../types/api.types";
 import { SUPPORTED_FORMATS } from "../utils/data";
 import { getTaskMetadata, getTaskProgress } from "../utils/taskUtils";
@@ -410,8 +410,8 @@ export class UploadTaskManager {
           };
 
           let parts: any[] | undefined;
-          if (instr.upload_type === "multipart") {
-            const engine = new MultipartUploadEngine(file, instr.upload_url, {
+          if (instr.upload_type === "resumable") {
+            const engine = new ResumableUploadEngine(file, instr.upload_url, {
               signal: fileController.signal,
               onProgress: (loaded) => onProgress(loaded)
             });

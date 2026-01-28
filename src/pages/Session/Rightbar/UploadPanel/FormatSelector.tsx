@@ -42,6 +42,16 @@ export const FormatSelector: React.FC<FormatSelectorProps> = ({
       classNames={{
         label: "text-sm font-medium",
       }}
+      renderValue={(items) => {
+        return items.map((item) => {
+          const config = supportedFormats[item.key as string];
+          return (
+            <span key={item.key} className="text-gray-800">
+              {config?.label || item.key}
+            </span>
+          );
+        });
+      }}
     >
       {sortedFormats.map(([format, config]) => (
         <SelectItem textValue={config.label || format} key={format}>
