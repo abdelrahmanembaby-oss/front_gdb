@@ -70,14 +70,14 @@ export const useStreaming = ({
 
   // Helper to create a base AI message
   const createBaseMessage = useCallback(
-    (overrides: Partial<Message> = {}): Message => ({
+    (overrides: Partial<Message> = {}, eventTime?: string): Message => ({
       id: crypto.randomUUID(),
       type: "ai",
       content: "",
       isStreaming: true,
       isAnalyzing: false,
       tool_calls: [],
-      additional_kwargs: { created_at: new Date().toISOString() },
+      additional_kwargs: { created_at: eventTime || new Date().toISOString() },
       ...overrides,
     }),
     []
@@ -147,16 +147,19 @@ export const useStreaming = ({
               // Single-shot AI message
               setMessages((prev) => [
                 ...prev,
-                createBaseMessage({
-                  content: event.data.message,
-                  isStreaming: false,
-                  isAnalyzing: false,
-                  additional_kwargs: event.data.additional_kwargs || {},
-                }),
+                createBaseMessage(
+                  {
+                    content: event.data.message,
+                    isStreaming: false,
+                    isAnalyzing: false,
+                    additional_kwargs: event.data.additional_kwargs || {},
+                  },
+                  event.data.created_at
+                ),
               ]);
 
               // Prepare next streaming placeholder
-              const newStreamingMsg = createBaseMessage();
+              const newStreamingMsg = createBaseMessage({}, event.data.created_at);
               setMessages((prev) => [...prev, newStreamingMsg]);
               currentMessageIdRef.current = newStreamingMsg.id;
             }
@@ -165,10 +168,13 @@ export const useStreaming = ({
           case "on_tool_start":
             // Auto-create placeholder if needed
             if (!currentMessageIdRef.current) {
-              const placeholder = createBaseMessage({
-                isStreaming: false,
-                isAnalyzing: true,
-              });
+              const placeholder = createBaseMessage(
+                {
+                  isStreaming: false,
+                  isAnalyzing: true,
+                },
+                event.data.created_at
+              );
               setMessages((prev) => [...prev, placeholder]);
               currentMessageIdRef.current = placeholder.id;
             }
@@ -189,7 +195,17 @@ export const useStreaming = ({
               setMessages((prev) =>
                 prev.map((msg) =>
                   msg.id === currentMessageIdRef.current
-                    ? { ...msg, isAnalyzing: true, isStreaming: false }
+                    ? {
+                        ...msg,
+                        isAnalyzing: true,
+                        isStreaming: false,
+                        additional_kwargs: {
+                          ...msg.additional_kwargs,
+                          created_at:
+                            event.data.created_at ||
+                            msg.additional_kwargs?.created_at,
+                        },
+                      }
                     : msg
                 )
               );
@@ -206,7 +222,9 @@ export const useStreaming = ({
                 content: JSON.stringify(event.data.output),
                 tool_call_id: toolCallId,
                 name: event.data?.name,
-                additional_kwargs: { created_at: new Date().toISOString() },
+                additional_kwargs: {
+                  created_at: event.data.created_at || new Date().toISOString(),
+                },
               };
               setMessages((prev) => [...prev, toolMsg]);
             }
@@ -214,22 +232,33 @@ export const useStreaming = ({
             setMessages((prev) =>
               prev.map((msg) =>
                 msg.tool_calls?.some((tc) => tc.id === toolCallId)
-                  ? { ...msg, isAnalyzing: false }
+                  ? {
+                      ...msg,
+                      isAnalyzing: false,
+                      additional_kwargs: {
+                        ...msg.additional_kwargs,
+                        created_at:
+                          event.data.created_at ||
+                          msg.additional_kwargs?.created_at,
+                      },
+                    }
                   : msg
               )
             );
 
             // Prepare next streaming AI message
-            const nextAiMsg = createBaseMessage();
+            const nextAiMsg = createBaseMessage({}, event.data.created_at);
             setMessages((prev) => [...prev, nextAiMsg]);
             currentMessageIdRef.current = nextAiMsg.id;
             return;
 
           case "on_chat_model_stream":
-
             const chunk = event.data?.chunk?.content || "";
             if (!currentMessageIdRef.current && chunk) {
-              const placeholder = createBaseMessage({ content: chunk });
+              const placeholder = createBaseMessage(
+                { content: chunk },
+                event.data.created_at
+              );
               setMessages((prev) => [...prev, placeholder]);
               currentMessageIdRef.current = placeholder.id;
             } else if (currentMessageIdRef.current) {
@@ -237,11 +266,17 @@ export const useStreaming = ({
                 prev.map((msg) => {
                   return msg.id === currentMessageIdRef.current
                     ? {
-                      ...msg,
-                      content: msg.content + chunk,
-                      isStreaming: true,
-                      isAnalyzing: false,
-                    }
+                        ...msg,
+                        content: msg.content + chunk,
+                        isStreaming: true,
+                        isAnalyzing: false,
+                        additional_kwargs: {
+                          ...msg.additional_kwargs,
+                          created_at:
+                            event.data.created_at ||
+                            msg.additional_kwargs?.created_at,
+                        },
+                      }
                     : msg;
                 })
               );
@@ -254,12 +289,15 @@ export const useStreaming = ({
               prev.map((msg) =>
                 msg.id === currentMessageIdRef.current
                   ? {
-                    ...msg,
-                    additional_kwargs: {
-                      ...(msg.additional_kwargs || {}),
-                      ...meta,
-                    },
-                  }
+                      ...msg,
+                      additional_kwargs: {
+                        ...(msg.additional_kwargs || {}),
+                        ...meta,
+                        created_at:
+                          event.data.created_at ||
+                          msg.additional_kwargs?.created_at,
+                      },
+                    }
                   : msg
               )
             );
@@ -312,7 +350,7 @@ export const useStreaming = ({
       if (existingPlaceholderId) {
         currentMessageIdRef.current = existingPlaceholderId;
       } else {
-        const initialMsg = createBaseMessage();
+        const initialMsg = createBaseMessage({}, new Date().toISOString());
         setMessages((prev) => [...prev, initialMsg]);
         currentMessageIdRef.current = initialMsg.id;
       }

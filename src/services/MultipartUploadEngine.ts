@@ -111,59 +111,47 @@ export class MultipartUploadEngine {
           );
           
           const uploadUrl = signRes.data.upload_url;
-          const provider = signRes.data.provider; // "local" or "gcs"
-          const isLocal = provider === "local";
+          const provider = signRes.data.provider;
 
           console.log(`[MultipartUploadEngine] Uploading Part #${partNumber} (${(chunk.size / 1024 / 1024).toFixed(2)}MB) to ${provider.toUpperCase()}`);
 
-          let etag = "local-etag";
+          let etag = "etag";
           
-          if (isLocal) {
-             await api.post(uploadUrl, chunk, {
-                headers: { "Content-Type": "application/octet-stream" },
-                signal: this.abortController.signal,
-                onUploadProgress: (e) => {
+          const xhr = new XMLHttpRequest();
+          await new Promise<void>((resolve, reject) => {
+              // Handle abort signal for GCS uploads
+              const abortHandler = () => {
+                  xhr.abort();
+                  reject(new Error("Upload canceled"));
+              };
+              this.abortController.signal.addEventListener("abort", abortHandler);
+
+              xhr.open("PUT", uploadUrl);
+              xhr.upload.onprogress = (e) => {
+                  if (e.lengthComputable) {
                     loadedBytes.set(partNumber, e.loaded);
                     this.reportProgress(loadedBytes);
-                }
-             });
-          } else {
-             const xhr = new XMLHttpRequest();
-             await new Promise<void>((resolve, reject) => {
-                 // Handle abort signal for GCS uploads
-                 const abortHandler = () => {
-                     xhr.abort();
-                     reject(new Error("Upload canceled"));
-                 };
-                 this.abortController.signal.addEventListener("abort", abortHandler);
-
-                 xhr.open("PUT", uploadUrl);
-                 xhr.upload.onprogress = (e) => {
-                     if (e.lengthComputable) {
-                        loadedBytes.set(partNumber, e.loaded);
-                        this.reportProgress(loadedBytes);
-                     }
-                 };
-                 xhr.onload = () => {
-                     this.abortController.signal.removeEventListener("abort", abortHandler);
-                     if (xhr.status >= 200 && xhr.status < 300) {
-                         etag = xhr.getResponseHeader("ETag") || "etag";
-                         resolve();
-                     } else {
-                         reject(new Error(`Upload failed: ${xhr.statusText}`));
-                     }
-                 };
-                 xhr.onerror = () => {
-                     this.abortController.signal.removeEventListener("abort", abortHandler);
-                     reject(new Error("Network Error"));
-                 };
-                 xhr.onabort = () => {
-                     this.abortController.signal.removeEventListener("abort", abortHandler);
-                     reject(new Error("Upload canceled"));
-                 };
-                 xhr.send(chunk);
-             });
-          }
+                  }
+              };
+              xhr.onload = () => {
+                  this.abortController.signal.removeEventListener("abort", abortHandler);
+                  if (xhr.status >= 200 && xhr.status < 300) {
+                      etag = xhr.getResponseHeader("ETag") || "etag";
+                      resolve();
+                  } else {
+                      reject(new Error(`Upload failed: ${xhr.statusText}`));
+                  }
+              };
+              xhr.onerror = () => {
+                  this.abortController.signal.removeEventListener("abort", abortHandler);
+                  reject(new Error("Network Error"));
+              };
+              xhr.onabort = () => {
+                  this.abortController.signal.removeEventListener("abort", abortHandler);
+                  reject(new Error("Upload canceled"));
+              };
+              xhr.send(chunk);
+          });
 
           const partResult = {
              PartNumber: partNumber,

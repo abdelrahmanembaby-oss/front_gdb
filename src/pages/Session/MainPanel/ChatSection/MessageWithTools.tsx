@@ -226,7 +226,9 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
         <div className="space-y-3">
           {msg.content && <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>}
           <div className="flex items-center gap-2">
-            <BrandLoading />
+            <div className="w-12 h-12">
+              <BrandLoading />
+            </div>
           </div>
           {renderToolCalls(msg.tool_calls)}
         </div>

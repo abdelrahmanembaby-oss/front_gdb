@@ -35,14 +35,14 @@ export const useInitialTaskSync = (sessionId?: string) => {
         });
 
         data.forEach((task) => {
-          if (task.name === "convert_tif_to_cog" && task.details?.filename) {
+          if ((task.name === "convert_tif_to_cog" || task.name === "standardize_raster") && task.details?.filename) {
             dispatch(
               updateLayerProgress({
                 filename: task.details.filename,
                 progress: {
                   isProcessing: true,
                   progress: task.progress_percent ?? 0,
-                  message: task.progress_message || `Converting ${getBasename(task.details.filename)}`,
+                  message: task.progress_message || `Optimizing ${getBasename(task.details.filename)}`,
                   taskId: task.task_id,
                 },
               })

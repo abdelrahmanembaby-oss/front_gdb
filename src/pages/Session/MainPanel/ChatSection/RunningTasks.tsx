@@ -53,10 +53,9 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
 
       switch (msg.type) {
         case SSEEventType.TASK_STATE:
-          // Only show "processing results" for agent tool calls (tasks with toolcall_id)
-          // Internal tasks (standardize_raster, etc.) don't trigger agent responses
+          if (!task.toolcall_id) return;
+
           if (
-            task.toolcall_id &&
             ![
               TaskStatus.PENDING,
               TaskStatus.PROGRESS,
@@ -90,9 +89,9 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
                 updated[idx] = { ...updated[idx], ...task };
                 return updated;
               } else {
-              if (task.status === TaskStatus.PENDING) {
-                return [...old, task];
-              }
+                if (task.status === TaskStatus.PENDING) {
+                  return [...old, task];
+                }
               }
               return old;
             }

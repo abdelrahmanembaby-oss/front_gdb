@@ -13,7 +13,8 @@ interface ChatSectionProps {
   forceScrollToken: number;
 }
 
-const isSameDay = (d1: Date, d2: Date) => {
+const isSameDay = (d1?: Date, d2?: Date) => {
+  if (!d1 || !d2) return true; // Treat as same day if one is missing to avoid stray separators
   return (
     d1.getFullYear() === d2.getFullYear() &&
     d1.getMonth() === d2.getMonth() &&
@@ -24,6 +25,8 @@ const isSameDay = (d1: Date, d2: Date) => {
 const formatDateLabel = (dateStr?: string) => {
   if (!dateStr) return "Today";
   const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return "Today";
+  
   const now = new Date();
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
@@ -114,11 +117,23 @@ const ChatSection = React.memo<ChatSectionProps>(({
 
             const showDateSeparator = (() => {
               if (index === 0) return true;
+              
+              // If current message has no timestamp, it's a fresh local message.
+              // We assume it's "Today" and don't show a separator if the chat already started.
               if (!currentMsgDateStr) return false;
-              if (!prevMsgDateStr) return true;
 
               const currentDate = new Date(currentMsgDateStr);
+              if (isNaN(currentDate.getTime())) return false;
+
+              // If the previous message has no timestamp, compare current against "Now"
+              if (!prevMsgDateStr) {
+                return !isSameDay(currentDate, new Date());
+              }
+
               const prevDate = new Date(prevMsgDateStr);
+              if (isNaN(prevDate.getTime())) {
+                return !isSameDay(currentDate, new Date());
+              }
 
               return !isSameDay(currentDate, prevDate);
             })();
