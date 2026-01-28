@@ -249,7 +249,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     setMissingExts(getMissingExts(renamedFiles, requiredFiles, selectedFormat, primaryExts));
 
     const filesToUpload: File[] = [];
-    const isZarrFormat = selectedFormat === "ZARR";
+    const isZarrFormat = selectedFormat === "raster_zarr";
 
     // For ZARR, match files by folder name (using renamed name if renameMap exists)
     if (isZarrFormat) {

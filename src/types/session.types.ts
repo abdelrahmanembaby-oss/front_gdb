@@ -14,4 +14,5 @@ export type SessionFile = {
   created_at?: string;
   is_temp: boolean;
   is_geoparquet?: boolean;
+  asset_id?: string;
 };

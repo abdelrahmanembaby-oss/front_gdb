@@ -44,8 +44,8 @@ export const FormatSelector: React.FC<FormatSelectorProps> = ({
       }}
     >
       {sortedFormats.map(([format, config]) => (
-        <SelectItem textValue={format} key={format}>
-          {format}{!config.active ? " (Coming Soon)" : ""}
+        <SelectItem textValue={config.label || format} key={format}>
+          {config.label || format}{!config.active ? " (Coming Soon)" : ""}
         </SelectItem>
       ))}
     </Select>

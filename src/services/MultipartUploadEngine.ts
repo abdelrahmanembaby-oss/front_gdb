@@ -1,32 +1,24 @@
 import api from "../axios/Axios";
 
-interface UploadPart {
-  PartNumber: number;
-  ETag: string;
-}
-
 export class MultipartUploadEngine {
   private file: File;
-  private uploadId: string;
+  private sessionUri: string; // The GCS Resumable Session URI
   private chunkSize: number;
-  private concurrency: number;
   private abortController: AbortController;
   private onProgress: (loaded: number, total: number) => void;
 
   constructor(
     file: File,
-    uploadId: string,
+    sessionUri: string,
     options: {
-      chunkSize?: number; // Default 50MB
-      concurrency?: number; // Default 4
+      chunkSize?: number; // Default 10MB
       signal?: AbortSignal;
       onProgress?: (loaded: number, total: number) => void;
     }
   ) {
     this.file = file;
-    this.uploadId = uploadId;
-    this.chunkSize = options.chunkSize || 50 * 1024 * 1024;
-    this.concurrency = options.concurrency || 4;
+    this.sessionUri = sessionUri;
+    this.chunkSize = options.chunkSize || 10 * 1024 * 1024;
     this.abortController = new AbortController();
     this.onProgress = options.onProgress || (() => {});
 
@@ -37,146 +29,91 @@ export class MultipartUploadEngine {
     }
   }
 
-  async run(): Promise<UploadPart[]> {
-    const totalParts = Math.ceil(this.file.size / this.chunkSize);
-    console.log(`[MultipartUploadEngine] Starting upload for ${this.file.name}`);
-    console.log(`[MultipartUploadEngine] Size: ${this.file.size} bytes, Chunks: ${totalParts}, Chunk Size: ${this.chunkSize / 1024 / 1024}MB`);
+  async run(): Promise<any[]> {
+    console.log(`[ResumableUploadEngine] Starting upload for ${this.file.name}`);
     
-    // Resume Logic: Fetch already uploaded parts from backend
-    const uploadedPartsMap = new Map<number, UploadPart>();
-    
+    // 1. Check current offset (Resume logic)
+    let currentOffset = 0;
     try {
-        const partsRes = await api.get<number[]>(`/uploads/${this.uploadId}/parts`, {
-            signal: this.abortController.signal
+        const checkRes = await fetch(this.sessionUri, {
+            method: 'PUT',
+            headers: {
+                'Content-Range': `bytes */${this.file.size}`
+            }
         });
-        const completedParts = partsRes.data || [];
         
-        if (completedParts.length > 0) {
-            console.log(`[MultipartUploadEngine] Found ${completedParts.length} completed parts on server. Resuming.`);
-            // For GCS, we need ETag, but for resume we can't easily get it without listing parts 
-            // from GCS which is expensive. 
-            // Strategy: We will re-list parts at the END (Complete) call on backend?
-            // OR: We assume backend tracks them. 
-            // For now, we put a dummy ETag. The backend 'complete_multipart' usually re-lists parts 
-            // from GCS/S3 to build the final manifest anyway, or we trust the ones we sent.
-            // If we use 'compose' or manual manifest, we need ETags.
-            // Current backend 'complete_upload' implementation delegates to 'storage.complete_multipart_upload'.
-            // If that implementation lists parts from GCS, we are good.
-            completedParts.forEach(p => {
-                uploadedPartsMap.set(p, { PartNumber: p, ETag: "resumed-part" });
-            });
+        if (checkRes.status === 308) {
+            const range = checkRes.headers.get('Range');
+            if (range) {
+                currentOffset = parseInt(range.split('-')[1]) + 1;
+                console.log(`[ResumableUploadEngine] Resuming from offset: ${currentOffset}`);
+            }
+        } else if (checkRes.status === 200 || checkRes.status === 201) {
+            console.log(`[ResumableUploadEngine] File already fully uploaded.`);
+            return [];
         }
     } catch (e) {
-        console.warn("[MultipartUploadEngine] Failed to check existing parts. Starting fresh.", e);
+        console.warn("[ResumableUploadEngine] Failed to check status, starting from 0", e);
     }
 
-    const parts: UploadPart[] = new Array(totalParts);
-    let loadedBytes = new Map<number, number>();
-    
-    // Fill in completed parts
-    uploadedPartsMap.forEach((part) => {
-        const start = (part.PartNumber - 1) * this.chunkSize;
-        const end = Math.min(start + this.chunkSize, this.file.size);
-        const size = end - start;
-        loadedBytes.set(part.PartNumber, size);
-        parts[part.PartNumber - 1] = part;
-    });
-    this.reportProgress(loadedBytes);
-
-    const pendingParts = Array.from({ length: totalParts }, (_, i) => i + 1)
-        .filter(p => !uploadedPartsMap.has(p));
-    
-    console.log(`[MultipartUploadEngine] Pending parts to upload: ${pendingParts.length}`);
-    
-    const worker = async () => {
-      while (pendingParts.length > 0) {
+    // 2. Sequential Chunk Loop
+    while (currentOffset < this.file.size) {
         if (this.abortController.signal.aborted) {
-            console.warn(`[MultipartUploadEngine] Abort detected. Stopping worker.`);
             throw new Error("Upload canceled");
         }
 
-        const partNumber = pendingParts.shift()!;
-        const start = (partNumber - 1) * this.chunkSize;
-        const end = Math.min(start + this.chunkSize, this.file.size);
-        const chunk = this.file.slice(start, end);
+        const end = Math.min(currentOffset + this.chunkSize, this.file.size);
+        const chunk = this.file.slice(currentOffset, end);
+        const contentRange = `bytes ${currentOffset}-${end - 1}/${this.file.size}`;
 
         try {
-          console.debug(`[MultipartUploadEngine] Fetching signed URL for Part #${partNumber}`);
-          const signRes = await api.get<{ upload_url: string; provider: string }>(
-            `/uploads/${this.uploadId}/sign-part`,
-            {
-              params: { partNumber },
-              signal: this.abortController.signal
-            }
-          );
-          
-          const uploadUrl = signRes.data.upload_url;
-          const provider = signRes.data.provider;
+            console.log(`[ResumableUploadEngine] Uploading: ${contentRange}`);
+            
+            const xhr = new XMLHttpRequest();
+            await new Promise<void>((resolve, reject) => {
+                const abortHandler = () => {
+                    xhr.abort();
+                    reject(new Error("Upload canceled"));
+                };
+                this.abortController.signal.addEventListener("abort", abortHandler);
 
-          console.log(`[MultipartUploadEngine] Uploading Part #${partNumber} (${(chunk.size / 1024 / 1024).toFixed(2)}MB) to ${provider.toUpperCase()}`);
+                xhr.open("PUT", this.sessionUri);
+                xhr.setRequestHeader("Content-Range", contentRange);
+                xhr.setRequestHeader("Content-Type", "application/octet-stream");
 
-          let etag = "etag";
-          
-          const xhr = new XMLHttpRequest();
-          await new Promise<void>((resolve, reject) => {
-              // Handle abort signal for GCS uploads
-              const abortHandler = () => {
-                  xhr.abort();
-                  reject(new Error("Upload canceled"));
-              };
-              this.abortController.signal.addEventListener("abort", abortHandler);
+                xhr.upload.onprogress = (e) => {
+                    if (e.lengthComputable) {
+                        this.onProgress(currentOffset + e.loaded, this.file.size);
+                    }
+                };
 
-              xhr.open("PUT", uploadUrl);
-              xhr.upload.onprogress = (e) => {
-                  if (e.lengthComputable) {
-                    loadedBytes.set(partNumber, e.loaded);
-                    this.reportProgress(loadedBytes);
-                  }
-              };
-              xhr.onload = () => {
-                  this.abortController.signal.removeEventListener("abort", abortHandler);
-                  if (xhr.status >= 200 && xhr.status < 300) {
-                      etag = xhr.getResponseHeader("ETag") || "etag";
-                      resolve();
-                  } else {
-                      reject(new Error(`Upload failed: ${xhr.statusText}`));
-                  }
-              };
-              xhr.onerror = () => {
-                  this.abortController.signal.removeEventListener("abort", abortHandler);
-                  reject(new Error("Network Error"));
-              };
-              xhr.onabort = () => {
-                  this.abortController.signal.removeEventListener("abort", abortHandler);
-                  reject(new Error("Upload canceled"));
-              };
-              xhr.send(chunk);
-          });
+                xhr.onload = () => {
+                    this.abortController.signal.removeEventListener("abort", abortHandler);
+                    if (xhr.status === 308 || xhr.status === 200 || xhr.status === 201) {
+                        resolve();
+                    } else {
+                        reject(new Error(`Upload failed with status ${xhr.status}: ${xhr.statusText}`));
+                    }
+                };
 
-          const partResult = {
-             PartNumber: partNumber,
-             ETag: etag.replace(/"/g, "")
-          };
-          
-          parts[partNumber - 1] = partResult;
-          console.log(`[MultipartUploadEngine] Part #${partNumber} completed successfully.`);
+                xhr.onerror = () => {
+                    this.abortController.signal.removeEventListener("abort", abortHandler);
+                    reject(new Error("Network Error"));
+                };
+
+                xhr.send(chunk);
+            });
+
+            currentOffset = end;
+            this.onProgress(currentOffset, this.file.size);
 
         } catch (err) {
-           console.error(`[MultipartUploadEngine] Part #${partNumber} FAILED:`, err);
-           throw err;
+            console.error(`[ResumableUploadEngine] FAILED at offset ${currentOffset}:`, err);
+            throw err;
         }
-      }
-    };
+    }
 
-    const workers = Array.from({ length: Math.min(this.concurrency, pendingParts.length || 1) }, () => worker());
-    await Promise.all(workers);
-
-    console.log(`[MultipartUploadEngine] All parts finished for ${this.file.name}.`);
-    return parts;
-  }
-
-  private reportProgress(loadedMap: Map<number, number>) {
-      const totalLoaded = Array.from(loadedMap.values()).reduce((a, b) => a + b, 0);
-      this.onProgress(totalLoaded, this.file.size);
+    console.log(`[ResumableUploadEngine] Finished ${this.file.name}.`);
+    return []; // Return empty list to match previous interface
   }
 }

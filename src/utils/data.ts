@@ -14,6 +14,7 @@ export const genericStreamErrorMessage =
 export const SUPPORTED_FORMATS: Record<
   string,
   {
+    label: string;
     primaryExt: string;
     required: string[];
     optional?: string[];
@@ -23,6 +24,7 @@ export const SUPPORTED_FORMATS: Record<
   }
 > = {
   vector_shapefile: {
+    label: "Shapefile",
     primaryExt: ".shp",
     required: [".shx", ".dbf", ".prj"],
     optional: [
@@ -40,8 +42,9 @@ export const SUPPORTED_FORMATS: Record<
     ],
     active: true,
   },
-  vector_gpkg: { primaryExt: ".gpkg", required: [], optional: [], active: true },
+  vector_gpkg: { label: "GPKG", primaryExt: ".gpkg", required: [], optional: [], active: true },
   container_gdb: {
+    label: "FileGDB",
     primaryExt: ".gdb",
     required: [],
     optional: [],
@@ -49,12 +52,13 @@ export const SUPPORTED_FORMATS: Record<
     isDirectory: true,
     active: true,
   },
-  tabular_csv: { primaryExt: ".csv", required: [], alternatePrimaryExts: [".tsv"], active: true },
-  generic_document_pdf: { primaryExt: ".pdf", required: [], active: true },
-  generic_document_word: { primaryExt: ".docx", required: [], alternatePrimaryExts: [".doc"], active: true },
-  tabular_excel: { primaryExt: ".xlsx", required: [], alternatePrimaryExts: [".xls"], active: true },
-  generic_document_ppt: { primaryExt: ".pptx", required: [], alternatePrimaryExts: [".ppt"], active: true },
+  tabular_csv: { label: "CSV", primaryExt: ".csv", required: [], alternatePrimaryExts: [".tsv"], active: true },
+  generic_document_pdf: { label: "PDF", primaryExt: ".pdf", required: [], active: true },
+  generic_document_word: { label: "Word", primaryExt: ".docx", required: [], alternatePrimaryExts: [".doc"], active: true },
+  tabular_excel: { label: "Excel", primaryExt: ".xlsx", required: [], alternatePrimaryExts: [".xls"], active: true },
+  generic_document_ppt: { label: "PowerPoint", primaryExt: ".pptx", required: [], alternatePrimaryExts: [".ppt"], active: true },
   raster_geotiff: {
+    label: "Raster (GeoTIFF)",
     primaryExt: ".tif",
     required: [],
     optional: [".tfw"],
@@ -62,15 +66,16 @@ export const SUPPORTED_FORMATS: Record<
     active: true,
   },
   vector_geojson: {
+    label: "GeoJSON",
     primaryExt: ".geojson",
     required: [],
     optional: [],
     active: true,
   },
-  vector_kml: { primaryExt: ".kml", required: [], optional: [], active: false },
-  raster_netcdf: { primaryExt: ".nc", required: [], active: false },
-  raster_zarr: { primaryExt: ".zarr", required: [], isDirectory: true, active: false },
-  tabular_parquet: { primaryExt: ".parquet", required: [], active: true },
+  vector_kml: { label: "KML", primaryExt: ".kml", required: [], optional: [], active: false },
+  raster_netcdf: { label: "NetCDF", primaryExt: ".nc", required: [], active: false },
+  raster_zarr: { label: "ZARR", primaryExt: ".zarr", required: [], isDirectory: true, active: false },
+  tabular_parquet: { label: "Parquet", primaryExt: ".parquet", required: [], active: true },
 };
 
 export const LAYER_Z_INDICES = {

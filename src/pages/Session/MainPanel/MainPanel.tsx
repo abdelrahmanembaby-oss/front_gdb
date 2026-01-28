@@ -374,11 +374,12 @@ export default function MainPanel() {
                 />
 
                 <div
-                  className="relative"
+                  className="absolute top-0 left-0 right-0 z-20 bg-white shadow-lg border-b border-gray-200"
                   style={{
-                    height: `${currentMapHeight}%`,
-                    minHeight: isMapExpanded ? "10%" : "0%",
+                    height: isMapExpanded ? `${mapHeight}%` : "0%",
                     transition: isDragging ? "none" : "height 0.2s ease-in-out",
+                    overflow: "hidden",
+                    visibility: isMapExpanded ? "visible" : "hidden",
                   }}
                 >
                   <MapDrawer isExpanded={isMapExpanded} />
@@ -387,23 +388,25 @@ export default function MainPanel() {
 
                   {isMapExpanded && (
                     <div
-                      className={`z-20 absolute -bottom-2 left-0 right-0 h-2 cursor-ns-resize bg-gray-200 hover:bg-gray-300 transition-colors duration-200 flex items-center justify-center group ${isDragging ? "bg-blue-300" : ""
+                      className={`z-30 absolute -bottom-2 left-0 right-0 h-4 cursor-ns-resize flex items-center justify-center group ${isDragging ? "bg-blue-300/30" : ""
                         }`}
                       onMouseDown={handleMouseDown}
                     >
-                      <div className="w-12 h-1 bg-gray-400 rounded-full group-hover:bg-gray-600 transition-colors duration-200"></div>
+                      <div className="w-12 h-1.5 bg-gray-300 rounded-full group-hover:bg-gray-500 transition-colors duration-200 shadow-sm"></div>
                     </div>
                   )}
                 </div>
               </>
             )}
 
-            <ChatSection
-              messages={messages}
-              showToolCalls={showToolCalls}
-              setMessages={setMessages}
-              forceScrollToken={forceScrollToken}
-            />
+            <div className="flex-1 flex flex-col overflow-hidden h-full pt-12">
+              <ChatSection
+                messages={messages}
+                showToolCalls={showToolCalls}
+                setMessages={setMessages}
+                forceScrollToken={forceScrollToken}
+              />
+            </div>
           </div>
 
           <Rightbar

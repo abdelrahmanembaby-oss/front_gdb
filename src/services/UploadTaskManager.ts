@@ -411,7 +411,7 @@ export class UploadTaskManager {
 
           let parts: any[] | undefined;
           if (instr.upload_type === "multipart") {
-            const engine = new MultipartUploadEngine(file, instr.upload_id, {
+            const engine = new MultipartUploadEngine(file, instr.upload_url, {
               signal: fileController.signal,
               onProgress: (loaded) => onProgress(loaded)
             });
