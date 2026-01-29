@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import type { UploadProgressProps, FileProgress } from "../../../../types/upload.types";
-import { FiChevronDown, FiChevronUp, FiCheck, FiX, FiLoader, FiClock } from "react-icons/fi";
+import { FiChevronDown, FiChevronUp, FiCheck, FiX, FiLoader, FiClock, FiCheckCircle } from "react-icons/fi";
+import { MdDoneAll } from "react-icons/md";
 
 const formatBytes = (bytes: number): string => {
   if (bytes === 0) return "0 B";
@@ -34,10 +35,20 @@ const FileProgressItem: React.FC<{ file: FileProgress }> = ({ file }) => {
       barColor: "bg-green-500",
       textColor: "text-green-600",
     },
+    skipped: {
+      icon: <MdDoneAll className="text-emerald-500" size={14} />,
+      barColor: "bg-emerald-400",
+      textColor: "text-emerald-600",
+    },
     failed: {
       icon: <FiX className="text-red-500" size={12} />,
       barColor: "bg-red-400",
       textColor: "text-red-600",
+    },
+    cancelled: {
+      icon: <FiX className="text-amber-500" size={12} />,
+      barColor: "bg-amber-300",
+      textColor: "text-amber-600",
     },
   }[file.status] || {
     icon: <FiClock className="text-gray-400" size={12} />,
@@ -53,21 +64,21 @@ const FileProgressItem: React.FC<{ file: FileProgress }> = ({ file }) => {
           {file.filename}
         </span>
         <span className="text-gray-400 whitespace-nowrap text-[11px] flex-shrink-0 ml-auto">
-          {file.status === "uploading" ? `${formatBytes(file.loaded)} / ${formatBytes(file.size)}` : formatBytes(file.size)}
+          {file.status === "uploading" ? `${formatBytes(file.loaded)} / ${formatBytes(file.size)}` : (file.status === "skipped" ? "Existing" : formatBytes(file.size))}
         </span>
         {file.status === "uploading" && (
           <span className={`${statusConfig.textColor} font-semibold w-9 text-right flex-shrink-0`}>{pct}%</span>
         )}
       </div>
-      {(file.status === "uploading" || file.status === "processing" || file.status === "completed") && (
+      {(file.status === "uploading" || file.status === "processing" || file.status === "completed" || file.status === "skipped" || file.status === "cancelled") && (
         <div className="h-1 w-full max-w-[calc(100%-20px)] overflow-hidden rounded-full bg-gray-100 mt-1.5 ml-5">
           <div
             className={`h-full ${statusConfig.barColor} transition-all duration-200 ease-out`}
-            style={{ width: `${file.status === "completed" ? 100 : pct}%` }}
+            style={{ width: `${(file.status === "completed" || file.status === "skipped" || file.status === "cancelled") ? 100 : pct}%` }}
           />
         </div>
       )}
-      {file.status === "failed" && file.error && (
+      {(file.status === "failed" || file.status === "cancelled") && file.error && (
         <p className="text-[11px] text-red-500 mt-1 ml-5 truncate w-full" title={file.error}>
           {file.error}
         </p>
@@ -115,8 +126,9 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
 
   if (!showProgressBar) return null;
 
-  const completedCount = fileProgresses.filter(f => f.status === "completed").length;
+  const completedCount = fileProgresses.filter(f => f.status === "completed" || f.status === "skipped").length;
   const failedCount = fileProgresses.filter(f => f.status === "failed").length;
+  const cancelledCount = fileProgresses.filter(f => f.status === "cancelled").length;
   const totalCount = fileProgresses.length;
 
   const statusMessage = getStatusMessage(
@@ -130,7 +142,7 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
 
   // Determine progress bar color based on state
   // Keep it blue even during processing to look like a single upload task
-  const progressBarColor = failedCount > 0 ? "bg-amber-500" : "bg-blue-500";
+  const progressBarColor = (failedCount > 0 || cancelledCount > 0) ? "bg-amber-500" : "bg-blue-500";
 
   return (
     <div className="mt-4">
@@ -156,9 +168,9 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
             className="w-full flex items-center justify-between px-3 py-2.5 bg-gray-50/80 hover:bg-gray-100/80 text-xs text-gray-600 transition-colors cursor-pointer"
           >
             <span className="font-medium">
-              {failedCount > 0 ? (
+              {failedCount > 0 || cancelledCount > 0 ? (
                 <span className="text-amber-600">
-                  {completedCount} uploaded, {failedCount} failed
+                  {completedCount} uploaded, {failedCount + cancelledCount} stopped
                 </span>
               ) : (
                 <span>{`${completedCount} of ${totalCount} files uploaded`}</span>

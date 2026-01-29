@@ -11,7 +11,7 @@ export type UploadPhase =
   | "canceled"
   | "partial_success"; // Some files succeeded, some failed - user can retry
 
-export type FileUploadStatus = "pending" | "uploading" | "processing" | "completed" | "failed" | "cancelled";
+export type FileUploadStatus = "pending" | "uploading" | "processing" | "completed" | "failed" | "cancelled" | "skipped";
 
 export interface FileProgress {
   filename: string;

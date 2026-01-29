@@ -1,9 +1,9 @@
 import api from "../axios/Axios";
 import { SSEEventType } from "../constants/sseEvents";
 import { type PersistedUploadState, type FileProgress } from "../types/upload.types";
-import { ResumableUploadEngine } from "./ResumableUploadEngine";
+import { ParallelDirectUploadEngine } from "./ParallelDirectUploadEngine";
 import { type UploadCompleteResponse } from "../types/api.types";
-import { SUPPORTED_FORMATS } from "../utils/data";
+import { SUPPORTED_FORMATS, MAP_FILE_EXTS } from "../utils/data";
 import { getTaskMetadata, getTaskProgress } from "../utils/taskUtils";
 
 /** Upload instruction from backend */
@@ -12,6 +12,7 @@ interface UploadInstruction {
   filename: string;
   upload_url: string;
   upload_type: string;
+  total_parts?: number;
   already_completed?: boolean;
 }
 
@@ -20,6 +21,11 @@ type GlobalListener = (sessionId: string, state: PersistedUploadState) => void;
 
 export class UploadTaskManager {
   private static _instance: UploadTaskManager;
+  
+  // Concurrency Limits (Browser connection budget)
+  private static readonly TOTAL_CONNECTION_BUDGET = 6;
+  private static readonly MAX_PARALLEL_FILES = 2;
+
   static get instance() {
     if (!this._instance) this._instance = new UploadTaskManager();
     return this._instance;
@@ -60,6 +66,15 @@ export class UploadTaskManager {
 
   private setState(sessionId: string, patch: Partial<PersistedUploadState>) {
     const prev = this.getState(sessionId);
+    
+    // Automatically compute failedFiles if fileProgresses is present in patch or state
+    if (patch.fileProgresses || prev.fileProgresses) {
+        const currentProgresses = patch.fileProgresses || prev.fileProgresses;
+        patch.failedFiles = currentProgresses
+            .filter(f => f.status === "failed" || f.status === "cancelled")
+            .map(f => f.filename);
+    }
+
     const next = { ...prev, ...patch };
     this.states.set(sessionId, next);
     this.listeners.get(sessionId)?.forEach((cb) => cb(next));
@@ -167,19 +182,33 @@ export class UploadTaskManager {
     const sessionTasks = this.taskProgresses.get(sessionId) ?? new Map<number, number>();
     const doneSet = this.completedTaskIds.get(sessionId) ?? new Set<number>();
     
+    // Check for failures first
+    // We need to know if ANY of the processing tasks failed
+    let anyFailed = false;
     let totalProgress = 0;
+
     state.processingTasks.forEach(id => {
       const taskPct = sessionTasks.has(id) ? sessionTasks.get(id)! : (doneSet.has(id) ? 100 : 0);
       totalProgress += taskPct;
+      
+      // If task is in doneSet but progress is 0 or we have other metadata about failure
+      // Actually, handleSSEEvent should have set fp.status = "failed"
     });
+
+    const fileMap = this.fileProgressMaps.get(sessionId);
+    anyFailed = fileMap ? Array.from(fileMap.values()).some(f => f.status === "failed") : false;
+
+    if (anyFailed) {
+        this.stopSafetyPolling(sessionId);
+        this.setState(sessionId, { phase: "failed" });
+        return;
+    }
     
     const avg = Math.round(totalProgress / state.processingTasks.length);
     this.setState(sessionId, { processingPct: avg });
 
     if (avg === 100) {
       // CRITICAL: Do not transition to 'done' if we are still physically uploading other files
-      // We check if all files in fileProgressMaps are 'completed'
-      const fileMap = this.fileProgressMaps.get(sessionId);
       const allFilesDone = fileMap ? Array.from(fileMap.values()).every(f => f.status === "completed") : true;
 
       if (!allFilesDone) {
@@ -292,11 +321,20 @@ export class UploadTaskManager {
     completedGroupNames: Record<string, string[]>,
     onFilesUploaded: () => void
   ) {
-    // Only clear global state if this is a fresh start, not a retry
-    // But for simplicity, we assume startUpload is called for a BATCH.
-    // Retry calls will likely come through a different method or just call this with one file.
-    // If calling with one file (retry), we shouldn't wipe the other files' progress.
+    // 1. Clear previous batch if it reached a terminal state
+    const prevState = this.getState(sessionId);
+    const isTerminal = ["done", "failed", "partial_success", "canceled"].includes(prevState.phase);
     
+    if (isTerminal) {
+        this.fileProgressMaps.delete(sessionId);
+        this.serverToLocalFilenameMap.delete(sessionId);
+        this.uploadIds.delete(sessionId);
+        this.taskProgresses.delete(sessionId);
+        this.completedTaskIds.delete(sessionId);
+        // Reset percentages for immediate visual feedback
+        this.setState(sessionId, { uploadPct: 0, processingPct: 0, processingTasks: [] });
+    }
+
     // We check if we already have progress for this session
     let fileMap = this.fileProgressMaps.get(sessionId);
     if (!fileMap) {
@@ -346,7 +384,7 @@ export class UploadTaskManager {
             role = ext.replace(".", "") || "sidecar";
           }
           
-          return { role, filename: f.name, size_bytes: f.size, upload_type: "resumable" };
+          return { role, filename: f.name, size_bytes: f.size };
         });
 
         const initRes = await api.post<{
@@ -379,6 +417,10 @@ export class UploadTaskManager {
           this.uploadIds.get(sessionId)?.set(files[idx].name, instr.upload_id);
         });
 
+        // Adaptive Concurrency Calculation
+        const fileConcurrency = Math.min(files.length, UploadTaskManager.MAX_PARALLEL_FILES);
+        const partsConcurrency = Math.floor(UploadTaskManager.TOTAL_CONNECTION_BUDGET / fileConcurrency);
+
         const uploadFile = async (file: File, instr: UploadInstruction) => {
           const fp = fileMap!.get(file.name)!;
           
@@ -394,7 +436,8 @@ export class UploadTaskManager {
             return;
           }
 
-          const isWeighted = file.name.toLowerCase().endsWith(".tif") || file.name.toLowerCase().endsWith(".tiff");
+          const lowerName = file.name.toLowerCase();
+          const isWeighted = MAP_FILE_EXTS.some(ext => lowerName.endsWith(ext)) || lowerName.endsWith(".parquet");
           
           fp.status = "uploading";
           this.setState(sessionId, { fileProgresses: Array.from(fileMap!.values()) });
@@ -409,20 +452,20 @@ export class UploadTaskManager {
             this.updateOverallProgress(sessionId);
           };
 
-          if (instr.upload_type === "resumable") {
-            const engine = new ResumableUploadEngine(file, instr.upload_url, {
-              signal: fileController.signal,
-              onProgress: (loaded) => onProgress(loaded)
-            });
-            await engine.run();
-          } else {
-            // Fallback for non-GCS providers if ever added
-            await api.post(instr.upload_url, file, {
-              headers: { "Content-Type": file.type || "application/octet-stream" },
-              signal: fileController.signal,
-              onUploadProgress: (e) => onProgress(e.loaded)
-            });
+          if (instr.already_completed) {
+            console.log(`[UploadTaskManager] File ${file.name} already completed. Skipping.`);
+            fp.status = "skipped";
+            fp.loaded = fp.size;
+            this.updateOverallProgress(sessionId);
+            return;
           }
+
+          const engine = new ParallelDirectUploadEngine(file, instr.upload_id, instr.total_parts || 1, {
+            signal: fileController.signal,
+            concurrency: partsConcurrency,
+            onProgress: (loaded) => onProgress(loaded)
+          });
+          await engine.run();
 
           const res = await api.post<UploadCompleteResponse>(`/uploads/${instr.upload_id}/complete`, {}, { signal: fileController.signal });
           
@@ -444,7 +487,7 @@ export class UploadTaskManager {
         };
 
         const pool = [...files];
-        const workers = Array.from({ length: 3 }, async () => {
+        const workers = Array.from({ length: fileConcurrency }, async () => {
           while (pool.length > 0) {
             const file = pool.shift()!;
             const index = files.indexOf(file);
@@ -475,15 +518,19 @@ export class UploadTaskManager {
         await Promise.all(workers);
 
         const state = this.getState(sessionId);
+        const currentFileProgresses = Array.from(fileMap!.values());
         
-        // Check if ANY file failed
-        const anyFailed = Array.from(fileMap!.values()).some(f => f.status === "failed");
+        // Determine final phase
+        const anyFailed = currentFileProgresses.some(f => f.status === "failed");
+        const anyCanceled = currentFileProgresses.some(f => f.status === "cancelled");
+        const allDoneOrCanceled = currentFileProgresses.every(f => ["completed", "skipped", "cancelled"].includes(f.status));
+
         if (anyFailed) {
              this.setState(sessionId, { phase: "partial_success" });
-             // We don't trigger onFilesUploaded yet if things failed, user might retry
-             // Or we do trigger it so at least the good files show up?
-             // Let's trigger it.
              onFilesUploaded();
+        } else if (allDoneOrCanceled && anyCanceled) {
+            // If nothing "failed" but some were "canceled", it's a clean cancellation
+            this.setState(sessionId, { phase: "canceled" });
         } else if (state.phase === "processing") {
           // Stay in processing phase. SSE will trigger 'done'
           this.recalculateProcessingProgress(sessionId);

@@ -1,0 +1,176 @@
+import api from "../axios/Axios";
+
+export interface ParallelDirectUploadOptions {
+  chunkSize?: number; // Default 32MB
+  concurrency?: number; // Default 4
+  signal?: AbortSignal;
+  onProgress?: (loaded: number, total: number) => void;
+}
+
+export class ParallelDirectUploadEngine {
+  private file: File;
+  private uploadId: string;
+  private totalParts: number;
+  private chunkSize: number;
+  private concurrency: number;
+  private abortController: AbortController;
+  private onProgress: (loaded: number, total: number) => void;
+  private partProgress: Map<number, number>; // partNumber -> loadedBytes
+
+  constructor(
+    file: File,
+    uploadId: string,
+    totalParts: number,
+    options: ParallelDirectUploadOptions = {}
+  ) {
+    this.file = file;
+    this.uploadId = uploadId;
+    this.totalParts = totalParts;
+    this.chunkSize = options.chunkSize || 64 * 1024 * 1024;
+    this.concurrency = options.concurrency || 3;
+    this.abortController = new AbortController();
+    this.onProgress = options.onProgress || (() => {});
+    this.partProgress = new Map();
+
+    if (options.signal) {
+      options.signal.addEventListener("abort", () => {
+        this.abortController.abort();
+      });
+    }
+  }
+
+  async run(): Promise<void> {
+    console.log(`[ParallelDirectUploadEngine] Starting parallel upload for ${this.file.name} (${this.totalParts} parts)`);
+
+    // 1. Check for already completed parts (Resume logic)
+    let completedParts: number[] = [];
+    try {
+        const checkRes = await api.get<number[]>(`/uploads/${this.uploadId}/parts`);
+        if (checkRes.data) {
+            completedParts = checkRes.data;
+            console.log(`[ParallelDirectUploadEngine] Resuming. Skipping ${completedParts.length} parts.`);
+        }
+    } catch (e) {
+        console.warn("[ParallelDirectUploadEngine] Failed to check status, starting from 0", e);
+    }
+
+    const allParts = Array.from({ length: this.totalParts }, (_, i) => i + 1);
+    const pendingParts = allParts.filter(p => !completedParts.includes(p));
+    
+    // Mark completed parts as full in progress map
+    completedParts.forEach(p => {
+        const start = (p - 1) * this.chunkSize;
+        const end = Math.min(p * this.chunkSize, this.file.size);
+        this.partProgress.set(p, end - start);
+    });
+    this.reportTotalProgress();
+
+    const pool = [...pendingParts];
+    const workers = Array.from({ length: this.concurrency }, () => this.worker(pool));
+
+    try {
+      await Promise.all(workers);
+      console.log(`[ParallelDirectUploadEngine] Finished all parts for ${this.file.name}`);
+    } catch (err) {
+      console.error(`[ParallelDirectUploadEngine] Upload failed for ${this.file.name}:`, err);
+      throw err;
+    }
+  }
+
+  private async worker(pool: number[]): Promise<void> {
+    while (pool.length > 0) {
+      if (this.abortController.signal.aborted) return;
+
+      const partNumber = pool.shift();
+      if (partNumber === undefined) break;
+
+      let retries = 3;
+      let success = false;
+      let lastError: any = null;
+
+      while (retries > 0 && !success) {
+        try {
+          await this.uploadPart(partNumber);
+          success = true;
+        } catch (err: any) {
+          if (this.abortController.signal.aborted || err.name === "AbortError" || err.message === "Part upload canceled") {
+             console.log(`[ParallelDirectUploadEngine] Part ${partNumber} canceled.`);
+             throw err; // Stop retrying immediately
+          }
+          retries--;
+          lastError = err;
+          console.warn(`[ParallelDirectUploadEngine] Part ${partNumber} failed, retries left: ${retries}`, err);
+          if (retries > 0) {
+            // Wait 1s before retry
+            await new Promise(resolve => setTimeout(resolve, 1000));
+          }
+        }
+      }
+
+      if (!success) {
+        console.error(`[ParallelDirectUploadEngine] Part ${partNumber} failed permanently after 3 retries.`);
+        throw lastError || new Error(`Part ${partNumber} failed permanently`);
+      }
+    }
+  }
+
+  private async uploadPart(partNumber: number): Promise<void> {
+    const start = (partNumber - 1) * this.chunkSize;
+    const end = Math.min(partNumber * this.chunkSize, this.file.size);
+    const chunk = this.file.slice(start, end);
+
+    // 1. Get Signed URL
+    const signRes = await api.post<{ upload_url: string }>(
+      `/uploads/${this.uploadId}/parts/${partNumber}/sign`,
+      {},
+      { signal: this.abortController.signal }
+    );
+    const signedUrl = signRes.data.upload_url;
+
+    // 2. PUT directly to GCS
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      
+      const abortHandler = () => {
+        xhr.abort();
+        reject(new Error("Part upload canceled"));
+      };
+      this.abortController.signal.addEventListener("abort", abortHandler);
+
+      xhr.open("PUT", signedUrl);
+      xhr.setRequestHeader("Content-Type", "application/octet-stream");
+
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          this.partProgress.set(partNumber, e.loaded);
+          this.reportTotalProgress();
+        }
+      };
+
+      xhr.onload = () => {
+        this.abortController.signal.removeEventListener("abort", abortHandler);
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve();
+        } else {
+          reject(new Error(`Part ${partNumber} failed with status ${xhr.status}`));
+        }
+      };
+
+      xhr.onerror = () => {
+        this.abortController.signal.removeEventListener("abort", abortHandler);
+        reject(new Error(`Network error on part ${partNumber}`));
+      };
+
+      xhr.send(chunk);
+    });
+
+    // Ensure we mark it as 100% for this part
+    this.partProgress.set(partNumber, chunk.size);
+    this.reportTotalProgress();
+  }
+
+  private reportTotalProgress() {
+    const totalLoaded = Array.from(this.partProgress.values()).reduce((a, b) => a + b, 0);
+    this.onProgress(totalLoaded, this.file.size);
+  }
+}
