@@ -16,6 +16,7 @@ export class ParallelDirectUploadEngine {
   private abortController: AbortController;
   private onProgress: (loaded: number, total: number) => void;
   private partProgress: Map<number, number>; // partNumber -> loadedBytes
+  private urlCache: Map<number, string>; // partNumber -> signedUrl
 
   constructor(
     file: File,
@@ -31,6 +32,7 @@ export class ParallelDirectUploadEngine {
     this.abortController = new AbortController();
     this.onProgress = options.onProgress || (() => {});
     this.partProgress = new Map();
+    this.urlCache = new Map();
 
     if (options.signal) {
       options.signal.addEventListener("abort", () => {
@@ -77,12 +79,41 @@ export class ParallelDirectUploadEngine {
     }
   }
 
+  private async fetchBatchUrls(partNumbers: number[]): Promise<void> {
+    if (partNumbers.length === 0) return;
+    
+    console.log(`[ParallelDirectUploadEngine] Fetching batch URLs for parts: ${partNumbers.join(", ")}`);
+    const res = await api.post<{ urls: Record<number, string> }>(
+      `/uploads/${this.uploadId}/sign-batch`,
+      { part_numbers: partNumbers },
+      { signal: this.abortController.signal }
+    );
+
+    Object.entries(res.data.urls).forEach(([num, url]) => {
+      this.urlCache.set(parseInt(num), url);
+    });
+  }
+
   private async worker(pool: number[]): Promise<void> {
     while (pool.length > 0) {
       if (this.abortController.signal.aborted) return;
 
       const partNumber = pool.shift();
       if (partNumber === undefined) break;
+
+      // Ensure we have a URL for this part (Fetch batch if missing)
+      if (!this.urlCache.has(partNumber)) {
+          // Grab this part + next few to fill budget
+          const batch = [partNumber, ...pool.slice(0, 9)];
+          try {
+              await this.fetchBatchUrls(batch);
+          } catch (err) {
+              console.error("[ParallelDirectUploadEngine] Failed to fetch batch URLs", err);
+              // Put part back in pool and let retries or next worker handle it
+              pool.unshift(partNumber);
+              throw err;
+          }
+      }
 
       let retries = 3;
       let success = false;
@@ -119,13 +150,11 @@ export class ParallelDirectUploadEngine {
     const end = Math.min(partNumber * this.chunkSize, this.file.size);
     const chunk = this.file.slice(start, end);
 
-    // 1. Get Signed URL
-    const signRes = await api.post<{ upload_url: string }>(
-      `/uploads/${this.uploadId}/parts/${partNumber}/sign`,
-      {},
-      { signal: this.abortController.signal }
-    );
-    const signedUrl = signRes.data.upload_url;
+    // 1. Get Cached Signed URL
+    const signedUrl = this.urlCache.get(partNumber);
+    if (!signedUrl) {
+        throw new Error(`No signed URL cached for part ${partNumber}`);
+    }
 
     // 2. PUT directly to GCS
     await new Promise<void>((resolve, reject) => {
