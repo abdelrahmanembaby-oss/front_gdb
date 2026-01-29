@@ -85,18 +85,12 @@ const getStatusMessage = (
   completedCount: number,
   totalCount: number
 ): string => {
-  if (isProcessing) {
-    if (processingPct < 30) return "Optimizing files for map display...";
-    if (processingPct < 70) return "Converting to cloud-optimized format...";
-    if (processingPct < 95) return "Finalizing processing...";
-    return "Almost done...";
-  }
-
-  if (phase === "uploading") {
+  // Always show "Uploading" messages even during processing phase (70/30 Rule)
+  if (phase === "uploading" || isProcessing) {
     if (completedCount === 0 && uploadPct < 5) return "Starting upload...";
-    if (completedCount === totalCount) return "Completing upload...";
-    if (uploadPct > 90) return "Finishing up...";
-    return `Uploading ${completedCount + 1} of ${totalCount} files...`;
+    if (uploadPct > 90 && uploadPct < 100) return "Finishing up...";
+    if (uploadPct >= 100) return "Completing upload...";
+    return `Uploading ${Math.min(completedCount + 1, totalCount)} of ${totalCount} files...`;
   }
 
   return "Preparing...";
@@ -135,7 +129,8 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
   );
 
   // Determine progress bar color based on state
-  const progressBarColor = failedCount > 0 ? "bg-amber-500" : isProcessing ? "bg-indigo-500" : "bg-blue-500";
+  // Keep it blue even during processing to look like a single upload task
+  const progressBarColor = failedCount > 0 ? "bg-amber-500" : "bg-blue-500";
 
   return (
     <div className="mt-4">
@@ -166,7 +161,7 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
                   {completedCount} uploaded, {failedCount} failed
                 </span>
               ) : (
-                <span>{isProcessing ? "Optimizing files..." : `${completedCount} of ${totalCount} files uploaded`}</span>
+                <span>{`${completedCount} of ${totalCount} files uploaded`}</span>
               )}
             </span>
             {expanded ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />}
@@ -181,13 +176,7 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
         </div>
       )}
 
-      {/* Processing phase indicator */}
-      {isProcessing && (
-        <p className="mt-2 text-[11px] text-gray-500 flex items-center gap-1.5">
-          <FiLoader className="animate-spin" size={10} />
-          <span>Files are being optimized for fast map rendering</span>
-        </p>
-      )}
+      {/* Processing phase indicator - Hidden from user to maintain 'Uploading' illusion */}
     </div>
   );
 };

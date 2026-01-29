@@ -35,11 +35,23 @@ export class ResumableUploadEngine {
     // 1. Check current offset (Resume logic)
     let currentOffset = 0;
     try {
+        const headers: Record<string, string> = {
+            'Content-Range': `bytes */${this.file.size}`
+        };
+
+        // Add Auth Token if it's an internal proxy request
+        if (!this.sessionUri.includes("storage.googleapis.com")) {
+            const token = localStorage.getItem("access_token");
+            if (token) {
+                headers["Authorization"] = `Bearer ${token}`;
+            }
+        }
+
         const checkRes = await fetch(this.sessionUri, {
             method: 'PUT',
-            headers: {
-                'Content-Range': `bytes */${this.file.size}`
-            }
+            mode: 'cors',
+            credentials: 'omit',
+            headers: headers
         });
         
         if (checkRes.status === 308) {
@@ -80,6 +92,14 @@ export class ResumableUploadEngine {
                 xhr.open("PUT", this.sessionUri);
                 xhr.setRequestHeader("Content-Range", contentRange);
                 xhr.setRequestHeader("Content-Type", "application/octet-stream");
+                
+                // Add Auth Token if it's an internal proxy request
+                if (!this.sessionUri.includes("storage.googleapis.com")) {
+                    const token = localStorage.getItem("access_token");
+                    if (token) {
+                        xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+                    }
+                }
 
                 xhr.upload.onprogress = (e) => {
                     if (e.lengthComputable) {
