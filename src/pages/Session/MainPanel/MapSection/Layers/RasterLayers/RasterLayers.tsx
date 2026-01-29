@@ -70,8 +70,8 @@ const RasterLayers = React.memo(() => {
       
       const progress = getTaskProgress(task);
 
-      // Raster (COG) conversion progress - listen for both names for safety
-      if (task.name === "standardize_raster" || task.name === "convert_tif_to_cog") {
+      // Raster (COG) conversion progress - only listen for the new unified task name
+      if (task.name === "preprocess_asset") {
         switch (task.status) {
           case TaskStatus.PROGRESS:
             if (!isSelected) return;

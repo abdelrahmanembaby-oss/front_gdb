@@ -11,7 +11,7 @@ export class ResumableUploadEngine {
     file: File,
     sessionUri: string,
     options: {
-      chunkSize?: number; // Default 10MB
+      chunkSize?: number; // Default 256MB
       signal?: AbortSignal;
       onProgress?: (loaded: number, total: number) => void;
     }

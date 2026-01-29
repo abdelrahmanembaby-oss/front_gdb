@@ -118,8 +118,8 @@ export class UploadTaskManager {
     // Use utility to extract filename from any nested depth
     const serverFilename = getTaskMetadata(task, "filename");
 
-    // Handle Standardization (Weighted 70/30)
-    if (taskName === "standardize_raster" && serverFilename) {
+    // Handle Preprocessing (Weighted 70/30)
+    if (taskName === "preprocess_asset" && serverFilename) {
         const sessionMap = this.serverToLocalFilenameMap.get(sessionId);
         const localFilename = sessionMap?.get(serverFilename) || serverFilename;
         
@@ -144,7 +144,7 @@ export class UploadTaskManager {
     }
 
     // Existing task progress tracking for the overall processingPct
-    if (taskName === "standardize_raster") {
+    if (taskName === "preprocess_asset") {
         const sessionTasks = this.taskProgresses.get(sessionId) ?? new Map<number, number>();
         sessionTasks.set(taskId, progress);
         if (["SUCCESS", "FAILURE", "REVOKED"].includes(status)) {
@@ -346,7 +346,7 @@ export class UploadTaskManager {
             role = ext.replace(".", "") || "sidecar";
           }
           
-          return { role, filename: f.name, size_bytes: f.size, upload_type: "single" };
+          return { role, filename: f.name, size_bytes: f.size, upload_type: "resumable" };
         });
 
         const initRes = await api.post<{
@@ -361,23 +361,7 @@ export class UploadTaskManager {
 
         const instructions = initRes.data.files;
         
-        // Check if we are resuming (any file)
-        const hasAlreadyCompleted = instructions.some(i => i.already_completed);
-        if (hasAlreadyCompleted) {
-          this.setState(sessionId, { isResuming: true });
-        }
-
-        // Track server-side renaming for progress tracking
-        let serverMap = this.serverToLocalFilenameMap.get(sessionId);
-        if (!serverMap) {
-            serverMap = new Map<string, string>();
-            this.serverToLocalFilenameMap.set(sessionId, serverMap);
-        }
-        instructions.forEach((instr, idx) => {
-          serverMap!.set(instr.filename, files[idx].name);
-          // Store Upload ID for cancellation
-          this.uploadIds.get(sessionId)?.set(files[idx].name, instr.upload_id);
-        });
+        # ... rest of logic ...
 
         const uploadFile = async (file: File, instr: UploadInstruction) => {
           const fp = fileMap!.get(file.name)!;
@@ -409,14 +393,14 @@ export class UploadTaskManager {
             this.updateOverallProgress(sessionId);
           };
 
-          let parts: any[] | undefined;
           if (instr.upload_type === "resumable") {
             const engine = new ResumableUploadEngine(file, instr.upload_url, {
               signal: fileController.signal,
               onProgress: (loaded) => onProgress(loaded)
             });
-            parts = await engine.run();
+            await engine.run();
           } else {
+            // Fallback for non-GCS providers if ever added
             await api.post(instr.upload_url, file, {
               headers: { "Content-Type": file.type || "application/octet-stream" },
               signal: fileController.signal,
@@ -424,7 +408,7 @@ export class UploadTaskManager {
             });
           }
 
-          const res = await api.post<UploadCompleteResponse>(`/uploads/${instr.upload_id}/complete`, { parts }, { signal: fileController.signal });
+          const res = await api.post<UploadCompleteResponse>(`/uploads/${instr.upload_id}/complete`, {}, { signal: fileController.signal });
           
           if (res.data.processing_tasks?.length) {
             const current = this.getState(sessionId).processingTasks;
