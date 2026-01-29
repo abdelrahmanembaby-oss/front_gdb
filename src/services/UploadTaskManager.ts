@@ -361,7 +361,23 @@ export class UploadTaskManager {
 
         const instructions = initRes.data.files;
         
-        # ... rest of logic ...
+        // Check if we are resuming (any file)
+        const hasAlreadyCompleted = instructions.some(i => i.already_completed);
+        if (hasAlreadyCompleted) {
+          this.setState(sessionId, { isResuming: true });
+        }
+
+        // Track server-side renaming for progress tracking
+        let serverMap = this.serverToLocalFilenameMap.get(sessionId);
+        if (!serverMap) {
+            serverMap = new Map<string, string>();
+            this.serverToLocalFilenameMap.set(sessionId, serverMap);
+        }
+        instructions.forEach((instr, idx) => {
+          serverMap!.set(instr.filename, files[idx].name);
+          // Store Upload ID for cancellation
+          this.uploadIds.get(sessionId)?.set(files[idx].name, instr.upload_id);
+        });
 
         const uploadFile = async (file: File, instr: UploadInstruction) => {
           const fp = fileMap!.get(file.name)!;
