@@ -18,6 +18,7 @@ export class ParallelDirectUploadEngine {
   private partProgress: Map<number, number>; // partNumber -> loadedBytes
   private urlCache: Map<number, string>; // partNumber -> signedUrl
   private partEtags: Map<number, string>; // partNumber -> ETag
+  private prefetchPromise: Promise<void> | null = null;
 
   constructor(
     file: File,
@@ -110,20 +111,40 @@ export class ParallelDirectUploadEngine {
     while (pool.length > 0) {
       if (this.abortController.signal.aborted) return;
 
+      // 1. PIPELINE CHECK: If cache is getting low, trigger background prefetch
+      // We check if the next 'concurrency * 2' parts are already signed.
+      const peekAhead = pool.slice(0, this.concurrency * 2);
+      const missingInCache = peekAhead.filter(p => !this.urlCache.has(p));
+      
+      if (missingInCache.length > 0 && !this.prefetchPromise) {
+          // Trigger background fetch for the next batch (min 10)
+          const batchSize = Math.max(10, this.concurrency * 2);
+          const nextBatch = pool.filter(p => !this.urlCache.has(p)).slice(0, batchSize);
+          
+          if (nextBatch.length > 0) {
+              this.prefetchPromise = this.fetchBatchUrls(nextBatch).finally(() => {
+                  this.prefetchPromise = null;
+              });
+          }
+      }
+
       const partNumber = pool.shift();
       if (partNumber === undefined) break;
 
-      // Ensure we have a URL for this part (Fetch batch if missing)
+      // 2. CACHE HIT CHECK: If the current part isn't cached yet, we must wait
       if (!this.urlCache.has(partNumber)) {
-          // Grab this part + next few to fill budget
-          const batch = [partNumber, ...pool.slice(0, 9)];
-          try {
-              await this.fetchBatchUrls(batch);
-          } catch (err) {
-              console.error("[ParallelDirectUploadEngine] Failed to fetch batch URLs", err);
-              // Put part back in pool and let retries or next worker handle it
-              pool.unshift(partNumber);
-              throw err;
+          if (this.prefetchPromise) {
+              await this.prefetchPromise;
+          }
+          // If still not in cache (e.g. wasn't in the background batch), do a final blocking fetch
+          if (!this.urlCache.has(partNumber)) {
+              try {
+                  await this.fetchBatchUrls([partNumber, ...pool.slice(0, 9)]);
+              } catch (err) {
+                  console.error("[ParallelDirectUploadEngine] Failed to fetch URLs", err);
+                  pool.unshift(partNumber);
+                  throw err;
+              }
           }
       }
 
