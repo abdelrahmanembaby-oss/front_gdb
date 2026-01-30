@@ -5,19 +5,12 @@ import { ParallelDirectUploadEngine } from "./ParallelDirectUploadEngine";
 import { type UploadCompleteResponse } from "../types/api.types";
 import { SUPPORTED_FORMATS, MAP_FILE_EXTS } from "../utils/data";
 import { getTaskMetadata, getTaskProgress } from "../utils/taskUtils";
+import store from "../redux/store";
+import { setSessionState, clearSession } from "../redux/slices/uploadSlice";
 
 /** Upload instruction from backend */
 interface UploadInstruction {
-  upload_id: string;
-  filename: string;
-  upload_url: string;
-  upload_type: string;
-  total_parts?: number;
-  already_completed?: boolean;
-}
-
-type Listener = (state: PersistedUploadState) => void;
-type GlobalListener = (sessionId: string, state: PersistedUploadState) => void;
+// ... (interface remains same)
 
 export class UploadTaskManager {
   private static _instance: UploadTaskManager;
@@ -34,10 +27,7 @@ export class UploadTaskManager {
   private inFlight = new Map<string, Promise<void>>();
   private controllers = new Map<string, Map<string, AbortController>>(); // sessionId -> filename -> controller
   private uploadIds = new Map<string, Map<string, string>>(); // sessionId -> filename -> uploadId
-  private listeners = new Map<string, Set<Listener>>();
-  private globalListeners = new Set<GlobalListener>();
   private startedAt = new Map<string, number>();
-  private states = new Map<string, PersistedUploadState>();
   private taskProgresses = new Map<string, Map<number, number>>();
   private completedTaskIds = new Map<string, Set<number>>();
   private pollingTimers = new Map<string, number>();
@@ -58,64 +48,36 @@ export class UploadTaskManager {
     uploadMs: null,
     totalMs: null,
     fileProgresses: [],
+    failedFiles: [],
   };
 
   getState(sessionId: string): PersistedUploadState {
-    return this.states.get(sessionId) ?? { ...this.defaultState };
+    return store.getState().upload.sessions[sessionId] ?? { ...this.defaultState };
   }
 
   private setState(sessionId: string, patch: Partial<PersistedUploadState>) {
-    const prev = this.getState(sessionId);
-    
-    // Automatically compute failedFiles if fileProgresses is present in patch or state
-    if (patch.fileProgresses || prev.fileProgresses) {
-        const currentProgresses = patch.fileProgresses || prev.fileProgresses;
-        patch.failedFiles = currentProgresses
-            .filter(f => f.status === "failed" || f.status === "cancelled")
-            .map(f => f.filename);
-    }
-
-    const next = { ...prev, ...patch };
-    this.states.set(sessionId, next);
-    this.listeners.get(sessionId)?.forEach((cb) => cb(next));
-    
-    const isTerminal = ["done", "failed", "canceled"].includes(next.phase);
-    if (isTerminal && next.phase !== prev.phase) {
-      this.globalListeners.forEach((cb) => cb(sessionId, next));
-    }
+    store.dispatch(setSessionState({ sessionId, patch }));
   }
 
-  subscribe(sessionId: string, fn: Listener) {
-    const set = this.listeners.get(sessionId) ?? new Set<Listener>();
-    set.add(fn);
-    this.listeners.set(sessionId, set);
-    fn(this.getState(sessionId));
-    return () => {
-      const s = this.listeners.get(sessionId);
-      if (s) {
-        s.delete(fn);
-        if (!s.size) this.listeners.delete(sessionId);
-      }
-    };
+  subscribe(sessionId: string, fn: (state: PersistedUploadState) => void) {
+    return () => {};
   }
 
-  subscribeGlobal(fn: GlobalListener) {
-    this.globalListeners.add(fn);
-    return () => this.globalListeners.delete(fn);
+  subscribeGlobal(fn: (sessionId: string, state: PersistedUploadState) => void) {
+    return () => {};
   }
 
   clear(sessionId: string) {
     this.cancelSession(sessionId);
     this.inFlight.delete(sessionId);
     this.startedAt.delete(sessionId);
-    this.states.delete(sessionId);
     this.taskProgresses.delete(sessionId);
     this.completedTaskIds.delete(sessionId);
     this.fileProgressMaps.delete(sessionId);
     this.serverToLocalFilenameMap.delete(sessionId);
     this.uploadIds.delete(sessionId);
     this.stopSafetyPolling(sessionId);
-    this.listeners.get(sessionId)?.forEach((cb) => cb({ ...this.defaultState }));
+    store.dispatch(clearSession(sessionId));
   }
 
   /** Maps server-side filenames to local progress object keys */

@@ -3,67 +3,30 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useState } from "react";
 import { FiX, FiUploadCloud, FiAlertCircle, FiCheckCircle, FiXCircle } from "react-icons/fi";
 import { useParams } from "react-router-dom";
+import { useSelector } from "react-redux";
 import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
-import { useUploadState } from "../../../../hooks/useUploadState";
 import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
+import { useUploadGrouping } from "../../../../hooks/useUploadGrouping";
 import { UploadTaskManager } from "../../../../services/UploadTaskManager";
 import type { SessionFile } from "../../../../types/session.types";
 import { type UploadPanelProps } from "../../../../types/upload.types";
 import { SUPPORTED_FORMATS } from "../../../../utils/data";
-import {
-  buildGroupsByRawBasename,
-  formatMs,
-  getMissingExts,
-  handleFileRenaming,
-  rawBasename,
-  validateGroupsPerRaw,
-} from "../../../../utils/uploadUtils";
+import { formatMs } from "../../../../utils/uploadUtils";
 import { FileInput } from "./FileInput";
 import { FileList } from "./FileList";
 import { FormatSelector } from "./FormatSelector";
 import { UploadProgress } from "./UploadProgress";
+import { RootState } from "../../../../redux/store";
 
 const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const { id: sessionId } = useParams<{ id: string }>();
+  const queryClient = useQueryClient();
+  const { isAuthenticated } = useAuth();
+  
+  // 1. External Config & Data
   const supportedFormatsQuery = useSupportedFormats();
   const supportedFormats = supportedFormatsQuery.data ?? SUPPORTED_FORMATS;
-  const {
-    mgr,
-    selectedFormat,
-    setSelectedFormat,
-    primaryExt,
-    setPrimaryExt,
-    requiredFiles,
-    setRequiredFiles,
-    files,
-    setFiles,
-    completeGroups,
-    setCompleteGroups,
-    incompleteGroups,
-    setIncompleteGroups,
-    missingExts,
-    setMissingExts,
-    completedGroupNames,
-    setCompletedGroupNames,
-    phase,
-    uploadPct,
-    processingPct,
-    isResuming,
-    busy,
-    uploadDurationMs,
-    fileProgresses,
-    failedFiles,
-  } = useUploadState(supportedFormats);
-
-  const [failedDetails, setFailedDetails] = useState<Record<string, string[]>>({});
-  const [showRenameModal, setShowRenameModal] = useState(false);
-  const [renameMessagesState, setRenameMessagesState] = useState<string[]>([]);
-  const [pendingRenamedFiles, setPendingRenamedFiles] = useState<File[] | null>(null);
-  const [pendingCompletedKeys, setPendingCompletedKeys] = useState<string[] | null>(null);
-  const [pendingCompletedGroupNames, setPendingCompletedGroupNames] = useState<Record<string, string[]> | null>(null);
-  const storageKey = `upload_filenames_${sessionId}`;
-  const { isAuthenticated } = useAuth();
 
   const { data: existingFiles = [] } = useQuery<SessionFile[]>({
     queryKey: ["allFiles", sessionId],
@@ -77,60 +40,66 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const existingFilenames = existingFiles.map((f) => f.name);
 
-  useEffect(() => {
-    try {
-      if ((!files || files.length === 0) && typeof window !== "undefined") {
-        const raw = sessionStorage.getItem(storageKey);
-        if (raw) {
-          const names: string[] = JSON.parse(raw);
-          if (names && names.length > 0) {
-            const placeholders = names.map((n) => ({ name: n, __placeholder: true })) as unknown as File[];
-            setFiles((prev) => (prev && prev.length > 0 ? prev : placeholders));
-          }
-        }
-      }
-    } catch { }
-  }, [sessionId]);
+  // 2. Format Selection State
+  const [selectedFormat, setSelectedFormat] = useState<string>("");
+  const [primaryExt, setPrimaryExt] = useState<string>("");
+  const [requiredFiles, setRequiredFiles] = useState<string[]>([]);
 
-  useEffect(() => {
-    try {
-      if (!files || files.length === 0) {
-        sessionStorage.removeItem(storageKey);
-      } else {
-        const names = files.map((f) => (f && (f as any).name ? (f as any).name : ""));
-        sessionStorage.setItem(storageKey, JSON.stringify(names));
-      }
-    } catch { }
-  }, [files, storageKey]);
+  // 3. Grouping & Validation Hook
+  const {
+    files,
+    setFiles,
+    completeGroups,
+    incompleteGroups,
+    failedDetails,
+    completedGroupNames,
+    missingExts,
+    clearFiles,
+    startUploadProcess,
+    showRenameModal,
+    setShowRenameModal,
+    renameMessages,
+    confirmRenameUpload
+  } = useUploadGrouping(
+    sessionId,
+    selectedFormat,
+    supportedFormats,
+    existingFilenames,
+    primaryExt,
+    requiredFiles
+  );
 
-  const handlePanelClose = () => {
-    try {
-      if (!sessionId) {
-        onClose();
-        return;
-      }
-      const state = mgr.getState(sessionId);
-      if (
-        state &&
-        (state.phase === "failed" ||
-          state.phase === "canceled" ||
-          state.phase === "done")
-      ) {
-        mgr.clear(sessionId);
-      }
-    } catch { }
-    onClose();
+  // 4. Global Upload State (Redux)
+  const uploadState = useSelector((state: RootState) => 
+    sessionId ? state.upload.sessions[sessionId] : null
+  );
+  
+  const phase = uploadState?.phase || "idle";
+  const uploadPct = uploadState?.uploadPct || 0;
+  const processingPct = uploadState?.processingPct || 0;
+  const isResuming = uploadState?.isResuming || false;
+  const uploadDurationMs = uploadState?.totalMs || null;
+  const fileProgresses = uploadState?.fileProgresses || [];
+  const failedFiles = uploadState?.failedFiles || [];
+
+  const onFilesUploaded = () => {
+    queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
+    queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
   };
 
-  const resetUploadUiState = (shouldClearFiles: boolean) => {
-    if (shouldClearFiles) {
-      setFiles([]);
+  // 5. Lifecycle side-effects
+  useEffect(() => {
+    if (phase === "done") {
+      onFilesUploaded();
+      clearFiles();
     }
-    setCompleteGroups([]);
-    setIncompleteGroups([]);
-    setMissingExts([]);
-    setFailedDetails({});
-    setCompletedGroupNames({});
+  }, [phase, clearFiles]);
+
+  const handlePanelClose = () => {
+    if (sessionId && ["failed", "canceled", "done"].includes(phase)) {
+        UploadTaskManager.instance.clear(sessionId);
+    }
+    onClose();
   };
 
   const handleFormatSelect = (format: string) => {
@@ -144,151 +113,250 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
       setPrimaryExt("");
       setRequiredFiles([]);
     }
-    resetUploadUiState(false);
-    try {
-      sessionStorage.removeItem(storageKey);
-    } catch { }
+    clearFiles();
   };
 
-  const handleFileChange = (selectedFiles: File[]) => {
-    setFiles(selectedFiles);
-    resetUploadUiState(false);
-    try {
-      const nameList = selectedFiles.map((f) => (f as any).name || "");
-      sessionStorage.setItem(storageKey, JSON.stringify(nameList));
-    } catch { }
+  const handleUpload = () => startUploadProcess(onFilesUploaded);
+
+  const anyCompleted = completeGroups && completeGroups.length > 0;
+  const hasFiles = files && files.length > 0 && files.some((f: any) => !f?.__placeholder);
+
+  const getUploadButtonConfig = () => {
+    if (phase === "uploading") return { label: "Uploading...", disabled: true };
+    if (phase === "processing") return { label: "Processing...", disabled: true };
+    if (!hasFiles) return { label: "Upload", disabled: true };
+    return { label: "Upload", disabled: false };
   };
-  const queryClient = useQueryClient();
+  const buttonConfig = getUploadButtonConfig();
 
-  const onFilesUploaded = () => {
-    queryClient.invalidateQueries({
-      predicate: (query) => {
-        const key = query.queryKey as Array<string>;
-        const rootKey = key[0];
-        const sessionMatch = key[1] === sessionId;
-        return sessionMatch && ["allFiles"].includes(rootKey);
-      },
-    });
-    // Invalidate storage usage to refresh after upload
-    queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
-    try {
-      sessionStorage.removeItem(storageKey);
-    } catch { }
-  }
+  return (
+    <div className="w-80 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
+      {/* Header */}
+      <div className="flex justify-between items-center py-4 px-5 bg-white border-b border-gray-100">
+        <div className="flex items-center gap-2">
+          <FiUploadCloud className="text-gray-600" size={18} />
+          <h2 className="font-semibold text-gray-800 text-base">Upload Files</h2>
+        </div>
+        <button
+          onClick={handlePanelClose}
+          className="cursor-pointer p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition-colors"
+          aria-label="Close upload panel"
+        >
+          <FiX size={18} />
+        </button>
+      </div>
 
-  // Trigger refresh when phase transitions to 'done' (processing complete)
-  useEffect(() => {
-    if (phase === "done") {
-      onFilesUploaded();
-      // Only clear the file list from UI when everything is truly done
-      resetUploadUiState(true);
-      setPendingRenamedFiles(null);
-      setPendingCompletedKeys(null);
-      setPendingCompletedGroupNames(null);
-    }
-  }, [phase]);
+      <div className="flex-1 overflow-y-auto px-5 py-4">
+        {/* Server format warning */}
+        {supportedFormatsQuery.isError && (
+          <div className="flex items-start gap-2 p-2.5 mb-3 bg-amber-50 border border-amber-200 rounded-lg">
+            <FiAlertCircle className="text-amber-600 flex-shrink-0 mt-0.5" size={14} />
+            <p className="text-xs text-amber-700">
+              Using cached formats. Server list unavailable.
+            </p>
+          </div>
+        )}
 
-  const performUpload = (
-    filesToUpload: File[],
-    completedKeys: string[],
-    groupNames: Record<string, string[]>
-  ) => {
-    if (!sessionId) {
-      setIncompleteGroups(["❌ Missing session. Please reload the page."]);
-      return;
-    }
-    if (!selectedFormat || filesToUpload.length === 0) {
-      setIncompleteGroups(["⚠️ Please select files to upload."]);
-      setMissingExts([]);
-      return;
-    }
+        <FormatSelector
+          selectedFormat={selectedFormat}
+          onFormatChange={handleFormatSelect}
+          supportedFormats={supportedFormats}
+        />
 
-    const cfg = supportedFormats[selectedFormat];
-    const primaryExts = cfg ? [cfg.primaryExt, ...(cfg.alternatePrimaryExts || [])] : [];
-    setMissingExts(getMissingExts(filesToUpload, requiredFiles, selectedFormat, primaryExts));
+        {selectedFormat && (
+          <>
+            <FileInput
+              selectedFormat={selectedFormat}
+              supportedFormats={supportedFormats}
+              onFileChange={setFiles}
+            />
+            <FileList files={files} missingExts={missingExts} />
 
-    try {
-      mgr.startUpload(
-        sessionId,
-        filesToUpload,
-        primaryExt,
-        selectedFormat,
-        completedKeys,
-        groupNames,
-        onFilesUploaded
-      );
-    } catch {
-      setIncompleteGroups(["❌ Upload failed (client error)."]);
-    }
-  };
+            {/* Action buttons */}
+            <div className="flex gap-2 mt-4">
+              <Button
+                onPress={handleUpload}
+                isDisabled={buttonConfig.disabled}
+                className={`flex-1 ${buttonConfig.disabled ? "bg-gray-300" : "bg-gray-900 hover:bg-gray-800"} text-white font-medium transition-colors`}
+              >
+                {buttonConfig.label}
+              </Button>
 
-  const handleUpload = () => {
-    const realFiles = (files || []).filter((f: any) => !f?.__placeholder);
-    if (!realFiles.length) {
-      setIncompleteGroups(["⚠️ Please select files to upload."]);
-      setMissingExts([]);
-      return;
-    }
+              {(phase === "uploading" || phase === "processing") && (
+                <Button
+                  onPress={() => {
+                    if (sessionId) UploadTaskManager.instance.cancelUpload(sessionId, files);
+                  }}
+                  variant="bordered"
+                  className="flex-1 border-red-300 text-red-600 hover:bg-red-50"
+                >
+                  Cancel
+                </Button>
+              )}
+            </div>
 
-    const { renamedFiles, renameMessages, renameMap } = handleFileRenaming(realFiles, existingFilenames);
-    const groups = buildGroupsByRawBasename(renamedFiles, renameMap);
-    const cfg = supportedFormats[selectedFormat];
-    const primaryExts = cfg ? [cfg.primaryExt, ...(cfg.alternatePrimaryExts || [])] : [];
-    const { completed, failed, details, displayMap } = validateGroupsPerRaw(
-      groups,
-      primaryExt,
-      primaryExts,
-      requiredFiles
-    );
+            {/* Resume indicator */}
+            {isResuming && phase === "uploading" && (
+              <div className="flex items-center gap-2 mt-3 p-2 bg-blue-50 border border-blue-200 rounded-lg">
+                <span className="text-blue-500 text-sm">↻</span>
+                <p className="text-xs text-blue-700">
+                  Resuming previous upload...
+                </p>
+              </div>
+            )}
 
-    setCompleteGroups(completed);
-    setIncompleteGroups(failed);
-    setFailedDetails(details);
-    setCompletedGroupNames(displayMap);
+            <UploadProgress uploadPct={uploadPct} processingPct={processingPct} phase={phase} fileProgresses={fileProgresses} />
+          </>
+        )}
 
-    setMissingExts(getMissingExts(renamedFiles, requiredFiles, selectedFormat, primaryExts));
+        {/* Success state */}
+        {phase === "done" && anyCompleted && (
+          <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <FiCheckCircle className="text-green-600" size={16} />
+                <span className="text-sm font-semibold text-green-700">Upload complete</span>
+              </div>
+              {uploadDurationMs && (
+                <span className="text-xs text-green-600 tabular-nums">
+                  {formatMs(uploadDurationMs)}
+                </span>
+              )}
+            </div>
+            <ul className="space-y-1 ml-6">
+              {completeGroups.map((key) => {
+                const names = completedGroupNames[key] || [key];
+                return (
+                  <li key={key} className="text-sm text-green-700 break-all">
+                    {names.join(", ")}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
 
-    const filesToUpload: File[] = [];
-    const isZarrFormat = selectedFormat === "raster_zarr";
+        {/* Failed state */}
+        {phase === "failed" && (
+          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <FiXCircle className="text-red-600" size={16} />
+              <span className="text-sm font-semibold text-red-700">Upload failed</span>
+            </div>
+            <p className="text-xs text-red-600 ml-6">
+              Something went wrong. Please try again or check your connection.
+            </p>
+          </div>
+        )}
 
-    // For ZARR, match files by folder name (using renamed name if renameMap exists)
-    if (isZarrFormat) {
-      renamedFiles.forEach((f) => {
-        const rel = (f as any).webkitRelativePath as string | undefined;
-        if (rel) {
-          const match = rel.match(/(^|\/)([^/]+\.zarr)(?=\/)/);
-          if (match) {
-            const originalFolderName = match[2] || "";
-            // Use renamed folder name if rename mapping exists
-            const folderName = renameMap?.[originalFolderName.toLowerCase()] || originalFolderName;
-            const key = folderName.toLowerCase();
-            if (completed.includes(key)) filesToUpload.push(f);
-          }
-        }
-      });
-    } else {
-      // For regular files, match by basename
-      renamedFiles.forEach((f) => {
-        const key = rawBasename(f.name).toLowerCase();
-        if (completed.includes(key)) filesToUpload.push(f);
-      });
-    }
+        {/* Canceled state */}
+        {phase === "canceled" && (
+          <div className="mt-4 p-3 bg-gray-50 border border-gray-200 rounded-lg">
+            <div className="flex items-center gap-2">
+              <FiXCircle className="text-gray-500" size={16} />
+              <span className="text-sm font-medium text-gray-600">Upload canceled</span>
+            </div>
+          </div>
+        )}
 
-    if (filesToUpload.length === 0 && completed.length === 0) return;
+        {/* Partial success state - some files succeeded, some failed */}
+        {phase === "partial_success" && (
+          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <FiAlertCircle className="text-amber-600" size={16} />
+              <span className="text-sm font-semibold text-amber-700">Partial upload</span>
+            </div>
+            <p className="text-xs text-amber-700 ml-6 mb-2">
+              {fileProgresses.filter(f => f.status === "completed").length} file(s) uploaded successfully.
+              {failedFiles.length} file(s) failed:
+            </p>
+            <ul className="space-y-1 ml-6 mb-3">
+              {failedFiles.map((filename) => (
+                <li key={filename} className="text-xs text-red-600 flex items-center gap-1">
+                  <FiXCircle size={10} />
+                  <span className="truncate">{filename}</span>
+                </li>
+              ))}
+            </ul>
+            <Button
+              size="sm"
+              onPress={handleUpload}
+              className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium"
+            >
+              Retry Failed Files
+            </Button>
+          </div>
+        )}
 
-    const proceedUpload = () => performUpload(filesToUpload, completed, displayMap);
+        {/* Validation errors (missing files) */}
+        {incompleteGroups.length > 0 && phase === "idle" && (
+          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <FiAlertCircle className="text-amber-600" size={16} />
+              <span className="text-sm font-semibold text-amber-700">Missing required files</span>
+            </div>
+            <ul className="space-y-1.5 ml-6">
+              {Object.entries(failedDetails).map(([key, missing]) => {
+                const names = completedGroupNames[key] || [key];
+                return (
+                  <li key={key} className="text-xs text-amber-700">
+                    <span className="font-medium">{names.join(", ")}</span>
+                    <span className="text-amber-600"> — needs: {missing.join(", ")}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
 
-    if (renameMessages && renameMessages.length > 0) {
-      setRenameMessagesState(renameMessages);
-      setPendingRenamedFiles(filesToUpload);
-      setPendingCompletedKeys(completed);
-      setPendingCompletedGroupNames(displayMap);
-      setShowRenameModal(true);
-      return;
-    }
+      <Modal size="md" isOpen={showRenameModal} onClose={() => setShowRenameModal(false)} scrollBehavior="inside">
+        <ModalContent className="w-full">
+          <ModalHeader className="pb-2">
+            <div className="flex items-center gap-2">
+              <FiAlertCircle className="text-amber-500" size={20} />
+              <h3 className="text-base font-semibold text-gray-800">Files will be renamed</h3>
+            </div>
+          </ModalHeader>
+          <ModalBody className="py-3">
+            <p className="text-sm text-gray-600 mb-3">
+              These files already exist in your session and will be uploaded with new names:
+            </p>
+            <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 max-h-48 overflow-y-auto">
+              <ul className="space-y-2">
+                {renameMessages.map((msg, idx) => (
+                  <li key={idx} className="text-sm text-gray-700 flex items-start gap-2">
+                    <span className="text-gray-400 mt-0.5">→</span>
+                    <span className="break-all">{msg}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </ModalBody>
+          <ModalFooter className="pt-2 gap-2">
+            <Button
+              variant="light"
+              onPress={() => setShowRenameModal(false)}
+              className="text-gray-600"
+            >
+              Cancel
+            </Button>
+            <Button
+              color="primary"
+              onPress={() => confirmRenameUpload(onFilesUploaded)}
+              className="bg-gray-900 hover:bg-gray-800"
+            >
+              Upload with new names
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+    </div>
+  );
+};
 
-    proceedUpload();
-  };
+export default UploadPanel;
+
 
   const anyCompleted = completeGroups && completeGroups.length > 0;
   const anyFailed = incompleteGroups && incompleteGroups.length > 0;
