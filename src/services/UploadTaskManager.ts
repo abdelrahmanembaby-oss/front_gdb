@@ -321,6 +321,12 @@ export class UploadTaskManager {
     completedGroupNames: Record<string, string[]>,
     onFilesUploaded: () => void
   ) {
+    // 0. Concurrency Guard: Don't start if already in flight
+    if (this.inFlight.has(sessionId)) {
+        console.warn(`[UploadTaskManager] Upload already in flight for session ${sessionId}. Ignoring request.`);
+        return this.inFlight.get(sessionId);
+    }
+
     // 1. Clear previous batch if it reached a terminal state
     const prevState = this.getState(sessionId);
     const isTerminal = ["done", "failed", "partial_success", "canceled"].includes(prevState.phase);
@@ -601,13 +607,18 @@ export class UploadTaskManager {
   }
 
   cancelSession(sessionId: string) {
+    const state = this.getState(sessionId);
+    const isTerminal = ["done", "failed", "canceled"].includes(state.phase);
+    
+    // Don't kill active requests if we are already done/failed/canceled
+    // (This allows the /complete call to finish even if UI triggers a clear)
+    if (isTerminal) return;
+
     const sessionControllers = this.controllers.get(sessionId);
     if (sessionControllers) {
         sessionControllers.forEach(c => c.abort());
         this.controllers.delete(sessionId);
     }
-    // Ideally we should call DELETE for all files, but this is usually called on unmount/clear
-    // where we might not want to wait for network.
   }
 
   /**
@@ -615,6 +626,9 @@ export class UploadTaskManager {
    * This is the method called from UploadPanel.
    */
   async cancelUpload(sessionId: string, files?: File[]) {
+    const state = this.getState(sessionId);
+    if (["done", "failed", "canceled"].includes(state.phase)) return;
+
     // Abort all in-flight requests first
     const sessionControllers = this.controllers.get(sessionId);
 
