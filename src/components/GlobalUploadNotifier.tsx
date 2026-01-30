@@ -1,53 +1,51 @@
 import { addToast } from "@heroui/react";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import type { RootState } from "../redux/store";
-import { formatMs } from "../utils/uploadUtils";
-import { setSessionState, cleanupStaleSessions } from "../redux/slices/uploadSlice";
+import { clearSession } from "../redux/slices/uploadSlice";
+import { useUploadSafetyPolling } from "../hooks/useUploadSafetyPolling";
+import type { PersistedUploadState } from "../types/upload.types";
+
+const SessionNotifier: React.FC<{ sessionId: string; state: PersistedUploadState }> = ({ sessionId, state }) => {
+  const dispatch = useDispatch();
+
+  // Activate safety polling for this session if it's processing
+  useUploadSafetyPolling(sessionId, state.phase);
+
+  useEffect(() => {
+    if (state.phase === "done") {
+      const count = state.fileProgresses.filter(f => f.status === "completed").length;
+      addToast({
+        title: "Upload Complete",
+        description: `Successfully uploaded ${count} file${count !== 1 ? "s" : ""}.`,
+        color: "success",
+        timeout: 5000,
+      });
+      dispatch(clearSession(sessionId));
+    } else if (state.phase === "failed") {
+      addToast({
+        title: "Upload Failed",
+        description: "Some files failed to upload. Check the upload panel for details.",
+        color: "danger",
+        timeout: 5000,
+      });
+      dispatch(clearSession(sessionId));
+    }
+  }, [state.phase, state.fileProgresses, sessionId, dispatch]);
+
+  return null;
+};
 
 const GlobalUploadNotifier: React.FC = () => {
   const sessions = useSelector((state: RootState) => state.upload.sessions);
-  const dispatch = useDispatch();
-  const hasCleanedUp = useRef(false);
 
-  // Cleanup stale sessions on mount (once per app load)
-  useEffect(() => {
-    if (!hasCleanedUp.current) {
-      dispatch(cleanupStaleSessions());
-      hasCleanedUp.current = true;
-    }
-  }, [dispatch]);
-
-  useEffect(() => {
-    Object.entries(sessions).forEach(([sessionId, state]) => {
-      // Skip if already notified (prevents duplicate toasts on page refresh)
-      if (state.toastNotified) return;
-
-      if (state.phase === "done") {
-        const count = state.completedGroups.length;
-        const duration = state.totalMs ? formatMs(state.totalMs) : "";
-        addToast({
-          title: "Upload Complete",
-          description: `Successfully uploaded ${count} file${count !== 1 ? "s" : ""
-            }${duration ? ` in ${duration}` : ""}.`,
-          color: "success",
-          timeout: 5000,
-        });
-        // Mark as notified in Redux (persisted to survive refresh)
-        dispatch(setSessionState({ sessionId, patch: { toastNotified: true } }));
-      } else if (state.phase === "failed") {
-        addToast({
-          title: "Upload Failed",
-          description: "Some files failed to upload. Check the upload panel for details.",
-          color: "danger",
-          timeout: 5000,
-        });
-        dispatch(setSessionState({ sessionId, patch: { toastNotified: true } }));
-      }
-    });
-  }, [sessions, dispatch]);
-
-  return null;
+  return (
+    <>
+      {Object.entries(sessions).map(([sessionId, state]) => (
+        <SessionNotifier key={sessionId} sessionId={sessionId} state={state} />
+      ))}
+    </>
+  );
 };
 
 export default GlobalUploadNotifier;

@@ -10,9 +10,9 @@ import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { useUploadGrouping } from "../../../../hooks/useUploadGrouping";
 import { UploadTaskManager } from "../../../../services/UploadTaskManager";
 import type { SessionFile } from "../../../../types/session.types";
-import { type UploadPanelProps } from "../../../../types/upload.types";
+import { type UploadPanelProps, type FileProgress } from "../../../../types/upload.types";
 import { SUPPORTED_FORMATS } from "../../../../utils/data";
-import { formatMs } from "../../../../utils/uploadUtils";
+import { formatMs, buildGroupsByRawBasename, validateGroupsPerRaw } from "../../../../utils/uploadUtils";
 import { FileInput } from "./FileInput";
 import { FileList } from "./FileList";
 import { FormatSelector } from "./FormatSelector";
@@ -70,17 +70,54 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   );
 
   // 4. Global Upload State (Redux)
-  const uploadState = useSelector((state: RootState) => 
+  const uploadState = useSelector((state: RootState) =>
     sessionId ? state.upload.sessions[sessionId] : null
   );
-  
+
   const phase = uploadState?.phase || "idle";
   const uploadPct = uploadState?.uploadPct || 0;
   const processingPct = uploadState?.processingPct || 0;
-  const isResuming = uploadState?.isResuming || false;
-  const uploadDurationMs = uploadState?.totalMs || null;
   const fileProgresses = uploadState?.fileProgresses || [];
-  const failedFiles = uploadState?.failedFiles || [];
+  
+  // Derive resume status from data: if any file was marked as resumed and isn't finished
+  const isResuming = fileProgresses.some(f => f.isResumed && f.status !== "completed");
+
+  const failedFiles = fileProgresses.filter(f => f.status === "failed").map(f => f.filename);
+  const uploadDurationMs = null; // No longer persisted, could be calculated from startedAt if needed
+
+  // Derive completion groups for the success UI from fileProgresses
+  const displayCompleteGroupsData = React.useMemo(() => {
+    if (phase !== "done" || !fileProgresses.length) return { displayCompleteGroups: [], displayCompletedGroupNames: {} };
+
+    // We only group files that are actually 'completed'
+    const completedFiles = fileProgresses
+      .filter(f => f.status === "completed")
+      .map(f => {
+        // Mock a File object for the grouping utility
+        const mockFile = new File([], f.filename);
+        return mockFile;
+      });
+
+    if (!completedFiles.length) return { displayCompleteGroups: [], displayCompletedGroupNames: {} };
+
+    const groups = buildGroupsByRawBasename(completedFiles);
+    
+    const cfg = supportedFormats[selectedFormat];
+    const primaryExts = cfg ? [cfg.primaryExt, ...(cfg.alternatePrimaryExts || [])] : [];
+    
+    // We use a relaxed version of validateGroupsPerRaw here since they are already 'completed' on server
+    const { completed, displayMap } = validateGroupsPerRaw(
+      groups,
+      primaryExt,
+      primaryExts,
+      [] // No required files needed for display-only logic
+    );
+
+    return { displayCompleteGroups: completed, displayCompletedGroupNames: displayMap };
+  }, [phase, fileProgresses, selectedFormat, supportedFormats, primaryExt]);
+
+  const { displayCompleteGroups, displayCompletedGroupNames } = displayCompleteGroupsData;
+
 
   const onFilesUploaded = () => {
     queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
@@ -118,7 +155,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const handleUpload = () => startUploadProcess(onFilesUploaded);
 
-  const anyCompleted = completeGroups && completeGroups.length > 0;
   const hasFiles = files && files.length > 0 && files.some((f: any) => !f?.__placeholder);
 
   const getUploadButtonConfig = () => {
@@ -210,7 +246,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
         )}
 
         {/* Success state */}
-        {phase === "done" && anyCompleted && (
+        {phase === "done" && displayCompleteGroups.length > 0 && (
           <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
@@ -224,8 +260,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
               )}
             </div>
             <ul className="space-y-1 ml-6">
-              {completeGroups.map((key) => {
-                const names = completedGroupNames[key] || [key];
+              {displayCompleteGroups.map((key) => {
+                const names = displayCompletedGroupNames[key] || [key];
                 return (
                   <li key={key} className="text-sm text-green-700 break-all">
                     {names.join(", ")}
@@ -297,7 +333,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             </div>
             <ul className="space-y-1.5 ml-6">
               {Object.entries(failedDetails).map(([key, missing]) => {
-                const names = completedGroupNames[key] || [key];
+                const names = displayCompletedGroupNames[key] || [key];
                 return (
                   <li key={key} className="text-xs text-amber-700">
                     <span className="font-medium">{names.join(", ")}</span>

@@ -149,8 +149,6 @@ export const useUploadGrouping = (
           filesToUpload,
           primaryExt,
           selectedFormat,
-          completed,
-          displayMap,
           onFilesUploaded
         );
       }
@@ -164,8 +162,6 @@ export const useUploadGrouping = (
         pendingUpload.files,
         primaryExt,
         selectedFormat,
-        pendingUpload.completed,
-        pendingUpload.groupNames,
         onFilesUploaded
       );
       setPendingUpload(null);

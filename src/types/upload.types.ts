@@ -18,6 +18,8 @@ export interface FileProgress {
   size: number;
   loaded: number;
   status: FileUploadStatus;
+  uploadId?: string; // Added: For server-side cancellation after refresh
+  isResumed?: boolean; // Added: To accurately show "Resuming" UI without flicker
   error?: string;
   isWeighted?: boolean; // Track if file uses 70/30 weighted progress
 }
@@ -27,17 +29,9 @@ export interface PersistedUploadState {
   uploadPct: number;
   processingPct: number; // Added: 0-100 for background tasks
   processingTasks: number[]; // Added: Task IDs from backend
-  isResuming: boolean; // Added: Flag for resume feedback
   selectedFormat: string | null;
   primaryExt: string | null;
-  completedGroups: string[];
-  completedGroupNames: Record<string, string[]>;
-  uploadMs: number | null;
-  totalMs: number | null;
   fileProgresses: FileProgress[]; // Per-file progress tracking
-  failedFiles?: string[]; // Filenames that failed (for partial_success retry)
-  toastNotified?: boolean; // Track if completion toast was already shown (prevent duplicate on refresh)
-  lastUpdated?: number; // Timestamp for auto-cleanup of stale sessions
 }
 
 export interface FormatConfig {

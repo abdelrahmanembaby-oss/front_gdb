@@ -1,11 +1,11 @@
 import api from "../axios/Axios";
-import { uploadProgressDB } from "../utils/uploadProgressDB";
 
 export interface ParallelDirectUploadOptions {
   chunkSize?: number; // Default 32MB
   concurrency?: number; // Default 4
   signal?: AbortSignal;
   onProgress?: (loaded: number, total: number) => void;
+  completedParts?: { part_number: number; etag: string }[];
 }
 
 export class ParallelDirectUploadEngine {
@@ -42,6 +42,17 @@ export class ParallelDirectUploadEngine {
     this.inFlightParts = new Set();
     this.activeXHRs = new Map();
 
+    // Initialize with completed parts from server (Resume logic)
+    if (options.completedParts && options.completedParts.length > 0) {
+      console.log(`[ParallelDirectUploadEngine] Initializing with ${options.completedParts.length} completed parts from server`);
+      options.completedParts.forEach(item => {
+        this.partEtags.set(item.part_number, item.etag);
+        const start = (item.part_number - 1) * this.chunkSize;
+        const end = Math.min(item.part_number * this.chunkSize, this.file.size);
+        this.partProgress.set(item.part_number, end - start);
+      });
+    }
+
     if (options.signal) {
       options.signal.addEventListener("abort", () => {
         this.abortController.abort();
@@ -49,89 +60,46 @@ export class ParallelDirectUploadEngine {
     }
   }
 
-  async run(): Promise<void> {
+  async run(): Promise<{ part_number: number; etag: string }[]> {
     console.log(`[ParallelDirectUploadEngine] Starting parallel upload for ${this.file.name} (${this.totalParts} parts)`);
 
-    // 1. Check for already completed parts (Resume logic)
-    let completedInfo: { part_number: number; etag: string }[] = [];
-
-    // Try to restore from IndexedDB first (survives browser crashes)
-    const cachedProgress = await uploadProgressDB.loadProgress(this.uploadId);
-    if (cachedProgress && cachedProgress.completedParts.length > 0) {
-        console.log(`[ParallelDirectUploadEngine] Restored ${cachedProgress.completedParts.length} parts from IndexedDB`);
-        cachedProgress.completedParts.forEach(([partNumber, etag]) => {
-            this.partEtags.set(partNumber, etag);
-            const start = (partNumber - 1) * this.chunkSize;
-            const end = Math.min(partNumber * this.chunkSize, this.file.size);
-            this.partProgress.set(partNumber, end - start);
-        });
-        completedInfo = cachedProgress.completedParts.map(([part_number, etag]) => ({ part_number, etag }));
-    }
-
-    // Also check server-side status (may have newer info)
-    try {
-        const checkRes = await api.get<{ part_number: number; etag: string }[]>(`/uploads/${this.uploadId}/parts`);
-        if (checkRes.data && checkRes.data.length > 0) {
-            console.log(`[ParallelDirectUploadEngine] Server reports ${checkRes.data.length} completed parts`);
-
-            // Merge server data (server is source of truth)
-            checkRes.data.forEach(item => {
-                if (!this.partEtags.has(item.part_number)) {
-                    this.partEtags.set(item.part_number, item.etag);
-                    const start = (item.part_number - 1) * this.chunkSize;
-                    const end = Math.min(item.part_number * this.chunkSize, this.file.size);
-                    this.partProgress.set(item.part_number, end - start);
-                }
-            });
-
-            completedInfo = Array.from(this.partEtags.entries()).map(([part_number, etag]) => ({ part_number, etag }));
-        }
-    } catch (e) {
-        console.warn("[ParallelDirectUploadEngine] Failed to check server status, using cached data", e);
-    }
-
-    if (completedInfo.length > 0) {
-        console.log(`[ParallelDirectUploadEngine] Resuming with ${completedInfo.length} completed parts`);
-    }
-
     const allParts = Array.from({ length: this.totalParts }, (_, i) => i + 1);
-    const completedNums = completedInfo.map(i => i.part_number);
+    const completedNums = Array.from(this.partEtags.keys());
     const pendingParts = allParts.filter(p => !completedNums.includes(p));
     
     this.reportTotalProgress();
 
-    const pool = [...pendingParts];
-    const workers = Array.from({ length: this.concurrency }, () => this.worker(pool));
+    if (pendingParts.length === 0) {
+      console.log(`[ParallelDirectUploadEngine] All parts already completed for ${this.file.name}`);
+    } else {
+      const pool = [...pendingParts];
+      const workers = Array.from({ length: this.concurrency }, () => this.worker(pool));
 
-    try {
-      await Promise.all(workers);
-      console.log(`[ParallelDirectUploadEngine] Finished all parts for ${this.file.name}`);
-
-      // Cleanup IndexedDB after successful upload
-      await uploadProgressDB.deleteProgress(this.uploadId).catch(err =>
-        console.warn('[ParallelDirectUploadEngine] Failed to cleanup IndexedDB:', err)
-      );
-
-      // Return collected ETags for the /complete call
-      return Array.from(this.partEtags.entries())
-        .map(([part_number, etag]) => ({ part_number, etag }))
-        .sort((a, b) => a.part_number - b.part_number);
-    } catch (err: any) {
-      const isCancel = this.abortController.signal.aborted || err.name === "AbortError" || err.message === "Part upload canceled";
-      if (isCancel) {
-          console.info(`[ParallelDirectUploadEngine] Upload canceled for ${this.file.name}`);
-          // Cleanup: Abort all active XHR requests
-          this.activeXHRs.forEach((xhr, partNumber) => {
-            console.log(`[ParallelDirectUploadEngine] Aborting in-flight XHR for part ${partNumber}`);
-            xhr.abort();
-          });
-          this.activeXHRs.clear();
-          this.inFlightParts.clear();
-      } else {
-          console.error(`[ParallelDirectUploadEngine] Upload failed for ${this.file.name}:`, err);
+      try {
+        await Promise.all(workers);
+        console.log(`[ParallelDirectUploadEngine] Finished all parts for ${this.file.name}`);
+      } catch (err: any) {
+        const isCancel = this.abortController.signal.aborted || err.name === "AbortError" || err.message === "Part upload canceled";
+        if (isCancel) {
+            console.info(`[ParallelDirectUploadEngine] Upload canceled for ${this.file.name}`);
+            // Cleanup: Abort all active XHR requests
+            this.activeXHRs.forEach((xhr, partNumber) => {
+              console.log(`[ParallelDirectUploadEngine] Aborting in-flight XHR for part ${partNumber}`);
+              xhr.abort();
+            });
+            this.activeXHRs.clear();
+            this.inFlightParts.clear();
+        } else {
+            console.error(`[ParallelDirectUploadEngine] Upload failed for ${this.file.name}:`, err);
+        }
+        throw err;
       }
-      throw err;
     }
+
+    // Return collected ETags for the /complete call
+    return Array.from(this.partEtags.entries())
+      .map(([part_number, etag]) => ({ part_number, etag }))
+      .sort((a, b) => a.part_number - b.part_number);
   }
 
   private async fetchBatchUrls(partNumbers: number[]): Promise<void> {
@@ -324,15 +292,6 @@ export class ParallelDirectUploadEngine {
     this.partEtags.set(partNumber, etag);
     this.partProgress.set(partNumber, chunk.size);
     this.reportTotalProgress();
-
-    // Persist progress to IndexedDB (async, don't block)
-    const totalLoaded = Array.from(this.partProgress.values()).reduce((a, b) => a + b, 0);
-    uploadProgressDB.saveProgress(
-      this.uploadId,
-      this.partEtags,
-      this.totalParts,
-      totalLoaded
-    ).catch(err => console.warn('[ParallelDirectUploadEngine] Failed to persist progress:', err));
   }
 
   private reportTotalProgress() {
