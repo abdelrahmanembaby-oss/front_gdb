@@ -17,7 +17,7 @@ import { FileInput } from "./FileInput";
 import { FileList } from "./FileList";
 import { FormatSelector } from "./FormatSelector";
 import { UploadProgress } from "./UploadProgress";
-import { RootState } from "../../../../redux/store";
+import type { RootState } from "../../../../redux/store";
 
 const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const { id: sessionId } = useParams<{ id: string }>();
