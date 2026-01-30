@@ -48,26 +48,31 @@ export class ParallelDirectUploadEngine {
     console.log(`[ParallelDirectUploadEngine] Starting parallel upload for ${this.file.name} (${this.totalParts} parts)`);
 
     // 1. Check for already completed parts (Resume logic)
-    let completedParts: number[] = [];
+    let completedInfo: { part_number: number; etag: string }[] = [];
     try {
-        const checkRes = await api.get<number[]>(`/uploads/${this.uploadId}/parts`);
+        const checkRes = await api.get<{ part_number: number; etag: string }[]>(`/uploads/${this.uploadId}/parts`);
         if (checkRes.data) {
-            completedParts = checkRes.data;
-            console.log(`[ParallelDirectUploadEngine] Resuming. Skipping ${completedParts.length} parts.`);
+            completedInfo = checkRes.data;
+            console.log(`[ParallelDirectUploadEngine] Resuming. Skipping ${completedInfo.length} parts.`);
+            
+            // Populate the ETag cache for resume
+            completedInfo.forEach(item => {
+                this.partEtags.set(item.part_number, item.etag);
+                
+                // Also mark as full progress for UI
+                const start = (item.part_number - 1) * this.chunkSize;
+                const end = Math.min(item.part_number * this.chunkSize, this.file.size);
+                this.partProgress.set(item.part_number, end - start);
+            });
         }
     } catch (e) {
         console.warn("[ParallelDirectUploadEngine] Failed to check status, starting from 0", e);
     }
 
     const allParts = Array.from({ length: this.totalParts }, (_, i) => i + 1);
-    const pendingParts = allParts.filter(p => !completedParts.includes(p));
+    const completedNums = completedInfo.map(i => i.part_number);
+    const pendingParts = allParts.filter(p => !completedNums.includes(p));
     
-    // Mark completed parts as full in progress map
-    completedParts.forEach(p => {
-        const start = (p - 1) * this.chunkSize;
-        const end = Math.min(p * this.chunkSize, this.file.size);
-        this.partProgress.set(p, end - start);
-    });
     this.reportTotalProgress();
 
     const pool = [...pendingParts];
