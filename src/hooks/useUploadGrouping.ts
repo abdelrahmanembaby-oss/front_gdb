@@ -31,24 +31,38 @@ export const useUploadGrouping = (
     groupNames: Record<string, string[]>;
   } | null>(null);
 
-  const storageKey = `upload_filenames_${sessionId}`;
+  const storageKey = `upload_file_metadata_${sessionId}`;
 
-  // Session storage sync
+  // Session storage sync - Store full file metadata instead of just names
   useEffect(() => {
     if (!sessionId) return;
     try {
       if (!files.length) {
         const raw = sessionStorage.getItem(storageKey);
         if (raw) {
-          const names: string[] = JSON.parse(raw);
-          if (names.length) {
-            const placeholders = names.map(n => ({ name: n, __placeholder: true })) as unknown as File[];
-            setFiles(placeholders);
+          const fileMetadata: Array<{ name: string; size: number; type: string; lastModified: number }> = JSON.parse(raw);
+          if (fileMetadata.length) {
+            // Create File objects from cached metadata
+            const restoredFiles = fileMetadata.map(meta => {
+              // Create a placeholder File-like object with metadata
+              const file = new File([], meta.name, { type: meta.type, lastModified: meta.lastModified });
+              // Augment with size (File API doesn't allow setting size directly)
+              Object.defineProperty(file, 'size', { value: meta.size, writable: false });
+              Object.defineProperty(file, '__placeholder', { value: true, writable: false });
+              return file;
+            });
+            setFiles(restoredFiles);
           }
         }
       } else {
-        const names = files.map(f => f.name);
-        sessionStorage.setItem(storageKey, JSON.stringify(names));
+        // Cache full file metadata
+        const fileMetadata = files.map(f => ({
+          name: f.name,
+          size: f.size,
+          type: f.type,
+          lastModified: f.lastModified
+        }));
+        sessionStorage.setItem(storageKey, JSON.stringify(fileMetadata));
       }
     } catch (e) {
       console.warn("Failed to sync sessionStorage", e);

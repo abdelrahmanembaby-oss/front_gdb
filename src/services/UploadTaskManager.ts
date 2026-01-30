@@ -101,27 +101,35 @@ export class UploadTaskManager {
     // Use utility to extract filename from any nested depth
     const serverFilename = getTaskMetadata(task, "filename");
 
-    // Handle Preprocessing (Weighted 70/30)
+    // Handle Preprocessing (Weighted 70/30 for map files only)
     if (taskName === "preprocess_asset" && serverFilename) {
         const sessionMap = this.serverToLocalFilenameMap.get(sessionId);
         const localFilename = sessionMap?.get(serverFilename) || serverFilename;
-        
+
         const fileMap = this.fileProgressMaps.get(sessionId);
         const fp = fileMap?.get(localFilename);
-        
+
         if (fp) {
+            const isWeighted = (fp as any).isWeighted || false;
+
+            // Create new object instead of mutating (redux-persist freezes objects)
+            let updatedFp: FileProgress;
             if (status === "SUCCESS") {
-                fp.status = "completed";
-                fp.loaded = fp.size;
+                updatedFp = { ...fp, status: "completed", loaded: fp.size };
             } else if (["FAILURE", "REVOKED"].includes(status)) {
-                fp.status = "failed";
-                fp.error = "Processing failed";
+                updatedFp = { ...fp, status: "failed", error: "Processing failed" };
             } else {
-                // Mapping Processing (0-100%) to Visual Range (70-100%)
-                const visualPct = 70 + (0.3 * progress);
-                fp.loaded = Math.round((visualPct / 100) * fp.size);
-                fp.status = "processing";
+                // Only apply 70/30 rule to weighted (map) files
+                if (isWeighted) {
+                    // Mapping Processing (0-100%) to Visual Range (70-100%)
+                    const visualPct = 70 + (0.3 * progress);
+                    updatedFp = { ...fp, status: "processing", loaded: Math.round((visualPct / 100) * fp.size) };
+                } else {
+                    // Non-map files: Upload already showed 100%, don't show processing progress
+                    updatedFp = { ...fp, status: "processing", loaded: fp.size };
+                }
             }
+            fileMap.set(localFilename, updatedFp);
             // Batch update into Redux
             this.updateOverallProgress(sessionId);
         }
@@ -219,9 +227,32 @@ export class UploadTaskManager {
 
   private startSafetyPolling(sessionId: string) {
     if (this.pollingTimers.has(sessionId)) return;
+
+    let pollCount = 0;
+    const maxPolls = 60; // 10 minutes (60 * 10s) max polling
+
     const timerId = window.setInterval(async () => {
+      pollCount++;
+
       const state = this.getState(sessionId);
+
+      // Stop polling if in terminal state
+      const terminalPhases = ["done", "failed", "partial_success", "canceled"];
+      if (terminalPhases.includes(state.phase)) {
+        console.log(`[UploadTaskManager] Stopping safety polling for ${sessionId} (phase: ${state.phase})`);
+        this.stopSafetyPolling(sessionId);
+        return;
+      }
+
+      // Stop polling if not processing anymore
       if (state.phase !== "processing") {
+        this.stopSafetyPolling(sessionId);
+        return;
+      }
+
+      // Stop after max polls to prevent indefinite polling
+      if (pollCount > maxPolls) {
+        console.warn(`[UploadTaskManager] Safety polling timeout for ${sessionId} after ${maxPolls} attempts`);
         this.stopSafetyPolling(sessionId);
         return;
       }
@@ -249,13 +280,11 @@ export class UploadTaskManager {
                 const fp = fileMap?.get(localFilename);
                 
                 if (fp) {
-                  if (t.status === "SUCCESS") {
-                    fp.status = "completed";
-                    fp.loaded = fp.size;
-                  } else {
-                    fp.status = "failed";
-                    fp.error = "Processing failed";
-                  }
+                  // Create new object instead of mutating (redux-persist freezes objects)
+                  const updatedFp: FileProgress = t.status === "SUCCESS"
+                    ? { ...fp, status: "completed", loaded: fp.size }
+                    : { ...fp, status: "failed", error: "Processing failed" };
+                  fileMap.set(fp.filename, updatedFp);
                 }
               }
             }
@@ -291,6 +320,7 @@ export class UploadTaskManager {
     onFilesUploaded: () => void
   ) {
     // 0. Concurrency Guard: Don't start if already in flight
+    // The finally block ensures inFlight is cleaned up on success or error
     if (this.inFlight.has(sessionId)) {
         console.warn(`[UploadTaskManager] Upload already in flight for session ${sessionId}. Ignoring request.`);
         return this.inFlight.get(sessionId);
@@ -306,8 +336,8 @@ export class UploadTaskManager {
         this.uploadIds.delete(sessionId);
         this.taskProgresses.delete(sessionId);
         this.completedTaskIds.delete(sessionId);
-        // Reset percentages for immediate visual feedback
-        this.setState(sessionId, { uploadPct: 0, processingPct: 0, processingTasks: [] });
+        // Reset percentages and notification flag for fresh start
+        this.setState(sessionId, { uploadPct: 0, processingPct: 0, processingTasks: [], toastNotified: false });
     }
 
     // We check if we already have progress for this session
@@ -414,32 +444,33 @@ export class UploadTaskManager {
 
           if (instr.already_completed) {
             console.log(`[UploadTaskManager] File ${file.name} already completed on server. Skipping.`);
-            fp.status = "completed";
-            fp.loaded = fp.size;
+            // Create new object instead of mutating (redux-persist freezes objects)
+            fileMap!.set(file.name, { ...fp, status: "completed", loaded: fp.size });
             this.updateOverallProgress(sessionId);
             return;
           }
 
           const lowerName = file.name.toLowerCase();
           const isWeighted = MAP_FILE_EXTS.some(ext => lowerName.endsWith(ext)) || lowerName.endsWith(".parquet");
-          
-          fp.status = "uploading";
+
+          // Store weighted status in FileProgress for later use and update status
+          const updatedFp = { ...fp, status: "uploading" as const, isWeighted };
+          fileMap!.set(file.name, updatedFp);
           this.updateOverallProgress(sessionId);
 
           const onProgress = (loaded: number) => {
-            if (isWeighted) {
-              // 70/30 Rule: Scale upload to 70%
-              fp.loaded = Math.round(loaded * 0.7);
-            } else {
-              fp.loaded = loaded;
-            }
+            const currentFp = fileMap!.get(file.name)!;
+            const newLoaded = isWeighted ? Math.round(loaded * 0.7) : loaded;
+            // Create new object instead of mutating (redux-persist freezes objects)
+            fileMap!.set(file.name, { ...currentFp, loaded: newLoaded });
             this.updateOverallProgress(sessionId);
           };
 
           if (instr.already_completed) {
             console.log(`[UploadTaskManager] File ${file.name} already completed. Skipping.`);
-            fp.status = "skipped";
-            fp.loaded = fp.size;
+            // Create new object instead of mutating (redux-persist freezes objects)
+            const currentFp = fileMap!.get(file.name)!;
+            fileMap!.set(file.name, { ...currentFp, status: "skipped", loaded: currentFp.size });
             this.updateOverallProgress(sessionId);
             return;
           }
@@ -459,14 +490,15 @@ export class UploadTaskManager {
           
           if (res.data.processing_tasks?.length) {
             const current = this.getState(sessionId).processingTasks;
-            this.setState(sessionId, { 
+            this.setState(sessionId, {
                 processingTasks: Array.from(new Set([...current, ...res.data.processing_tasks])),
                 phase: "processing"
             });
             // weighted file stays at 70% until SSE finishes it
           } else {
-            fp.status = "completed";
-            fp.loaded = fp.size;
+            // Create new object instead of mutating (redux-persist freezes objects)
+            const currentFp = fileMap!.get(file.name)!;
+            fileMap!.set(file.name, { ...currentFp, status: "completed", loaded: currentFp.size });
           }
           this.updateOverallProgress(sessionId);
           
@@ -491,14 +523,12 @@ export class UploadTaskManager {
               if (!fp) continue;
 
               const isCancel = err.name === "CanceledError" || err.message === "canceled" || err.message === "Upload canceled" || err.message === "Part upload canceled";
-              
-              if (isCancel) {
-                  fp.status = "cancelled";
-                  fp.error = "Canceled";
-              } else {
-                  fp.status = "failed";
-                  fp.error = err.message || "Failed";
-              }
+
+              // Create new object instead of mutating (redux-persist freezes objects)
+              const updatedFp: FileProgress = isCancel
+                ? { ...fp, status: "cancelled", error: "Canceled" }
+                : { ...fp, status: "failed", error: err.message || "Failed" };
+              fileMap!.set(file.name, updatedFp);
               this.updateOverallProgress(sessionId);
               // Don't re-throw, just let other workers continue
             }
@@ -578,10 +608,9 @@ export class UploadTaskManager {
       // Update State
       const fileMap = this.fileProgressMaps.get(sessionId);
       const fp = fileMap?.get(filename);
-      if (fp) {
-          fp.status = "cancelled"; // Unified with the rest of the app
-          fp.error = "Canceled";
-          fp.loaded = 0;
+      if (fp && fileMap) {
+          // Create new object instead of mutating (redux-persist freezes objects)
+          fileMap.set(filename, { ...fp, status: "cancelled", error: "Canceled", loaded: 0 });
           this.updateOverallProgress(sessionId);
       }
   }
@@ -634,10 +663,9 @@ export class UploadTaskManager {
         // Update file progress state
         const fileMap = this.fileProgressMaps.get(sessionId);
         const fp = fileMap?.get(file.name);
-        if (fp) {
-          fp.status = "cancelled";
-          fp.error = "Cancelled by user";
-          fp.loaded = 0;
+        if (fp && fileMap) {
+          // Create new object instead of mutating (redux-persist freezes objects)
+          fileMap.set(file.name, { ...fp, status: "cancelled", error: "Cancelled by user", loaded: 0 });
         }
       }
       this.updateOverallProgress(sessionId);

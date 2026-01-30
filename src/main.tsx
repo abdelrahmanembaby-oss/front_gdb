@@ -6,10 +6,11 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
 import { BrowserRouter } from "react-router-dom";
+import { PersistGate } from "redux-persist/integration/react";
 import App from "./App.tsx";
 import { AuthProvider } from "./context/AuthContext/AuthProvider";
 import "./index.css";
-import store from "./redux/store";
+import store, { persistor } from "./redux/store";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,23 +26,25 @@ createRoot(document.getElementById("root")!).render(
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
         <Provider store={store}>
-          <AuthProvider>
-            <HeroUIProvider>
-              <ToastProvider
-                toastProps={{
-                  color: "primary",
-                  variant: "flat",
-                  timeout: 2000,
-                  hideIcon: true,
-                  classNames: {
-                    closeButton:
-                      "opacity-100 absolute right-4 top-1/2 -translate-y-1/2",
-                  },
-                }}
-              />
-              <App />
-            </HeroUIProvider>
-          </AuthProvider>
+          <PersistGate loading={null} persistor={persistor}>
+            <AuthProvider>
+              <HeroUIProvider>
+                <ToastProvider
+                  toastProps={{
+                    color: "primary",
+                    variant: "flat",
+                    timeout: 2000,
+                    hideIcon: true,
+                    classNames: {
+                      closeButton:
+                        "opacity-100 absolute right-4 top-1/2 -translate-y-1/2",
+                    },
+                  }}
+                />
+                <App />
+              </HeroUIProvider>
+            </AuthProvider>
+          </PersistGate>
         </Provider>
       </QueryClientProvider>
     </BrowserRouter>

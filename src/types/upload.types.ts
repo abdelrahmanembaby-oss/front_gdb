@@ -19,6 +19,7 @@ export interface FileProgress {
   loaded: number;
   status: FileUploadStatus;
   error?: string;
+  isWeighted?: boolean; // Track if file uses 70/30 weighted progress
 }
 
 export interface PersistedUploadState {
@@ -35,6 +36,8 @@ export interface PersistedUploadState {
   totalMs: number | null;
   fileProgresses: FileProgress[]; // Per-file progress tracking
   failedFiles?: string[]; // Filenames that failed (for partial_success retry)
+  toastNotified?: boolean; // Track if completion toast was already shown (prevent duplicate on refresh)
+  lastUpdated?: number; // Timestamp for auto-cleanup of stale sessions
 }
 
 export interface FormatConfig {

@@ -22,6 +22,8 @@ const defaultSessionState: PersistedUploadState = {
   totalMs: null,
   fileProgresses: [],
   failedFiles: [],
+  toastNotified: false,
+  lastUpdated: Date.now(),
 };
 
 const initialState: UploadSessionsState = {
@@ -38,7 +40,7 @@ const uploadSlice = createSlice({
     ) => {
       const { sessionId, patch } = action.payload;
       const current = state.sessions[sessionId] || { ...defaultSessionState };
-      
+
       // Automatically compute failedFiles if fileProgresses is changed
       let failedFiles = patch.failedFiles || current.failedFiles || [];
       if (patch.fileProgresses) {
@@ -47,10 +49,11 @@ const uploadSlice = createSlice({
             .map(f => f.filename);
       }
 
-      state.sessions[sessionId] = { 
-        ...current, 
+      state.sessions[sessionId] = {
+        ...current,
         ...patch,
-        failedFiles 
+        failedFiles,
+        lastUpdated: Date.now() // Update timestamp on every state change
       };
     },
     
@@ -78,8 +81,23 @@ const uploadSlice = createSlice({
     clearSession: (state, action: PayloadAction<string>) => {
       delete state.sessions[action.payload];
     },
+
+    cleanupStaleSessions: (state) => {
+      const now = Date.now();
+      const STALE_THRESHOLD = 24 * 60 * 60 * 1000; // 24 hours
+
+      Object.entries(state.sessions).forEach(([sessionId, session]) => {
+        const age = now - (session.lastUpdated || 0);
+        const isTerminal = ["done", "failed", "canceled"].includes(session.phase);
+
+        // Auto-cleanup terminal sessions older than 24 hours
+        if (isTerminal && age > STALE_THRESHOLD) {
+          delete state.sessions[sessionId];
+        }
+      });
+    },
   },
 });
 
-export const { setSessionState, updateFileProgress, clearSession } = uploadSlice.actions;
+export const { setSessionState, updateFileProgress, clearSession, cleanupStaleSessions } = uploadSlice.actions;
 export default uploadSlice.reducer;

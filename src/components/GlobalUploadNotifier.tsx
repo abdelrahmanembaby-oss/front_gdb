@@ -1,18 +1,27 @@
 import { addToast } from "@heroui/react";
 import React, { useEffect, useRef } from "react";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import type { RootState } from "../redux/store";
 import { formatMs } from "../utils/uploadUtils";
+import { setSessionState, cleanupStaleSessions } from "../redux/slices/uploadSlice";
 
 const GlobalUploadNotifier: React.FC = () => {
   const sessions = useSelector((state: RootState) => state.upload.sessions);
-  const notifiedSessions = useRef<Record<string, string>>({}); // sessionId -> lastPhaseNotified
+  const dispatch = useDispatch();
+  const hasCleanedUp = useRef(false);
+
+  // Cleanup stale sessions on mount (once per app load)
+  useEffect(() => {
+    if (!hasCleanedUp.current) {
+      dispatch(cleanupStaleSessions());
+      hasCleanedUp.current = true;
+    }
+  }, [dispatch]);
 
   useEffect(() => {
     Object.entries(sessions).forEach(([sessionId, state]) => {
-      const lastPhase = notifiedSessions.current[sessionId];
-      
-      if (state.phase === lastPhase) return;
+      // Skip if already notified (prevents duplicate toasts on page refresh)
+      if (state.toastNotified) return;
 
       if (state.phase === "done") {
         const count = state.completedGroups.length;
@@ -24,7 +33,8 @@ const GlobalUploadNotifier: React.FC = () => {
           color: "success",
           timeout: 5000,
         });
-        notifiedSessions.current[sessionId] = state.phase;
+        // Mark as notified in Redux (persisted to survive refresh)
+        dispatch(setSessionState({ sessionId, patch: { toastNotified: true } }));
       } else if (state.phase === "failed") {
         addToast({
           title: "Upload Failed",
@@ -32,12 +42,10 @@ const GlobalUploadNotifier: React.FC = () => {
           color: "danger",
           timeout: 5000,
         });
-        notifiedSessions.current[sessionId] = state.phase;
-      } else if (state.phase === "canceled") {
-          notifiedSessions.current[sessionId] = state.phase;
+        dispatch(setSessionState({ sessionId, patch: { toastNotified: true } }));
       }
     });
-  }, [sessions]);
+  }, [sessions, dispatch]);
 
   return null;
 };
