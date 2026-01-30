@@ -1,5 +1,5 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { PersistedUploadState, UploadPhase, FileProgress } from "../../types/upload.types";
+import type { PersistedUploadState, FileProgress } from "../../types/upload.types";
 
 interface UploadSessionsState {
   sessions: Record<string, PersistedUploadState>;

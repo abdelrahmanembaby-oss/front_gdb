@@ -2,7 +2,7 @@ import api from "../axios/Axios";
 import { SSEEventType } from "../constants/sseEvents";
 import { type PersistedUploadState, type FileProgress } from "../types/upload.types";
 import { ParallelDirectUploadEngine } from "./ParallelDirectUploadEngine";
-import { type UploadCompleteResponse } from "../types/api.types";
+import type { UploadCompleteResponse } from "../types/api.types";
 import { SUPPORTED_FORMATS, MAP_FILE_EXTS } from "../utils/data";
 import { getTaskMetadata, getTaskProgress } from "../utils/taskUtils";
 import store from "../redux/store";
@@ -10,7 +10,13 @@ import { setSessionState, clearSession } from "../redux/slices/uploadSlice";
 
 /** Upload instruction from backend */
 interface UploadInstruction {
-// ... (interface remains same)
+  upload_id: string;
+  filename: string;
+  upload_url: string;
+  upload_type: string;
+  total_parts?: number;
+  already_completed?: boolean;
+}
 
 export class UploadTaskManager {
   private static _instance: UploadTaskManager;
