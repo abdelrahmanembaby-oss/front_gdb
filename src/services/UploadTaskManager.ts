@@ -510,10 +510,10 @@ export class UploadTaskManager {
               await uploadFile(file, instr);
             } catch (err: any) {
               const fp = fileMap!.get(file.name)!;
-              const isCancel = err.name === "CanceledError" || err.message === "canceled" || err.message === "Upload canceled";
+              const isCancel = err.name === "CanceledError" || err.message === "canceled" || err.message === "Upload canceled" || err.message === "Part upload canceled";
               
               if (isCancel) {
-                  fp.status = "failed"; // Or "canceled" if we add that status
+                  fp.status = "cancelled";
                   fp.error = "Canceled";
               } else {
                   fp.status = "failed";

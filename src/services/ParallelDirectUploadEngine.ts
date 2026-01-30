@@ -80,8 +80,13 @@ export class ParallelDirectUploadEngine {
       return Array.from(this.partEtags.entries())
         .map(([part_number, etag]) => ({ part_number, etag }))
         .sort((a, b) => a.part_number - b.part_number);
-    } catch (err) {
-      console.error(`[ParallelDirectUploadEngine] Upload failed for ${this.file.name}:`, err);
+    } catch (err: any) {
+      const isCancel = this.abortController.signal.aborted || err.name === "AbortError" || err.message === "Part upload canceled";
+      if (isCancel) {
+          console.info(`[ParallelDirectUploadEngine] Upload canceled for ${this.file.name}`);
+      } else {
+          console.error(`[ParallelDirectUploadEngine] Upload failed for ${this.file.name}:`, err);
+      }
       throw err;
     }
   }
