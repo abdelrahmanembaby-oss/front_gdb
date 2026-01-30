@@ -6,9 +6,8 @@ import {
   getMissingExts, 
   rawBasename 
 } from "../utils/uploadUtils";
-import { FormatConfig } from "../types/upload.types";
+import type { FormatConfig } from "../types/upload.types";
 import { UploadTaskManager } from "../services/UploadTaskManager";
-
 export const useUploadGrouping = (
   sessionId: string | undefined,
   selectedFormat: string,
