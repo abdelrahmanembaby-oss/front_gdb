@@ -116,6 +116,7 @@ export class UploadTaskManager {
                 fp.loaded = Math.round((visualPct / 100) * fp.size);
                 fp.status = "processing";
             }
+            // Batch update into Redux
             this.updateOverallProgress(sessionId);
         }
     }
@@ -561,7 +562,7 @@ export class UploadTaskManager {
       const fileMap = this.fileProgressMaps.get(sessionId);
       const fp = fileMap?.get(filename);
       if (fp) {
-          fp.status = "failed";
+          fp.status = "cancelled"; // Unified with the rest of the app
           fp.error = "Canceled";
           fp.loaded = 0;
           this.updateOverallProgress(sessionId);
