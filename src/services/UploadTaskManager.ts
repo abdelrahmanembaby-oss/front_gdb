@@ -465,9 +465,13 @@ export class UploadTaskManager {
             concurrency: partsConcurrency,
             onProgress: (loaded) => onProgress(loaded)
           });
-          await engine.run();
+          const etags = await engine.run();
 
-          const res = await api.post<UploadCompleteResponse>(`/uploads/${instr.upload_id}/complete`, {}, { signal: fileController.signal });
+          const res = await api.post<UploadCompleteResponse>(
+            `/uploads/${instr.upload_id}/complete`, 
+            { parts: etags }, 
+            { signal: fileController.signal }
+          );
           
           if (res.data.processing_tasks?.length) {
             const current = this.getState(sessionId).processingTasks;

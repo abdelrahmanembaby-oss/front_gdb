@@ -17,6 +17,7 @@ export class ParallelDirectUploadEngine {
   private onProgress: (loaded: number, total: number) => void;
   private partProgress: Map<number, number>; // partNumber -> loadedBytes
   private urlCache: Map<number, string>; // partNumber -> signedUrl
+  private partEtags: Map<number, string>; // partNumber -> ETag
 
   constructor(
     file: File,
@@ -33,6 +34,7 @@ export class ParallelDirectUploadEngine {
     this.onProgress = options.onProgress || (() => {});
     this.partProgress = new Map();
     this.urlCache = new Map();
+    this.partEtags = new Map();
 
     if (options.signal) {
       options.signal.addEventListener("abort", () => {
@@ -73,6 +75,11 @@ export class ParallelDirectUploadEngine {
     try {
       await Promise.all(workers);
       console.log(`[ParallelDirectUploadEngine] Finished all parts for ${this.file.name}`);
+      
+      // Return collected ETags for the /complete call
+      return Array.from(this.partEtags.entries())
+        .map(([part_number, etag]) => ({ part_number, etag }))
+        .sort((a, b) => a.part_number - b.part_number);
     } catch (err) {
       console.error(`[ParallelDirectUploadEngine] Upload failed for ${this.file.name}:`, err);
       throw err;
@@ -157,7 +164,7 @@ export class ParallelDirectUploadEngine {
     }
 
     // 2. PUT directly to GCS
-    await new Promise<void>((resolve, reject) => {
+    const etag = await new Promise<string>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       
       const abortHandler = () => {
@@ -179,7 +186,14 @@ export class ParallelDirectUploadEngine {
       xhr.onload = () => {
         this.abortController.signal.removeEventListener("abort", abortHandler);
         if (xhr.status >= 200 && xhr.status < 300) {
-          resolve();
+          // XML Multipart requires the ETag header to be sent back in the complete call
+          const rawEtag = xhr.getResponseHeader("ETag");
+          if (!rawEtag) {
+              reject(new Error(`Part ${partNumber} succeeded but returned no ETag header`));
+              return;
+          }
+          // Remove quotes from ETag if present: "abcd" -> abcd
+          resolve(rawEtag.replace(/['"]/g, ''));
         } else {
           reject(new Error(`Part ${partNumber} failed with status ${xhr.status}`));
         }
@@ -193,7 +207,8 @@ export class ParallelDirectUploadEngine {
       xhr.send(chunk);
     });
 
-    // Ensure we mark it as 100% for this part
+    // Success - store ETag and mark progress
+    this.partEtags.set(partNumber, etag);
     this.partProgress.set(partNumber, chunk.size);
     this.reportTotalProgress();
   }
