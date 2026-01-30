@@ -318,7 +318,16 @@ export class UploadTaskManager {
     }
     
     // Initialize/Reset progress for ONLY the files being uploaded now
-    files.forEach(f => fileMap!.set(f.name, { filename: f.name, size: f.size, loaded: 0, status: "pending" }));
+    files.forEach(f => {
+        // Clone to avoid "read only" errors from Redux-frozen objects
+        const initialProgress: FileProgress = { 
+            filename: f.name, 
+            size: f.size, 
+            loaded: 0, 
+            status: "pending" 
+        };
+        fileMap!.set(f.name, initialProgress);
+    });
     
     const t0 = performance.now();
     this.startedAt.set(sessionId, t0);
@@ -415,7 +424,7 @@ export class UploadTaskManager {
           const isWeighted = MAP_FILE_EXTS.some(ext => lowerName.endsWith(ext)) || lowerName.endsWith(".parquet");
           
           fp.status = "uploading";
-          this.setState(sessionId, { fileProgresses: Array.from(fileMap!.values()) });
+          this.updateOverallProgress(sessionId);
 
           const onProgress = (loaded: number) => {
             if (isWeighted) {
@@ -478,7 +487,9 @@ export class UploadTaskManager {
               }
               await uploadFile(file, instr);
             } catch (err: any) {
-              const fp = fileMap!.get(file.name)!;
+              const fp = fileMap!.get(file.name);
+              if (!fp) continue;
+
               const isCancel = err.name === "CanceledError" || err.message === "canceled" || err.message === "Upload canceled" || err.message === "Part upload canceled";
               
               if (isCancel) {
