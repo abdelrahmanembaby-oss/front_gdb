@@ -366,6 +366,9 @@ export default function UserManagement() {
                         Email
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                        Last Login
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">
                         Status
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">
@@ -406,6 +409,11 @@ export default function UserManagement() {
                           </td>
                           <td className="px-6 py-4 text-slate-700">
                             {user.email}
+                          </td>
+                          <td className="px-6 py-4 text-slate-500 text-sm">
+                            {user.last_login_at 
+                              ? new Date(user.last_login_at).toLocaleString() 
+                              : "Never"}
                           </td>
                           <td className="px-6 py-4">
                             <Chip
