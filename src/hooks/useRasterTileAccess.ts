@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 
 export interface RasterAccess {
-  name: string;
+  assetId: string;
   token: string;
   tileBaseUrl: string;
   expiresAt?: string;
@@ -25,21 +25,21 @@ export const useRasterTileAccess = (sessionId?: string) => {
 
   const fetchRasterAccess = useCallback(
     async (
-      filename: string,
+      assetId: string,
       options?: { throwOnError?: boolean }
     ): Promise<RasterAccess | null> => {
       if (!sessionId) return null;
       try {
         const res = await api.get("/visualizations/tiles/access", {
-          params: { filename, session_id: sessionId, type: "cog" },
+          params: { asset_id: assetId, session_id: sessionId, type: "cog" },
         });
         const access: RasterAccess = {
-          name: filename,
+          assetId: assetId,
           token: res.data.token as string,
           tileBaseUrl: getTileBaseUrl(),
           expiresAt: res.data.expires_at as string,
         };
-        queryClient.setQueryData(["raster", filename, sessionId], access);
+        queryClient.setQueryData(["raster", assetId, sessionId], access);
         return access;
       } catch (err) {
         if (options?.throwOnError) {
@@ -52,14 +52,14 @@ export const useRasterTileAccess = (sessionId?: string) => {
   );
 
   const getRasterAccess = useCallback(
-    async (filename: string): Promise<RasterAccess | null> => {
+    async (assetId: string): Promise<RasterAccess | null> => {
       const cached = queryClient.getQueryData<RasterAccess>([
         "raster",
-        filename,
+        assetId,
         sessionId,
       ]);
       if (cached && !isTokenExpired(cached)) return cached;
-      return fetchRasterAccess(filename);
+      return fetchRasterAccess(assetId);
     },
     [fetchRasterAccess, queryClient, sessionId]
   );
@@ -67,12 +67,12 @@ export const useRasterTileAccess = (sessionId?: string) => {
   const scheduleRasterRefresh = useCallback(
     (rasterData: RasterAccess[]) => {
       const timers = refreshTimersRef.current;
-      const activeNames = new Set(rasterData.map((r) => r.name));
+      const activeIds = new Set(rasterData.map((r) => r.assetId));
 
-      for (const [name, timer] of timers.entries()) {
-        if (!activeNames.has(name)) {
+      for (const [id, timer] of timers.entries()) {
+        if (!activeIds.has(id)) {
           clearTimeout(timer);
-          timers.delete(name);
+          timers.delete(id);
         }
       }
 
@@ -83,16 +83,16 @@ export const useRasterTileAccess = (sessionId?: string) => {
         const delay = expiresAt - Date.now() - TOKEN_REFRESH_WINDOW_MS;
         const nextDelay = Math.max(delay, 0);
 
-        if (timers.has(raster.name)) {
-          clearTimeout(timers.get(raster.name) as NodeJS.Timeout);
-          timers.delete(raster.name);
+        if (timers.has(raster.assetId)) {
+          clearTimeout(timers.get(raster.assetId) as NodeJS.Timeout);
+          timers.delete(raster.assetId);
         }
 
         const timeout = setTimeout(async () => {
-          await fetchRasterAccess(raster.name);
+          await fetchRasterAccess(raster.assetId);
         }, nextDelay);
 
-        timers.set(raster.name, timeout);
+        timers.set(raster.assetId, timeout);
       });
     },
     [fetchRasterAccess]

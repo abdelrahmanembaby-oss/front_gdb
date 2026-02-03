@@ -1,12 +1,12 @@
 import api from "../../../../../axios/Axios";
 
 export const useFileDownload = () => {
-  const triggerDownload = (filename: string, sessionId?: string) => {
+  const triggerDownload = (assetId: string, sessionId?: string) => {
     const token = localStorage.getItem("access_token");
     const baseURL = api.defaults.baseURL || "";
     const params = new URLSearchParams({
       session_id: sessionId || "",
-      filename,
+      asset_id: assetId,
       token: token || "",
     });
     const downloadUrl = `${baseURL}/files/download?${params.toString()}`;

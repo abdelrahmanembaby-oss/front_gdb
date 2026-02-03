@@ -79,16 +79,16 @@ import {
     const layerProgress = useSelector(selectLayerProgress);
 
     // Helper function to get file type icon
-    const getFileTypeIcon = (filename: string, isGeoParquet?: boolean) => {
-        const classification = classifyFile(filename, { isGeoParquet });
+    const getFileTypeIcon = (filename: string, kind?: string) => {
+        const classification = classifyFile(filename, { kind });
         const IconComponent = classification.icon.icon;
         const config = classification.icon;
         return <IconComponent size={config.size} className={config.className} title={config.title} />;
     };
 
     // Get type text for display (keeping from new version)
-    const getTypeText = (filename: string, isGeoParquet?: boolean) => {
-        return classifyFile(filename, { isGeoParquet }).label;
+    const getTypeText = (filename: string, kind?: string) => {
+        return classifyFile(filename, { kind }).label;
     };
 
     const { data: allFiles = [], isLoading: loadingTempFiles } = useQuery({
@@ -139,18 +139,18 @@ import {
     const isLoading = loadingTempFiles;
 
     const cancelTask = useCallback(
-        async (filename: string) => {
-            const taskId = layerProgress[filename]?.taskId;
+        async (assetId: string) => {
+            const taskId = layerProgress[assetId]?.taskId;
             if (!taskId || !sessionId) return;
             try {
                 await api.post(`/tasks/${taskId}/stop`, {}, { params: { session_id: sessionId } });
                 addToast({
-                    title: `Cancelled ${getBasename(filename)}`,
+                    title: `Cancelled task`,
                     color: "default",
                 });
             } catch (err) {
                 addToast({
-                    title: `Failed to cancel ${getBasename(filename)}`,
+                    title: `Failed to cancel task`,
                     color: "danger",
                 });
             }
@@ -159,33 +159,33 @@ import {
     );
 
     const handleToggleFile = async (file: SessionFile) => {
-        const layerType = classifyFile(file.name, { isGeoParquet: file.is_geoparquet }).isRaster
+        const layerType = classifyFile(file.name, { kind: file.kind }).isRaster
             ? LayerType.RASTER
             : LayerType.VECTOR;
         const isCurrentlySelected = selectedLayers.some(
-            (f) => f.name === file.name && f.layerType === layerType
+            (f) => f.assetId === file.asset_id && f.layerType === layerType
         );
 
         if (isCurrentlySelected) {
-            if (layerProgress[file.name]?.isProcessing) {
-                await cancelTask(file.name);
+            if (layerProgress[file.asset_id]?.isProcessing) {
+                await cancelTask(file.asset_id);
             }
-            dispatch(removeLayer({ name: file.name, layerType }));
+            dispatch(removeLayer({ name: file.name, assetId: file.asset_id, layerType }));
         } else {
             if (layerType === LayerType.RASTER) {
-                const queryKey = ["raster", file.name, sessionId];
+                const queryKey = ["raster", file.asset_id, sessionId];
                 const queryState = queryClient.getQueryState(queryKey);
                 if (queryState?.status === "error") {
                     await queryClient.invalidateQueries({ queryKey });
                 }
             } else {
-                const queryKey = ["vector", file.name, sessionId];
+                const queryKey = ["vector", file.asset_id, sessionId];
                 const queryState = queryClient.getQueryState(queryKey);
                 if (queryState?.status === "error") {
                     await queryClient.invalidateQueries({ queryKey });
                 }
             }
-            dispatch(addLayer({ name: file.name, layerType }));
+            dispatch(addLayer({ name: file.name, assetId: file.asset_id, layerType }));
             dispatch(setIsExpanded(true));
         }
     };
@@ -194,6 +194,7 @@ import {
 
         const mapLayer = {
             name: cfg.dataset,
+            assetId: cfg.assetId,
             layerType: LayerType.THEMATIC as const,
             mapConfig: cfg,
         };
@@ -206,7 +207,7 @@ import {
         if (isSelected) {
             dispatch(removeLayer(mapLayer));
         } else {
-            const queryKey = ["thematic-tile", sessionId, cfg.dataset];
+            const queryKey = ["thematic-tile", sessionId, cfg.assetId || cfg.dataset];
             const queryState = queryClient.getQueryState(queryKey);
             if (queryState?.status === "error") {
                 await queryClient.invalidateQueries({ queryKey });
@@ -217,9 +218,10 @@ import {
     };
 
     const handleZoomFile = (file: SessionFile) => {
-        const isRaster = classifyFile(file.name, { isGeoParquet: file.is_geoparquet }).isRaster;
+        const isRaster = classifyFile(file.name, { kind: file.kind }).isRaster;
         zoomToLayer({
             layerType: isRaster ? LayerType.RASTER : LayerType.VECTOR,
+            assetId: file.asset_id,
             name: file.name,
         });
     };
@@ -247,6 +249,7 @@ import {
             dispatch(
                 removeLayer({
                     name: mapToDelete.dataset,
+                    assetId: mapToDelete.assetId,
                     layerType: LayerType.THEMATIC,
                     mapConfig: mapToDelete,
                 })
@@ -291,19 +294,19 @@ import {
                             if (item.type === "file") {
                                 const file = item.data;
                                 const classification = classifyFile(file.name, {
-                                    isGeoParquet: file.is_geoparquet,
+                                    kind: file.kind,
                                 });
                                 const isTableFile = classification.isTable;
                                 const isMapFile = classification.isMap;
                                 const isRaster = classification.isRaster;
                                 const layerType = isRaster ? LayerType.RASTER : LayerType.VECTOR;
                                 const isSelected = selectedLayers.some(
-                                    (f) => f.name === file.name && f.layerType === layerType
+                                    (f) => f.assetId === file.asset_id && f.layerType === layerType
                                 );
 
                                 return (
                                     <li
-                                        key={`file-${file.name}`}
+                                        key={`file-${file.asset_id}`}
                                         className={`bg-gray-50 p-1.5 rounded-md ${isSelected
                                             ? "bg-blue-50"
                                             : "hover:bg-gray-100"
@@ -325,7 +328,7 @@ import {
                                                     </button>
                                                 )}
                                                 <div className="flex-shrink-0">
-                                                    {getFileTypeIcon(file.name, file.is_geoparquet)}
+                                                    {getFileTypeIcon(file.name, file.kind)}
                                                 </div>
                                                 <div className="flex flex-col min-w-0">
                                                     <span className="text-xs font-semibold text-gray-800 truncate">
@@ -334,7 +337,7 @@ import {
                                                     <div className="flex items-center text-[10px] text-gray-500 gap-1">
                                                         <span>{file.size}</span>
                                                         <span className="w-0.5 h-0.5 rounded-full bg-gray-400" />
-                                                        <span>{getTypeText(file.name, file.is_geoparquet)}</span>
+                                                        <span>{getTypeText(file.name, file.kind)}</span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -348,7 +351,7 @@ import {
                                                 <DropdownMenu aria-label="File actions">
                                                     {isTableFile && (
                                                         <DropdownItem
-                                                            key={`${file.name}-view-table`}
+                                                            key={`${file.asset_id}-view-table`}
                                                             startContent={<FaTable />}
                                                             onClick={() => onViewTable(file)}
                                                         >
@@ -358,7 +361,7 @@ import {
 
                                                     {isMapFile && (
                                                         <DropdownItem
-                                                            key={`${file.name}-zoom-layer`}
+                                                            key={`${file.asset_id}-zoom-layer`}
                                                             startContent={<FaCrosshairs />}
                                                             onClick={() => handleZoomFile(file)}
                                                         >
@@ -368,14 +371,14 @@ import {
 
                                                     <DropdownItem
                                                         startContent={<FaMap />}
-                                                        key={`${file.name}-make-permanent`}
+                                                        key={`${file.asset_id}-make-permanent`}
                                                         onClick={() => onMakePermanent(file)}
                                                     >
                                                         Make Permanent
                                                     </DropdownItem>
 
                                                     <DropdownItem
-                                                        key={`${file.name}-download`}
+                                                        key={`${file.asset_id}-download`}
                                                         startContent={<FaDownload />}
                                                         onClick={() => onDownload(file)}
                                                     >
@@ -383,7 +386,7 @@ import {
                                                     </DropdownItem>
 
                                                     <DropdownItem
-                                                        key={`${file.name}-delete`}
+                                                        key={`${file.asset_id}-delete`}
                                                         className="text-danger"
                                                         startContent={<FaTrash />}
                                                         onClick={() => onDelete(file)}

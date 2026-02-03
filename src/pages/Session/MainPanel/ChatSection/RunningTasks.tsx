@@ -132,6 +132,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
         const isProcessingResults = processingTasks[task.task_id];
         const progress = getTaskProgress(task);
         const filename = getTaskMetadata(task, "filename");
+        const assetId = getTaskMetadata(task, "asset_id");
 
         return (
           <div
@@ -147,9 +148,9 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
                  task.name === "convert_to_pmtiles" ? "Preparing Map" : 
                  "Task In Progress"}
               </div>
-              {filename && (
+              {(filename || assetId) && (
                 <div className="text-sm mb-2">
-                  <span className="font-semibold">File:</span> {filename}
+                  <span className="font-semibold">Dataset:</span> {filename || assetId}
                 </div>
               )}
               {task.description && (

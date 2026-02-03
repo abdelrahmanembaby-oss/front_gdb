@@ -57,9 +57,9 @@ export const FileList: React.FC<FileListProps> = ({
   return (
     <ul className="space-y-1.5">
       {files.map((file) => (
-        classifyFile(file.name).isGdb ? (
+        classifyFile(file.name, { kind: file.kind }).isGdb ? (
           <GdbFileItem
-            key={file.name}
+            key={file.asset_id}
             file={file}
             onViewTable={onViewTable}
             onDownload={onDownload}
@@ -70,7 +70,7 @@ export const FileList: React.FC<FileListProps> = ({
           />
         ) : (
           <FileItem
-            key={file.name}
+            key={file.asset_id}
             file={file}
             onViewTable={() => onViewTable(file)}
             onDownload={() => onDownload(file)}

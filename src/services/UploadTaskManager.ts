@@ -309,7 +309,6 @@ export class UploadTaskManager {
         }>("/uploads/init", {
           session_id: sessionId,
           name: files[0].name.replace(/\.[^/.]+$/, ""),
-          asset_type: selectedFormat,
           files: filesMeta
         });
 

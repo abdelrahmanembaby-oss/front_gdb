@@ -58,9 +58,9 @@ const VectorLayers: React.FC = () => {
   const tileBaseUrl = getTileBaseUrl();
 
   const fetchTileAccess = useCallback(
-    async (filename: string, layer?: string) => {
+    async (assetId: string, layer?: string) => {
       const res = await api.get("/visualizations/tiles/access", {
-        params: { filename, layer, session_id: sessionId, type: "pmtiles" },
+        params: { asset_id: assetId, layer, session_id: sessionId, type: "pmtiles" },
       });
       return res.data as { token: string };
     },
@@ -74,7 +74,7 @@ const VectorLayers: React.FC = () => {
 
   const fetchAndSetPMTilesMetadata = async (
     url: string,
-    layerName: string
+    assetId: string
   ): Promise<VectorLayerMetadata[]> => {
     try {
       const cleanUrl = url.startsWith("pmtiles://")
@@ -100,7 +100,6 @@ const VectorLayers: React.FC = () => {
         }
       }
 
-      // Extract global minzoom/maxzoom from metadata
       const globalMinZoom = metadata.minzoom ?? 0;
       const globalMaxZoom = metadata.maxzoom ?? 22;
 
@@ -134,7 +133,7 @@ const VectorLayers: React.FC = () => {
       // Update Redux state with the metadata
       dispatch(
         setVectorLayerMetadata({
-          layerName,
+          assetId,
           metadata: resolvedLayers,
         })
       );
@@ -145,7 +144,7 @@ const VectorLayers: React.FC = () => {
       handleTileServerUnavailable(err);
       dispatch(
         setVectorLayerMetadata({
-          layerName,
+          assetId,
           metadata: [],
         })
       );
@@ -158,13 +157,14 @@ const VectorLayers: React.FC = () => {
       if (msg.type !== SSEEventType.TASK_STATE) return;
 
       const task = msg.data;
+      const assetId = getTaskMetadata(task, "asset_id");
       const filename = getTaskMetadata(task, "filename");
       const layer = getTaskMetadata(task, "layer") as string | undefined;
       
-      if (!filename) return; // Cannot track without filename
+      if (!assetId) return;
 
-      const layerKey = layer ? encodeGdbLayerName(filename, layer) : filename;
-      const displayName = layer ?? getBasename(filename);
+      const layerKey = assetId; // We now use assetId as the primary key
+      const displayName = layer ?? getBasename(filename || assetId);
       const progress = getTaskProgress(task);
 
       if (task.name === "convert_to_pmtiles") {
@@ -175,7 +175,7 @@ const VectorLayers: React.FC = () => {
             }
             dispatch(
               updateLayerProgress({
-                filename: layerKey,
+                assetId: layerKey,
                 progress: {
                   isProcessing: true,
                   progress: progress,
@@ -190,7 +190,7 @@ const VectorLayers: React.FC = () => {
             lastDispatchAtRef.current[layerKey] = Date.now();
             dispatch(
               updateLayerProgress({
-                filename: layerKey,
+                assetId: layerKey,
                 progress: {
                   isProcessing: false,
                   progress: 100,
@@ -200,7 +200,7 @@ const VectorLayers: React.FC = () => {
             );
 
             try {
-              const access = await fetchTileAccess(filename, layer);
+              const access = await fetchTileAccess(assetId, layer);
               const url = buildPmtilesUrl(access.token);
 
               await fetchAndSetPMTilesMetadata(url, layerKey);
@@ -232,7 +232,7 @@ const VectorLayers: React.FC = () => {
             });
             dispatch(
               updateLayerProgress({
-                filename: layerKey,
+                assetId: layerKey,
                 progress: {
                   isProcessing: false,
                   progress: null,
@@ -240,7 +240,7 @@ const VectorLayers: React.FC = () => {
                 },
               })
             );
-            dispatch(removeLayer({ name: layerKey, layerType: LayerType.VECTOR }));
+            dispatch(removeLayer({ name: displayName, assetId, layerType: LayerType.VECTOR }));
             break;
         }
       }
@@ -256,26 +256,27 @@ const VectorLayers: React.FC = () => {
   // Vector queries using PMTiles endpoint
   const vectorQueries = useQueries({
     queries: vectorLayers.map((layer) => ({
-      queryKey: ["vector", layer.name, sessionId],
+      queryKey: ["vector", layer.assetId, sessionId],
       queryFn: async () => {
+        if (!layer.assetId) return null;
+        
         const gdbInfo = parseGdbLayerName(layer.name);
-        const filename = gdbInfo?.gdbPath ?? layer.name;
         const sourceLayer = gdbInfo?.layer;
         let res;
         try {
           res = await api.get("/visualizations/pmtiles", {
-            params: { filename, layer: sourceLayer, session_id: sessionId },
+            params: { asset_id: layer.assetId, layer: sourceLayer, session_id: sessionId },
           });
         } catch (err) {
           res = await api.get("/visualizations/pmtiles", {
-            params: { filename, layer: sourceLayer, session_id: sessionId },
+            params: { asset_id: layer.assetId, layer: sourceLayer, session_id: sessionId },
           });
         }
 
         if (res.data.is_processing) {
           dispatch(
             updateLayerProgress({
-              filename: layer.name,
+              assetId: layer.assetId,
               progress: {
                 isProcessing: true,
                 progress: 0,
@@ -289,7 +290,7 @@ const VectorLayers: React.FC = () => {
 
         let access;
         try {
-          access = await fetchTileAccess(filename, sourceLayer);
+          access = await fetchTileAccess(layer.assetId, sourceLayer);
         } catch (err) {
           if (handleTileServerUnavailable(err)) {
             return null;
@@ -298,17 +299,18 @@ const VectorLayers: React.FC = () => {
         }
         const pmtilesUrl = buildPmtilesUrl(access.token);
 
-        await fetchAndSetPMTilesMetadata(pmtilesUrl, layer.name);
+        await fetchAndSetPMTilesMetadata(pmtilesUrl, layer.assetId);
 
         return {
-          name: layer.name,
+          name: layer.assetId, // Logical ID as name for the VectorData object
           url: pmtilesUrl,
         };
       },
       enabled:
         isExpanded &&
         !!sessionId &&
-        selectedLayers.some((l) => l.name === layer.name),
+        !!layer.assetId &&
+        selectedLayers.some((l) => l.assetId === layer.assetId),
       refetchInterval: (query) => (query.state.data === null ? 20000 : false),
       onError: (err: unknown) => {
         handleTileServerUnavailable(err);
@@ -330,7 +332,7 @@ const VectorLayers: React.FC = () => {
     <>
       {vectorData.map((layerData) => {
         const layerIndex = selectedLayers.findIndex(
-          (l) => l.name === layerData.name
+          (l) => l.assetId === layerData.name
         );
         if (layerIndex === -1) return null;
 

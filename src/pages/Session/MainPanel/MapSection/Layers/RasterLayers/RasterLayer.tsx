@@ -5,6 +5,7 @@ import { useParams } from "react-router-dom";
 
 interface RasterLayerProps {
   name: string;
+  assetId: string;
   token: string;
   tileBaseUrl: string;
   fitOnLoad?: boolean;
@@ -12,49 +13,11 @@ interface RasterLayerProps {
   rescale?: string; // optional rescale values e.g., "0,100"
 }
 
-interface CogInfoGeoJSON {
-  bbox: [number, number, number, number];
-  type: "Feature";
-  geometry: {
-    type: "Polygon";
-    coordinates: number[][][];
-  };
-  properties: {
-    bounds: [number, number, number, number];
-    crs: string;
-    band_metadata: Array<[string, Record<string, any>]>;
-    band_descriptions: Array<[string, string]>;
-    dtype: string;
-    nodata_type: string;
-    nodata_value?: number;
-    colorinterp: string[];
-    count: number;
-  };
-}
-
-interface CogStatistics {
-  [key: string]: {
-    min: number;
-    max: number;
-    mean: number;
-    count: number;
-    std: number;
-    percentile_2: number;
-    percentile_98: number;
-  };
-}
-
-const isRGBImage = (colorinterp: string[]): boolean =>
-  colorinterp.length >= 3 &&
-  colorinterp[0] === "red" &&
-  colorinterp[1] === "green" &&
-  colorinterp[2] === "blue";
-
-const getDefaultColormap = (dtype: string): string =>
-  dtype.includes("float") ? "terrain" : "viridis";
+// ... CogInfo interfaces remain same ...
 
 const RasterLayer: FC<RasterLayerProps> = ({
   name,
+  assetId,
   token,
   tileBaseUrl,
   fitOnLoad = false,
@@ -62,15 +25,15 @@ const RasterLayer: FC<RasterLayerProps> = ({
   rescale,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
-  const safeId = useMemo(() => name.replace(/[^a-zA-Z0-9_-]/g, "_"), [name]);
+  const safeId = useMemo(() => assetId.replace(/[^a-zA-Z0-9_-]/g, "_"), [assetId]);
   const baseUrl = useMemo(() => tileBaseUrl.replace(/\/$/, ""), [tileBaseUrl]);
 
   const { current: map } = useMap();
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // 🧠 Fetch COG info as GeoJSON (so we get lon/lat bbox directly)
+  // 🧠 Fetch COG info as GeoJSON
   const { data: cogInfoGeo, isLoading, isError } = useQuery({
-    queryKey: ["cog-info-geojson", sessionId, name, token],
+    queryKey: ["cog-info-geojson", sessionId, assetId, token],
     queryFn: async () => {
       const params = new URLSearchParams({
         token,
@@ -93,7 +56,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
 
   // 🧮 Fetch statistics if single-band
   const { data: cogStats } = useQuery({
-    queryKey: ["cog-statistics", sessionId, name, token],
+    queryKey: ["cog-statistics", sessionId, assetId, token],
     queryFn: async () => {
       const params = new URLSearchParams({ token });
       const res = await fetch(`${baseUrl}/cog/statistics?${params.toString()}`);

@@ -7,7 +7,7 @@ import type { LayerType } from "../constants/layerTypes";
 export interface MapConfig {
   id: string;
   name: string;
-  filename: string;
+  assetId?: string;
   dataset: string;
   pmtiles_url?: string | null;
   pmtiles_asset?: string;
@@ -35,6 +35,7 @@ export interface MapConfig {
 
 export interface MapLayer {
   name: string;
+  assetId?: string;
   layerType?: LayerType;
   mapConfig?: MapConfig; // Only for thematic maps
 }

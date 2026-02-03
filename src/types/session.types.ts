@@ -9,10 +9,12 @@ export type SessionInfo = {
 
 export type SessionFile = {
   name: string;
+  asset_id: string;              // Primary identifier (UUID)
+  kind: string;                  // Logical type: vector | raster | tabular | document
   size: string;
   last_modified?: string;
   created_at?: string;
   is_temp: boolean;
-  is_geoparquet?: boolean;
-  asset_id?: string;
+  role?: string;                 // primary | sidecar | optimized
+  status?: string;               // uploading | processing | ready | failed
 };

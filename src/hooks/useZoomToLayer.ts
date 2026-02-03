@@ -10,7 +10,7 @@ import {
 } from "@/redux/slices/mapSlice";
 
 type ZoomTarget =
-  | { layerType: LayerType.RASTER | LayerType.VECTOR; name: string }
+  | { layerType: LayerType.RASTER | LayerType.VECTOR; name: string; assetId?: string }
   | { layerType: LayerType.THEMATIC; mapConfig: MapConfig };
 
 const buildZoomId = (prefix: string) => `${Date.now()}-${prefix}`;
@@ -31,6 +31,7 @@ export const useZoomToLayer = () => {
           dispatch(
             addLayer({
               name: target.mapConfig.dataset,
+              assetId: target.mapConfig.assetId,
               layerType: LayerType.THEMATIC,
               mapConfig: target.mapConfig,
             })
@@ -41,10 +42,10 @@ export const useZoomToLayer = () => {
       }
 
       const isSelected = selectedLayers.some(
-        (layer) => layer.layerType === target.layerType && layer.name === target.name
+        (layer) => layer.layerType === target.layerType && (target.assetId ? layer.assetId === target.assetId : layer.name === target.name)
       );
       if (!isSelected) {
-        dispatch(addLayer({ name: target.name, layerType: target.layerType }));
+        dispatch(addLayer({ name: target.name, assetId: target.assetId, layerType: target.layerType }));
         dispatch(setIsExpanded(true));
       }
     },
@@ -68,8 +69,9 @@ export const useZoomToLayer = () => {
 
       dispatch(
         requestZoomToLayer({
-          id: buildZoomId(target.name),
+          id: buildZoomId(target.assetId || target.name),
           layerType: target.layerType,
+          assetId: target.assetId,
           name: target.name,
         })
       );

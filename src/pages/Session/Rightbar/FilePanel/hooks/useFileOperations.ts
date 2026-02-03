@@ -21,36 +21,24 @@ export const useFileOperations = (
   const handleDelete = async (file: SessionFile) => {
     try {
       await api.delete("/files", {
-        params: { session_id: sessionId, filename: file.name },
+        params: { session_id: sessionId, asset_id: file.asset_id },
       });
 
-      const wasSelected = selectedLayers.some((f) => f.name === file.name);
+      const wasSelected = selectedLayers.some((f) => f.assetId === file.asset_id);
       if (wasSelected) {
         const newSelectedLayers = selectedLayers.filter(
-          (f) => f.name !== file.name
+          (f) => f.assetId !== file.asset_id
         );
         dispatch(setSelectedLayers(newSelectedLayers));
         dispatch(setIsExpanded(!!newSelectedLayers.length));
       }
 
-      // Optimistically update the cache to remove the deleted file and all its sidecars
+      // Optimistically update the cache to remove the deleted logical asset
       queryClient.setQueryData<SessionFile[]>(
         ["allFiles", sessionId],
         (old) => {
           if (!old) return old;
-          
-          // Find the base name of the file being deleted
-          const targetBase = getBasename(file.name).toLowerCase();
-          const targetStem = targetBase.replace(/\.[^.]+$/, "");
-          
-          return old.filter((f) => {
-            const currentBase = getBasename(f.name).toLowerCase();
-            const currentStem = currentBase.replace(/\.[^.]+$/, "");
-            
-            // If they share the same stem, it's likely a sidecar or the file itself
-            // This matches the format-aware deletion logic in the backend
-            return currentStem !== targetStem;
-          });
+          return old.filter((f) => f.asset_id !== file.asset_id);
         }
       );
 
@@ -62,16 +50,17 @@ export const useFileOperations = (
           const key = query.queryKey as string[];
           const typeMatch =
             key[0] === LayerType.RASTER || key[0] === LayerType.VECTOR;
-          const nameMatch = key[1] === file.name;
+          // Matches by assetId
+          const assetMatch = key[1] === file.asset_id;
           const sessionMatch = key[2] === sessionId;
-          return typeMatch && nameMatch && sessionMatch;
+          return typeMatch && assetMatch && sessionMatch;
         },
       });
 
-      addToast({ title: "File Deleted", color: "success" });
+      addToast({ title: "Asset Deleted", color: "success" });
     } catch (err) {
       console.error(err);
-      addToast({ title: "Failed to delete file", color: "danger" });
+      addToast({ title: "Failed to delete asset", color: "danger" });
     }
   };
 
@@ -79,26 +68,19 @@ export const useFileOperations = (
     try {
       const res = await api.patch(
         "/files/tmp/make-permanent",
-        { filename: file.name },
+        { asset_id: file.asset_id },
         { params: { session_id: sessionId } }
       );
 
-      const { moved, skipped } = res.data;
+      const { moved } = res.data;
 
       if (moved) {
         addToast({
-          title: `${getBasename(file.name)} made permanent`,
+          title: `${file.name} made permanent`,
           color: "success",
         });
 
         queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
-      }
-
-      if (skipped && skipped.includes(file.name)) {
-        addToast({
-          title: `Failed to move ${file.name}`,
-          color: "danger",
-        });
       }
     } catch (err) {
       console.error(err);

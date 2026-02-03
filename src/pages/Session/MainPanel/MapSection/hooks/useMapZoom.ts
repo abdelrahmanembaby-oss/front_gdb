@@ -34,9 +34,10 @@ export const useMapZoom = () => {
       return;
     }
 
-    if (zoomRequest.layerType === LayerType.RASTER && zoomRequest.name) {
+    if (zoomRequest.layerType === LayerType.RASTER && (zoomRequest.assetId || zoomRequest.name)) {
       (async () => {
-        const access = await getRasterAccess(zoomRequest.name!);
+        const handle = zoomRequest.assetId || zoomRequest.name!;
+        const access = await getRasterAccess(handle);
         if (!access) {
           finish();
           return;
@@ -48,8 +49,8 @@ export const useMapZoom = () => {
             crs: "EPSG:4326",
           }).toString()}`;
         let res = await fetch(buildUrl(access.token));
-        if ((res.status === 401 || res.status === 403) && zoomRequest.name) {
-          const refreshed = await fetchRasterAccess(zoomRequest.name);
+        if (res.status === 401 || res.status === 403) {
+          const refreshed = await fetchRasterAccess(handle);
           if (refreshed) {
             res = await fetch(buildUrl(refreshed.token));
           }
@@ -71,8 +72,8 @@ export const useMapZoom = () => {
       return;
     }
 
-    if (zoomRequest.layerType === LayerType.VECTOR && zoomRequest.name) {
-      const sourceId = zoomRequest.name;
+    if (zoomRequest.layerType === LayerType.VECTOR && (zoomRequest.assetId || zoomRequest.name)) {
+      const sourceId = zoomRequest.assetId || zoomRequest.name!;
       let attempts = 0;
       const maxAttempts = 12;
 

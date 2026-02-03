@@ -37,7 +37,7 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
     page: number;
     total: number;
   }>({
-    queryKey: ["tableRows", sessionId, file?.name, page, pageSize],
+    queryKey: ["tableRows", sessionId, file?.asset_id, page, pageSize],
     queryFn: async () => {
       if (!file) return { rows: [], page: 1, total: 0 };
 
@@ -45,7 +45,7 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
       const { data } = await api.get("/files/rows", {
         params: {
           session_id: sessionId,
-          filename: gdbInfo?.gdbPath ?? file.name,
+          asset_id: file.asset_id,
           layer: gdbInfo?.layer,
           page,
           page_size: pageSize,

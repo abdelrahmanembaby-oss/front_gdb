@@ -74,7 +74,38 @@ export interface DevUser {
   email: string;
   first_name: string;
   last_name?: string | null;
+  is_active: boolean;
   created_at?: string | null;
+  roles: string[];
+}
+
+export interface UserCreateRequest {
+  email: string;
+  password?: string;
+  first_name: string;
+  last_name?: string | null;
+  roles: string[];
+}
+
+export interface UserUpdateRequest {
+  email?: string;
+  first_name?: string;
+  last_name?: string | null;
+  is_active?: boolean;
+}
+
+export interface UserResetPasswordRequest {
+  password: string;
+}
+
+export interface UserAuthSession {
+  id: string;
+  ip_address: string | null;
+  user_agent: string | null;
+  is_revoked: boolean;
+  created_at: string;
+  last_active_at: string;
+  expires_at: string;
 }
 
 export interface PaginatedDevUserResponse {

@@ -40,6 +40,7 @@ export type FileClassification = {
 
 export type FileClassificationOptions = {
     isGeoParquet?: boolean;
+    kind?: string;  // Logical type from backend: vector | raster | tabular | document
 };
 
 export const classifyFile = (
@@ -49,15 +50,19 @@ export const classifyFile = (
     const lowerName = name.toLowerCase();
     const ext = "." + (lowerName.split(".").pop() || "");
 
-    const isRaster = RASTER_FILE_EXTS.some((e) => lowerName.endsWith(e));
-    let isVector = VECTOR_FILE_EXTS.some((e) => lowerName.endsWith(e));
-    const isTable = TABLE_FILE_EXTS.some((e) => lowerName.endsWith(e));
-    let isMap = MAP_FILE_EXTS.some((e) => lowerName.endsWith(e));
-    const isPdf = PDF_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    // 1. Direct classification if Kind is provided (preferred)
+    const knownKind = options.kind?.toLowerCase();
+    const isRaster = knownKind === "raster" || RASTER_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    let isVector = knownKind === "vector" || VECTOR_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    // Vector and tabular files both have tables (attribute tables for vector, data tables for tabular)
+    const isTable = knownKind === "tabular" || knownKind === "vector" || TABLE_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    const isPdf = knownKind === "document" && lowerName.endsWith(".pdf") || PDF_FILE_EXTS.some((e) => lowerName.endsWith(e));
     const isWord = WORD_FILE_EXTS.some((e) => lowerName.endsWith(e));
     const isExcel = EXCEL_FILE_EXTS.some((e) => lowerName.endsWith(e));
     const isPowerPoint = POWERPOINT_FILE_EXTS.some((e) => lowerName.endsWith(e));
-    const isGdb = lowerName.endsWith(".gdb");
+    const isGdb = (knownKind === "vector" && lowerName.endsWith(".gdb")) || lowerName.endsWith(".gdb");
+
+    let isMap = isRaster || isVector;
 
     let fileType: FileType = "DEFAULT";
     if (isRaster) {
@@ -91,7 +96,8 @@ export const classifyFile = (
         label = "PowerPoint";
     }
 
-    if (ext == ".parquet" && options.isGeoParquet) {
+    // Special handling for GeoParquet
+    if (ext === ".parquet" && (knownKind === "vector" || options.isGeoParquet)) {
         isVector = true;
         isMap = true;
         fileType = "VECTOR";

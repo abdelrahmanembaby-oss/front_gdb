@@ -61,39 +61,39 @@ const RasterLayers = React.memo(() => {
       if (msg.type !== SSEEventType.TASK_STATE) return;
 
       const task = msg.data;
+      const assetId = getTaskMetadata(task, "asset_id");
       const filename = getTaskMetadata(task, "filename");
-      if (!filename) return;
+      if (!assetId) return;
 
       const isSelected = selectedLayers.some(
-        (layer) => layer.layerType === LayerType.RASTER && layer.name === filename
+        (layer) => layer.layerType === LayerType.RASTER && layer.assetId === assetId
       );
       
       const progress = getTaskProgress(task);
 
-      // Raster (COG) conversion progress - only listen for the new unified task name
       if (task.name === "preprocess_asset") {
         switch (task.status) {
           case TaskStatus.PROGRESS:
             if (!isSelected) return;
-            if (!shouldDispatchProgress(filename, progress)) return;
+            if (!shouldDispatchProgress(assetId, progress)) return;
             dispatch(
               updateLayerProgress({
-                filename,
+                assetId,
                 progress: {
                   isProcessing: true,
                   progress: progress,
-                  message: `Converting ${getBasename(filename)}`,
+                  message: `Converting ${getBasename(filename || assetId)}`,
                   taskId: task.task_id,
                 },
               })
             );
             break;
           case TaskStatus.SUCCESS:
-            lastProgressRef.current[filename] = 100;
-            lastDispatchAtRef.current[filename] = Date.now();
+            lastProgressRef.current[assetId] = 100;
+            lastDispatchAtRef.current[assetId] = Date.now();
             dispatch(
               updateLayerProgress({
-                filename,
+                assetId,
                 progress: {
                   isProcessing: false,
                   progress: 100,
@@ -102,7 +102,7 @@ const RasterLayers = React.memo(() => {
               })
             );
             try {
-              const access = await fetchRasterAccess(filename, {
+              const access = await fetchRasterAccess(assetId, {
                 throwOnError: true,
               });
               if (!access) {
@@ -113,7 +113,7 @@ const RasterLayers = React.memo(() => {
                 return;
               } else {
                 addToast({
-                  title: `Failed to authorize ${filename}`,
+                  title: `Failed to authorize ${filename || assetId}`,
                   color: "danger",
                 });
               }
@@ -122,38 +122,38 @@ const RasterLayers = React.memo(() => {
             queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
 
             setTimeout(() => {
-              dispatch(removeLayerProgress(filename));
+              dispatch(removeLayerProgress(assetId));
             }, 2000);
             break;
           case TaskStatus.FAILURE:
-            lastProgressRef.current[filename] = -1;
-            lastDispatchAtRef.current[filename] = Date.now();
+            lastProgressRef.current[assetId] = -1;
+            lastDispatchAtRef.current[assetId] = Date.now();
             addToast({
-              title: `Failed to display ${filename}`,
+              title: `Failed to display ${filename || assetId}`,
               color: "danger",
             });
             dispatch(
               updateLayerProgress({
-                filename,
+                assetId,
                 progress: {
                   isProcessing: false,
                   progress: null,
-                  message: `Failed: ${getBasename(filename)}`,
+                  message: `Failed: ${getBasename(filename || assetId)}`,
                 },
               })
             );
-            dispatch(removeLayerProgress(filename));
-            dispatch(removeLayer({ name: filename, layerType: LayerType.RASTER }));
+            dispatch(removeLayerProgress(assetId));
+            dispatch(removeLayer({ name: filename || "Raster", assetId, layerType: LayerType.RASTER }));
             break;
           case TaskStatus.REVOKED:
-            lastProgressRef.current[filename] = -1;
-            lastDispatchAtRef.current[filename] = Date.now();
+            lastProgressRef.current[assetId] = -1;
+            lastDispatchAtRef.current[assetId] = Date.now();
             addToast({
-              title: `Conversion cancelled for ${getBasename(filename)}`,
+              title: `Conversion cancelled for ${getBasename(filename || assetId)}`,
               color: "default",
             });
-            dispatch(removeLayerProgress(filename));
-            dispatch(removeLayer({ name: filename, layerType: LayerType.RASTER }));
+            dispatch(removeLayerProgress(assetId));
+            dispatch(removeLayer({ name: filename || "Raster", assetId, layerType: LayerType.RASTER }));
             break;
         }
       }
@@ -169,20 +169,22 @@ const RasterLayers = React.memo(() => {
   // Raster queries for COG
   const rasterQueries = useQueries({
     queries: rasterLayers.map((layer) => ({
-      queryKey: ["raster", layer.name, sessionId],
+      queryKey: ["raster", layer.assetId, sessionId],
       queryFn: async () => {
+        if (!layer.assetId) return null;
+        
         const res = await api.get("/visualizations/cog", {
-          params: { filename: layer.name, session_id: sessionId },
+          params: { asset_id: layer.assetId, session_id: sessionId },
         });
 
         if (res.data.is_processing) {
-          const existingProgress = layerProgress[layer.name]?.progress;
+          const existingProgress = layerProgress[layer.assetId!]?.progress;
           if (existingProgress !== null && existingProgress !== undefined && existingProgress > 0) {
             return null;
           }
           dispatch(
             updateLayerProgress({
-              filename: layer.name,
+              assetId: layer.assetId!,
               progress: {
                 isProcessing: true,
                 progress: 0,
@@ -194,14 +196,14 @@ const RasterLayers = React.memo(() => {
           return null;
         }
 
-        const access = await fetchRasterAccess(layer.name, {
+        const access = await fetchRasterAccess(layer.assetId!, {
           throwOnError: true,
         });
         if (!access) {
           throw new Error("Missing raster access");
         }
         return {
-          name: layer.name,
+          assetId: layer.assetId!,
           token: access.token,
           tileBaseUrl: access.tileBaseUrl,
           expiresAt: access.expiresAt,
@@ -216,13 +218,13 @@ const RasterLayers = React.memo(() => {
             color: "danger",
           });
         }
-        dispatch(removeLayerProgress(layer.name));
-        dispatch(removeLayer({ name: layer.name, layerType: LayerType.RASTER }));
+        if (layer.assetId) dispatch(removeLayerProgress(layer.assetId));
+        dispatch(removeLayer({ name: layer.name, assetId: layer.assetId, layerType: LayerType.RASTER }));
       },
       enabled:
         isExpanded &&
         !!sessionId &&
-        selectedLayers.some((l) => l.name === layer.name),
+        selectedLayers.some((l) => l.assetId === layer.assetId),
       refetchInterval: (query) => (query.state.data === null ? 20000 : false),
       staleTime: Infinity,
       cacheTime: Infinity,
@@ -235,16 +237,13 @@ const RasterLayers = React.memo(() => {
     [rasterQueries]
   );
 
-  useEffect(() => {
-    scheduleRasterRefresh(rasterData);
-  }, [rasterData, scheduleRasterRefresh]);
-
   return (
     <>
       {rasterData.map((raster) => (
         <RasterLayer
-          key={raster.name}
-          name={raster.name}
+          key={raster.assetId}
+          name={raster.assetId} // Keep unique ID as key
+          assetId={raster.assetId}
           token={raster.token}
           tileBaseUrl={raster.tileBaseUrl}
         />

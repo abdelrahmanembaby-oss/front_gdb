@@ -53,50 +53,54 @@ const EXPORT_FORMATS = [
 
 const GdbLayerItem: React.FC<{
   gdbPath: string;
+  assetId: string;
   layerName: string;
   isTemp: boolean;
   onViewTable: (file: SessionFile) => void;
-  onExportLayer?: (gdbPath: string, layer: string, format: string) => void;
+  onExportLayer?: (assetId: string, layer: string, format: string) => void;
   exportProgress?: Record<string, { status: string; progress: number | null; format?: string; taskId?: number }>;
-  onCancelExport?: (gdbPath: string, layer: string) => void;
-}> = ({ gdbPath, layerName, isTemp, onViewTable, onExportLayer, exportProgress, onCancelExport }) => {
+  onCancelExport?: (assetId: string, layer: string) => void;
+}> = ({ gdbPath, assetId, layerName, isTemp, onViewTable, onExportLayer, exportProgress, onCancelExport }) => {
   const dispatch = useDispatch();
   const { zoomToLayer } = useZoomToLayer();
   const queryClient = useQueryClient();
   const { id: sessionId } = useParams<{ id: string }>();
   const selectedLayers = useSelector(selectSelectedLayers);
+  
+  // Note: For GDB layers, we currently use a composite layerKey for the store name, 
+  // but we MUST provide the assetId for logical identification.
   const layerKey = useMemo(
     () => encodeGdbLayerName(gdbPath, layerName),
     [gdbPath, layerName]
   );
 
   const isSelected = selectedLayers.some(
-    (layer) => layer.name === layerKey && layer.layerType === LayerType.VECTOR
+    (layer) => layer.assetId === assetId && layer.name === layerKey && layer.layerType === LayerType.VECTOR
   );
   const VectorIcon = FILE_TYPE_ICONS.VECTOR.icon;
-  const exportKey = `${gdbPath}::${layerName}`;
+  const exportKey = `${assetId}::${layerName}`;
   const exportState = exportProgress?.[exportKey];
 
   const toggleSelection = async () => {
     if (isSelected) {
-      dispatch(removeLayer({ name: layerKey, layerType: LayerType.VECTOR }));
+      dispatch(removeLayer({ name: layerKey, assetId, layerType: LayerType.VECTOR }));
       return;
     }
-    const queryKey = ["vector", layerKey, sessionId];
+    const queryKey = ["vector", assetId, sessionId];
     const queryState = queryClient.getQueryState(queryKey);
     if (queryState?.status === "error") {
       await queryClient.invalidateQueries({ queryKey });
     }
-    dispatch(addLayer({ name: layerKey, layerType: LayerType.VECTOR }));
+    dispatch(addLayer({ name: layerKey, assetId, layerType: LayerType.VECTOR }));
     dispatch(setIsExpanded(true));
   };
 
   const handleViewTable = () => {
-    onViewTable({ name: layerKey, size: "", is_temp: isTemp });
+    onViewTable({ name: layerKey, asset_id: assetId, size: "", is_temp: isTemp });
   };
 
   const handleZoomToLayer = () => {
-    zoomToLayer({ layerType: LayerType.VECTOR, name: layerKey });
+    zoomToLayer({ layerType: LayerType.VECTOR, assetId, name: layerKey });
   };
 
   return (
@@ -145,7 +149,7 @@ const GdbLayerItem: React.FC<{
                       className="text-[10px] text-red-600 hover:text-red-700"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onCancelExport(gdbPath, layerName);
+                        onCancelExport(assetId, layerName);
                       }}
                     >
                       Cancel
@@ -181,7 +185,7 @@ const GdbLayerItem: React.FC<{
               <DropdownItem
                 key={`${layerKey}-export-${format.value}`}
                 startContent={<FaDownload />}
-                onClick={() => onExportLayer?.(gdbPath, layerName, format.value)}
+                onClick={() => onExportLayer?.(assetId, layerName, format.value)}
               >
                 {format.label}
               </DropdownItem>
@@ -206,11 +210,11 @@ export const GdbFileItem: React.FC<GdbFileItemProps> = ({
   const [isOpen, setIsOpen] = useState(false);
 
   const { data: layers = [], isLoading } = useQuery<string[]>({
-    queryKey: ["gdb-layers", sessionId, file.name],
+    queryKey: ["gdb-layers", sessionId, file.asset_id],
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get("/files/gdb/layers", {
-        params: { session_id: sessionId, filename: file.name },
+        params: { session_id: sessionId, asset_id: file.asset_id },
       });
       return Array.isArray(res.data.layers) ? res.data.layers : [];
     },
@@ -286,8 +290,9 @@ export const GdbFileItem: React.FC<GdbFileItemProps> = ({
             <ul className="space-y-1.5">
               {layers.map((layer) => (
                 <GdbLayerItem
-                  key={`${file.name}-${layer}`}
+                  key={`${file.asset_id}-${layer}`}
                   gdbPath={file.name}
+                  assetId={file.asset_id}
                   layerName={layer}
                   isTemp={file.is_temp}
                   onViewTable={onViewTable}

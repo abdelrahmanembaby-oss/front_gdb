@@ -8,26 +8,37 @@ import {
   Spinner,
   Select,
   SelectItem,
+  Modal,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
+  useDisclosure,
+  Checkbox,
+  CheckboxGroup,
 } from "@heroui/react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { FaUserShield, FaSearch, FaUserPlus, FaUserMinus, FaHome, FaArrowLeft } from "react-icons/fa";
+import { 
+  FaUserShield, 
+  FaSearch, 
+  FaUserPlus, 
+  FaUserMinus, 
+  FaHome, 
+  FaArrowLeft,
+  FaEdit,
+  FaKey,
+  FaUserCheck,
+  FaUserSlash
+} from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import { useAuth } from "../../hooks/useAuth";
 import { ConfirmationModal } from "../../components/ConfirmationModal";
-
-interface User {
-  id: number;
-  email: string;
-  first_name: string;
-  last_name?: string;
-  created_at?: string;
-  roles: string[];
-}
+import { DevUser, UserCreateRequest, UserUpdateRequest, UserResetPasswordRequest } from "../../types/api.types";
 
 interface PaginatedUsersResponse {
-  items: User[];
+  items: DevUser[];
   total: number;
   page: number;
   page_size: number;
@@ -53,6 +64,28 @@ export default function UserManagement() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
+
+  const addModal = useDisclosure();
+  const editModal = useDisclosure();
+  const resetPasswordModal = useDisclosure();
+  const sessionModal = useDisclosure();
+
+  const [selectedUser, setSelectedUser] = useState<DevUser | null>(null);
+  const [userSessions, setUserSessions] = useState<UserAuthSession[]>([]);
+  const [newUser, setNewUser] = useState<UserCreateRequest>({
+    email: "",
+    password: "",
+    first_name: "",
+    last_name: "",
+    roles: [],
+  });
+  const [editUserData, setEditUserData] = useState<UserUpdateRequest>({
+    email: "",
+    first_name: "",
+    last_name: "",
+    is_active: true,
+  });
+  const [newPassword, setNewPassword] = useState("");
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["users", page, pageSize, searchQuery],
@@ -86,6 +119,49 @@ export default function UserManagement() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
+    },
+  });
+
+  const createUserMutation = useMutation({
+    mutationFn: async (data: UserCreateRequest) => {
+      await api.post("/dev/users", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      addModal.onClose();
+      setNewUser({ email: "", password: "", first_name: "", last_name: "", roles: [] });
+    },
+  });
+
+  const updateUserMutation = useMutation({
+    mutationFn: async ({ userId, data }: { userId: number; data: UserUpdateRequest }) => {
+      await api.put(`/dev/users/${userId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      editModal.onClose();
+    },
+  });
+
+  const resetPasswordMutation = useMutation({
+    mutationFn: async ({ userId, password }: { userId: number; password: UserResetPasswordRequest }) => {
+      await api.post(`/dev/users/${userId}/reset-password`, password);
+    },
+    onSuccess: () => {
+      resetPasswordModal.onClose();
+      setNewPassword("");
+      alert("Password reset successfully");
+    },
+  });
+
+  const revokeSessionMutation = useMutation({
+    mutationFn: async (sessionId: string) => {
+      await api.delete(`/dev/sessions/${sessionId}`);
+    },
+    onSuccess: (_, sessionId) => {
+      setUserSessions((prev) =>
+        prev.map((s) => (s.id === sessionId ? { ...s, is_revoked: true } : s))
+      );
     },
   });
 
@@ -133,6 +209,66 @@ export default function UserManagement() {
       action: null,
       userName: null,
     });
+  };
+
+  const handleOpenEdit = (user: DevUser) => {
+    setSelectedUser(user);
+    setEditUserData({
+      email: user.email,
+      first_name: user.first_name,
+      last_name: user.last_name || "",
+      is_active: user.is_active,
+    });
+    editModal.onOpen();
+  };
+
+  const handleSaveEdit = async () => {
+    if (!selectedUser) return;
+    try {
+      await updateUserMutation.mutateAsync({
+        userId: selectedUser.id,
+        data: editUserData,
+      });
+    } catch (error: any) {
+      alert(error.response?.data?.detail || "Failed to update user");
+    }
+  };
+
+  const handleOpenResetPassword = (user: DevUser) => {
+    setSelectedUser(user);
+    setNewPassword("");
+    resetPasswordModal.onOpen();
+  };
+
+  const handleSaveResetPassword = async () => {
+    if (!selectedUser) return;
+    try {
+      await resetPasswordMutation.mutateAsync({
+        userId: selectedUser.id,
+        password: { password: newPassword },
+      });
+    } catch (error: any) {
+      alert(error.response?.data?.detail || "Failed to reset password");
+    }
+  };
+
+  const handleCreateUser = async () => {
+    try {
+      await createUserMutation.mutateAsync(newUser);
+    } catch (error: any) {
+      alert(error.response?.data?.detail || "Failed to create user");
+    }
+  };
+
+  const handleOpenSessions = async (user: DevUser) => {
+    setSelectedUser(user);
+    sessionModal.onOpen();
+    try {
+      const res = await api.get<UserAuthSession[]>(`/dev/users/${user.id}/sessions`);
+      setUserSessions(res.data);
+    } catch (error: any) {
+      alert("Failed to fetch sessions");
+    }
   };
 
   const totalPages = data ? Math.ceil(data.total / pageSize) : 1;
@@ -184,6 +320,14 @@ export default function UserManagement() {
                 </p>
               </div>
             </div>
+            <Button
+              color="primary"
+              startContent={<FaUserPlus />}
+              onPress={addModal.onOpen}
+              className="shadow-md"
+            >
+              Add User
+            </Button>
           </div>
         </div>
 
@@ -222,6 +366,9 @@ export default function UserManagement() {
                         Email
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                        Status
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">
                         Roles
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">
@@ -236,7 +383,7 @@ export default function UserManagement() {
                       const isCurrentUser = currentUser?.id === user.id;
 
                       return (
-                        <tr key={user.id} className="hover:bg-slate-50">
+                        <tr key={user.id} className={`hover:bg-slate-50 ${!user.is_active ? "bg-slate-50 opacity-70" : ""}`}>
                           <td className="px-6 py-4">
                             <div>
                               <div className="font-medium text-slate-900">
@@ -259,6 +406,15 @@ export default function UserManagement() {
                           </td>
                           <td className="px-6 py-4 text-slate-700">
                             {user.email}
+                          </td>
+                          <td className="px-6 py-4">
+                            <Chip
+                              size="sm"
+                              color={user.is_active ? "success" : "danger"}
+                              variant="dot"
+                            >
+                              {user.is_active ? "Active" : "Disabled"}
+                            </Chip>
                           </td>
                           <td className="px-6 py-4">
                             <div className="flex gap-2 flex-wrap">
@@ -291,51 +447,97 @@ export default function UserManagement() {
                             </div>
                           </td>
                           <td className="px-6 py-4">
-                            {!isCurrentUser && (
-                              <div className="flex gap-2 min-w-[200px]">
-                                <Select
-                                  size="sm"
-                                  placeholder="Manage Roles"
-                                  className="max-w-xs"
-                                  onSelectionChange={(keys) => {
-                                    const selected = Array.from(keys)[0] as string;
-                                    if (!selected) return;
-                                    
-                                    const [action, role] = selected.split(":");
-                                    handleRoleToggle(
-                                      user.id,
-                                      role,
-                                      action === "remove",
-                                      `${user.first_name} ${user.last_name || ""}`
-                                    );
-                                  }}
-                                >
-                                  <SelectItem 
-                                    key={hasSuperAdmin ? "remove:super_admin" : "add:super_admin"}
-                                    color={hasSuperAdmin ? "danger" : "warning"}
+                            <div className="flex gap-2 min-w-[300px] items-center">
+                              {!isCurrentUser && (
+                                <>
+                                  <Select
+                                    size="sm"
+                                    placeholder="Roles"
+                                    className="max-w-[150px]"
+                                    onSelectionChange={(keys) => {
+                                      const selected = Array.from(keys)[0] as string;
+                                      if (!selected) return;
+                                      
+                                      const [action, role] = selected.split(":");
+                                      handleRoleToggle(
+                                        user.id,
+                                        role,
+                                        action === "remove",
+                                        `${user.first_name} ${user.last_name || ""}`
+                                      );
+                                    }}
                                   >
-                                    {hasSuperAdmin ? "Remove" : "Add"} Super Admin
-                                  </SelectItem>
-                                  <SelectItem 
-                                    key={hasAdmin ? "remove:admin" : "add:admin"}
-                                    color={hasAdmin ? "danger" : "success"}
+                                    <SelectItem 
+                                      key={hasSuperAdmin ? "remove:super_admin" : "add:super_admin"}
+                                      color={hasSuperAdmin ? "danger" : "warning"}
+                                    >
+                                      {hasSuperAdmin ? "Remove" : "Add"} Super Admin
+                                    </SelectItem>
+                                    <SelectItem 
+                                      key={hasAdmin ? "remove:admin" : "add:admin"}
+                                      color={hasAdmin ? "danger" : "success"}
+                                    >
+                                      {hasAdmin ? "Remove" : "Add"} Admin
+                                    </SelectItem>
+                                    <SelectItem 
+                                      key={user.roles.includes("developer") ? "remove:developer" : "add:developer"}
+                                      color={user.roles.includes("developer") ? "danger" : "secondary"}
+                                    >
+                                      {user.roles.includes("developer") ? "Remove" : "Add"} Developer
+                                    </SelectItem>
+                                  </Select>
+
+                                  <Button
+                                    size="sm"
+                                    variant="flat"
+                                    isIconOnly
+                                    onPress={() => handleOpenEdit(user)}
+                                    title="Edit Profile"
                                   >
-                                    {hasAdmin ? "Remove" : "Add"} Admin
-                                  </SelectItem>
-                                  <SelectItem 
-                                    key={user.roles.includes("developer") ? "remove:developer" : "add:developer"}
-                                    color={user.roles.includes("developer") ? "danger" : "secondary"}
+                                    <FaEdit />
+                                  </Button>
+
+                                  <Button
+                                    size="sm"
+                                    variant="flat"
+                                    isIconOnly
+                                    onPress={() => handleOpenResetPassword(user)}
+                                    title="Reset Password"
                                   >
-                                    {user.roles.includes("developer") ? "Remove" : "Add"} Developer
-                                  </SelectItem>
-                                </Select>
-                              </div>
-                            )}
-                            {isCurrentUser && (
-                              <span className="text-sm text-slate-500 italic">
-                                Cannot modify your own roles
-                              </span>
-                            )}
+                                    <FaKey />
+                                  </Button>
+
+                                  <Button
+                                    size="sm"
+                                    variant="flat"
+                                    isIconOnly
+                                    onPress={() => handleOpenSessions(user)}
+                                    title="Manage Sessions"
+                                  >
+                                    <FaUserShield />
+                                  </Button>
+
+                                  <Button
+                                    size="sm"
+                                    variant="flat"
+                                    isIconOnly
+                                    color={user.is_active ? "danger" : "success"}
+                                    onPress={() => updateUserMutation.mutate({ 
+                                      userId: user.id, 
+                                      data: { is_active: !user.is_active } 
+                                    })}
+                                    title={user.is_active ? "Disable User" : "Enable User"}
+                                  >
+                                    {user.is_active ? <FaUserSlash /> : <FaUserCheck />}
+                                  </Button>
+                                </>
+                              )}
+                              {isCurrentUser && (
+                                <span className="text-sm text-slate-500 italic">
+                                  Cannot modify your own account
+                                </span>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -394,6 +596,180 @@ export default function UserManagement() {
         confirmColor={confirmModal.action === "add" ? "success" : "danger"}
         cancelLabel="Cancel"
       />
+
+      {/* Add User Modal */}
+      <Modal isOpen={addModal.isOpen} onClose={addModal.onClose}>
+        <ModalContent>
+          <ModalHeader>Add New User</ModalHeader>
+          <ModalBody>
+            <div className="flex flex-col gap-4">
+              <Input
+                label="Email"
+                value={newUser.email}
+                onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
+              />
+              <Input
+                label="First Name"
+                value={newUser.first_name}
+                onChange={(e) => setNewUser({ ...newUser, first_name: e.target.value })}
+              />
+              <Input
+                label="Last Name"
+                value={newUser.last_name || ""}
+                onChange={(e) => setNewUser({ ...newUser, last_name: e.target.value })}
+              />
+              <Input
+                label="Initial Password"
+                type="password"
+                value={newUser.password}
+                onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+              />
+              <CheckboxGroup
+                label="Select Roles"
+                value={newUser.roles}
+                onValueChange={(roles) => setNewUser({ ...newUser, roles })}
+              >
+                <Checkbox value="super_admin">Super Admin</Checkbox>
+                <Checkbox value="admin">Admin</Checkbox>
+                <Checkbox value="developer">Developer</Checkbox>
+              </CheckboxGroup>
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="flat" onPress={addModal.onClose}>Cancel</Button>
+            <Button color="primary" onPress={handleCreateUser} isLoading={createUserMutation.isPending}>
+              Create User
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
+      {/* Edit User Modal */}
+      <Modal isOpen={editModal.isOpen} onClose={editModal.onClose}>
+        <ModalContent>
+          <ModalHeader>Edit User Profile</ModalHeader>
+          <ModalBody>
+            <div className="flex flex-col gap-4">
+              <Input
+                label="Email"
+                value={editUserData.email}
+                onChange={(e) => setEditUserData({ ...editUserData, email: e.target.value })}
+              />
+              <Input
+                label="First Name"
+                value={editUserData.first_name}
+                onChange={(e) => setEditUserData({ ...editUserData, first_name: e.target.value })}
+              />
+              <Input
+                label="Last Name"
+                value={editUserData.last_name || ""}
+                onChange={(e) => setEditUserData({ ...editUserData, last_name: e.target.value })}
+              />
+              <Checkbox
+                isSelected={editUserData.is_active}
+                onValueChange={(val) => setEditUserData({ ...editUserData, is_active: val })}
+              >
+                User Active
+              </Checkbox>
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="flat" onPress={editModal.onClose}>Cancel</Button>
+            <Button color="primary" onPress={handleSaveEdit} isLoading={updateUserMutation.isPending}>
+              Save Changes
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
+      {/* Reset Password Modal */}
+      <Modal isOpen={resetPasswordModal.isOpen} onClose={resetPasswordModal.onClose}>
+        <ModalContent>
+          <ModalHeader>Reset Password for {selectedUser?.first_name}</ModalHeader>
+          <ModalBody>
+            <div className="flex flex-col gap-4">
+              <Input
+                label="New Password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+              <p className="text-xs text-slate-500">
+                Minimum 6 characters. The user will be able to login with this password immediately.
+              </p>
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="flat" onPress={resetPasswordModal.onClose}>Cancel</Button>
+            <Button color="danger" onPress={handleSaveResetPassword} isLoading={resetPasswordMutation.isPending}>
+              Reset Password
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
+      {/* Sessions Modal */}
+      <Modal isOpen={sessionModal.isOpen} onClose={sessionModal.onClose} size="3xl">
+        <ModalContent>
+          <ModalHeader>Active Sessions for {selectedUser?.first_name}</ModalHeader>
+          <ModalBody>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left py-2">Device / IP</th>
+                    <th className="text-left py-2">Last Active</th>
+                    <th className="text-left py-2">Created</th>
+                    <th className="text-left py-2">Status</th>
+                    <th className="text-right py-2">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {userSessions.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="text-center py-4 text-slate-500">No active sessions found</td>
+                    </tr>
+                  ) : (
+                    userSessions.map((session) => (
+                      <tr key={session.id} className="border-b hover:bg-slate-50">
+                        <td className="py-2">
+                          <div className="font-medium truncate max-w-[200px]" title={session.user_agent || "Unknown"}>
+                            {session.user_agent || "Unknown Device"}
+                          </div>
+                          <div className="text-xs text-slate-500">{session.ip_address || "Unknown IP"}</div>
+                        </td>
+                        <td className="py-2">{new Date(session.last_active_at).toLocaleString()}</td>
+                        <td className="py-2">{new Date(session.created_at).toLocaleDateString()}</td>
+                        <td className="py-2">
+                          <Chip size="sm" color={session.is_revoked ? "danger" : "success"} variant="flat">
+                            {session.is_revoked ? "Revoked" : "Active"}
+                          </Chip>
+                        </td>
+                        <td className="py-2 text-right">
+                          {!session.is_revoked && (
+                            <Button
+                              size="sm"
+                              color="danger"
+                              variant="light"
+                              onPress={() => revokeSessionMutation.mutate(session.id)}
+                              isLoading={revokeSessionMutation.isPending && revokeSessionMutation.variables === session.id}
+                            >
+                              Revoke
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="flat" onPress={sessionModal.onClose}>Close</Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { LayerType } from "../../constants/layerTypes";
 
 
 interface LayerProgress {
-  [filename: string]: {
+  [assetId: string]: {
     isProcessing: boolean;
     progress: number | null;
     message: string;
@@ -26,6 +26,7 @@ interface VectorLayerMetadata {
 interface ZoomRequest {
   id: string;
   layerType: LayerType;
+  assetId?: string;
   name?: string;
   bounds?: [[number, number], [number, number]];
 }
@@ -35,7 +36,7 @@ interface MapSlice {
   isExpanded: boolean;
   layerProgress: LayerProgress;
   vectorLayersMetadata: {
-    [layerName: string]: VectorLayerMetadata[];
+    [assetId: string]: VectorLayerMetadata[];
   };
   zoomRequest: ZoomRequest | null;
 }
@@ -56,19 +57,19 @@ const mapSlice = createSlice({
       state.selectedLayers = action.payload;
     },
     addLayer: (state, action: PayloadAction<MapLayer>) => {
-      const { name, layerType, mapConfig } = action.payload;
+      const { name, assetId, layerType, mapConfig } = action.payload;
 
       if (layerType === LayerType.THEMATIC && mapConfig?.id) {
-        // For thematic layers, check by mapConfig.id to allow multiple with same name
+        // For thematic layers, check by mapConfig.id
         if (!state.selectedLayers.some(
           (layer) => layer.layerType === LayerType.THEMATIC && layer.mapConfig?.id === mapConfig.id
         )) {
           state.selectedLayers.push(action.payload);
         }
       } else {
-        // For other layers, check by name and layerType
+        // For other layers, check by assetId (preferred) or name and layerType
         if (!state.selectedLayers.some(
-          (f) => f.name === name && f.layerType === layerType
+          (f) => (assetId ? f.assetId === assetId : f.name === name) && f.layerType === layerType
         )) {
           state.selectedLayers.push(action.payload);
         }
@@ -76,17 +77,15 @@ const mapSlice = createSlice({
     },
 
     removeLayer: (state, action: PayloadAction<MapLayer>) => {
-      const { name, layerType, mapConfig } = action.payload;
+      const { name, assetId, layerType, mapConfig } = action.payload;
 
       if (layerType === LayerType.THEMATIC && mapConfig?.id) {
-        // Remove thematic layers based on mapConfig.id
         state.selectedLayers = state.selectedLayers.filter(
           (layer) => !(layer.layerType === LayerType.THEMATIC && layer.mapConfig?.id === mapConfig.id)
         );
       } else {
-        // Remove other layers based on name and layerType
         state.selectedLayers = state.selectedLayers.filter(
-          (layer) => !(layer.name === name && layer.layerType === layerType)
+          (layer) => !((assetId ? layer.assetId === assetId : layer.name === name) && layer.layerType === layerType)
         );
       }
     },
@@ -110,7 +109,7 @@ const mapSlice = createSlice({
     updateLayerProgress: (
       state,
       action: PayloadAction<{
-        filename: string;
+        assetId: string;
         progress: {
           isProcessing: boolean;
           progress: number | null;
@@ -119,7 +118,7 @@ const mapSlice = createSlice({
         };
       }>
     ) => {
-      state.layerProgress[action.payload.filename] = action.payload.progress;
+      state.layerProgress[action.payload.assetId] = action.payload.progress;
     },
     removeLayerProgress: (state, action: PayloadAction<string>) => {
       delete state.layerProgress[action.payload];
@@ -127,11 +126,11 @@ const mapSlice = createSlice({
     setVectorLayerMetadata: (
       state,
       action: PayloadAction<{
-        layerName: string;
+        assetId: string;
         metadata: VectorLayerMetadata[];
       }>
     ) => {
-      state.vectorLayersMetadata[action.payload.layerName] =
+      state.vectorLayersMetadata[action.payload.assetId] =
         action.payload.metadata;
     },
     clearVectorLayerMetadata: (state) => {

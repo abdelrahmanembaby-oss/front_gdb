@@ -31,7 +31,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   onDownload,
   onDelete,
 }) => {
-  const classification = classifyFile(file.name, { isGeoParquet: file.is_geoparquet });
+  const classification = classifyFile(file.name, { kind: file.kind });
   const isTableFile = classification.isTable;
   const isMapFile = classification.isMap;
   const isRasterFile = classification.isRaster;
@@ -46,7 +46,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   const layerType: MapLayer["layerType"] = isRasterFile ? LayerType.RASTER : LayerType.VECTOR;
 
   const isSelected = selectedLayers.some(
-    (f) => f.name === file.name && f.layerType === layerType
+    (f) => f.assetId === file.asset_id && f.layerType === layerType
   );
 
   // Determine which icon to show (from original version)
@@ -68,18 +68,18 @@ export const FileItem: React.FC<FileItemProps> = ({
   };
 
   const cancelTask = useCallback(
-    async (filename: string) => {
-      const taskId = layerProgress[filename]?.taskId;
+    async (assetId: string) => {
+      const taskId = layerProgress[assetId]?.taskId;
       if (!taskId || !sessionId) return;
       try {
         await api.post(`/tasks/${taskId}/stop`, {}, { params: { session_id: sessionId } });
         addToast({
-          title: `Cancelled ${getBasename(filename)}`,
+          title: `Cancelled task`,
           color: "default",
         });
       } catch (err) {
         addToast({
-          title: `Failed to cancel ${getBasename(filename)}`,
+          title: `Failed to cancel task`,
           color: "danger",
         });
       }
@@ -89,35 +89,35 @@ export const FileItem: React.FC<FileItemProps> = ({
 
   const toggleSelection = async (file: SessionFile) => {
     const isCurrentlySelected = selectedLayers.some(
-      (f) => f.name === file.name && f.layerType === layerType
+      (f) => f.assetId === file.asset_id && f.layerType === layerType
     );
     if (isCurrentlySelected) {
-      if (layerProgress[file.name]?.isProcessing) {
-        await cancelTask(file.name);
+      if (layerProgress[file.asset_id]?.isProcessing) {
+        await cancelTask(file.asset_id);
       }
-      dispatch(removeLayer({ name: file.name, layerType }));
+      dispatch(removeLayer({ name: file.name, assetId: file.asset_id, layerType }));
     } else {
       if (layerType === LayerType.RASTER) {
-        const queryKey = ["raster", file.name, sessionId];
+        const queryKey = ["raster", file.asset_id, sessionId];
         const queryState = queryClient.getQueryState(queryKey);
         if (queryState?.status === "error") {
           await queryClient.invalidateQueries({ queryKey });
         }
       } else {
-        const queryKey = ["vector", file.name, sessionId];
+        const queryKey = ["vector", file.asset_id, sessionId];
         const queryState = queryClient.getQueryState(queryKey);
         if (queryState?.status === "error") {
           await queryClient.invalidateQueries({ queryKey });
         }
       }
-      dispatch(addLayer({ name: file.name, layerType }));
+      dispatch(addLayer({ name: file.name, assetId: file.asset_id, layerType }));
       dispatch(setIsExpanded(true));
     }
   };
 
   const handleZoomToLayer = () => {
     if (!isMapFile) return;
-    zoomToLayer({ layerType, name: file.name });
+    zoomToLayer({ layerType, assetId: file.asset_id, name: file.name });
   };
 
   return (

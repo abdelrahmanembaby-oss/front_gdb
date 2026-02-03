@@ -51,8 +51,8 @@ const FilePanel = () => {
     taskId?: number;
   }>>({});
 
-  const exportKeyFor = useCallback((gdbPath: string, layer: string) => {
-    return `${gdbPath}::${layer}`;
+  const exportKeyFor = useCallback((assetId: string, layer: string) => {
+    return `${assetId}::${layer}`;
   }, []);
 
   const queryClient = useQueryClient();
@@ -103,11 +103,11 @@ const FilePanel = () => {
       const task = msg.data;
       if (task.name !== "export_gdb_layer") return;
 
-      const gdbPath = getTaskMetadata(task, "filename");
+      const assetId = getTaskMetadata(task, "asset_id");
       const layer = getTaskMetadata(task, "layer");
-      if (!gdbPath || !layer) return;
+      if (!assetId || !layer) return;
       
-      const key = exportKeyFor(gdbPath, layer);
+      const key = exportKeyFor(assetId, layer);
       const progress = getTaskProgress(task);
       const format = getTaskMetadata(task, "format");
 
@@ -198,10 +198,10 @@ const FilePanel = () => {
   // Filter permanent files and maps based on search query
   const filteredPermanentFiles = useMemo(() => {
     if (!permanentSearchQuery.trim()) {
-      return filterToPrimaryFiles(permanentFiles);
+      return permanentFiles;
     }
     const query = permanentSearchQuery.toLowerCase();
-    return filterToPrimaryFiles(permanentFiles).filter((file: SessionFile) => {
+    return permanentFiles.filter((file: SessionFile) => {
       const fileName = file.name.toLowerCase();
       const baseName = getBasename(file.name).toLowerCase();
       return fileName.includes(query) || baseName.includes(query);
@@ -236,11 +236,11 @@ const FilePanel = () => {
         const key = query.queryKey as Array<string>;
         const rootKey = key[0];
         const sessionMatch = key[1] === sessionId;
-        const fileMatch = key[2] === fileToDelete.name;
+        const assetMatch = key[2] === fileToDelete.asset_id;
         return (
           sessionMatch &&
-          fileMatch &&
-          ["cog-info", "cog-statistics"].includes(rootKey)
+          assetMatch &&
+          ["cog-info", "cog-statistics", "raster", "vector"].includes(rootKey)
         );
       },
     });
@@ -293,7 +293,7 @@ const FilePanel = () => {
   };
 
   const handleExportGdbLayer = async (
-    gdbPath: string,
+    assetId: string,
     layer: string,
     format: string
   ) => {
@@ -302,7 +302,7 @@ const FilePanel = () => {
       const { data } = await api.post(
         "/files/gdb/export",
         {
-          filename: gdbPath,
+          asset_id: assetId,
           layer,
           format,
         },
@@ -310,7 +310,7 @@ const FilePanel = () => {
           params: { session_id: sessionId },
         }
       );
-      const key = exportKeyFor(gdbPath, layer);
+      const key = exportKeyFor(assetId, layer);
       setExportProgress((prev) => ({
         ...prev,
         [key]: { status: TaskStatus.PENDING, progress: 0, format, taskId: data?.task_id },
@@ -329,9 +329,9 @@ const FilePanel = () => {
     }
   };
 
-  const handleCancelExport = async (gdbPath: string, layer: string) => {
+  const handleCancelExport = async (assetId: string, layer: string) => {
     if (!sessionId) return;
-    const key = exportKeyFor(gdbPath, layer);
+    const key = exportKeyFor(assetId, layer);
     const taskId = exportProgress[key]?.taskId;
     if (!taskId) return;
     try {
@@ -400,7 +400,7 @@ const FilePanel = () => {
                 }
                 searchQuery={permanentSearchQuery}
                 onViewTable={handleViewTable}
-                onDownload={(file) => triggerDownload(file.name, sessionId)}
+                onDownload={(file) => triggerDownload(file.asset_id, sessionId)}
                 onDelete={openDeleteModal}
                 onExportGdbLayer={handleExportGdbLayer}
                 exportProgress={exportProgress}
@@ -419,7 +419,7 @@ const FilePanel = () => {
                 searchQuery={permanentSearchQuery}
                 onViewTable={handleViewTable}
                 onMakePermanent={handleMakePermanent}
-                onDownload={(file) => triggerDownload(file.name, sessionId)}
+                onDownload={(file) => triggerDownload(file.asset_id, sessionId)}
                 onDelete={openDeleteModal}
                 onMakeMapPermanent={handleMakeMapPermanent}
                 tempMapConfigs={tempMapConfigs}
