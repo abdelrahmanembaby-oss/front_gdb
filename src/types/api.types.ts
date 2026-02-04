@@ -39,9 +39,7 @@ export interface Tool {
   type: "tool" | "workflow";
   description?: string;
   code?: string;
-  import_path?: string;
   function_name?: string;
-  is_dynamic?: boolean;
   is_background?: boolean;
   is_active?: boolean;
   category?: string;
@@ -57,7 +55,6 @@ export interface ToolCreateRequest {
   description?: string;
   code?: string;
   function_name?: string;
-  is_dynamic?: boolean;
   is_background?: boolean;
   is_active?: boolean;
   category?: string;
@@ -248,7 +245,6 @@ export interface ToolGenerationResult {
   category?: string;
   message?: string;
   is_active: boolean;
-  is_dynamic: boolean;
 }
 
 export interface ToolGenerationResponse {

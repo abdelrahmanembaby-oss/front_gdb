@@ -28,7 +28,6 @@ const initialState: ToolGenerationState = {
         description: "",
         code: "",
         function_name: "main",
-        is_dynamic: true,
         is_background: false,
         is_active: true,
         category: "user",
@@ -82,8 +81,7 @@ const toolGenerationSlice = createSlice({
                     code: result.code,
                     function_name: result.function_name || "main",
                     category: result.category || "user",
-                    is_active: result.is_active,
-                    is_dynamic: result.is_dynamic
+                    is_active: result.is_active
                 };
             }
         },
@@ -99,8 +97,7 @@ const toolGenerationSlice = createSlice({
                 code: result.code || state.manualForm.code,
                 function_name: result.function_name || "main",
                 category: result.category || "user",
-                is_active: result.is_active,
-                is_dynamic: result.is_dynamic
+                is_active: result.is_active
             };
             state.mode = "manual";
         },

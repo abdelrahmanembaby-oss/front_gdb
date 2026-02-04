@@ -48,10 +48,8 @@ export default function Tools() {
   const [description, setDescription] = useState("");
   const [functionName, setFunctionName] = useState("main");
   const [code, setCode] = useState("");
-  const [importPath, setImportPath] = useState("");
   const [isBackground, setIsBackground] = useState(false);
   const [isActive, setIsActive] = useState(true);
-  const [isDynamic, setIsDynamic] = useState(false);
   const [category, setCategory] = useState<string>("user");
   const [status, setStatus] = useState<"pending" | "approved" | "rejected">("approved");
   
@@ -123,7 +121,7 @@ export default function Tools() {
   };
 
   const createMutation = useMutation({
-    mutationFn: async (payload: ToolCreateRequest & { import_path?: string }) => {
+    mutationFn: async (payload: ToolCreateRequest) => {
       const res = await api.post("/dev/tool", payload);
       return res.data;
     },
@@ -135,7 +133,7 @@ export default function Tools() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async (payload: ToolCreateRequest & { id: string, import_path?: string }) => {
+    mutationFn: async (payload: ToolCreateRequest & { id: string }) => {
       const endpoint = `/dev/tool/${payload.id}`;
       const { id, ...body } = payload;
       const res = await api.put(endpoint, body);
@@ -158,33 +156,6 @@ export default function Tools() {
       onDeleteClose();
       setEditingItem(null);
     },
-  });
-
-  const syncMutation = useMutation({
-    mutationFn: async () => {
-      const res = await api.post<{
-        added: number;
-        updated: number;
-        deleted: number;
-        total_active: number;
-      }>("/dev/sync-tools");
-      return res.data;
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["tools"] });
-      addToast({
-        title: "Tools Synchronized",
-        description: `Added: ${data.added}, Updated: ${data.updated}, Deleted: ${data.deleted}`,
-        color: "success",
-      });
-    },
-    onError: () => {
-       addToast({
-        title: "Sync Failed",
-        description: "Could not synchronize tools.",
-        color: "danger",
-      });
-    }
   });
 
   const exportMutation = useMutation({
@@ -286,10 +257,8 @@ export default function Tools() {
     setDescription("");
     setFunctionName("main");
     setCode("");
-    setImportPath("");
     setIsBackground(false);
     setIsActive(true);
-    setIsDynamic(false);
     setCategory("user");
     setStatus("approved");
   };
@@ -298,7 +267,6 @@ export default function Tools() {
     resetForm();
     setFormType(toolType);
     setModalMode("add");
-    setIsDynamic(true);
     setIsActive(true);
     onFormOpen();
   };
@@ -311,10 +279,8 @@ export default function Tools() {
     setDescription(item.description || "");
     setFunctionName(item.function_name || "main");
     setCode(item.code || "");
-    setImportPath(item.import_path || "");
     setIsBackground(item.is_background || false);
     setIsActive(item.is_active !== undefined ? item.is_active : true);
-    setIsDynamic(item.is_dynamic || false);
     setCategory(item.category || "user");
     setStatus(item.status || "approved");
     setModalMode("edit");
@@ -328,7 +294,7 @@ export default function Tools() {
 
   // Validation for dynamic tools
   const { hasValidationErrors } = usePythonCodeValidation(
-    isDynamic ? code : "",
+    code,
     {
       isBackground: isBackground,
       functionName: functionName || "main",
@@ -340,7 +306,7 @@ export default function Tools() {
     if (!name.trim()) return;
     
     // Check validation errors for dynamic tools
-    if (isDynamic && hasValidationErrors) {
+    if (hasValidationErrors) {
       addToast({
         title: "Validation Errors",
         description: "Please fix the validation errors before saving.",
@@ -355,11 +321,9 @@ export default function Tools() {
       type: formType,
       description,
       function_name: functionName,
-      code: isDynamic ? (code || undefined) : undefined,
-      import_path: !isDynamic ? (importPath || undefined) : undefined,
+      code: code || undefined,
       is_background: isBackground,
       is_active: isActive,
-      is_dynamic: isDynamic,
       category,
       status
     };
@@ -444,15 +408,6 @@ export default function Tools() {
                   isLoading={exportMutation.isPending}
                 >
                   Export Bundle
-                </Button>
-
-                <Button
-                  color="secondary"
-                  startContent={<FaSync />}
-                  onPress={() => syncMutation.mutate()}
-                  isLoading={syncMutation.isPending}
-                >
-                  Sync Tools
                 </Button>
 
                 <Button
@@ -562,7 +517,6 @@ export default function Tools() {
                 <TableColumn>NAME</TableColumn>
                 <TableColumn>DISPLAY NAME</TableColumn>
                 <TableColumn>CATEGORY</TableColumn>
-                <TableColumn>IS DYNAMIC</TableColumn>
                 <TableColumn>IS BACKGROUND</TableColumn>
                 <TableColumn>IS ACTIVE</TableColumn>
                 <TableColumn>CREATED AT</TableColumn>
@@ -586,9 +540,6 @@ export default function Tools() {
                       <span className={`px-2 py-1 rounded-full text-xs font-bold ${item.category === 'system' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
                         {item.category?.toUpperCase() || "USER"}
                       </span>
-                    </TableCell>
-                    <TableCell>
-                      {item.is_dynamic ? "Yes" : "No"}
                     </TableCell>
                     <TableCell>
                       {item.is_background ? "Yes" : "No"}
@@ -710,9 +661,6 @@ export default function Tools() {
                  <Checkbox isSelected={isBackground} onValueChange={setIsBackground}>
                     Run in Background
                  </Checkbox>
-                 <Checkbox isSelected={isDynamic} onValueChange={setIsDynamic}>
-                    Is Dynamic (Load from DB)
-                 </Checkbox>
                  <Checkbox isSelected={isActive} onValueChange={setIsActive}>
                     Is Active
                  </Checkbox>
@@ -726,34 +674,23 @@ export default function Tools() {
                 minRows={2}
               />
 
-              {!isDynamic ? (
-                <Input
-                  label="Import Path"
-                  placeholder="e.g. app.core.agents.tools.gis:my_tool"
-                  value={importPath}
-                  onChange={(e) => setImportPath(e.target.value)}
-                  isRequired
-                  description="Required for static tools defined in the codebase"
-                />
-              ) : (
-                <div className="space-y-2">
-                    <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-                        <FaCode className="text-slate-400" /> Python Implementation
-                    </h3>
-                    <PythonCodeEditor
-                        value={code}
-                        onChange={setCode}
-                        metadata={{
-                            isBackground: isBackground,
-                            functionName: functionName || "main",
-                            type: formType
-                        }}
-                        height="300px"
-                        showFormatButton={true}
-                        showValidation={true}
-                    />
-                </div>
-              )}
+              <div className="space-y-2">
+                  <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                      <FaCode className="text-slate-400" /> Python Implementation
+                  </h3>
+                  <PythonCodeEditor
+                      value={code}
+                      onChange={setCode}
+                      metadata={{
+                          isBackground: isBackground,
+                          functionName: functionName || "main",
+                          type: formType
+                      }}
+                      height="300px"
+                      showFormatButton={true}
+                      showValidation={true}
+                  />
+              </div>
 
             </ModalBody>
             <ModalFooter>
@@ -768,7 +705,7 @@ export default function Tools() {
                     ? updateMutation.isPending
                     : createMutation.isPending
                 }
-                isDisabled={isDynamic && hasValidationErrors}
+                isDisabled={hasValidationErrors}
               >
                 {modalMode === "edit" ? "Save" : "Add"}
               </Button>
