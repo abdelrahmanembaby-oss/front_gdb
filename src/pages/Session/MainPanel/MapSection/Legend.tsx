@@ -26,11 +26,12 @@ const Legend: React.FC = () => {
   // Vector queries (cached, won't duplicate)
   const vectorQueries = useQueries({
     queries: vectorLayers.map((layer) => ({
-      queryKey: ["vector", layer.assetId, sessionId],
+      queryKey: ["vector-legend", layer.assetId, sessionId],
       queryFn: async () => {
         const gdbInfo = parseGdbLayerName(layer.name);
         const sourceLayer = gdbInfo?.layer;
         try {
+          // The /pmtiles endpoint now returns asset_id and potentially name info
           const res = await api.get("/visualizations/pmtiles", {
             params: { asset_id: layer.assetId, layer: sourceLayer, session_id: sessionId },
           });
@@ -41,26 +42,29 @@ const Legend: React.FC = () => {
 
           return {
             name: layer.name,
-            displayName: gdbInfo?.layer ?? getBasename(layer.name),
+            assetName: res.data.asset_name || getBasename(layer.name),
+            displayName: gdbInfo?.layer ?? res.data.asset_name ?? getBasename(layer.name),
           };
         } catch (err) {
-          return null;
+          return {
+            name: layer.name,
+            assetName: getBasename(layer.name),
+            displayName: gdbInfo?.layer ?? getBasename(layer.name),
+          };
         }
       },
       enabled:
         isExpanded &&
         !!sessionId &&
         selectedLayers.some((l) => l.assetId === layer.assetId),
-      staleTime: Infinity,
-      cacheTime: Infinity,
-      gcTime: Infinity,
+      staleTime: 5 * 60 * 1000,
     })),
   });
 
   // Raster queries (cached, won't duplicate)
   const rasterQueries = useQueries({
     queries: rasterLayers.map((layer) => ({
-      queryKey: ["raster", layer.assetId, sessionId],
+      queryKey: ["raster-legend", layer.assetId, sessionId],
       queryFn: async () => {
         try {
           const res = await api.get("/visualizations/cog", {
@@ -73,18 +77,20 @@ const Legend: React.FC = () => {
 
           return {
             name: layer.name,
+            assetName: res.data.asset_name || getBasename(layer.name),
           };
         } catch (err) {
-          return null;
+          return {
+            name: layer.name,
+            assetName: getBasename(layer.name),
+          };
         }
       },
       enabled:
         isExpanded &&
         !!sessionId &&
         selectedLayers.some((l) => l.assetId === layer.assetId),
-      staleTime: Infinity,
-      cacheTime: Infinity,
-      gcTime: Infinity,
+      staleTime: 5 * 60 * 1000,
     })),
   });
 
@@ -93,23 +99,21 @@ const Legend: React.FC = () => {
   const vectorItems = vectorQueries
     .map((q) => q.data)
     .filter(
-      (d): d is { name: string; displayName: string } =>
+      (d): d is { name: string; displayName: string; assetName: string } =>
         d !== null && d !== undefined
-    )
-    .map((d) => {
-      const fallbackName = getBasename(d.name) || d.name || "Layer";
-      const displayName = d.displayName?.trim() || fallbackName;
-      return { name: d.name, displayName };
-    });
+    );
 
   const rasterItems = rasterQueries
     .map((q) => q.data)
-    .filter((d): d is { name: string } => d !== null && d !== undefined)
-    .map((d) => ({ name: d.name }));
+    .filter((d): d is { name: string; assetName: string } => d !== null && d !== undefined);
 
   const thematicItems = selectedLayers
     .filter((l) => l.layerType === LayerType.THEMATIC && l.mapConfig)
-    .map((l) => ({ name: l.name, mapConfig: l.mapConfig }));
+    .map((l) => ({
+      name: l.name,
+      assetName: l.mapConfig?.name || getBasename(l.name),
+      mapConfig: l.mapConfig
+    }));
 
   const hasContent =
     vectorItems.length > 0 ||
@@ -145,7 +149,7 @@ const Legend: React.FC = () => {
             (l) => l.name === v.name
           );
           return (
-            <div key={v.name} className="mb-1.5 flex items-center gap-1.5">
+            <div key={`vector-${v.name}`} className="mb-1.5 flex items-center gap-1.5">
               <div
                 className="w-3 h-3 inline-block flex-shrink-0"
                 style={{ backgroundColor: getColorForLayer(colorIndex) }}
@@ -162,7 +166,7 @@ const Legend: React.FC = () => {
 
         {/* Raster Layers */}
         {rasterItems.map((r) => (
-          <div key={r.name} className="mb-1.5 flex items-center gap-1.5">
+          <div key={`raster-${r.name}`} className="mb-1.5 flex items-center gap-1.5">
             <img
               src={rasterGrid}
               alt="Raster legend"
@@ -170,9 +174,9 @@ const Legend: React.FC = () => {
             />
             <div
               className="font-medium text-xs truncate"
-              title={getBasename(r.name)}
+              title={r.assetName}
             >
-              {getBasename(r.name)}
+              {r.assetName}
             </div>
           </div>
         ))}
@@ -183,9 +187,9 @@ const Legend: React.FC = () => {
           if (!legend) return null;
 
           return (
-            <div key={t.name} className="mb-2">
-              <div className="font-semibold text-xs mb-1 truncate">
-                {getBasename(t.name)}
+            <div key={`thematic-${t.name}`} className="mb-2">
+              <div className="font-semibold text-xs mb-1 truncate" title={t.assetName}>
+                {t.assetName}
               </div>
 
               {/* Categorical legend */}

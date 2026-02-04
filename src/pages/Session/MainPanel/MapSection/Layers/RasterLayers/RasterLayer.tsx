@@ -15,6 +15,15 @@ interface RasterLayerProps {
 
 // ... CogInfo interfaces remain same ...
 
+const isRGBImage = (colorinterp: string[]): boolean =>
+  colorinterp.length >= 3 &&
+  colorinterp[0] === "red" &&
+  colorinterp[1] === "green" &&
+  colorinterp[2] === "blue";
+
+const getDefaultColormap = (dtype: string): string =>
+  dtype.includes("float") ? "terrain" : "viridis";
+
 const RasterLayer: FC<RasterLayerProps> = ({
   name,
   assetId,
