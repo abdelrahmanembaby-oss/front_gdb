@@ -59,6 +59,12 @@ export default function Tools() {
   const [diffData, setDiffData] = useState<any>(null);
   const [pendingBundle, setPendingBundle] = useState<any>(null);
 
+  // Search and Pagination from URL
+  const page = Number(searchParams.get("page") || "1");
+  const pageSize = Number(searchParams.get("page_size") || DEFAULT_PAGE_SIZE);
+  const query = searchParams.get("q") || "";
+  const [searchInput, setSearchInput] = useState(query);
+
   const {
     isOpen: isFormOpen,
     onOpen: onFormOpen,
