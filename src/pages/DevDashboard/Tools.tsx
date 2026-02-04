@@ -55,11 +55,9 @@ export default function Tools() {
   const [category, setCategory] = useState<string>("user");
   const [status, setStatus] = useState<"pending" | "approved" | "rejected">("approved");
   
-  // Search and Pagination from URL
-  const page = Number(searchParams.get("page") || "1");
-  const pageSize = Number(searchParams.get("page_size") || DEFAULT_PAGE_SIZE);
-  const query = searchParams.get("q") || "";
-  const [searchInput, setSearchInput] = useState(query);
+  // Bundle Diff State
+  const [diffData, setDiffData] = useState<any>(null);
+  const [pendingBundle, setPendingBundle] = useState<any>(null);
 
   const {
     isOpen: isFormOpen,
@@ -71,6 +69,12 @@ export default function Tools() {
     isOpen: isDeleteOpen,
     onOpen: onDeleteOpen,
     onClose: onDeleteClose,
+  } = useDisclosure();
+
+  const {
+    isOpen: isDiffOpen,
+    onOpen: onDiffOpen,
+    onClose: onDiffClose,
   } = useDisclosure();
 
   // Fetch tools or workflow tools based on selection
@@ -231,13 +235,41 @@ export default function Tools() {
     reader.onload = (e) => {
       try {
         const bundle = JSON.parse(e.target?.result as string);
-        importMutation.mutate(bundle);
+        setPendingBundle(bundle);
+        diffMutation.mutate(bundle);
       } catch (err) {
         addToast({ title: "Parse Error", description: "Invalid JSON file.", color: "danger" });
       }
     };
     reader.readAsText(file);
     event.target.value = ""; // Reset
+  };
+
+  const diffMutation = useMutation({
+    mutationFn: async (bundle: any) => {
+      const res = await api.post("/dev/tools/diff", bundle);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      setDiffData(data);
+      onDiffOpen();
+    },
+    onError: (err: any) => {
+      addToast({
+        title: "Diff Failed",
+        description: err.response?.data?.detail || "Could not analyze bundle.",
+        color: "danger"
+      });
+    }
+  });
+
+  const confirmImport = () => {
+    if (pendingBundle) {
+      importMutation.mutate(pendingBundle);
+      onDiffClose();
+      setPendingBundle(null);
+      setDiffData(null);
+    }
   };
 
   const resetForm = () => {
@@ -758,6 +790,76 @@ export default function Tools() {
                 isLoading={deleteMutation.isPending}
               >
                 Delete
+              </Button>
+            </ModalFooter>
+          </ModalContent>
+        </Modal>
+
+        {/* Diff Preview Modal */}
+        <Modal isOpen={isDiffOpen} onClose={onDiffClose} size="5xl" scrollBehavior="inside">
+          <ModalContent>
+            <ModalHeader className="flex flex-col gap-1">
+              Import Bundle Preview
+              <p className="text-sm font-normal text-slate-500">
+                Found {diffData?.summary.added} new, {diffData?.summary.updated} modified, and {diffData?.summary.unchanged} identical tools.
+              </p>
+            </ModalHeader>
+            <ModalBody>
+              <div className="space-y-6">
+                {diffData?.results.filter((r: any) => r.status !== 'identical').map((result: any) => (
+                  <div key={result.name} className="border border-slate-200 rounded-lg overflow-hidden">
+                    <div className={`px-4 py-2 flex items-center justify-between ${result.status === 'new' ? 'bg-green-50' : 'bg-blue-50'}`}>
+                      <div className="flex items-center gap-3">
+                        <span className="font-bold text-slate-800">{result.name}</span>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${result.status === 'new' ? 'bg-green-200 text-green-800' : 'bg-blue-200 text-blue-800'}`}>
+                          {result.status}
+                        </span>
+                      </div>
+                      {result.status === 'new' && (
+                         <span className="text-xs text-green-700 font-medium">{result.display_name} • {result.category}</span>
+                      )}
+                    </div>
+                    
+                    {result.status === 'modified' && (
+                      <div className="p-4 space-y-4">
+                        {result.changes.map((change: any, idx: number) => (
+                          <div key={idx} className="space-y-1">
+                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{change.field}</span>
+                            {change.field === 'code' ? (
+                              <pre className="bg-slate-900 text-slate-100 p-3 rounded text-[11px] overflow-x-auto whitespace-pre font-mono leading-relaxed">
+                                {change.diff}
+                              </pre>
+                            ) : (
+                              <div className="flex items-center gap-2 text-sm">
+                                <span className="line-through text-slate-400 bg-red-50 px-1 rounded">{change.old}</span>
+                                <span className="text-slate-400">→</span>
+                                <span className="text-green-600 bg-green-50 px-1 font-medium rounded">{change.new}</span>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+                
+                {diffData?.summary.unchanged > 0 && (
+                  <div className="text-center py-4 bg-slate-50 rounded-lg text-slate-500 text-sm italic">
+                    + {diffData.summary.unchanged} identical tools will be skipped
+                  </div>
+                )}
+              </div>
+            </ModalBody>
+            <ModalFooter>
+              <Button variant="light" onPress={onDiffClose}>
+                Cancel
+              </Button>
+              <Button
+                color="primary"
+                onPress={confirmImport}
+                isLoading={importMutation.isPending}
+              >
+                Confirm Import
               </Button>
             </ModalFooter>
           </ModalContent>
