@@ -12,7 +12,7 @@ const WorkflowToolsSection: React.FC<WorkflowToolsSectionProps> = ({ searchQuery
     queryKey: ["tools", "workflow"],
     queryFn: async () => {
       const res = await api.get<PaginatedToolResponse>("/dev/tool", {
-        params: { type: "workflow" },
+        params: { type: "workflow", category: "user" },
       });
       return res.data;
     },
