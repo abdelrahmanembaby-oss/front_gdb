@@ -39,7 +39,7 @@ export const useMapClick = () => {
     ...vectorLayers.map((l) => l.name),
     ...thematicLayers.map((l) => l.mapConfig?.id).filter(Boolean) as string[],
     ...rasterLayers.map(
-      (l) => `cog_source_${l.name.replace(/[^a-zA-Z0-9_-]/g, "_")}`
+      (l) => `cog_source_${(l.assetId || l.name).replace(/[^a-zA-Z0-9_-]/g, "_")}`
     ),
   ]), [vectorLayers, thematicLayers, rasterLayers]);
 
@@ -49,7 +49,8 @@ export const useMapClick = () => {
       if (!rasterLayers.length) return [];
       const values = await Promise.all(
         rasterLayers.map(async (layer) => {
-          const access = await getRasterAccess(layer.name);
+          const handle = layer.assetId || layer.name;
+          const access = await getRasterAccess(handle);
           if (!access) {
             return { name: layer.name, bands: [], hit: false };
           }
@@ -68,7 +69,7 @@ export const useMapClick = () => {
           try {
             let res = await fetch(buildUrl(access.token));
             if (res.status === 401 || res.status === 403) {
-              const refreshed = await fetchRasterAccess(layer.name);
+              const refreshed = await fetchRasterAccess(handle);
               if (refreshed) {
                 res = await fetch(buildUrl(refreshed.token));
               }
