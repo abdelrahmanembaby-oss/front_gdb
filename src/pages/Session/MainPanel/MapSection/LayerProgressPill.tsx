@@ -2,7 +2,7 @@ import React from "react";
 import { FiLoader } from "react-icons/fi";
 
 export interface LayerProgress {
-  [filename: string]: {
+  [assetId: string]: {
     isProcessing: boolean;
     progress: number | null;
     message: string;

@@ -25,8 +25,8 @@ import {
 } from "@heroui/react";
 import PythonCodeEditor, { usePythonCodeValidation } from "../../components/PythonCodeEditor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useMemo } from "react";
-import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaSync, FaSearch, FaCode } from "react-icons/fa";
+import { useState, useMemo, useRef } from "react";
+import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaSync, FaSearch, FaCode, FaDownload, FaUpload } from "react-icons/fa";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { PaginatedToolResponse, Tool, ToolCreateRequest } from "../../types/api.types";
@@ -37,6 +37,7 @@ export default function Tools() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [toolType, setToolType] = useState<"tool" | "workflow">("tool");
   const [formType, setFormType] = useState<"tool" | "workflow">("tool");
@@ -51,6 +52,7 @@ export default function Tools() {
   const [isBackground, setIsBackground] = useState(false);
   const [isActive, setIsActive] = useState(true);
   const [isDynamic, setIsDynamic] = useState(false);
+  const [category, setCategory] = useState<string>("user");
   const [status, setStatus] = useState<"pending" | "approved" | "rejected">("approved");
   
   // Search and Pagination from URL
@@ -175,6 +177,69 @@ export default function Tools() {
     }
   });
 
+  const exportMutation = useMutation({
+    mutationFn: async () => {
+      const res = await api.get("/dev/tools/export");
+      return res.data;
+    },
+    onSuccess: (data) => {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `griidai-tools-bundle-${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      
+      addToast({
+        title: "Export Success",
+        description: `${data.count} tools exported to bundle.`,
+        color: "success"
+      });
+    }
+  });
+
+  const importMutation = useMutation({
+    mutationFn: async (bundle: any) => {
+      const res = await api.post("/dev/tools/import", bundle);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["tools"] });
+      addToast({
+        title: "Import Success",
+        description: `Added: ${data.added}, Updated: ${data.updated}. ${data.errors?.length > 0 ? `${data.errors.length} errors.` : ""}`,
+        color: data.errors?.length > 0 ? "warning" : "success"
+      });
+    },
+    onError: (err: any) => {
+      addToast({
+        title: "Import Failed",
+        description: err.response?.data?.detail || "Invalid bundle format.",
+        color: "danger"
+      });
+    }
+  });
+
+  const handleFileImport = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const bundle = JSON.parse(e.target?.result as string);
+        importMutation.mutate(bundle);
+      } catch (err) {
+        addToast({ title: "Parse Error", description: "Invalid JSON file.", color: "danger" });
+      }
+    };
+    reader.readAsText(file);
+    event.target.value = ""; // Reset
+  };
+
   const resetForm = () => {
     setModalMode(null);
     setEditingItem(null);
@@ -187,6 +252,7 @@ export default function Tools() {
     setIsBackground(false);
     setIsActive(true);
     setIsDynamic(false);
+    setCategory("user");
     setStatus("approved");
   };
 
@@ -211,6 +277,7 @@ export default function Tools() {
     setIsBackground(item.is_background || false);
     setIsActive(item.is_active !== undefined ? item.is_active : true);
     setIsDynamic(item.is_dynamic || false);
+    setCategory(item.category || "user");
     setStatus(item.status || "approved");
     setModalMode("edit");
     onFormOpen();
@@ -255,6 +322,7 @@ export default function Tools() {
       is_background: isBackground,
       is_active: isActive,
       is_dynamic: isDynamic,
+      category,
       status
     };
 
@@ -313,13 +381,38 @@ export default function Tools() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3">
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileImport}
+                  accept=".json"
+                  className="hidden"
+                />
+                
+                <Button
+                  variant="flat"
+                  startContent={<FaUpload />}
+                  onPress={() => fileInputRef.current?.click()}
+                  isLoading={importMutation.isPending}
+                >
+                  Import Bundle
+                </Button>
+
+                <Button
+                  variant="flat"
+                  startContent={<FaDownload />}
+                  onPress={() => exportMutation.mutate()}
+                  isLoading={exportMutation.isPending}
+                >
+                  Export Bundle
+                </Button>
+
                 <Button
                   color="secondary"
                   startContent={<FaSync />}
                   onPress={() => syncMutation.mutate()}
                   isLoading={syncMutation.isPending}
-                  size="lg"
                 >
                   Sync Tools
                 </Button>
@@ -328,7 +421,6 @@ export default function Tools() {
                   color="primary"
                   startContent={<FaPlus />}
                   onPress={() => navigate("/devdashboard/generate-tool")}
-                  size="lg"
                 >
                   Add Tool
                 </Button>
@@ -431,6 +523,7 @@ export default function Tools() {
               <TableHeader>
                 <TableColumn>NAME</TableColumn>
                 <TableColumn>DISPLAY NAME</TableColumn>
+                <TableColumn>CATEGORY</TableColumn>
                 <TableColumn>IS DYNAMIC</TableColumn>
                 <TableColumn>IS BACKGROUND</TableColumn>
                 <TableColumn>IS ACTIVE</TableColumn>
@@ -450,6 +543,11 @@ export default function Tools() {
                     <TableCell>{item.name}</TableCell>
                     <TableCell>
                       {item.display_name || "—"}
+                    </TableCell>
+                    <TableCell>
+                      <span className={`px-2 py-1 rounded-full text-xs font-bold ${item.category === 'system' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
+                        {item.category?.toUpperCase() || "USER"}
+                      </span>
                     </TableCell>
                     <TableCell>
                       {item.is_dynamic ? "Yes" : "No"}
@@ -524,13 +622,28 @@ export default function Tools() {
                 </Select>
               </div>
               
-              <Input
-                label="Display Name"
-                placeholder="e.g. My Tool"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                isRequired
-              />
+              <div className="flex gap-4">
+                <Input
+                    label="Display Name"
+                    placeholder="e.g. My Tool"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    isRequired
+                    className="flex-1"
+                />
+                <Select
+                  label="Category"
+                  selectedKeys={[category]}
+                  onSelectionChange={(keys) => {
+                    const selected = Array.from(keys)[0] as string;
+                    setCategory(selected);
+                  }}
+                  className="flex-1"
+                >
+                  <SelectItem key="user">User Tool</SelectItem>
+                  <SelectItem key="system">System Task</SelectItem>
+                </Select>
+              </div>
 
               <div className="flex gap-4">
                   <Input
@@ -653,3 +766,4 @@ export default function Tools() {
     </div>
   );
 }
+

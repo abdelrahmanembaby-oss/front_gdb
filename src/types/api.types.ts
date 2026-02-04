@@ -44,6 +44,7 @@ export interface Tool {
   is_dynamic?: boolean;
   is_background?: boolean;
   is_active?: boolean;
+  category?: string;
   status?: "pending" | "approved" | "rejected";
   created_at: string | null;
   updated_at: string | null;
@@ -59,6 +60,7 @@ export interface ToolCreateRequest {
   is_dynamic?: boolean;
   is_background?: boolean;
   is_active?: boolean;
+  category?: string;
   status?: "pending" | "approved" | "rejected";
 }
 
@@ -243,6 +245,7 @@ export interface ToolGenerationResult {
   is_background: boolean;
   code?: string;
   function_name: string;
+  category?: string;
   message?: string;
   is_active: boolean;
   is_dynamic: boolean;

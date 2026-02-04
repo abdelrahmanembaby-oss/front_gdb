@@ -102,6 +102,21 @@ export const ToolConfigCanvas = forwardRef<ToolConfigCanvasHandle, ToolConfigCan
                             variant="bordered"
                         />
                         <Select
+                            label="Category"
+                            selectedKeys={[manualForm.category || "user"]}
+                            onSelectionChange={(keys) => {
+                                const selected = Array.from(keys)[0] as string;
+                                if (selected) dispatch(updateManualForm({ category: selected }));
+                            }}
+                            variant="bordered"
+                        >
+                            <SelectItem key="user">User Tool</SelectItem>
+                            <SelectItem key="system">System Task</SelectItem>
+                        </Select>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <Select
                             label="Status"
                             selectedKeys={[manualForm.status || "approved"]}
                             onSelectionChange={(keys) => {

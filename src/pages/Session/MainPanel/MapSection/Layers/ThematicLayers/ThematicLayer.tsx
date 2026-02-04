@@ -20,10 +20,17 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   const { id, maplibre } = mapConfig;
 
   const { data: tileAccess } = useQuery({
-    queryKey: ["thematic-tile", sessionId, mapConfig.dataset],
+    queryKey: ["thematic-tile", sessionId, mapConfig.asset_id || mapConfig.dataset],
     queryFn: async () => {
+      const params: any = { session_id: sessionId, type: "pmtiles" };
+      if (mapConfig.asset_id) {
+        params.asset_id = mapConfig.asset_id;
+      } else {
+        params.filename = mapConfig.dataset;
+      }
+
       const res = await api.get("/visualizations/tiles/access", {
-        params: { filename: mapConfig.dataset, session_id: sessionId, type: "pmtiles" },
+        params,
       });
       return res.data as { token: string };
     },

@@ -15,6 +15,11 @@ interface TaskDetails {
   details?: {
     filename?: string;
     layer?: string;
+    asset_id?: string;
+    args?: {
+      asset_id?: string;
+      filename?: string;
+    };
   };
 }
 
@@ -35,26 +40,30 @@ export const useInitialTaskSync = (sessionId?: string) => {
         });
 
         data.forEach((task) => {
-          if (task.name === "preprocess_asset" && task.details?.filename) {
+          const assetId = task.details?.asset_id || task.details?.args?.asset_id;
+          if (!assetId) return;
+
+          if (task.name === "preprocess_asset") {
+            const filename = task.details?.filename || task.details?.args?.filename || assetId;
             dispatch(
               updateLayerProgress({
-                filename: task.details.filename,
+                assetId,
                 progress: {
                   isProcessing: true,
                   progress: task.progress_percent ?? 0,
-                  message: task.progress_message || `Optimizing ${getBasename(task.details.filename)}`,
+                  message: task.progress_message || `Optimizing ${getBasename(filename)}`,
                   taskId: task.task_id,
                 },
               })
             );
-          } else if (task.name === "convert_to_pmtiles" && task.details?.filename) {
-            const { filename, layer } = task.details;
-            const layerKey = layer ? encodeGdbLayerName(filename, layer) : filename;
+          } else if (task.name === "convert_to_pmtiles") {
+            const filename = task.details?.filename || task.details?.args?.filename || assetId;
+            const layer = task.details?.layer;
             const displayName = layer ?? getBasename(filename);
             
             dispatch(
               updateLayerProgress({
-                filename: layerKey,
+                assetId,
                 progress: {
                   isProcessing: true,
                   progress: task.progress_percent ?? 0,

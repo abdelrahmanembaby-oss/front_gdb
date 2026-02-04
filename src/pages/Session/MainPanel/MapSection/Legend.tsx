@@ -26,14 +26,13 @@ const Legend: React.FC = () => {
   // Vector queries (cached, won't duplicate)
   const vectorQueries = useQueries({
     queries: vectorLayers.map((layer) => ({
-      queryKey: ["vector", layer.name, sessionId],
+      queryKey: ["vector", layer.assetId, sessionId],
       queryFn: async () => {
         const gdbInfo = parseGdbLayerName(layer.name);
-        const filename = gdbInfo?.gdbPath ?? layer.name;
         const sourceLayer = gdbInfo?.layer;
         try {
           const res = await api.get("/visualizations/pmtiles", {
-            params: { filename, layer: sourceLayer, session_id: sessionId },
+            params: { asset_id: layer.assetId, layer: sourceLayer, session_id: sessionId },
           });
 
           if (res.data.is_processing) {
@@ -51,7 +50,7 @@ const Legend: React.FC = () => {
       enabled:
         isExpanded &&
         !!sessionId &&
-        selectedLayers.some((l) => l.name === layer.name),
+        selectedLayers.some((l) => l.assetId === layer.assetId),
       staleTime: Infinity,
       cacheTime: Infinity,
       gcTime: Infinity,
@@ -61,11 +60,11 @@ const Legend: React.FC = () => {
   // Raster queries (cached, won't duplicate)
   const rasterQueries = useQueries({
     queries: rasterLayers.map((layer) => ({
-      queryKey: ["raster", layer.name, sessionId],
+      queryKey: ["raster", layer.assetId, sessionId],
       queryFn: async () => {
         try {
           const res = await api.get("/visualizations/cog", {
-            params: { filename: layer.name, session_id: sessionId },
+            params: { asset_id: layer.assetId, session_id: sessionId },
           });
 
           if (res.data.is_processing) {
@@ -82,7 +81,7 @@ const Legend: React.FC = () => {
       enabled:
         isExpanded &&
         !!sessionId &&
-        selectedLayers.some((l) => l.name === layer.name),
+        selectedLayers.some((l) => l.assetId === layer.assetId),
       staleTime: Infinity,
       cacheTime: Infinity,
       gcTime: Infinity,
