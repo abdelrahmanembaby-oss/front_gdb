@@ -26,25 +26,19 @@ interface RunningTasksProps {
 
 const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
   const { id: sessionId } = useParams<{ id: string }>();
-  const { data: tasks = [] } = useSessionTasks(sessionId);
-  const { subscribe } = useSSE();
-  const queryClient = useQueryClient();
   const dispatch = useDispatch();
   const processingTasks = useSelector(selectProcessingTasks);
-
-  useEffect(() => {
-    if (!sessionId) return;
-    const hasActiveTasks = tasks.some((task) =>
-      ACTIVE_TASK_STATUSES.has(task.status)
-    );
-    if (!hasActiveTasks) return;
-
-    const intervalId = window.setInterval(() => {
-      queryClient.invalidateQueries({ queryKey: ["session-tasks", sessionId] });
-    }, 30000);
-
-    return () => window.clearInterval(intervalId);
-  }, [tasks, sessionId, queryClient]);
+  
+  // 🔹 Use standardized polling for active tasks
+  const { data: tasks = [] } = useSessionTasks(
+    sessionId, 
+    [], 
+    true, 
+    30000 // Poll every 30s when visible
+  );
+  
+  const { subscribe } = useSSE();
+  const queryClient = useQueryClient();
 
   const handleSSEMessage = useCallback(
     (msg: SSEMessage) => {

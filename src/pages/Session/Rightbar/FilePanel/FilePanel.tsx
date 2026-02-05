@@ -96,11 +96,46 @@ const FilePanel = () => {
     enabled: isAuthenticated && !!sessionId,
   });
 
+  // 🔹 Consolidated Filtering and Memoization
+  const {
+    filteredPermanentFiles,
+    filteredPermanentMapConfigs,
+    hasTemporaryItems,
+    tempMapConfigs
+  } = useMemo(() => {
+    const query = permanentSearchQuery.toLowerCase().trim();
+    
+    // 1. Split files into permanent and temp
+    const permanentFiles = allFiles.filter(f => !f.is_temp);
+    const hasTempFiles = allFiles.some(f => f.is_temp);
+
+    // 2. Split map configs into permanent and temp
+    const permanentMaps = allMapConfigs.filter(m => m.is_permanent);
+    const temporaryMaps = allMapConfigs.filter(m => !m.is_permanent);
+
+    // 3. Apply search filter to permanent items
+    const filteredFiles = query 
+      ? permanentFiles.filter(f => f.name.toLowerCase().includes(query) || getBasename(f.name).toLowerCase().includes(query))
+      : permanentFiles;
+
+    const filteredMaps = query
+      ? permanentMaps.filter(m => m.name.toLowerCase().includes(query) || m.dataset.toLowerCase().includes(query))
+      : permanentMaps;
+
+    return {
+      filteredPermanentFiles: filteredFiles,
+      filteredPermanentMapConfigs: filteredMaps,
+      hasTemporaryItems: hasTempFiles || temporaryMaps.length > 0,
+      tempMapConfigs: temporaryMaps
+    };
+  }, [allFiles, allMapConfigs, permanentSearchQuery]);
+
   useEffect(() => {
     const handleSSEMessage = (msg: any) => {
       if (msg.type !== SSEEventType.TASK_STATE) return;
       
       const task = msg.data;
+      // Maintain export UI tracking specifically for GDB exports
       if (task.name !== "export_gdb_layer") return;
 
       const assetId = getTaskMetadata(task, "asset_id");
@@ -126,8 +161,7 @@ const FilePanel = () => {
           description: `${layer} → ${format || "file"}`,
           color: "success",
         });
-        queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
-        queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
+        // queryClient.invalidateQueries is now handled globally by useFileAutoRefresh
         setTimeout(() => {
           setExportProgress((prev) => {
             const next = { ...prev };
@@ -176,49 +210,8 @@ const FilePanel = () => {
 
     const unsubscribe = subscribe(handleSSEMessage);
     return unsubscribe;
-  }, [subscribe, exportKeyFor, queryClient, sessionId]);
+  }, [subscribe, exportKeyFor, sessionId]);
 
-  // Filter permanent (non-temp) files
-  const permanentFiles = allFiles.filter(
-    (file: SessionFile) => file.is_temp === false
-  );
-  const hasTemporaryFiles = allFiles.some(
-    (file: SessionFile) => file.is_temp === true
-  );
-
-  // Split map configs by is_permanent
-  const permanentMapConfigs = allMapConfigs.filter(
-    (map: MapConfig) => map.is_permanent === true
-  );
-  const tempMapConfigs = allMapConfigs.filter(
-    (map: MapConfig) => map.is_permanent === false
-  );
-  const hasTemporaryItems = hasTemporaryFiles || tempMapConfigs.length > 0;
-
-  // Filter permanent files and maps based on search query
-  const filteredPermanentFiles = useMemo(() => {
-    if (!permanentSearchQuery.trim()) {
-      return permanentFiles;
-    }
-    const query = permanentSearchQuery.toLowerCase();
-    return permanentFiles.filter((file: SessionFile) => {
-      const fileName = file.name.toLowerCase();
-      const baseName = getBasename(file.name).toLowerCase();
-      return fileName.includes(query) || baseName.includes(query);
-    });
-  }, [permanentFiles, permanentSearchQuery]);
-
-  const filteredPermanentMapConfigs = useMemo(() => {
-    if (!permanentSearchQuery.trim()) {
-      return permanentMapConfigs;
-    }
-    const query = permanentSearchQuery.toLowerCase();
-    return permanentMapConfigs.filter((map: MapConfig) => {
-      const mapName = map.name.toLowerCase();
-      const datasetName = map.dataset.toLowerCase();
-      return mapName.includes(query) || datasetName.includes(query);
-    });
-  }, [permanentMapConfigs, permanentSearchQuery]);
   // 🔸 Open delete confirmation modal
   const openDeleteModal = (file: SessionFile) => {
     setFileToDelete(file);

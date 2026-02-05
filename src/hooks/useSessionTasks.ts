@@ -5,7 +5,8 @@ import type { TaskDetails } from "../types/api.types";
 export const useSessionTasks = (
   sessionId: string | undefined,
   states: string[] = [],
-  isToolcall: boolean = true // default to true
+  isToolcall: boolean = true, // default to true
+  refetchInterval?: number | false
 ) => {
   return useQuery({
     queryKey: ["session-tasks", sessionId, states, isToolcall],
@@ -25,5 +26,6 @@ export const useSessionTasks = (
       return res.data;
     },
     enabled: !!sessionId,
+    refetchInterval,
   });
 };

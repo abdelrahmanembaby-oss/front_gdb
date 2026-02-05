@@ -11,6 +11,7 @@ import {
 } from "../../redux/slices/sessionSlice";
 import Leftbar from "./Leftbar/Leftbar";
 import MainPanel from "./MainPanel/MainPanel";
+import { useFileAutoRefresh } from "@/hooks/useFileAutoRefresh";
 
 interface SessionExistsResponse {
   session_id: string;
@@ -22,6 +23,9 @@ export default function Session() {
   const { id: sessionId } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const dispatch = useDispatch();
+
+  // 🔹 Global file auto-refresh from background tasks
+  useFileAutoRefresh(sessionId);
 
   useEffect(() => {
     const checkSession = async () => {
