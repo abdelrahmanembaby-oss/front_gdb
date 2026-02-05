@@ -399,7 +399,7 @@ export default function MainPanel() {
               </>
             )}
 
-            <div className="flex-1 flex flex-col overflow-hidden h-full pt-12">
+            <div className="flex-1 flex flex-col overflow-hidden h-full">
               <ChatSection
                 messages={messages}
                 showToolCalls={showToolCalls}

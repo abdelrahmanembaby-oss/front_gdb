@@ -102,7 +102,7 @@ const ChatSection = React.memo<ChatSectionProps>(({
   return (
     <div
       ref={scrollContainerRef}
-      className="overflow-y-auto px-4 sm:px-10 py-6 bg-white flex-1"
+      className="overflow-y-auto px-4 sm:px-10 pt-16 pb-6 bg-white flex-1"
     >
       {messages.length === 0 || !sessionId ? (
         <Disclaimer />
