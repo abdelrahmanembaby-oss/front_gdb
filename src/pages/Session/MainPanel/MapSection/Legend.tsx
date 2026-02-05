@@ -23,74 +23,43 @@ const Legend: React.FC = () => {
   const vectorLayers = selectedLayers.filter((l) => l.layerType === LayerType.VECTOR);
   const rasterLayers = selectedLayers.filter((l) => l.layerType === LayerType.RASTER);
 
-  // Vector queries (cached, won't duplicate)
+  // Vector queries (Pure UI display, no task triggers)
   const vectorQueries = useQueries({
     queries: vectorLayers.map((layer) => ({
       queryKey: ["vector-legend", layer.assetId, sessionId],
       queryFn: async () => {
         const gdbInfo = parseGdbLayerName(layer.name);
-        const sourceLayer = gdbInfo?.layer;
-        try {
-          // The /pmtiles endpoint now returns asset_id and potentially name info
-          const res = await api.get("/visualizations/pmtiles", {
-            params: { asset_id: layer.assetId, layer: sourceLayer, session_id: sessionId },
-          });
-
-          if (res.data.is_processing) {
-            return null;
-          }
-
-          return {
-            name: layer.name,
-            assetName: res.data.asset_name || getBasename(layer.name),
-            displayName: gdbInfo?.layer ?? res.data.asset_name ?? getBasename(layer.name),
-          };
-        } catch (err) {
-          return {
-            name: layer.name,
-            assetName: getBasename(layer.name),
-            displayName: gdbInfo?.layer ?? getBasename(layer.name),
-          };
-        }
+        return {
+          name: layer.name,
+          assetName: getBasename(layer.name),
+          displayName: gdbInfo?.layer ?? getBasename(layer.name),
+        };
       },
       enabled:
         isExpanded &&
         !!sessionId &&
+        !!layer.assetId &&
         selectedLayers.some((l) => l.assetId === layer.assetId),
-      staleTime: 5 * 60 * 1000,
+      staleTime: Infinity,
     })),
   });
 
-  // Raster queries (cached, won't duplicate)
+  // Raster queries (Pure UI display, no task triggers)
   const rasterQueries = useQueries({
     queries: rasterLayers.map((layer) => ({
       queryKey: ["raster-legend", layer.assetId, sessionId],
       queryFn: async () => {
-        try {
-          const res = await api.get("/visualizations/cog", {
-            params: { asset_id: layer.assetId, session_id: sessionId },
-          });
-
-          if (res.data.is_processing) {
-            return null;
-          }
-
-          return {
-            name: layer.name,
-            assetName: res.data.asset_name || getBasename(layer.name),
-          };
-        } catch (err) {
-          return {
-            name: layer.name,
-            assetName: getBasename(layer.name),
-          };
-        }
+        return {
+          name: layer.name,
+          assetName: getBasename(layer.name),
+        };
       },
       enabled:
         isExpanded &&
         !!sessionId &&
+        !!layer.assetId &&
         selectedLayers.some((l) => l.assetId === layer.assetId),
-      staleTime: 5 * 60 * 1000,
+      staleTime: Infinity,
     })),
   });
 

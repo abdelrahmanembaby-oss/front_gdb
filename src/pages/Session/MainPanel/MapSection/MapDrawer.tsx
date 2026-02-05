@@ -39,7 +39,31 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     if (isMapboxURL(url)) {
       return transformMapboxUrl(url, resourceType, config.mapboxApiKey);
     }
+
+    // Add authentication for our own API requests (MVT tiles, etc.)
+    if (url.includes(config.apiBaseUrl) || url.startsWith('/api/v1/')) {
+      const token = localStorage.getItem("access_token");
+      if (token) {
+        return {
+          url,
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        };
+      }
+    }
+
     return { url };
+  }, []);
+
+  const handleMapError = useCallback((evt: any) => {
+    console.error('[MapLibre Error]', evt.error);
+  }, []);
+
+  const handleSourceData = useCallback((evt: any) => {
+    if (evt.sourceId && evt.isSourceLoaded && evt.tile) {
+      console.log('[MapLibre] Tile loaded:', evt.sourceId, evt.tile.tileID);
+    }
   }, []);
 
   return (
@@ -51,6 +75,8 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         onClick={handleFeatureClick}
         validateStyle={false}
         transformRequest={transformRequest}
+        onError={handleMapError}
+        onSourceData={handleSourceData}
       >
         <MapEffects isExpanded={isExpanded} />
         <NavigationControl position="top-right" />

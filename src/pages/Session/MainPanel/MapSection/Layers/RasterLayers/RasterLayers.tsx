@@ -101,6 +101,17 @@ const RasterLayers = React.memo(() => {
                 },
               })
             );
+
+            // 🔹 Only fetch access if the user actually has this layer selected.
+            // This prevents race conditions and 409 errors for background-only tasks.
+            if (!isSelected) {
+              logger.debug(`[RasterLayers] Task success for ${assetId}, but layer not selected. Skipping access fetch.`);
+              setTimeout(() => {
+                dispatch(removeLayerProgress(assetId));
+              }, 2000);
+              return;
+            }
+
             try {
               const access = await fetchRasterAccess(assetId, {
                 throwOnError: true,
@@ -158,7 +169,7 @@ const RasterLayers = React.memo(() => {
         }
       }
     },
-    [fetchRasterAccess, queryClient, sessionId, dispatch, selectedLayers, layerProgress]
+    [fetchRasterAccess, queryClient, sessionId, dispatch, selectedLayers]
   );
 
   useEffect(() => {

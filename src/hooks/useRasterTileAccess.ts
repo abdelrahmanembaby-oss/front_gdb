@@ -41,7 +41,12 @@ export const useRasterTileAccess = (sessionId?: string) => {
         };
         queryClient.setQueryData(["raster", assetId, sessionId], access);
         return access;
-      } catch (err) {
+      } catch (err: any) {
+        // 🔹 409 Conflict means the backend is still finalizing the COG.
+        // Return null to allow standard query retry logic to handle it later.
+        if (err.response?.status === 409) {
+          return null;
+        }
         if (options?.throwOnError) {
           throw err;
         }
