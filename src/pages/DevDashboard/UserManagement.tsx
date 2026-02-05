@@ -29,13 +29,14 @@ import {
   FaEdit,
   FaKey,
   FaUserCheck,
-  FaUserSlash
+  FaUserSlash,
+  FaTags
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import { useAuth } from "../../hooks/useAuth";
 import { ConfirmationModal } from "../../components/ConfirmationModal";
-import { DevUser, UserCreateRequest, UserUpdateRequest, UserResetPasswordRequest } from "../../types/api.types";
+import type { DevUser, UserCreateRequest, UserUpdateRequest, UserResetPasswordRequest, UserAuthSession, Role, RoleCreateRequest } from "../../types/api.types";
 
 interface PaginatedUsersResponse {
   items: DevUser[];
@@ -69,9 +70,11 @@ export default function UserManagement() {
   const editModal = useDisclosure();
   const resetPasswordModal = useDisclosure();
   const sessionModal = useDisclosure();
+  const roleModal = useDisclosure();
 
   const [selectedUser, setSelectedUser] = useState<DevUser | null>(null);
   const [userSessions, setUserSessions] = useState<UserAuthSession[]>([]);
+  const [newRoleName, setNewRoleName] = useState("");
   const [newUser, setNewUser] = useState<UserCreateRequest>({
     email: "",
     password: "",
@@ -86,6 +89,24 @@ export default function UserManagement() {
     is_active: true,
   });
   const [newPassword, setNewPassword] = useState("");
+
+  const { data: roles } = useQuery({
+    queryKey: ["roles"],
+    queryFn: async () => {
+      const res = await api.get<Role[]>("/dev/roles");
+      return res.data;
+    },
+  });
+
+  const createRoleMutation = useMutation({
+    mutationFn: async (data: RoleCreateRequest) => {
+      await api.post("/dev/roles", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["roles"] });
+      setNewRoleName("");
+    },
+  });
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["users", page, pageSize, searchQuery],
@@ -320,14 +341,25 @@ export default function UserManagement() {
                 </p>
               </div>
             </div>
-            <Button
-              color="primary"
-              startContent={<FaUserPlus />}
-              onPress={addModal.onOpen}
-              className="shadow-md"
-            >
-              Add User
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                color="secondary"
+                variant="flat"
+                startContent={<FaTags />}
+                onPress={roleModal.onOpen}
+                className="shadow-sm"
+              >
+                Manage Roles
+              </Button>
+              <Button
+                color="primary"
+                startContent={<FaUserPlus />}
+                onPress={addModal.onOpen}
+                className="shadow-md"
+              >
+                Add User
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -440,15 +472,13 @@ export default function UserManagement() {
                                         ? "warning"
                                         : role === "admin"
                                         ? "success"
-                                        : "secondary"
+                                        : role === "developer"
+                                        ? "secondary"
+                                        : "default"
                                     }
                                     variant="flat"
                                   >
-                                    {role === "super_admin"
-                                      ? "Super Admin"
-                                      : role === "admin"
-                                      ? "Admin"
-                                      : "Developer"}
+                                    {role.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
                                   </Chip>
                                 ))
                               )}
@@ -475,24 +505,20 @@ export default function UserManagement() {
                                       );
                                     }}
                                   >
-                                    <SelectItem 
-                                      key={hasSuperAdmin ? "remove:super_admin" : "add:super_admin"}
-                                      color={hasSuperAdmin ? "danger" : "warning"}
-                                    >
-                                      {hasSuperAdmin ? "Remove" : "Add"} Super Admin
-                                    </SelectItem>
-                                    <SelectItem 
-                                      key={hasAdmin ? "remove:admin" : "add:admin"}
-                                      color={hasAdmin ? "danger" : "success"}
-                                    >
-                                      {hasAdmin ? "Remove" : "Add"} Admin
-                                    </SelectItem>
-                                    <SelectItem 
-                                      key={user.roles.includes("developer") ? "remove:developer" : "add:developer"}
-                                      color={user.roles.includes("developer") ? "danger" : "secondary"}
-                                    >
-                                      {user.roles.includes("developer") ? "Remove" : "Add"} Developer
-                                    </SelectItem>
+                                    {(roles || []).map((r) => {
+                                      const hasRole = user.roles.includes(r.name);
+                                      return (
+                                        <SelectItem 
+                                          key={`${hasRole ? "remove" : "add"}:${r.name}`}
+                                          color={hasRole ? "danger" : 
+                                                 r.name === "super_admin" ? "warning" :
+                                                 r.name === "admin" ? "success" : 
+                                                 r.name === "developer" ? "secondary" : "default"}
+                                        >
+                                          {hasRole ? "Remove" : "Add"} {r.name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                                        </SelectItem>
+                                      );
+                                    })}
                                   </Select>
 
                                   <Button
@@ -593,11 +619,7 @@ export default function UserManagement() {
         onConfirm={confirmRoleChange}
         title={`Confirm Role ${confirmModal.action === "add" ? "Assignment" : "Removal"}`}
         message={`Are you sure you want to ${confirmModal.action === "add" ? "add" : "remove"} the ${
-          confirmModal.role === "super_admin" 
-            ? "Super Admin" 
-            : confirmModal.role === "admin" 
-            ? "Admin" 
-            : "Developer"
+          confirmModal.role?.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
         } role ${confirmModal.action === "add" ? "to" : "from"}`}
         itemName={confirmModal.userName || undefined}
         confirmLabel={confirmModal.action === "add" ? "Add Role" : "Remove Role"}
@@ -637,9 +659,11 @@ export default function UserManagement() {
                 value={newUser.roles}
                 onValueChange={(roles) => setNewUser({ ...newUser, roles })}
               >
-                <Checkbox value="super_admin">Super Admin</Checkbox>
-                <Checkbox value="admin">Admin</Checkbox>
-                <Checkbox value="developer">Developer</Checkbox>
+                {(roles || []).map((role) => (
+                  <Checkbox key={role.id} value={role.name}>
+                    {role.name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                  </Checkbox>
+                ))}
               </CheckboxGroup>
             </div>
           </ModalBody>
@@ -746,8 +770,8 @@ export default function UserManagement() {
                           </div>
                           <div className="text-xs text-slate-500">{session.ip_address || "Unknown IP"}</div>
                         </td>
-                        <td className="py-2">{new Date(session.last_active_at).toLocaleString()}</td>
-                        <td className="py-2">{new Date(session.created_at).toLocaleDateString()}</td>
+                        <td className="py-2">{session.last_active_at ? new Date(session.last_active_at).toLocaleString() : "Never"}</td>
+                        <td className="py-2">{session.created_at ? new Date(session.created_at).toLocaleDateString() : "Unknown"}</td>
                         <td className="py-2">
                           <Chip size="sm" color={session.is_revoked ? "danger" : "success"} variant="flat">
                             {session.is_revoked ? "Revoked" : "Active"}
@@ -775,6 +799,62 @@ export default function UserManagement() {
           </ModalBody>
           <ModalFooter>
             <Button variant="flat" onPress={sessionModal.onClose}>Close</Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
+      {/* Roles Modal */}
+      <Modal isOpen={roleModal.isOpen} onClose={roleModal.onClose}>
+        <ModalContent>
+          <ModalHeader>Manage System Roles</ModalHeader>
+          <ModalBody>
+            <div className="flex flex-col gap-6">
+              <div className="flex gap-2">
+                <Input
+                  placeholder="New role name (e.g. data_scientist)"
+                  value={newRoleName}
+                  onChange={(e) => setNewRoleName(e.target.value)}
+                  size="sm"
+                />
+                <Button 
+                  color="primary" 
+                  size="sm"
+                  onPress={() => {
+                    if (newRoleName) {
+                      createRoleMutation.mutate({ name: newRoleName });
+                    }
+                  }}
+                  isLoading={createRoleMutation.isPending}
+                >
+                  Create
+                </Button>
+              </div>
+              
+              <div className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold text-slate-700">Existing Roles</h3>
+                <div className="flex flex-wrap gap-2">
+                  {(roles || []).map((role) => (
+                    <Chip 
+                      key={role.id} 
+                      variant="flat"
+                      color={
+                        role.name === "super_admin" ? "warning" :
+                        role.name === "admin" ? "success" : 
+                        role.name === "developer" ? "secondary" : "default"
+                      }
+                    >
+                      {role.name}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+              <p className="text-xs text-slate-500 italic border-t pt-2 mt-2">
+                Note: Standard roles (super_admin, admin, developer) have built-in permissions logic in the backend. New roles will only have basic access unless permissions are configured.
+              </p>
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="flat" onPress={roleModal.onClose}>Close</Button>
           </ModalFooter>
         </ModalContent>
       </Modal>

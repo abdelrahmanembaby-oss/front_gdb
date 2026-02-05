@@ -63,7 +63,7 @@ export default function DevUsage() {
   const { data: modelsData } = useQuery({
     queryKey: ["llm-models"],
     queryFn: async () => {
-      const res = await api.get<LLMModelResponse[]>("/dev/llm-models");
+      const res = await api.get<LLMModel[]>("/dev/llm-models");
       return res.data;
     },
   });
@@ -258,7 +258,7 @@ export default function DevUsage() {
                     onChange={(e) => setSelectedUser(e.target.value)}
                  >
                     <option value="all">All Users</option>
-                    {usersData?.items.map((u: DevUserListItem) => (
+                    {usersData?.items.map((u: DevUser) => (
                       <option key={u.id} value={u.id}>{u.first_name} {u.last_name} ({u.email})</option>
                     ))}
                  </select>

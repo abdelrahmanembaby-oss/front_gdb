@@ -98,6 +98,15 @@ export interface UserResetPasswordRequest {
   password: string;
 }
 
+export interface Role {
+  id: number;
+  name: string;
+}
+
+export interface RoleCreateRequest {
+  name: string;
+}
+
 export interface UserAuthSession {
   id: string;
   ip_address: string | null;
