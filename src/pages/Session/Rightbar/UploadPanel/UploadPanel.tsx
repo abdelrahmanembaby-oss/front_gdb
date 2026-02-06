@@ -1,4 +1,4 @@
-import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@heroui/react";
+import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, addToast } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useState } from "react";
 import { FiX, FiUploadCloud, FiAlertCircle, FiCheckCircle, FiXCircle } from "react-icons/fi";
@@ -174,17 +174,73 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     clearFiles();
   };
 
-  const handleUpload = () => startUploadProcess(onFilesUploaded);
+  const handleUpload = () => {
+    const hasOnlyPlaceholders = files.length > 0 && files.every((f: any) => f?.__placeholder);
+    
+    if (hasOnlyPlaceholders && (phase === "uploading" || phase === "idle")) {
+      addToast({
+        title: "Files Required",
+        description: "Please re-select or drag your files again to resume the upload.",
+        color: "warning",
+      });
+      return;
+    }
+    
+    startUploadProcess(onFilesUploaded);
+  };
 
-  const hasFiles = files && files.length > 0 && files.some((f: any) => !f?.__placeholder);
+  const [reconnectingFilename, setReconnectingFilename] = useState<string | null>(null);
+  const reconnectInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleReconnectClick = (filename: string) => {
+    setReconnectingFilename(filename);
+    reconnectInputRef.current?.click();
+  };
+
+  const handleReconnectFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = Array.from(e.target.files || []);
+    if (!selected.length || !reconnectingFilename || !sessionId) return;
+
+    const file = selected[0];
+    if (file.name !== reconnectingFilename) {
+      addToast({
+        title: "Wrong File",
+        description: `Please select the original file: ${reconnectingFilename}`,
+        color: "danger",
+      });
+    } else {
+      await UploadTaskManager.instance.reconnectFile(sessionId, file, primaryExt, selectedFormat);
+      addToast({
+        title: "Reconnected",
+        description: `Resuming upload for ${file.name}`,
+        color: "success",
+      });
+    }
+    setReconnectingFilename(null);
+    if (reconnectInputRef.current) reconnectInputRef.current.value = "";
+  };
+
+  const hasFiles = files && files.length > 0;
+  const isActuallyUploading = sessionId ? UploadTaskManager.instance.isUploading(sessionId) : false;
 
   const getUploadButtonConfig = () => {
-    if (phase === "uploading") return { label: "Uploading...", disabled: true };
-    if (phase === "processing") return { label: "Processing...", disabled: true };
-    if (!hasFiles) return { label: "Upload", disabled: true };
+    if (phase === "uploading" && isActuallyUploading) {
+      return { label: "Uploading...", disabled: true };
+    }
+    if (phase === "processing") {
+      return { label: "Processing...", disabled: true };
+    }
+    
+    const noRealFiles = files.length === 0 || files.every((f: any) => f?.__placeholder);
+    if (noRealFiles && phase === "idle") {
+      return { label: "Upload", disabled: true };
+    }
+    
     return { label: "Upload", disabled: false };
   };
   const buttonConfig = getUploadButtonConfig();
+
+  const showActionButtons = selectedFormat && (hasFiles || phase !== "idle");
 
   return (
     <div className="w-80 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
@@ -230,27 +286,29 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             <FileList files={files} missingExts={missingExts} />
 
             {/* Action buttons */}
-            <div className="flex gap-2 mt-4">
-              <Button
-                onPress={handleUpload}
-                isDisabled={buttonConfig.disabled}
-                className={`flex-1 ${buttonConfig.disabled ? "bg-gray-300" : "bg-gray-900 hover:bg-gray-800"} text-white font-medium transition-colors`}
-              >
-                {buttonConfig.label}
-              </Button>
-
-              {(phase === "uploading" || phase === "processing") && (
+            {showActionButtons && (
+              <div className="flex gap-2 mt-4">
                 <Button
-                  onPress={() => {
-                    if (sessionId) UploadTaskManager.instance.cancelUpload(sessionId, files);
-                  }}
-                  variant="bordered"
-                  className="flex-1 border-red-300 text-red-600 hover:bg-red-50"
+                  onPress={handleUpload}
+                  isDisabled={buttonConfig.disabled}
+                  className={`flex-1 ${buttonConfig.disabled ? "bg-gray-300" : "bg-gray-900 hover:bg-gray-800"} text-white font-medium transition-colors`}
                 >
-                  Cancel
+                  {buttonConfig.label}
                 </Button>
-              )}
-            </div>
+
+                {(phase === "uploading" || phase === "processing") && (
+                  <Button
+                    onPress={() => {
+                      if (sessionId) UploadTaskManager.instance.cancelUpload(sessionId, files);
+                    }}
+                    variant="bordered"
+                    className="flex-1 border-red-300 text-red-600 hover:bg-red-50"
+                  >
+                    Cancel
+                  </Button>
+                )}
+              </div>
+            )}
 
             {/* Resume indicator */}
             {isResuming && phase === "uploading" && (
@@ -262,7 +320,21 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
               </div>
             )}
 
-            <UploadProgress uploadPct={uploadPct} processingPct={processingPct} phase={phase} fileProgresses={fileProgresses} />
+            <UploadProgress 
+              uploadPct={uploadPct} 
+              processingPct={processingPct} 
+              phase={phase} 
+              fileProgresses={fileProgresses} 
+              sessionId={sessionId}
+              onReconnect={handleReconnectClick}
+            />
+
+            <input
+              type="file"
+              ref={reconnectInputRef}
+              onChange={handleReconnectFile}
+              className="hidden"
+            />
           </>
         )}
 

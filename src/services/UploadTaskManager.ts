@@ -53,6 +53,36 @@ export class UploadTaskManager {
     return store.getState().upload.sessions[sessionId] ?? { ...this.defaultState };
   }
 
+  isUploading(sessionId: string | undefined): boolean {
+    if (!sessionId) return false;
+    return this.inFlight.has(sessionId);
+  }
+
+  /**
+   * Check if a file in the current session needs its handle reconnected (after refresh)
+   */
+  isHandleMissing(sessionId: string, filename: string): boolean {
+    const fileMap = this.fileProgressMaps.get(sessionId);
+    if (!fileMap) return true; // No handles at all for this session yet
+    return !fileMap.has(filename) || !!(fileMap.get(filename) as any)?.__placeholder;
+  }
+
+  /**
+   * Reconnect a specific file handle to an existing session and resume its upload
+   */
+  async reconnectFile(sessionId: string, file: File, primaryExt: string, selectedFormat: string) {
+    console.log(`[UploadTaskManager] Reconnecting handle for ${file.name} in session ${sessionId}`);
+    
+    // Ensure maps exist
+    if (!this.fileProgressMaps.has(sessionId)) this.fileProgressMaps.set(sessionId, new Map());
+    if (!this.controllers.has(sessionId)) this.controllers.set(sessionId, new Map());
+
+    // We don't want to call the full startUpload because that resets everything.
+    // Instead, we just trigger the upload for THIS specific file.
+    // This will hit /init for the single asset and resume.
+    return this.startUpload(sessionId, [file], primaryExt, selectedFormat, () => {});
+  }
+
   private setState(sessionId: string, patch: Partial<PersistedUploadState>) {
     store.dispatch(setSessionState({ sessionId, patch }));
   }
@@ -260,8 +290,9 @@ export class UploadTaskManager {
     const prevState = this.getState(sessionId);
     const hasOldFiles = prevState.fileProgresses && prevState.fileProgresses.length > 0;
 
-    // Reset Redux state if there's any old data
-    if (hasOldFiles || prevState.phase !== "idle") {
+    // Reset Redux state if starting a FRESH upload
+    // If we are in 'uploading' or 'processing' phase, we skip the reset to allow smooth resumption
+    if (prevState.phase === "idle" && (hasOldFiles || prevState.phase !== "idle")) {
         this.setState(sessionId, {
             uploadPct: 0,
             processingPct: 0,
