@@ -1,24 +1,23 @@
-export const TaskStatus = {
-  PENDING: "PENDING",
-  STARTED: "STARTED",
-  PROGRESS: "PROGRESS",
-  SUCCESS: "SUCCESS",
-  FAILURE: "FAILURE",
-  RETRY: "RETRY",
-  REVOKED: "REVOKED",
-} as const;
+export enum TaskStatus {
+  PENDING = "PENDING",
+  PROGRESS = "PROGRESS",
+  SUCCESS = "SUCCESS",
+  FAILURE = "FAILURE",
+  CANCELLED = "CANCELLED",
+}
 
-export type TaskStatus = (typeof TaskStatus)[keyof typeof TaskStatus];
-
-export const ACTIVE_TASK_STATUSES = new Set<TaskStatus>([
+export const ACTIVE_STATUSES = [
   TaskStatus.PENDING,
-  TaskStatus.STARTED,
   TaskStatus.PROGRESS,
-  TaskStatus.RETRY,
-]);
+];
 
-export const TERMINAL_TASK_STATUSES = new Set<TaskStatus>([
+export const TERMINAL_STATUSES = [
   TaskStatus.SUCCESS,
   TaskStatus.FAILURE,
-  TaskStatus.REVOKED,
+  TaskStatus.CANCELLED,
+];
+
+export const ACTIVE_TASK_STATUSES = new Set([
+  TaskStatus.PENDING,
+  TaskStatus.PROGRESS,
 ]);

@@ -35,7 +35,7 @@ export const getTaskProgress = (task: any): number => {
   // Implicit progress based on status
   const status = task.status;
   if (["SUCCESS", "COMPLETED"].includes(status)) return 100;
-  if (["FAILURE", "REVOKED", "CANCELLED"].includes(status)) return 0;
+  if (["FAILURE", "CANCELLED"].includes(status)) return 0;
   
   return 0;
 };

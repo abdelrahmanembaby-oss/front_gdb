@@ -4,7 +4,7 @@ import {
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FiSearch, FiX } from "react-icons/fi";
+import { FiSearch, FiX, FiDatabase } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -336,7 +336,7 @@ const FilePanel = () => {
     }
     setExportProgress((prev) => ({
       ...prev,
-      [key]: { ...prev[key], status: TaskStatus.REVOKED, progress: null },
+      [key]: { ...prev[key], status: TaskStatus.CANCELLED, progress: null },
     }));
     setTimeout(() => {
       setExportProgress((prev) => {
@@ -351,8 +351,11 @@ const FilePanel = () => {
     <>
       <div className="w-80 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
         {/* Header */}
-        <div className="flex justify-between items-center py-4 px-5 bg-white">
-          <h2 className="font-semibold text-gray-800 text-base">Data Catalog</h2>
+        <div className="flex justify-between items-center py-4 px-5 bg-white border-b border-gray-100">
+          <div className="flex items-center gap-2">
+            <FiDatabase className="text-gray-600" size={18} />
+            <h2 className="font-semibold text-gray-800 text-base">Data Catalog</h2>
+          </div>
           <button
             onClick={() => dispatch(setActivePanel(null))}
             className="cursor-pointer p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition"

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FiX } from "react-icons/fi";
+import { FiX, FiCpu } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import {
@@ -39,8 +39,11 @@ const LLMSelectPanel = () => {
 
   return (
     <div className="w-80 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
-      <div className="flex justify-between items-center py-4 px-5 bg-white">
-        <h2 className="font-semibold text-gray-800 text-base">Select LLM</h2>
+      <div className="flex justify-between items-center py-4 px-5 bg-white border-b border-gray-100">
+        <div className="flex items-center gap-2">
+          <FiCpu className="text-gray-600" size={18} />
+          <h2 className="font-semibold text-gray-800 text-base">Select AI Model</h2>
+        </div>
         <button
           onClick={() => dispatch(setActivePanel(null))}
           className="cursor-pointer p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition"

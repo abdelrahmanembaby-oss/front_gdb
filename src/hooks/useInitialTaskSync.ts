@@ -5,6 +5,7 @@ import { updateLayerProgress } from "@/redux/slices/mapSlice";
 import { getBasename } from "@/utils/files";
 import { encodeGdbLayerName } from "@/utils/gdb";
 import { TaskStatus } from "@/constants/taskStatus";
+import { UploadTaskManager } from "@/services/UploadTaskManager";
 
 interface TaskDetails {
   task_id: number;
@@ -43,20 +44,7 @@ export const useInitialTaskSync = (sessionId?: string) => {
           const assetId = task.details?.asset_id || task.details?.args?.asset_id;
           if (!assetId) return;
 
-          if (task.name === "preprocess_asset") {
-            const filename = task.details?.filename || task.details?.args?.filename || assetId;
-            dispatch(
-              updateLayerProgress({
-                assetId,
-                progress: {
-                  isProcessing: true,
-                  progress: task.progress_percent ?? 0,
-                  message: task.progress_message || `Optimizing ${getBasename(filename)}`,
-                  taskId: task.task_id,
-                },
-              })
-            );
-          } else if (task.name === "convert_to_pmtiles") {
+          if (task.name === "convert_to_pmtiles") {
             const filename = task.details?.filename || task.details?.args?.filename || assetId;
             const layer = task.details?.layer;
             const displayName = layer ?? getBasename(filename);
@@ -74,6 +62,9 @@ export const useInitialTaskSync = (sessionId?: string) => {
             );
           }
         });
+
+        // 🔹 Sync the UploadTaskManager so the sidebar progress bar matches reality after a refresh
+        UploadTaskManager.instance.syncTasks(sessionId, data);
       } catch (error) {
         console.error("Failed to sync initial tasks", error);
       }

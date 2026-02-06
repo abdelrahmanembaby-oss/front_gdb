@@ -2,7 +2,7 @@ import {
   Input,
 } from "@heroui/react";
 import { useState } from "react";
-import { FiSearch, FiX } from "react-icons/fi";
+import { FiSearch, FiX, FiTool } from "react-icons/fi";
 import { useDispatch } from "react-redux";
 import { setActivePanel } from "../../../../redux/slices/sessionSlice";
 import GeoToolsSection from "./GeoToolsSection";
@@ -17,8 +17,11 @@ const ToolsPanel = () => {
   return (
     <div className="w-80 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
       {/* Header */}
-      <div className="flex justify-between items-center py-4 px-5 bg-white">
-        <h2 className="font-semibold text-gray-800 text-base">Tools Library</h2>
+      <div className="flex justify-between items-center py-4 px-5 bg-white border-b border-gray-100">
+        <div className="flex items-center gap-2">
+          <FiTool className="text-gray-600" size={18} />
+          <h2 className="font-semibold text-gray-800 text-base">Tools Library</h2>
+        </div>
         <button
           onClick={() => dispatch(setActivePanel(null))}
           className="cursor-pointer p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition"

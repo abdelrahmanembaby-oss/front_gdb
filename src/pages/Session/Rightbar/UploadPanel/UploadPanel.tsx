@@ -17,7 +17,7 @@ import { FileInput } from "./FileInput";
 import { FileList } from "./FileList";
 import { FormatSelector } from "./FormatSelector";
 import { UploadProgress } from "./UploadProgress";
-import type { RootState } from "../../../../redux/store";
+import store, { type RootState } from "../../../../redux/store";
 
 const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const { id: sessionId } = useParams<{ id: string }>();
@@ -40,10 +40,28 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const existingFilenames = existingFiles.map((f) => f.name);
 
-  // 2. Format Selection State
-  const [selectedFormat, setSelectedFormat] = useState<string>("");
-  const [primaryExt, setPrimaryExt] = useState<string>("");
+  // 2. Format Selection State (restored from Redux if available)
+  const [selectedFormat, setSelectedFormat] = useState<string>(() => {
+    // Restore from Redux on mount if there's an active upload
+    const persisted = sessionId ? store.getState().upload.sessions[sessionId] : null;
+    return persisted?.selectedFormat || "";
+  });
+  const [primaryExt, setPrimaryExt] = useState<string>(() => {
+    const persisted = sessionId ? store.getState().upload.sessions[sessionId] : null;
+    return persisted?.primaryExt || "";
+  });
   const [requiredFiles, setRequiredFiles] = useState<string[]>([]);
+
+  // Restore requiredFiles from format config on mount if format was restored
+  useEffect(() => {
+    if (selectedFormat && supportedFormats[selectedFormat]) {
+      const cfg = supportedFormats[selectedFormat];
+      const required = cfg.alternatePrimaryExts?.length
+        ? cfg.required
+        : [cfg.primaryExt, ...cfg.required];
+      setRequiredFiles(required);
+    }
+  }, []); // Run once on mount
 
   // 3. Grouping & Validation Hook
   const {
@@ -126,9 +144,12 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   // 5. Lifecycle side-effects
   useEffect(() => {
-    if (phase === "done") {
+    if (phase === "done" || phase === "partial_success") {
       onFilesUploaded();
-      clearFiles();
+      // Only clear files on full success, keep them for partial success (user may retry)
+      if (phase === "done") {
+        clearFiles();
+      }
     }
   }, [phase, clearFiles]);
 

@@ -96,11 +96,17 @@ const getStatusMessage = (
   completedCount: number,
   totalCount: number
 ): string => {
-  // Always show "Uploading" messages even during processing phase (70/30 Rule)
-  if (phase === "uploading" || isProcessing) {
+  if (phase === "processing") {
+    // Show processing-specific messages
+    if (uploadPct >= 100 && processingPct >= 100) return "Finalizing...";
+    if (uploadPct >= 95) return "Processing files...";
+    return `Processing ${completedCount} of ${totalCount} files...`;
+  }
+
+  if (phase === "uploading") {
     if (completedCount === 0 && uploadPct < 5) return "Starting upload...";
-    if (uploadPct > 90 && uploadPct < 100) return "Finishing up...";
-    if (uploadPct >= 100) return "Completing upload...";
+    if (uploadPct > 90 && uploadPct < 100) return "Finishing upload...";
+    if (uploadPct >= 100) return "Upload complete, processing...";
     return `Uploading ${Math.min(completedCount + 1, totalCount)} of ${totalCount} files...`;
   }
 
@@ -117,8 +123,10 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
   const isUploading = phase === "uploading";
   const isProcessing = phase === "processing";
 
-  // The Manager now handles the 70/30 weighting logic internally.
-  // We just show the uploadPct as the master progress.
+  // Calculate total progress based on phase
+  // The Manager handles 70/30 weighting internally via file.loaded updates,
+  // so uploadPct already reflects processing progress for weighted files.
+  // We use uploadPct as the source of truth for overall progress.
   const totalProgress = uploadPct;
 
   const showProgressBar =

@@ -15,15 +15,16 @@ export const useUploadSafetyPolling = (sessionId: string | undefined, phase: str
     queryKey: ["upload-safety-polling", sessionId],
     queryFn: async (): Promise<TaskDetails[]> => {
       const res = await api.get<TaskDetails[]>("/tasks", {
-        params: { 
-            session_id: sessionId, 
-            is_toolcall: false 
+        params: {
+            session_id: sessionId,
+            is_toolcall: false
         },
       });
       return res.data;
     },
     enabled: isEnabled,
-    refetchInterval: isEnabled ? 10000 : false,
+    // Reduced from 10s to 3s for faster fallback when SSE events are dropped
+    refetchInterval: isEnabled ? 3000 : false,
     refetchOnWindowFocus: true,
   });
 

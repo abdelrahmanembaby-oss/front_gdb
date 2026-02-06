@@ -22,10 +22,20 @@ const SessionNotifier: React.FC<{ sessionId: string; state: PersistedUploadState
         timeout: 5000,
       });
       dispatch(clearSession(sessionId));
+    } else if (state.phase === "partial_success") {
+      const successCount = state.fileProgresses.filter(f => f.status === "completed" || f.status === "skipped").length;
+      const failedCount = state.fileProgresses.filter(f => f.status === "failed").length;
+      addToast({
+        title: "Partial Upload Success",
+        description: `${successCount} file${successCount !== 1 ? "s" : ""} uploaded successfully. ${failedCount} file${failedCount !== 1 ? "s" : ""} failed. Check the upload panel for details.`,
+        color: "warning",
+        timeout: 7000,
+      });
+      // Don't clear session yet - user may want to retry failed files
     } else if (state.phase === "failed") {
       addToast({
         title: "Upload Failed",
-        description: "Some files failed to upload. Check the upload panel for details.",
+        description: "All files failed to upload. Check the upload panel for details.",
         color: "danger",
         timeout: 5000,
       });

@@ -2,6 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import {
   persistStore,
   persistReducer,
+  createTransform,
   FLUSH,
   REHYDRATE,
   PAUSE,
@@ -15,11 +16,34 @@ import sessionReducer from "./slices/sessionSlice";
 import toolGenerationReducer from "./slices/toolGenerationSlice";
 import uploadReducer from "./slices/uploadSlice";
 
+// Transform to filter out terminal states from persistence
+// Only persist active uploads (uploading/processing) to enable resume
+// Terminal states are cleared automatically to prevent duplicate toasts on refresh
+const filterTerminalStates = createTransform(
+  // State being saved TO localStorage (outbound)
+  (state: any) => {
+    if (!state?.sessions) return state;
+
+    return {
+      ...state,
+      sessions: Object.fromEntries(
+        Object.entries(state.sessions).filter(([_, session]: [string, any]) =>
+          !["done", "failed", "canceled", "partial_success"].includes(session.phase)
+        )
+      )
+    };
+  },
+  // State being loaded FROM localStorage (inbound) - no filtering needed
+  (state: any) => state,
+  { whitelist: ['upload'] }
+);
+
 // Persist configuration for upload slice
 const uploadPersistConfig = {
   key: "upload",
   storage,
   whitelist: ["sessions"], // Only persist upload sessions
+  transforms: [filterTerminalStates], // Filter out terminal states
 };
 
 const persistedUploadReducer = persistReducer(uploadPersistConfig, uploadReducer);

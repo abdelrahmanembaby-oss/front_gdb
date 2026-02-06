@@ -134,7 +134,7 @@ const GdbLayerItem: React.FC<{
                   ? "Export complete"
                   : exportState.status === "FAILURE"
                     ? "Export failed"
-                    : exportState.status === "REVOKED"
+                    : exportState.status === "CANCELLED"
                       ? "Export cancelled"
                       : "Exporting"}{" "}
                 {exportState.progress !== null && exportState.progress !== undefined
@@ -143,7 +143,7 @@ const GdbLayerItem: React.FC<{
                 {onCancelExport &&
                   exportState.status !== "SUCCESS" &&
                   exportState.status !== "FAILURE" &&
-                  exportState.status !== "REVOKED" && (
+                  exportState.status !== "CANCELLED" && (
                     <button
                       type="button"
                       className="text-[10px] text-red-600 hover:text-red-700"

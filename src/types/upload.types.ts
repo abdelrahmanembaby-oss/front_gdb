@@ -19,9 +19,11 @@ export interface FileProgress {
   loaded: number;
   status: FileUploadStatus;
   uploadId?: string; // Added: For server-side cancellation after refresh
+  assetId?: string; // Added: Asset ID for task tracking (replaces filename-based lookup)
   isResumed?: boolean; // Added: To accurately show "Resuming" UI without flicker
   error?: string;
   isWeighted?: boolean; // Track if file uses 70/30 weighted progress
+  role?: string; // File role: "primary", "sidecar", or specific extension for shapefiles
 }
 
 export interface PersistedUploadState {

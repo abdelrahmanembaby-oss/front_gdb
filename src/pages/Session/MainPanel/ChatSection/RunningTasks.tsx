@@ -53,8 +53,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
             ![
               TaskStatus.PENDING,
               TaskStatus.PROGRESS,
-              TaskStatus.RETRY,
-              TaskStatus.REVOKED,
+              TaskStatus.CANCELLED,
             ].includes(task.status)
           ) {
             dispatch(startProcessing(task.task_id));
@@ -91,7 +90,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
             }
           );
 
-          if (task.status === TaskStatus.REVOKED) {
+          if (task.status === TaskStatus.CANCELLED) {
             addToast({
               title: "Task Canceled",
               color: "success",

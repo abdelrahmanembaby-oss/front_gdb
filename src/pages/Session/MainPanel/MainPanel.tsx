@@ -11,7 +11,6 @@ import ChatSection from "./ChatSection/ChatSection";
 import InputBar from "./InputBar/InputBar";
 import MapDrawer from "./MapSection/MapDrawer";
 import ToggleMapButton from "./MapSection/ToggleMapButton";
-import LayerProgressOverlay from "./MapSection/LayerProgressOverlay";
 import Legend from "./MapSection/Legend";
 import { useInitialTaskSync } from "@/hooks/useInitialTaskSync";
 
@@ -383,7 +382,6 @@ export default function MainPanel() {
                   }}
                 >
                   <MapDrawer isExpanded={isMapExpanded} />
-                  <LayerProgressOverlay isExpanded={isMapExpanded} />
                   {isMapExpanded && <Legend />}
 
                   {isMapExpanded && (
