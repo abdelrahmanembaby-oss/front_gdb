@@ -160,6 +160,9 @@ export const handleFileRenaming = (
   files: File[],
   existingFilenames: string[]
 ): { renamedFiles: File[]; renameMessages: string[]; renameMap?: Record<string, string> } => {
+  const existingLowerNames = new Set(existingFilenames.map((n) => n.toLowerCase()));
+  const existingStems = new Set(existingFilenames.map((n) => rawBasename(n).toLowerCase()));
+
   const hasZarr =
     files.some(
       (f) =>
@@ -181,24 +184,27 @@ export const handleFileRenaming = (
       byStore.get(store)!.push(f);
     }
 
-    const existingSet = new Set(existingFilenames.map((n) => n.toLowerCase()));
     const renameMessages: string[] = [];
     const renameMap: Record<string, string> = {};
 
     for (const [store] of byStore.entries()) {
       let newStore = store;
       let n = 1;
-      while (existingSet.has(newStore.toLowerCase())) {
-        newStore = `${store.replace(/\.zarr$/i, "")} (${n++}).zarr`;
+      
+      while (existingLowerNames.has(newStore.toLowerCase()) || existingStems.has(rawBasename(newStore).toLowerCase())) {
+        const baseWithoutExt = store.replace(/\.zarr$/i, "");
+        newStore = `${baseWithoutExt} (${n++}).zarr`;
       }
+      
       if (newStore !== store) {
         renameMessages.push(`${store} ➜ ${newStore}`);
         renameMap[store.toLowerCase()] = newStore;
       }
-      existingSet.add(newStore.toLowerCase());
+      existingLowerNames.add(newStore.toLowerCase());
+      existingStems.add(rawBasename(newStore).toLowerCase());
     }
 
-    // Store rename mapping on files as a custom property (since webkitRelativePath is read-only)
+    // Store rename mapping on files as a custom property
     files.forEach((f) => {
       const rel = (f as any).webkitRelativePath as string | undefined;
       if (rel) {
@@ -213,21 +219,12 @@ export const handleFileRenaming = (
       }
     });
 
-    // Keep original files unchanged - we'll use renameMap in grouping/matching logic
     return { renamedFiles: files, renameMessages, renameMap };
   }
 
-  const existingFilenamesSet = new Set(
-    existingFilenames
-      .map((name) => getBasename(name)?.toLowerCase())
-      .filter(Boolean) as string[]
-  );
-
   const fileGroups: Record<string, File[]> = {};
   files.forEach((file) => {
-    const parts = file.name.split(".");
-    parts.pop();
-    const base = parts.join(".");
+    const base = rawBasename(file.name);
     if (!fileGroups[base]) fileGroups[base] = [];
     fileGroups[base].push(file);
   });
@@ -236,47 +233,35 @@ export const handleFileRenaming = (
   const renameMessages: string[] = [];
 
   Object.entries(fileGroups).forEach(([base, fileList]) => {
-    // Check if ANY file in this group already exists (with full filename including extension)
-    const hasConflict = fileList.some((f) => 
-      existingFilenamesSet.has(f.name.toLowerCase())
-    );
+    const hasConflict = existingStems.has(base.toLowerCase()) || 
+                       fileList.some(f => existingLowerNames.has(f.name.toLowerCase()));
     
     if (hasConflict) {
       let count = 1;
       let newBase = `${base} (${count})`;
       
-      // Find a base name that doesn't conflict with any existing file
-      // Start with (1) since we already know the base name conflicts
-      while (true) {
-        // Check if any file with this new base would conflict
-        const wouldConflict = fileList.some((f) => {
-          const ext = f.name.split(".").pop();
-          return existingFilenamesSet.has(`${newBase}.${ext}`.toLowerCase());
-        });
-        if (!wouldConflict) {
-          break;
-        }
+      while (existingStems.has(newBase.toLowerCase()) || 
+             fileList.some(f => {
+               const ext = f.name.slice(f.name.indexOf("."));
+               return existingLowerNames.has(`${newBase}${ext}`.toLowerCase());
+             })) {
         count++;
         newBase = `${base} (${count})`;
       }
 
-      renameMessages.push(
-        ...fileList.map(
-          (f) => `${f.name} ➜ ${newBase}.${f.name.split(".").pop()}`
-        )
-      );
-
       fileList.forEach((f) => {
-        const ext = f.name.split(".").pop();
-        const newFileName = `${newBase}.${ext}`;
+        const ext = f.name.slice(f.name.indexOf("."));
+        const newFileName = `${newBase}${ext}`;
+        renameMessages.push(`${f.name} ➜ ${newFileName}`);
         renamedFiles.push(new File([f], newFileName, { type: f.type }));
-        existingFilenamesSet.add(newFileName.toLowerCase());
+        existingLowerNames.add(newFileName.toLowerCase());
+        existingStems.add(newBase.toLowerCase());
       });
     } else {
       renamedFiles.push(...fileList);
-      // Add these filenames to the set to prevent conflicts with subsequent groups
+      existingStems.add(base.toLowerCase());
       fileList.forEach((f) => {
-        existingFilenamesSet.add(f.name.toLowerCase());
+        existingLowerNames.add(f.name.toLowerCase());
       });
     }
   });

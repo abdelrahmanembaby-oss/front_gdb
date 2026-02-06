@@ -187,20 +187,31 @@ export class UploadTaskManager {
     if (state.phase !== "processing") return;
 
     const processingPct = state.processingPct || 0;
-    if (processingPct < 100) return;
+    const hasTasks = state.processingTasks.length > 0;
 
-    // All preprocessing done - determine final phase from file statuses
+    // Transition if 100% complete OR if we have no tasks to track (prevents getting stuck)
+    if (processingPct < 100 && hasTasks) return;
+
+    // All preprocessing done or no tasks - determine final phase from file statuses
     const fileProgresses = state.fileProgresses || [];
-    const completedCount = fileProgresses.filter(f => f.status === "completed").length;
+    const completedCount = fileProgresses.filter(f => f.status === "completed" || f.status === "skipped").length;
     const failedCount = fileProgresses.filter(f => f.status === "failed").length;
     const totalCount = fileProgresses.length;
 
-    if (completedCount === totalCount) {
-      this.setState(sessionId, { phase: "done" });
-    } else if (completedCount > 0 && failedCount > 0) {
-      this.setState(sessionId, { phase: "partial_success" });
-    } else if (failedCount === totalCount) {
-      this.setState(sessionId, { phase: "failed" });
+    // Check if ALL files are in a terminal state before transitioning out of processing
+    const allTerminal = fileProgresses.every(f => ["completed", "failed", "cancelled", "skipped"].includes(f.status));
+    
+    if (allTerminal || !hasTasks) {
+      if (completedCount === totalCount) {
+        this.setState(sessionId, { phase: "done" });
+      } else if (completedCount > 0 && failedCount > 0) {
+        this.setState(sessionId, { phase: "partial_success" });
+      } else if (failedCount === totalCount) {
+        this.setState(sessionId, { phase: "failed" });
+      } else if (allTerminal) {
+        // Fallback for mixed states (e.g. some cancelled)
+        this.setState(sessionId, { phase: "done" });
+      }
     }
   }
 

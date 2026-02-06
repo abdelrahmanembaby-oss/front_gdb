@@ -127,54 +127,67 @@ export const classifyFile = (
 export const filterToPrimaryFiles = (fileList: SessionFile[]) => {
     const primaryExts = new Set<string>();
     const alternateToPrimary = new Map<string, string>();
+    const allKnownSecondaryExts = new Set<string>();
 
     Object.values(SUPPORTED_FORMATS).forEach((fmt) => {
         const primary = fmt.primaryExt.toLowerCase();
         primaryExts.add(primary);
+        
         (fmt.alternatePrimaryExts || []).forEach((alt) => {
             alternateToPrimary.set(alt.toLowerCase(), primary);
         });
+
+        // Track all extensions that are considered secondary/sidecars
+        fmt.required.forEach(ext => allKnownSecondaryExts.add(ext.toLowerCase()));
+        (fmt.optional || []).forEach(ext => allKnownSecondaryExts.add(ext.toLowerCase()));
     });
 
     const chosenByBase = new Map<string, SessionFile>();
     const chosenExtByBase = new Map<string, string>();
 
-    const pickPrimaryCandidate = (file: SessionFile, ext: string, base: string) => {
+    // Helper to get stem (filename without ANY extensions)
+    const getStem = (name: string) => {
+        const base = getBasename(name);
+        return base.split(".")[0].toLowerCase();
+    };
+
+    const pickPrimaryCandidate = (file: SessionFile, ext: string, stem: string) => {
         const canonicalPrimary = alternateToPrimary.get(ext) || ext;
-        const existingExt = chosenExtByBase.get(base);
+        const existingExt = chosenExtByBase.get(stem);
+        
         if (!existingExt) {
-            chosenByBase.set(base, file);
-            chosenExtByBase.set(base, ext);
+            chosenByBase.set(stem, file);
+            chosenExtByBase.set(stem, ext);
             return;
         }
-        const existingIsPrimary = existingExt === canonicalPrimary;
-        const currentIsPrimary = ext === canonicalPrimary;
-        if (currentIsPrimary && !existingIsPrimary) {
-            chosenByBase.set(base, file);
-            chosenExtByBase.set(base, ext);
+
+        // Priority: exact primaryExt > alternatePrimaryExt
+        const currentIsCanonical = ext === canonicalPrimary;
+        const existingIsCanonical = existingExt === canonicalPrimary;
+
+        if (currentIsCanonical && !existingIsCanonical) {
+            chosenByBase.set(stem, file);
+            chosenExtByBase.set(stem, ext);
         }
     };
 
     return fileList.filter((file) => {
         const lowerName = file.name.toLowerCase();
         const ext = "." + (lowerName.split(".").pop() || "");
-        const base = getBasename(lowerName);
+        const stem = getStem(lowerName);
 
+        // 1. If it's a known primary extension, try to pick the best candidate for this stem
         if (primaryExts.has(ext) || alternateToPrimary.has(ext)) {
-            pickPrimaryCandidate(file, ext, base);
-            return chosenByBase.get(base) === file;
+            pickPrimaryCandidate(file, ext, stem);
+            return chosenByBase.get(stem) === file;
         }
 
-        const isKnown = Object.values(SUPPORTED_FORMATS).some((fmt) => {
-            const allKnown = [
-                fmt.primaryExt.toLowerCase(),
-                ...(fmt.alternatePrimaryExts || []).map((e) => e.toLowerCase()),
-                ...fmt.required.map((e) => e.toLowerCase()),
-                ...(fmt.optional?.map((e) => e.toLowerCase()) || []),
-            ];
-            return allKnown.includes(ext);
-        });
+        // 2. If it's a known secondary file (like .dbf), hide it
+        if (allKnownSecondaryExts.has(ext)) {
+            return false;
+        }
 
-        return !isKnown; // show unknown files
+        // 3. For completely unknown files, show them
+        return true;
     });
 };

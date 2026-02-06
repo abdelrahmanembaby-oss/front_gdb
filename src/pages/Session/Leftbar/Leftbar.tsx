@@ -4,6 +4,7 @@ import {
   setActivePanel,
   toggleLeftbarCollapsed,
 } from "@/redux/slices/sessionSlice";
+import { UploadTaskManager } from "@/services/UploadTaskManager";
 import type { SessionInfo } from "@/types/session.types";
 import {
   Button,
@@ -85,6 +86,9 @@ const Leftbar = () => {
       queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
         old ? old.filter((s) => s.session_id !== deletedId) : []
       );
+
+      // Clear persisted upload/task state
+      UploadTaskManager.instance.clear(deletedId);
 
       localStorage.removeItem(`llm_model_${deletedId}`);
       localStorage.removeItem(`upload_filenames_${deletedId}`);

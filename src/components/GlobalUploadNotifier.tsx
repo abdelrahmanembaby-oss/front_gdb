@@ -10,7 +10,7 @@ const SessionNotifier: React.FC<{ sessionId: string; state: PersistedUploadState
   const dispatch = useDispatch();
 
   // Activate safety polling for this session if it's processing
-  useUploadSafetyPolling(sessionId, state.phase);
+  useUploadSafetyPolling(sessionId, state);
 
   useEffect(() => {
     if (state.phase === "done") {
