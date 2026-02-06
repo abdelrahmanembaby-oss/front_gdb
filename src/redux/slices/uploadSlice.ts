@@ -13,6 +13,8 @@ const defaultSessionState: PersistedUploadState = {
   uploadPct: 0,
   processingPct: 0,
   processingTasks: [],
+  taskProgresses: {},
+  taskStatuses: {},
   selectedFormat: null,
   primaryExt: null,
   fileProgresses: [],

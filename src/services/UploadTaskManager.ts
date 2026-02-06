@@ -5,6 +5,7 @@ import { ParallelDirectUploadEngine } from "./ParallelDirectUploadEngine";
 import type { UploadCompleteResponse } from "../types/api.types";
 import { SUPPORTED_FORMATS, MAP_FILE_EXTS } from "../utils/data";
 import { getTaskMetadata, getTaskProgress } from "../utils/taskUtils";
+import { UploadProgressCalculator } from "../utils/uploadProgress";
 import store from "../redux/store";
 import { setSessionState, clearSession } from "../redux/slices/uploadSlice";
 
@@ -31,19 +32,18 @@ export class UploadTaskManager {
     return this._instance;
   }
 
+  // Minimal internal state - only what can't be persisted
   private inFlight = new Map<string, Promise<void>>();
-  private controllers = new Map<string, Map<string, AbortController>>(); // sessionId -> filename -> controller
-  private taskProgresses = new Map<string, Map<number, number>>();
-  private completedTaskIds = new Map<string, Set<number>>();
-  
-  /** Tracks per-file progress across sessions to support weighted rules */
-  private fileProgressMaps = new Map<string, Map<string, FileProgress>>();
+  private controllers = new Map<string, Map<string, AbortController>>();
+  private fileProgressMaps = new Map<string, Map<string, FileProgress>>(); // Temp storage during upload
 
   private defaultState: PersistedUploadState = {
     phase: "idle",
     uploadPct: 0,
     processingPct: 0,
     processingTasks: [],
+    taskProgresses: {},
+    taskStatuses: {},
     selectedFormat: null,
     primaryExt: null,
     fileProgresses: [],
@@ -68,219 +68,133 @@ export class UploadTaskManager {
   clear(sessionId: string) {
     this.cancelSession(sessionId);
     this.inFlight.delete(sessionId);
-    this.taskProgresses.delete(sessionId);
-    this.completedTaskIds.delete(sessionId);
+    this.controllers.delete(sessionId);
     this.fileProgressMaps.delete(sessionId);
     store.dispatch(clearSession(sessionId));
   }
 
-  handleSSEEvent(sessionId: string, event: { type: string; data: any }) {
-    if (event.type !== SSEEventType.TASK_STATE) return;
+  /**
+   * Sync file progress from internal Map to Redux
+   */
+  private syncProgressToRedux(sessionId: string) {
+    const fileMap = this.fileProgressMaps.get(sessionId);
+    if (!fileMap) return;
 
-    const task = event.data;
+    const fileProgresses = Array.from(fileMap.values());
+    const uploadPct = UploadProgressCalculator.calculateOverallProgress(fileProgresses);
+
+    this.setState(sessionId, {
+      fileProgresses,
+      uploadPct,
+    });
+  }
+
+  /**
+   * Unified function to update file progress from task state
+   * Used by both SSE and polling to avoid duplication
+   */
+  private updateFileProgressFromTask(sessionId: string, task: any) {
     const taskId = task.task_id;
     const taskName = task.name;
     const status = task.status;
     const progress = getTaskProgress(task);
-
-    // Use asset_id instead of filename for reliable task-to-file mapping
     const assetId = getTaskMetadata(task, "asset_id");
 
-    // Handle Preprocessing (Weighted 70/30 for map files only)
-    if (taskName === "preprocess_asset" && assetId) {
-        const fileMap = this.fileProgressMaps.get(sessionId);
+    if (taskName !== "preprocess_asset" || !assetId) return;
 
-        if (!fileMap) {
-            console.warn(`[UploadTaskManager] SSE event for session ${sessionId} but fileMap not initialized. Event will be dropped. Asset ID: ${assetId}`);
-            return;
-        }
-
-        // Find all files belonging to this asset (primary + sidecars)
-        const assetFiles = Array.from(fileMap.values()).filter(fp => fp.assetId === assetId);
-
-        if (assetFiles.length === 0) {
-            console.warn(`[UploadTaskManager] SSE event for asset ${assetId} but no files found in fileMap. Event will be dropped.`);
-            return;
-        }
-
-        // Update all files in this asset
-        assetFiles.forEach(fp => {
-            const isWeighted = fp.isWeighted || false;
-
-            // Create new object instead of mutating (redux-persist freezes objects)
-            let updatedFp: FileProgress;
-            if (status === "SUCCESS") {
-                console.log(`[SSE] ${fp.filename} (asset ${assetId}): Processing SUCCESS. Setting to 100%`);
-                updatedFp = { ...fp, status: "completed", loaded: fp.size };
-            } else if (["FAILURE", "CANCELLED"].includes(status)) {
-                console.log(`[SSE] ${fp.filename} (asset ${assetId}): Processing ${status}`);
-                updatedFp = { ...fp, status: "failed", error: "Processing failed" };
-            } else {
-                // Only apply 70/30 rule to weighted (map) files
-                if (isWeighted) {
-                    // Mapping Processing (0-100%) to Visual Range (70-100%)
-                    const visualPct = 70 + (0.3 * progress);
-                    const newLoaded = Math.round((visualPct / 100) * fp.size);
-                    console.log(`[SSE] ${fp.filename} (asset ${assetId}): Processing ${progress}% → visual ${visualPct}% → loaded ${newLoaded}/${fp.size}`);
-                    updatedFp = { ...fp, status: "processing", loaded: newLoaded };
-                } else {
-                    // Non-map files: Upload already showed 100%, don't show processing progress
-                    console.log(`[SSE] ${fp.filename} (asset ${assetId}): Processing ${progress}% (non-weighted, staying at 100%)`);
-                    updatedFp = { ...fp, status: "processing", loaded: fp.size };
-                }
-            }
-            fileMap.set(fp.filename, updatedFp);
-        });
-
-        // Batch update into Redux
-        this.updateOverallProgress(sessionId);
-    }
-
-    // Existing task progress tracking for the overall processingPct
-    if (taskName === "preprocess_asset") {
-        const sessionTasks = this.taskProgresses.get(sessionId) ?? new Map<number, number>();
-        sessionTasks.set(taskId, progress);
-        if (["SUCCESS", "FAILURE", "CANCELLED"].includes(status)) {
-            const doneSet = this.completedTaskIds.get(sessionId) ?? new Set<number>();
-            doneSet.add(taskId);
-            this.completedTaskIds.set(sessionId, doneSet);
-        }
-        this.taskProgresses.set(sessionId, sessionTasks);
-        this.recalculateProcessingProgress(sessionId);
-    }
-  }
-
-  private recalculateProcessingProgress(sessionId: string) {
     const state = this.getState(sessionId);
-    if (state.phase !== "processing" || !state.processingTasks.length) {
+    const fileProgresses = state.fileProgresses || [];
+
+    // Find all files for this asset
+    const assetFiles = fileProgresses.filter(fp => fp.assetId === assetId);
+    if (assetFiles.length === 0) {
+      console.warn(`[UploadTaskManager] Task ${taskId} for asset ${assetId} but no files found`);
       return;
     }
 
-    const sessionTasks = this.taskProgresses.get(sessionId) ?? new Map<number, number>();
-    const doneSet = this.completedTaskIds.get(sessionId) ?? new Set<number>();
+    // Update task tracking in Redux
+    const newTaskProgresses = { ...state.taskProgresses, [taskId]: progress };
+    const newTaskStatuses = { ...state.taskStatuses, [taskId]: status };
 
-    // Filter out duplicate tasks - only count unique task IDs
-    const uniqueTaskIds = Array.from(new Set(state.processingTasks));
+    // Update each file's progress
+    const updatedFiles = fileProgresses.map(fp => {
+      if (fp.assetId !== assetId) return fp;
 
-    let totalProgress = 0;
-    let activeTasks = 0;
-
-    uniqueTaskIds.forEach(id => {
-      const taskPct = sessionTasks.has(id) ? sessionTasks.get(id)! : (doneSet.has(id) ? 100 : 0);
-      totalProgress += taskPct;
-      activeTasks++;
+      if (status === "SUCCESS") {
+        console.log(`[Task] ${fp.filename} (asset ${assetId}): Processing SUCCESS → 100%`);
+        return { ...fp, status: "completed" as const, loaded: fp.size };
+      } else if (["FAILURE", "CANCELLED"].includes(status)) {
+        console.log(`[Task] ${fp.filename} (asset ${assetId}): Processing ${status}`);
+        return { ...fp, status: "failed" as const, error: "Processing failed" };
+      } else {
+        // In-progress: Calculate loaded using progress calculator
+        const newLoaded = UploadProgressCalculator.calculateLoaded(fp, progress, true);
+        console.log(`[Task] ${fp.filename} (asset ${assetId}): Processing ${progress}% → ${newLoaded}/${fp.size}`);
+        return { ...fp, status: "processing" as const, loaded: newLoaded };
+      }
     });
 
-    if (activeTasks === 0) {
-      this.setState(sessionId, { processingPct: 0 });
-      return;
-    }
+    // Calculate overall progress
+    const uploadPct = UploadProgressCalculator.calculateOverallProgress(updatedFiles);
+    const processingPct = UploadProgressCalculator.calculateProcessingProgress(
+      state.processingTasks,
+      newTaskProgresses,
+      newTaskStatuses
+    );
 
-    const avg = Math.round(totalProgress / activeTasks);
-    this.setState(sessionId, { processingPct: avg });
-
-    if (avg === 100) {
-      // All preprocessing tasks are complete. Check file statuses to determine final phase.
-      const fileMap = this.fileProgressMaps.get(sessionId);
-      if (!fileMap) {
-        this.setState(sessionId, { phase: "done" });
-        return;
-      }
-
-      const fileStatuses = Array.from(fileMap.values());
-      const completedCount = fileStatuses.filter(f => f.status === "completed").length;
-      const failedCount = fileStatuses.filter(f => f.status === "failed").length;
-      const totalCount = fileStatuses.length;
-
-      // Determine final phase based on success/failure ratio
-      if (completedCount === totalCount) {
-        // All files completed successfully
-        this.setState(sessionId, { phase: "done" });
-      } else if (completedCount > 0 && failedCount > 0) {
-        // Some succeeded, some failed
-        this.setState(sessionId, { phase: "partial_success" });
-      } else if (failedCount === totalCount) {
-        // All files failed
-        this.setState(sessionId, { phase: "failed" });
-      } else {
-        // Still processing (some files pending/uploading)
-        // Don't transition yet, wait for more updates
-      }
-    }
+    // Batch update Redux
+    this.setState(sessionId, {
+      fileProgresses: updatedFiles,
+      taskProgresses: newTaskProgresses,
+      taskStatuses: newTaskStatuses,
+      uploadPct,
+      processingPct,
+    });
   }
 
-  private updateOverallProgress(sessionId: string) {
-    const fileMap = this.fileProgressMaps.get(sessionId);
-    if (!fileMap) return;
+  handleSSEEvent(sessionId: string, event: { type: string; data: any }) {
+    if (event.type !== SSEEventType.TASK_STATE) return;
+    this.updateFileProgressFromTask(sessionId, event.data);
+    this.checkPhaseTransition(sessionId);
+  }
 
-    const progresses = Array.from(fileMap.values());
-    const totalLoaded = progresses.reduce((a, b) => a + b.loaded, 0);
-    const totalSize = progresses.reduce((a, b) => a + b.size, 0);
+  /**
+   * Check if processing is complete and transition phase
+   */
+  private checkPhaseTransition(sessionId: string) {
+    const state = this.getState(sessionId);
+    if (state.phase !== "processing") return;
 
-    const allCompleted = progresses.every(f => f.status === "completed");
+    const processingPct = state.processingPct || 0;
+    if (processingPct < 100) return;
 
-    // If all files are uploaded/processed, ensuring we hit 100%
-    if (allCompleted) {
-        console.log(`[Progress] All ${progresses.length} files completed → 100%`);
-        this.setState(sessionId, {
-          uploadPct: 100,
-          fileProgresses: progresses
-        });
-        return;
+    // All preprocessing done - determine final phase from file statuses
+    const fileProgresses = state.fileProgresses || [];
+    const completedCount = fileProgresses.filter(f => f.status === "completed").length;
+    const failedCount = fileProgresses.filter(f => f.status === "failed").length;
+    const totalCount = fileProgresses.length;
+
+    if (completedCount === totalCount) {
+      this.setState(sessionId, { phase: "done" });
+    } else if (completedCount > 0 && failedCount > 0) {
+      this.setState(sessionId, { phase: "partial_success" });
+    } else if (failedCount === totalCount) {
+      this.setState(sessionId, { phase: "failed" });
     }
-
-    const uploadPct = totalSize > 0 ? Math.round((totalLoaded / totalSize) * 100) : 0;
-    console.log(`[Progress] Overall: ${totalLoaded}/${totalSize} = ${uploadPct}% | Files: ${progresses.map(f => `${f.filename}:${Math.round((f.loaded/f.size)*100)}%`).join(', ')}`);
-
-    this.setState(sessionId, {
-      uploadPct,
-      fileProgresses: progresses
-    });
   }
 
   syncTasks(sessionId: string, tasks: any[]) {
     const state = this.getState(sessionId);
-    if (state.phase !== "processing" || !state.processingTasks.length) {
-      return;
-    }
+    if (state.phase !== "processing" || !state.processingTasks.length) return;
 
-    let changed = false;
-    tasks.forEach(t => {
-      if (state.processingTasks.includes(t.task_id)) {
-        const isTerminal = ["SUCCESS", "FAILURE", "CANCELLED"].includes(t.status);
-        const doneSet = this.completedTaskIds.get(sessionId) ?? new Set<number>();
-        
-        if (isTerminal && !doneSet.has(t.task_id)) {
-          doneSet.add(t.task_id);
-          this.completedTaskIds.set(sessionId, doneSet);
-          changed = true;
-
-          // Sync individual file pills using asset_id
-          const assetId = getTaskMetadata(t, "asset_id");
-          if (assetId) {
-            const fileMap = this.fileProgressMaps.get(sessionId);
-
-            if (fileMap) {
-              // Find all files for this asset
-              const assetFiles = Array.from(fileMap.values()).filter(fp => fp.assetId === assetId);
-
-              assetFiles.forEach(fp => {
-                // Create new object instead of mutating (redux-persist freezes objects)
-                const updatedFp: FileProgress = t.status === "SUCCESS"
-                  ? { ...fp, status: "completed", loaded: fp.size }
-                  : { ...fp, status: "failed", error: "Processing failed" };
-                fileMap.set(fp.filename, updatedFp);
-              });
-            }
-          }
-        }
+    // Update from all preprocessing tasks
+    tasks.forEach(task => {
+      if (state.processingTasks.includes(task.task_id) && task.name === "preprocess_asset") {
+        this.updateFileProgressFromTask(sessionId, task);
       }
     });
-    
-    if (changed) {
-      this.updateOverallProgress(sessionId);
-      this.recalculateProcessingProgress(sessionId);
-    }
+
+    this.checkPhaseTransition(sessionId);
   }
 
   async startUpload(
@@ -433,7 +347,7 @@ export class UploadTaskManager {
         });
 
         // Update Redux with the fully calculated initial state
-        this.updateOverallProgress(sessionId);
+        this.syncProgressToRedux(sessionId);
 
         // Create a map from filename to instruction for quick lookup
         const fileToInstructionMap = new Map<string, UploadInstruction>();
@@ -456,7 +370,7 @@ export class UploadTaskManager {
             console.log(`[UploadTaskManager] File ${file.name} already completed on server. Skipping.`);
             // Create new object instead of mutating (redux-persist freezes objects)
             fileMap!.set(file.name, { ...fp, status: "completed", loaded: fp.size });
-            this.updateOverallProgress(sessionId);
+            this.syncProgressToRedux(sessionId);
             return;
           }
 
@@ -465,14 +379,14 @@ export class UploadTaskManager {
           // Store weighted status in FileProgress for later use and update status
           const updatedFp = { ...fp, status: "uploading" as const, isWeighted };
           fileMap!.set(file.name, updatedFp);
-          this.updateOverallProgress(sessionId);
+          this.syncProgressToRedux(sessionId);
 
           const onProgress = (loaded: number) => {
             const currentFp = fileMap!.get(file.name)!;
             const newLoaded = isWeighted ? Math.round(loaded * 0.7) : loaded;
             // Create new object instead of mutating (redux-persist freezes objects)
             fileMap!.set(file.name, { ...currentFp, loaded: newLoaded });
-            this.updateOverallProgress(sessionId);
+            this.syncProgressToRedux(sessionId);
           };
 
           if (instr.already_completed) {
@@ -480,7 +394,7 @@ export class UploadTaskManager {
             // Create new object instead of mutating (redux-persist freezes objects)
             const currentFp = fileMap!.get(file.name)!;
             fileMap!.set(file.name, { ...currentFp, status: "skipped", loaded: currentFp.size });
-            this.updateOverallProgress(sessionId);
+            this.syncProgressToRedux(sessionId);
             return;
           }
 
@@ -527,7 +441,7 @@ export class UploadTaskManager {
               fileMap!.set(file.name, { ...currentFp, status: "completed", loaded: currentFp.size });
             }
           }
-          this.updateOverallProgress(sessionId);
+          this.syncProgressToRedux(sessionId);
           
           // Cleanup controller
           this.controllers.get(sessionId)?.delete(file.name);
@@ -559,7 +473,7 @@ export class UploadTaskManager {
                 ? { ...fp, status: "cancelled", error: "Canceled" }
                 : { ...fp, status: "failed", error: err.message || "Failed" };
               fileMap!.set(file.name, updatedFp);
-              this.updateOverallProgress(sessionId);
+              this.syncProgressToRedux(sessionId);
               // Don't re-throw, just let other workers continue
             }
           }
@@ -580,7 +494,7 @@ export class UploadTaskManager {
 
         if (state.phase === "processing") {
           // Files uploaded but preprocessing is still running. SSE will determine final phase.
-          this.recalculateProcessingProgress(sessionId);
+          // Processing progress now calculated in updateFileProgressFromTask
         } else if (allDoneOrCanceled) {
           // All files have reached a terminal state
           if (completedCount === totalCount) {
@@ -658,7 +572,7 @@ export class UploadTaskManager {
       if (fp && fileMap) {
           // Create new object instead of mutating (redux-persist freezes objects)
           fileMap.set(filename, { ...fp, status: "cancelled", error: "Canceled", loaded: 0 });
-          this.updateOverallProgress(sessionId);
+          this.syncProgressToRedux(sessionId);
       }
   }
 
@@ -714,7 +628,7 @@ export class UploadTaskManager {
           fileMap.set(file.name, { ...localFp, status: "cancelled", error: "Cancelled by user", loaded: 0 });
         }
       }
-      this.updateOverallProgress(sessionId);
+      this.syncProgressToRedux(sessionId);
     } else {
       // Cancel entire session
       if (sessionControllers) {

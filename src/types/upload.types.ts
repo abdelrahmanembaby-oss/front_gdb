@@ -31,6 +31,8 @@ export interface PersistedUploadState {
   uploadPct: number;
   processingPct: number; // Added: 0-100 for background tasks
   processingTasks: number[]; // Added: Task IDs from backend
+  taskProgresses: Record<number, number>; // Task ID -> progress percentage (moved from Map)
+  taskStatuses: Record<number, string>; // Task ID -> status (SUCCESS, FAILURE, etc)
   selectedFormat: string | null;
   primaryExt: string | null;
   fileProgresses: FileProgress[]; // Per-file progress tracking
