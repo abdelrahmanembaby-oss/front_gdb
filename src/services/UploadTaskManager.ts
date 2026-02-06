@@ -74,14 +74,23 @@ export class UploadTaskManager {
   }
 
   /**
-   * Sync file progress from internal Map to Redux
+   * Sync file progress from internal Map to Redux (throttled for performance)
+   * Only call on important state transitions, not every progress tick
    */
-  private syncProgressToRedux(sessionId: string) {
+  private syncProgressToRedux(sessionId: string, force: boolean = false) {
     const fileMap = this.fileProgressMaps.get(sessionId);
     if (!fileMap) return;
 
     const fileProgresses = Array.from(fileMap.values());
     const uploadPct = UploadProgressCalculator.calculateOverallProgress(fileProgresses);
+
+    // Throttle updates: only sync every 500ms unless forced
+    const now = Date.now();
+    const lastSync = (this as any)._lastSync?.[sessionId] || 0;
+
+    if (!force && now - lastSync < 500) return;
+
+    (this as any)._lastSync = { ...(this as any)._lastSync, [sessionId]: now };
 
     this.setState(sessionId, {
       fileProgresses,
@@ -233,13 +242,15 @@ export class UploadTaskManager {
     }
 
     // 1. ALWAYS clear previous batch when starting new upload
-    // (Transform filters terminal states, so we can't rely on phase check)
+    // fileProgressMaps is in-memory and persists even when Redux state is filtered
+    // MUST delete unconditionally to prevent old files from reappearing
+    this.fileProgressMaps.delete(sessionId);
+
     const prevState = this.getState(sessionId);
     const hasOldFiles = prevState.fileProgresses && prevState.fileProgresses.length > 0;
 
+    // Reset Redux state if there's any old data
     if (hasOldFiles || prevState.phase !== "idle") {
-        this.fileProgressMaps.delete(sessionId);
-        // Reset for fresh upload
         this.setState(sessionId, {
             uploadPct: 0,
             processingPct: 0,
@@ -368,7 +379,7 @@ export class UploadTaskManager {
         });
 
         // Update Redux with the fully calculated initial state
-        this.syncProgressToRedux(sessionId);
+        this.syncProgressToRedux(sessionId, true);
 
         // Create a map from filename to instruction for quick lookup
         const fileToInstructionMap = new Map<string, UploadInstruction>();
@@ -391,7 +402,7 @@ export class UploadTaskManager {
             console.log(`[UploadTaskManager] File ${file.name} already completed on server. Skipping.`);
             // Create new object instead of mutating (redux-persist freezes objects)
             fileMap!.set(file.name, { ...fp, status: "completed", loaded: fp.size });
-            this.syncProgressToRedux(sessionId);
+            this.syncProgressToRedux(sessionId, true);
             return;
           }
 
@@ -400,14 +411,15 @@ export class UploadTaskManager {
           // Store weighted status in FileProgress for later use and update status
           const updatedFp = { ...fp, status: "uploading" as const, isWeighted };
           fileMap!.set(file.name, updatedFp);
-          this.syncProgressToRedux(sessionId);
+          this.syncProgressToRedux(sessionId, true);
 
           const onProgress = (loaded: number) => {
             const currentFp = fileMap!.get(file.name)!;
             const newLoaded = isWeighted ? Math.round(loaded * 0.7) : loaded;
-            // Create new object instead of mutating (redux-persist freezes objects)
+            // Fast in-memory update (no Redux overhead)
             fileMap!.set(file.name, { ...currentFp, loaded: newLoaded });
-            this.syncProgressToRedux(sessionId);
+            // Throttled Redux sync (max 2x per second)
+            this.syncProgressToRedux(sessionId, true);
           };
 
           if (instr.already_completed) {
@@ -415,7 +427,7 @@ export class UploadTaskManager {
             // Create new object instead of mutating (redux-persist freezes objects)
             const currentFp = fileMap!.get(file.name)!;
             fileMap!.set(file.name, { ...currentFp, status: "skipped", loaded: currentFp.size });
-            this.syncProgressToRedux(sessionId);
+            this.syncProgressToRedux(sessionId, true);
             return;
           }
 
@@ -462,7 +474,7 @@ export class UploadTaskManager {
               fileMap!.set(file.name, { ...currentFp, status: "completed", loaded: currentFp.size });
             }
           }
-          this.syncProgressToRedux(sessionId);
+          this.syncProgressToRedux(sessionId, true);
           
           // Cleanup controller
           this.controllers.get(sessionId)?.delete(file.name);
@@ -494,7 +506,7 @@ export class UploadTaskManager {
                 ? { ...fp, status: "cancelled", error: "Canceled" }
                 : { ...fp, status: "failed", error: err.message || "Failed" };
               fileMap!.set(file.name, updatedFp);
-              this.syncProgressToRedux(sessionId);
+              this.syncProgressToRedux(sessionId, true);
               // Don't re-throw, just let other workers continue
             }
           }
@@ -593,7 +605,7 @@ export class UploadTaskManager {
       if (fp && fileMap) {
           // Create new object instead of mutating (redux-persist freezes objects)
           fileMap.set(filename, { ...fp, status: "cancelled", error: "Canceled", loaded: 0 });
-          this.syncProgressToRedux(sessionId);
+          this.syncProgressToRedux(sessionId, true);
       }
   }
 
@@ -649,7 +661,7 @@ export class UploadTaskManager {
           fileMap.set(file.name, { ...localFp, status: "cancelled", error: "Cancelled by user", loaded: 0 });
         }
       }
-      this.syncProgressToRedux(sessionId);
+      this.syncProgressToRedux(sessionId, true);
     } else {
       // Cancel entire session
       if (sessionControllers) {

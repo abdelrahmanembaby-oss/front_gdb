@@ -64,9 +64,9 @@ const FileProgressItem: React.FC<{ file: FileProgress }> = ({ file }) => {
           {file.filename}
         </span>
         <span className="text-gray-400 whitespace-nowrap text-[11px] flex-shrink-0 ml-auto">
-          {file.status === "uploading" ? `${formatBytes(file.loaded)} / ${formatBytes(file.size)}` : (file.status === "skipped" ? "Existing" : formatBytes(file.size))}
+          {(file.status === "uploading" || file.status === "processing") ? `${formatBytes(file.loaded)} / ${formatBytes(file.size)}` : (file.status === "skipped" ? "Existing" : formatBytes(file.size))}
         </span>
-        {file.status === "uploading" && (
+        {(file.status === "uploading" || file.status === "processing") && (
           <span className={`${statusConfig.textColor} font-semibold w-9 text-right flex-shrink-0`}>{pct}%</span>
         )}
       </div>
