@@ -100,7 +100,12 @@ export class UploadTaskManager {
     const progress = getTaskProgress(task);
     const assetId = getTaskMetadata(task, "asset_id");
 
-    if (taskName !== "preprocess_asset" || !assetId) return;
+    if (taskName !== "preprocess_asset" || !assetId) {
+      if (taskName === "preprocess_asset" && !assetId) {
+        console.warn(`[UploadTaskManager] Task ${taskId} missing asset_id in metadata. Event dropped.`);
+      }
+      return;
+    }
 
     const state = this.getState(sessionId);
     const fileProgresses = state.fileProgresses || [];
@@ -108,7 +113,14 @@ export class UploadTaskManager {
     // Find all files for this asset
     const assetFiles = fileProgresses.filter(fp => fp.assetId === assetId);
     if (assetFiles.length === 0) {
-      console.warn(`[UploadTaskManager] Task ${taskId} for asset ${assetId} but no files found`);
+      console.warn(`[UploadTaskManager] Task ${taskId} for asset ${assetId} but no files found. Files may not be initialized yet.`);
+      return;
+    }
+
+    // Additional safety: Skip if any file has undefined assetId
+    const hasUndefinedAssetId = assetFiles.some(fp => !fp.assetId);
+    if (hasUndefinedAssetId) {
+      console.error(`[UploadTaskManager] Some files missing assetId! This should not happen.`);
       return;
     }
 
@@ -207,9 +219,17 @@ export class UploadTaskManager {
     // 0. Concurrency Guard: Don't start if already in flight
     // Check both inFlight promise AND phase to prevent race conditions
     const currentState = this.getState(sessionId);
-    if (this.inFlight.has(sessionId) || ["uploading", "processing"].includes(currentState.phase)) {
-        console.warn(`[UploadTaskManager] Upload already in flight for session ${sessionId}. Phase: ${currentState.phase}. Ignoring request.`);
+
+    // Check for in-flight in THIS tab
+    if (this.inFlight.has(sessionId)) {
+        console.warn(`[UploadTaskManager] Upload already in flight for session ${sessionId}. Ignoring request.`);
         return this.inFlight.get(sessionId);
+    }
+
+    // Check for upload in OTHER tabs (via Redux state)
+    if (["uploading", "processing"].includes(currentState.phase)) {
+        console.warn(`[UploadTaskManager] Upload already active in another tab or window. Phase: ${currentState.phase}. This may cause conflicts!`);
+        // Allow it to proceed but warn - user might be in different tab
     }
 
     // 1. ALWAYS clear previous batch when starting new upload

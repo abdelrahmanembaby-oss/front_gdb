@@ -18,6 +18,7 @@ import uploadReducer from "./slices/uploadSlice";
 
 // Transform to filter out terminal states from persistence
 // Only persist active uploads (uploading/processing) to enable resume
+// Keep partial_success for retry capability
 // Terminal states are cleared automatically to prevent duplicate toasts on refresh
 const filterTerminalStates = createTransform(
   // State being saved TO localStorage (outbound)
@@ -28,7 +29,9 @@ const filterTerminalStates = createTransform(
       ...state,
       sessions: Object.fromEntries(
         Object.entries(state.sessions).filter(([_, session]: [string, any]) =>
-          !["done", "failed", "canceled", "partial_success"].includes(session.phase)
+          // Keep: uploading, processing, partial_success (for retry)
+          // Filter: done, failed, canceled
+          !["done", "failed", "canceled"].includes(session.phase)
         )
       )
     };
