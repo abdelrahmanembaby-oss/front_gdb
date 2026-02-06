@@ -253,7 +253,7 @@ export class ParallelDirectUploadEngine {
       this.abortController.signal.addEventListener("abort", abortHandler);
 
       xhr.open("PUT", signedUrl);
-      xhr.setRequestHeader("Content-Type", "application/octet-stream");
+      // Removed Content-Type to match backend signature logic (prevents 403s)
 
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) {
@@ -265,16 +265,21 @@ export class ParallelDirectUploadEngine {
       xhr.onload = () => {
         this.abortController.signal.removeEventListener("abort", abortHandler);
         this.activeXHRs.delete(partNumber);
+        
+        const rawEtag = xhr.getResponseHeader("ETag");
+        console.debug(`[Upload Engine] Part ${partNumber} finished. Status: ${xhr.status}. ETag: ${rawEtag}`);
+
         if (xhr.status >= 200 && xhr.status < 300) {
-          // XML Multipart requires the ETag header to be sent back in the complete call
-          const rawEtag = xhr.getResponseHeader("ETag");
           if (!rawEtag) {
-              reject(new Error(`Part ${partNumber} succeeded but returned no ETag header`));
+              console.error(`[Upload Engine] MISSING ETAG for part ${partNumber}. Headers:`, xhr.getAllResponseHeaders());
+              reject(new Error(`Part ${partNumber} succeeded but ETag is hidden (CORS issue)`));
               return;
           }
+          // XML Multipart requires the ETag header to be sent back in the complete call
           // Remove quotes from ETag if present: "abcd" -> abcd
           resolve(rawEtag.replace(/['"]/g, ''));
         } else {
+          console.error(`[Upload Engine] Part ${partNumber} failed with status ${xhr.status}. Response:`, xhr.responseText);
           reject(new Error(`Part ${partNumber} failed with status ${xhr.status}`));
         }
       };
@@ -282,6 +287,7 @@ export class ParallelDirectUploadEngine {
       xhr.onerror = () => {
         this.abortController.signal.removeEventListener("abort", abortHandler);
         this.activeXHRs.delete(partNumber);
+        console.error(`[Upload Engine] Network error on part ${partNumber}`);
         reject(new Error(`Network error on part ${partNumber}`));
       };
 
