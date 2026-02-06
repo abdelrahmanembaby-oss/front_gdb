@@ -238,6 +238,13 @@ export class ParallelDirectUploadEngine {
         throw new Error(`No signed URL cached for part ${partNumber}`);
     }
 
+    // 🔍 DEBUG LOGGING
+    console.log(`[Upload] 🔑 Part ${partNumber}: Starting upload`);
+    console.log(`  Signed URL (first 200 chars): ${signedUrl.substring(0, 200)}...`);
+    console.log(`  Contains uploadId: ${signedUrl.includes('uploadId=')}`);
+    console.log(`  Contains partNumber: ${signedUrl.includes('partNumber=')}`);
+    console.log(`  Chunk size: ${chunk.size} bytes`);
+
     // 2. PUT directly to GCS
     const etag = await new Promise<string>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
@@ -265,21 +272,29 @@ export class ParallelDirectUploadEngine {
       xhr.onload = () => {
         this.abortController.signal.removeEventListener("abort", abortHandler);
         this.activeXHRs.delete(partNumber);
-        
+
         const rawEtag = xhr.getResponseHeader("ETag");
-        console.debug(`[Upload Engine] Part ${partNumber} finished. Status: ${xhr.status}. ETag: ${rawEtag}`);
+
+        // 🔍 DEBUG LOGGING
+        console.log(`[Upload] ✅ Part ${partNumber}: Response received`);
+        console.log(`  Status: ${xhr.status} ${xhr.statusText}`);
+        console.log(`  ETag: ${rawEtag}`);
+        console.log(`  Response text (first 200 chars): ${xhr.responseText.substring(0, 200)}`);
 
         if (xhr.status >= 200 && xhr.status < 300) {
           if (!rawEtag) {
-              console.error(`[Upload Engine] MISSING ETAG for part ${partNumber}. Headers:`, xhr.getAllResponseHeaders());
+              console.error(`[Upload Engine] ❌ Part ${partNumber}: MISSING ETAG`);
+              console.error(`  All response headers:`, xhr.getAllResponseHeaders());
               reject(new Error(`Part ${partNumber} succeeded but ETag is hidden (CORS issue)`));
               return;
           }
+          console.log(`[Upload] 🎉 Part ${partNumber}: SUCCESS! ETag=${rawEtag}`);
           // XML Multipart requires the ETag header to be sent back in the complete call
           // Remove quotes from ETag if present: "abcd" -> abcd
           resolve(rawEtag.replace(/['"]/g, ''));
         } else {
-          console.error(`[Upload Engine] Part ${partNumber} failed with status ${xhr.status}. Response:`, xhr.responseText);
+          console.error(`[Upload Engine] ❌ Part ${partNumber}: FAILED with status ${xhr.status}`);
+          console.error(`  Response:`, xhr.responseText);
           reject(new Error(`Part ${partNumber} failed with status ${xhr.status}`));
         }
       };
@@ -287,7 +302,13 @@ export class ParallelDirectUploadEngine {
       xhr.onerror = () => {
         this.abortController.signal.removeEventListener("abort", abortHandler);
         this.activeXHRs.delete(partNumber);
-        console.error(`[Upload Engine] Network error on part ${partNumber}`);
+
+        // 🔍 DEBUG LOGGING
+        console.error(`[Upload Engine] ❌ Part ${partNumber}: NETWORK ERROR`);
+        console.error(`  Status: ${xhr.status}`);
+        console.error(`  StatusText: ${xhr.statusText}`);
+        console.error(`  ReadyState: ${xhr.readyState}`);
+
         reject(new Error(`Network error on part ${partNumber}`));
       };
 
