@@ -212,20 +212,21 @@ export class UploadTaskManager {
         return this.inFlight.get(sessionId);
     }
 
-    // 1. Clear previous batch if it reached a terminal state
+    // 1. ALWAYS clear previous batch when starting new upload
+    // (Transform filters terminal states, so we can't rely on phase check)
     const prevState = this.getState(sessionId);
-    const isTerminal = ["done", "failed", "partial_success", "canceled"].includes(prevState.phase);
-    
-    if (isTerminal) {
+    const hasOldFiles = prevState.fileProgresses && prevState.fileProgresses.length > 0;
+
+    if (hasOldFiles || prevState.phase !== "idle") {
         this.fileProgressMaps.delete(sessionId);
-        this.taskProgresses.delete(sessionId);
-        this.completedTaskIds.delete(sessionId);
-        // Reset percentages for fresh start
-        this.setState(sessionId, { 
-            uploadPct: 0, 
-            processingPct: 0, 
+        // Reset for fresh upload
+        this.setState(sessionId, {
+            uploadPct: 0,
+            processingPct: 0,
             processingTasks: [],
-            fileProgresses: [] // Clear UI immediately
+            taskProgresses: {},
+            taskStatuses: {},
+            fileProgresses: [] // Clear old files immediately
         });
     }
 
