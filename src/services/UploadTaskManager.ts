@@ -361,6 +361,8 @@ export class UploadTaskManager {
             files: filesMeta
           });
 
+          console.log(`[UploadTaskManager] /init response for asset ${basename}:`, initRes.data);
+
           // Map instructions back to files WITH asset_id
           initRes.data.files.forEach((instr, idx) => {
             allInstructions.push({
