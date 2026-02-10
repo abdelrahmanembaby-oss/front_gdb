@@ -1,7 +1,6 @@
-import { Layer, Source } from "@vis.gl/react-maplibre";
-import React from "react";
+import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
+import React, { useEffect } from "react";
 import { getColorForLayer } from "../../../../../../utils/colors";
-import { config } from "../../../../../../config/config";
 
 interface VectorLayerMetadata {
   id: string;
@@ -61,38 +60,57 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
 }) => {
   const color = getColorForLayer(layerIndex);
   const sourceId = `${layerData.name}`;
+  const { current: map } = useMap();
 
-  // Get min/max zoom from metadata (use first layer's values or defaults)
-  const sourceMinZoom = metadata[0]?.minzoom ?? 0;
-  const sourceMaxZoom = metadata[0]?.maxzoom ?? 22;
+  useEffect(() => {
+    if (!map) return;
 
-  // Support both PMTiles and dynamic MVT
-  const isPmtiles = layerData.url.startsWith("pmtiles://");
-  // Use the URL from VectorLayers.tsx directly (already has session_id param)
+    const onError = (e: any) => {
+      if (e.sourceId === sourceId) {
+        console.error(`[VectorLayer] MapLibre source error — source=${sourceId}`, e.error);
+      }
+    };
+
+    const onSourceData = (e: any) => {
+      if (e.sourceId === sourceId) {
+        // Source loaded
+      }
+    };
+
+    map.on("error", onError);
+    map.on("sourcedata", onSourceData);
+    return () => {
+      map.off("error", onError);
+      map.off("sourcedata", onSourceData);
+    };
+  }, [map, sourceId]);
+
+  // Get min/max zoom and bounds from metadata (use first layer's values or defaults)
+  // Tippecanoe metadata values are often strings, so we cast to Number
+  const sourceMinZoom = metadata[0]?.minzoom !== undefined ? Number(metadata[0].minzoom) : 0;
+  const sourceMaxZoom = metadata[0]?.maxzoom !== undefined ? Number(metadata[0].maxzoom) : 22;
+  
+  // Tippecanoe bounds is usually a comma-separated string in metadata.json
+  let sourceBounds: any = metadata[0]?.bounds;
+  if (typeof sourceBounds === "string") {
+    sourceBounds = sourceBounds.split(",").map(Number);
+  } else if (Array.isArray(sourceBounds)) {
+    sourceBounds = sourceBounds.map(Number);
+  }
+
+  // Use the URL from VectorLayers.tsx directly
   const mvtUrl = layerData.url;
 
-  // Debug logging
-  console.log(`[VectorLayer] ${layerData.name}:`, {
-    url: mvtUrl,
-    isPmtiles,
-    metadata: metadata.length,
-    sourceId
-  });
-
-  // Construct source props dynamically to avoid 'undefined' validation errors in MapLibre
+  // Construct source props
   const sourceProps: any = {
     id: sourceId,
     type: "vector",
-    minzoom: sourceMinZoom,
-    maxzoom: sourceMaxZoom,
+    minzoom: isNaN(sourceMinZoom) ? 0 : sourceMinZoom,
+    maxzoom: isNaN(sourceMaxZoom) ? 22 : sourceMaxZoom,
+    bounds: Array.isArray(sourceBounds) && sourceBounds.length === 4 ? sourceBounds : undefined,
+    tiles: [mvtUrl],
+    scheme: "xyz",
   };
-
-  if (isPmtiles) {
-    sourceProps.url = mvtUrl;
-  } else {
-    sourceProps.tiles = [mvtUrl];
-    sourceProps.scheme = "xyz";
-  }
 
   return (
     <Source {...sourceProps}>
@@ -100,14 +118,13 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
         metadata.map((layerMeta) => {
           const layerId = `${sourceId}-${layerMeta.id}`;
           const geomType = layerMeta.geometry || "Point";
-          // If using dynamic MVT, the DuckDB output 'source-layer' is always 'layer'
-          const sourceLayer = !isPmtiles ? 'layer' : layerMeta.id;
+          const sourceLayer = layerMeta.id;
 
           return (
             <Layer
               key={layerId}
               id={layerId}
-              minzoom={0} // Allow rendering at all zoom levels
+              minzoom={0}
               maxzoom={24}
               type={getLayerType(geomType)}
               source={sourceId}
@@ -123,7 +140,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           minzoom={0}
           maxzoom={24}
           source={sourceId}
-          source-layer={!isPmtiles ? 'layer' : undefined}
+          source-layer={layerData.assetId ?? sourceId}
           paint={{
             "fill-color": color,
             "fill-opacity": 0.4,

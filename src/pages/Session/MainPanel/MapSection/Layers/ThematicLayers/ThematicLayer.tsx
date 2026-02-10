@@ -22,7 +22,7 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   const { data: tileAccess } = useQuery({
     queryKey: ["thematic-tile", sessionId, mapConfig.asset_id || mapConfig.dataset],
     queryFn: async () => {
-      const params: any = { session_id: sessionId, type: "pmtiles" };
+      const params: any = { session_id: sessionId, type: "pbf" };
       if (mapConfig.asset_id) {
         params.asset_id = mapConfig.asset_id;
       } else {
@@ -43,11 +43,10 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
 
   if (!tileAccess?.token) return null;
 
-  const baseUrl = getTileBaseUrl().replace(/\/$/, "");
-  const fullUrl = `pmtiles://${baseUrl}/pmtiles?token=${encodeURIComponent(tileAccess.token)}`;
+  const fullUrl = `${getTileBaseUrl().replace(/\/$/, "")}/tiles/vector/{z}/{x}/{y}.pbf?token=${tileAccess.token}`;
 
   return (
-    <Source id={id} type="vector" url={fullUrl}>
+    <Source id={id} type="vector" tiles={[fullUrl]} scheme="xyz">
       {maplibre?.layers?.map((mlLayer: any) => {
         return (
           <Layer

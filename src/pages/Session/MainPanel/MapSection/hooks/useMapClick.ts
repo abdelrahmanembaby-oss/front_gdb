@@ -36,7 +36,7 @@ export const useMapClick = () => {
   );
 
   const APP_SOURCE_IDS = useMemo(() => new Set<string>([
-    ...vectorLayers.map((l) => l.name),
+    ...vectorLayers.map((l) => l.assetId || l.name),
     ...thematicLayers.map((l) => l.mapConfig?.id).filter(Boolean) as string[],
     ...rasterLayers.map(
       (l) => `cog_source_${(l.assetId || l.name).replace(/[^a-zA-Z0-9_-]/g, "_")}`
@@ -146,6 +146,10 @@ export const useMapClick = () => {
               (l.mapConfig?.id && layerId.includes(l.mapConfig.id))
           );
 
+          const vectorMatch = vectorLayers.find(
+            (l) => l.assetId === layerSource || l.name === layerSource
+          );
+
           if (thematicMatch) {
             const valueField =
               thematicMatch.mapConfig?.column || Object.keys(properties)[0];
@@ -159,6 +163,11 @@ export const useMapClick = () => {
                 ...properties,
               },
               layer: `${thematicMatch.name} (Thematic)`,
+            });
+          } else if (vectorMatch) {
+            vectorInfos.push({
+              properties,
+              layer: vectorMatch.name,
             });
           } else {
             vectorInfos.push({

@@ -138,7 +138,6 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
             <div className="w-full max-w-md border rounded-xl p-4 shadow-sm bg-yellow-50 border-yellow-200 text-yellow-800 mb-2">
               <div className="font-medium mb-2">
                 {task.name === "preprocess_asset" ? "Optimizing Asset" : 
-                 task.name === "convert_to_pmtiles" ? "Preparing Map" : 
                  "Task In Progress"}
               </div>
               {(filename || assetId) && (

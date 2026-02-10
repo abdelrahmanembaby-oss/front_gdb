@@ -43,24 +43,6 @@ export const useInitialTaskSync = (sessionId?: string) => {
         data.forEach((task) => {
           const assetId = task.details?.asset_id || task.details?.args?.asset_id;
           if (!assetId) return;
-
-          if (task.name === "convert_to_pmtiles") {
-            const filename = task.details?.filename || task.details?.args?.filename || assetId;
-            const layer = task.details?.layer;
-            const displayName = layer ?? getBasename(filename);
-            
-            dispatch(
-              updateLayerProgress({
-                assetId,
-                progress: {
-                  isProcessing: true,
-                  progress: task.progress_percent ?? 0,
-                  message: task.progress_message || `Converting ${displayName} to PMTiles`,
-                  taskId: task.task_id,
-                },
-              })
-            );
-          }
         });
 
         // 🔹 Sync the UploadTaskManager so the sidebar progress bar matches reality after a refresh

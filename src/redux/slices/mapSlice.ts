@@ -28,7 +28,7 @@ interface ZoomRequest {
   layerType: LayerType;
   assetId?: string;
   name?: string;
-  bounds?: [[number, number], [number, number]];
+  bounds?: any;
 }
 
 interface MapSlice {

@@ -32,7 +32,7 @@ const LayerProgressPill: React.FC<LayerProgressPillProps> = ({ layerProgress }) 
   // Determine layer type(s) from message content
   const activeMessages = processingLayers.map(([, s]) => s.message.toLowerCase());
   const hasRaster = activeMessages.some((m) => m.includes("cog") || m.includes("tif"));
-  const hasVector = activeMessages.some((m) => m.includes("pmtiles") || m.includes("vector"));
+  const hasVector = activeMessages.some((m) => m.includes("pbf") || m.includes("vector"));
 
   let label = "Processing layers";
   if (hasRaster && !hasVector) label = "Processing rasters";

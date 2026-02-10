@@ -74,6 +74,22 @@ export const useMapZoom = () => {
 
     if (zoomRequest.layerType === LayerType.VECTOR && (zoomRequest.assetId || zoomRequest.name)) {
       const sourceId = zoomRequest.assetId || zoomRequest.name!;
+
+      if (zoomRequest.bounds) {
+        let b = zoomRequest.bounds;
+        if (typeof b === "string") {
+          b = b.split(",").map(Number);
+        }
+        if (Array.isArray(b) && b.length === 4) {
+          fitBounds([
+            [b[0], b[1]],
+            [b[2], b[3]],
+          ]);
+          finish();
+          return;
+        }
+      }
+
       let attempts = 0;
       const maxAttempts = 12;
 

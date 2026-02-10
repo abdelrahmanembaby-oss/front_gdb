@@ -6,6 +6,7 @@ import {
   addLayer,
   requestZoomToLayer,
   selectSelectedLayers,
+  selectVectorLayersMetadata,
   setIsExpanded,
 } from "@/redux/slices/mapSlice";
 
@@ -18,6 +19,7 @@ const buildZoomId = (prefix: string) => `${Date.now()}-${prefix}`;
 export const useZoomToLayer = () => {
   const dispatch = useDispatch();
   const selectedLayers = useSelector(selectSelectedLayers);
+  const vectorLayersMetadata = useSelector(selectVectorLayersMetadata);
 
   const ensureVisible = useCallback(
     (target: ZoomTarget) => {
@@ -67,6 +69,20 @@ export const useZoomToLayer = () => {
         return;
       }
 
+      if (target.layerType === LayerType.VECTOR) {
+        const metadata = target.assetId ? vectorLayersMetadata[target.assetId] : null;
+        dispatch(
+          requestZoomToLayer({
+            id: buildZoomId(target.assetId || target.name),
+            layerType: target.layerType,
+            assetId: target.assetId,
+            name: target.name,
+            bounds: metadata?.[0]?.bounds,
+          })
+        );
+        return;
+      }
+
       dispatch(
         requestZoomToLayer({
           id: buildZoomId(target.assetId || target.name),
@@ -76,7 +92,7 @@ export const useZoomToLayer = () => {
         })
       );
     },
-    [dispatch, ensureVisible]
+    [dispatch, ensureVisible, vectorLayersMetadata]
   );
 
   return { zoomToLayer };

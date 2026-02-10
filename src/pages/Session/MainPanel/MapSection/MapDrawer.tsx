@@ -14,7 +14,6 @@ import Popup from "./Popup";
 import MapEffects from "./MapEffects";
 import SelectedFeatureLayer from "./SelectedFeatureLayer";
 import { useMapClick } from "./hooks/useMapClick";
-import { usePMTiles } from "./hooks/usePMTiles";
 
 interface MapDrawerProps {
   isExpanded: boolean;
@@ -24,7 +23,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const dispatch = useDispatch();
   const { id: sessionId } = useParams<{ id: string }>();
 
-  usePMTiles();
   const { popupInfo, selectedFeatures, handleFeatureClick, handleClosePopup } = useMapClick();
 
   useEffect(() => {
@@ -60,12 +58,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     console.error('[MapLibre Error]', evt.error);
   }, []);
 
-  const handleSourceData = useCallback((evt: any) => {
-    if (evt.sourceId && evt.isSourceLoaded && evt.tile) {
-      console.log('[MapLibre] Tile loaded:', evt.sourceId, evt.tile.tileID);
-    }
-  }, []);
-
   return (
     <div className="relative w-full h-full">
       <ReactMap
@@ -76,7 +68,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         validateStyle={false}
         transformRequest={transformRequest}
         onError={handleMapError}
-        onSourceData={handleSourceData}
       >
         <MapEffects isExpanded={isExpanded} />
         <NavigationControl position="top-right" />
