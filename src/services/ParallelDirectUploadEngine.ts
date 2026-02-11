@@ -44,7 +44,6 @@ export class ParallelDirectUploadEngine {
 
     // Initialize with completed parts from server (Resume logic)
     if (options.completedParts && options.completedParts.length > 0) {
-      console.log(`[ParallelDirectUploadEngine] Initializing with ${options.completedParts.length} completed parts from server`);
       options.completedParts.forEach(item => {
         this.partEtags.set(item.part_number, item.etag);
         const start = (item.part_number - 1) * this.chunkSize;
@@ -61,30 +60,23 @@ export class ParallelDirectUploadEngine {
   }
 
   async run(): Promise<{ part_number: number; etag: string }[]> {
-    console.log(`[ParallelDirectUploadEngine] Starting parallel upload for ${this.file.name} (${this.totalParts} parts)`);
-
     const allParts = Array.from({ length: this.totalParts }, (_, i) => i + 1);
     const completedNums = Array.from(this.partEtags.keys());
     const pendingParts = allParts.filter(p => !completedNums.includes(p));
     
     this.reportTotalProgress();
 
-    if (pendingParts.length === 0) {
-      console.log(`[ParallelDirectUploadEngine] All parts already completed for ${this.file.name}`);
-    } else {
+    if (pendingParts.length > 0) {
       const pool = [...pendingParts];
       const workers = Array.from({ length: this.concurrency }, () => this.worker(pool));
 
       try {
         await Promise.all(workers);
-        console.log(`[ParallelDirectUploadEngine] Finished all parts for ${this.file.name}`);
       } catch (err: any) {
         const isCancel = this.abortController.signal.aborted || err.name === "AbortError" || err.message === "Part upload canceled";
         if (isCancel) {
-            console.info(`[ParallelDirectUploadEngine] Upload canceled for ${this.file.name}`);
             // Cleanup: Abort all active XHR requests
-            this.activeXHRs.forEach((xhr, partNumber) => {
-              console.log(`[ParallelDirectUploadEngine] Aborting in-flight XHR for part ${partNumber}`);
+            this.activeXHRs.forEach((xhr) => {
               xhr.abort();
             });
             this.activeXHRs.clear();
@@ -105,7 +97,6 @@ export class ParallelDirectUploadEngine {
   private async fetchBatchUrls(partNumbers: number[]): Promise<void> {
     if (partNumbers.length === 0) return;
     
-    console.log(`[ParallelDirectUploadEngine] Fetching batch URLs for parts: ${partNumbers.join(", ")}`);
     const res = await api.post<{ urls: Record<number, string> }>(
       `/uploads/${this.uploadId}/sign-batch`,
       { part_numbers: partNumbers },
@@ -143,7 +134,6 @@ export class ParallelDirectUploadEngine {
 
       // 2. IDEMPOTENCY CHECK: Skip if this part is already in-flight or completed
       if (this.inFlightParts.has(partNumber) || this.partEtags.has(partNumber)) {
-        console.log(`[ParallelDirectUploadEngine] Skipping part ${partNumber} (already in-flight or completed)`);
         continue;
       }
 
@@ -181,7 +171,6 @@ export class ParallelDirectUploadEngine {
         } catch (err: any) {
           // Abort: Stop immediately
           if (this.abortController.signal.aborted || err.name === "AbortError" || err.message === "Part upload canceled") {
-             console.log(`[ParallelDirectUploadEngine] Part ${partNumber} canceled.`);
              this.inFlightParts.delete(partNumber);
              throw err;
           }
@@ -238,13 +227,6 @@ export class ParallelDirectUploadEngine {
         throw new Error(`No signed URL cached for part ${partNumber}`);
     }
 
-    // 🔍 DEBUG LOGGING
-    console.log(`[Upload] 🔑 Part ${partNumber}: Starting upload`);
-    console.log(`  Signed URL (first 200 chars): ${signedUrl.substring(0, 200)}...`);
-    console.log(`  Contains uploadId: ${signedUrl.includes('uploadId=')}`);
-    console.log(`  Contains partNumber: ${signedUrl.includes('partNumber=')}`);
-    console.log(`  Chunk size: ${chunk.size} bytes`);
-
     // 2. PUT directly to GCS
     const etag = await new Promise<string>((resolve, reject) => {
       const xhr = new XMLHttpRequest();
@@ -275,12 +257,6 @@ export class ParallelDirectUploadEngine {
 
         const rawEtag = xhr.getResponseHeader("ETag");
 
-        // 🔍 DEBUG LOGGING
-        console.log(`[Upload] ✅ Part ${partNumber}: Response received`);
-        console.log(`  Status: ${xhr.status} ${xhr.statusText}`);
-        console.log(`  ETag: ${rawEtag}`);
-        console.log(`  Response text (first 200 chars): ${xhr.responseText.substring(0, 200)}`);
-
         if (xhr.status >= 200 && xhr.status < 300) {
           if (!rawEtag) {
               console.error(`[Upload Engine] ❌ Part ${partNumber}: MISSING ETAG`);
@@ -288,7 +264,6 @@ export class ParallelDirectUploadEngine {
               reject(new Error(`Part ${partNumber} succeeded but ETag is hidden (CORS issue)`));
               return;
           }
-          console.log(`[Upload] 🎉 Part ${partNumber}: SUCCESS! ETag=${rawEtag}`);
           // XML Multipart requires the ETag header to be sent back in the complete call
           // Remove quotes from ETag if present: "abcd" -> abcd
           resolve(rawEtag.replace(/['"]/g, ''));
@@ -302,12 +277,6 @@ export class ParallelDirectUploadEngine {
       xhr.onerror = () => {
         this.abortController.signal.removeEventListener("abort", abortHandler);
         this.activeXHRs.delete(partNumber);
-
-        // 🔍 DEBUG LOGGING
-        console.error(`[Upload Engine] ❌ Part ${partNumber}: NETWORK ERROR`);
-        console.error(`  Status: ${xhr.status}`);
-        console.error(`  StatusText: ${xhr.statusText}`);
-        console.error(`  ReadyState: ${xhr.readyState}`);
 
         reject(new Error(`Network error on part ${partNumber}`));
       };

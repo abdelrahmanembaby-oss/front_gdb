@@ -34,7 +34,6 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
     eventSourceRef.current = es;
 
     es.onopen = () => {
-      console.log(`SSE connected for session ${sessionId}`);
     };
 
     es.onmessage = (event) => {

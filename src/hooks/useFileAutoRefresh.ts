@@ -21,7 +21,6 @@ export const useFileAutoRefresh = (sessionId?: string) => {
       if (msg.type === SSEEventType.TASK_STATE) {
         const task = msg.data;
         if (task.status === TaskStatus.SUCCESS) {
-          console.log(`[AutoRefresh] Task ${task.name} succeeded, invalidating file queries.`);
           queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
           queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
         }
@@ -30,7 +29,6 @@ export const useFileAutoRefresh = (sessionId?: string) => {
       // 2. Refresh on explicit agent task completion
       // This handles cases where the agent signals it's done with a tool operation.
       if (msg.type === SSEEventType.AGENT_TASK_COMPLETED) {
-        console.log(`[AutoRefresh] Agent task completed, invalidating file queries.`);
         queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
         queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
       }

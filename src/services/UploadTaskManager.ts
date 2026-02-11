@@ -71,8 +71,6 @@ export class UploadTaskManager {
    * Reconnect a specific file handle to an existing session and resume its upload
    */
   async reconnectFile(sessionId: string, file: File, primaryExt: string, selectedFormat: string) {
-    console.log(`[UploadTaskManager] Reconnecting handle for ${file.name} in session ${sessionId}`);
-    
     // Ensure maps exist
     if (!this.fileProgressMaps.has(sessionId)) this.fileProgressMaps.set(sessionId, new Map());
     if (!this.controllers.has(sessionId)) this.controllers.set(sessionId, new Map());
@@ -132,61 +130,66 @@ export class UploadTaskManager {
    * Unified function to update file progress from task state
    * Used by both SSE and polling to avoid duplication
    */
+  handleSSEEvent(sessionId: string, event: { type: string; data: any }) {
+    if (event.type !== SSEEventType.TASK_STATE) return;
+    this.updateFileProgressFromTask(sessionId, event.data);
+    this.checkPhaseTransition(sessionId);
+  }
+
+  /**
+   * Unified function to update file progress from task state
+   * Used by both SSE and polling to avoid duplication
+   */
   private updateFileProgressFromTask(sessionId: string, task: any) {
-    const taskId = task.task_id;
+    const taskId = task.task_id || task.id;
     const taskName = task.name;
     const status = task.status;
     const progress = getTaskProgress(task);
     const assetId = getTaskMetadata(task, "asset_id");
 
-    if (taskName !== "preprocess_asset" || !assetId) {
-      if (taskName === "preprocess_asset" && !assetId) {
-        console.warn(`[UploadTaskManager] Task ${taskId} missing asset_id in metadata. Event dropped.`);
-      }
-      return;
-    }
-
     const state = this.getState(sessionId);
     const fileProgresses = state.fileProgresses || [];
+
+    if (taskName !== "preprocess_asset" || !assetId) {
+      return;
+    }
 
     // Find all files for this asset
     const assetFiles = fileProgresses.filter(fp => fp.assetId === assetId);
     if (assetFiles.length === 0) {
-      console.warn(`[UploadTaskManager] Task ${taskId} for asset ${assetId} but no files found. Files may not be initialized yet.`);
       return;
     }
 
-    // Additional safety: Skip if any file has undefined assetId
-    const hasUndefinedAssetId = assetFiles.some(fp => !fp.assetId);
-    if (hasUndefinedAssetId) {
-      console.error(`[UploadTaskManager] Some files missing assetId! This should not happen.`);
-      return;
-    }
-
-    // Update task tracking in Redux
-    const newTaskProgresses = { ...state.taskProgresses, [taskId]: progress };
-    const newTaskStatuses = { ...state.taskStatuses, [taskId]: status };
-
+    // Update internal Map (Source of Truth) to prevent sync overwrites
+    const fileMap = this.fileProgressMaps.get(sessionId);
+    
     // Update each file's progress
     const updatedFiles = fileProgresses.map(fp => {
       if (fp.assetId !== assetId) return fp;
 
+      let updatedFp: FileProgress;
       if (status === "SUCCESS") {
-        console.log(`[Task] ${fp.filename} (asset ${assetId}): Processing SUCCESS → 100%`);
-        return { ...fp, status: "completed" as const, loaded: fp.size };
+        updatedFp = { ...fp, status: "completed" as const, loaded: fp.size };
       } else if (["FAILURE", "CANCELLED"].includes(status)) {
-        console.log(`[Task] ${fp.filename} (asset ${assetId}): Processing ${status}`);
-        return { ...fp, status: "failed" as const, error: "Processing failed" };
+        updatedFp = { ...fp, status: "failed" as const, error: "Processing failed" };
       } else {
-        // In-progress: Calculate loaded using progress calculator
         const newLoaded = UploadProgressCalculator.calculateLoaded(fp, progress, true);
-        console.log(`[Task] ${fp.filename} (asset ${assetId}): Processing ${progress}% → ${newLoaded}/${fp.size}`);
-        return { ...fp, status: "processing" as const, loaded: newLoaded };
+        updatedFp = { ...fp, status: "processing" as const, loaded: newLoaded };
       }
+
+      // Sync back to internal Map if it exists
+      if (fileMap && fileMap.has(fp.filename)) {
+        fileMap.set(fp.filename, updatedFp);
+      }
+      
+      return updatedFp;
     });
 
-    // Calculate overall progress
+    // Calculate overall progress from the updated set
     const uploadPct = UploadProgressCalculator.calculateOverallProgress(updatedFiles);
+    
+    const newTaskProgresses = { ...state.taskProgresses, [taskId]: progress };
+    const newTaskStatuses = { ...state.taskStatuses, [taskId]: status };
     const processingPct = UploadProgressCalculator.calculateProcessingProgress(
       state.processingTasks,
       newTaskProgresses,
@@ -201,12 +204,6 @@ export class UploadTaskManager {
       uploadPct,
       processingPct,
     });
-  }
-
-  handleSSEEvent(sessionId: string, event: { type: string; data: any }) {
-    if (event.type !== SSEEventType.TASK_STATE) return;
-    this.updateFileProgressFromTask(sessionId, event.data);
-    this.checkPhaseTransition(sessionId);
   }
 
   /**
@@ -272,13 +269,11 @@ export class UploadTaskManager {
 
     // Check for in-flight in THIS tab
     if (this.inFlight.has(sessionId)) {
-        console.warn(`[UploadTaskManager] Upload already in flight for session ${sessionId}. Ignoring request.`);
         return this.inFlight.get(sessionId);
     }
 
     // Check for upload in OTHER tabs (via Redux state)
     if (["uploading", "processing"].includes(currentState.phase)) {
-        console.warn(`[UploadTaskManager] Upload already active in another tab or window. Phase: ${currentState.phase}. This may cause conflicts!`);
         // Allow it to proceed but warn - user might be in different tab
     }
 
@@ -361,8 +356,6 @@ export class UploadTaskManager {
             files: filesMeta
           });
 
-          console.log(`[UploadTaskManager] /init response for asset ${basename}:`, initRes.data);
-
           // Map instructions back to files WITH asset_id
           initRes.data.files.forEach((instr, idx) => {
             allInstructions.push({
@@ -443,7 +436,6 @@ export class UploadTaskManager {
           this.controllers.get(sessionId)?.set(file.name, fileController);
 
           if (instr.already_completed) {
-            console.log(`[UploadTaskManager] File ${file.name} already completed on server. Skipping.`);
             // Create new object instead of mutating (redux-persist freezes objects)
             fileMap!.set(file.name, { ...fp, status: "completed", loaded: fp.size });
             this.syncProgressToRedux(sessionId, true);
@@ -467,7 +459,6 @@ export class UploadTaskManager {
           };
 
           if (instr.already_completed) {
-            console.log(`[UploadTaskManager] File ${file.name} already completed. Skipping.`);
             // Create new object instead of mutating (redux-persist freezes objects)
             const currentFp = fileMap!.get(file.name)!;
             fileMap!.set(file.name, { ...currentFp, status: "skipped", loaded: currentFp.size });
@@ -489,11 +480,8 @@ export class UploadTaskManager {
             { signal: fileController.signal }
           );
 
-          console.log(`[Upload] ${file.name}: /complete response:`, JSON.stringify(res.data, null, 2));
-
           if (res.data.processing_tasks?.length) {
             const current = this.getState(sessionId).processingTasks;
-            console.log(`[Upload] ${file.name}: Upload complete, has ${res.data.processing_tasks.length} processing tasks. Staying at ${Math.round((fileMap!.get(file.name)!.loaded / fileMap!.get(file.name)!.size) * 100)}%`);
             this.setState(sessionId, {
                 processingTasks: Array.from(new Set([...current, ...res.data.processing_tasks])),
                 phase: "processing"
@@ -508,13 +496,10 @@ export class UploadTaskManager {
 
             if (isWeighted && !assetReady) {
               // Weighted file but backend hasn't created tasks yet - wait for async task creation
-              console.log(`[Upload] ${file.name}: Upload complete, NO processing tasks but file is WEIGHTED and asset_status="${res.data.asset_status}". Staying at 70%, entering processing phase for safety polling.`);
               fileMap!.set(file.name, { ...currentFp, status: "processing" });
               this.setState(sessionId, { phase: "processing" });
             } else {
               // Either non-weighted file, or backend says asset is ready (preprocessing skipped/done)
-              const reason = assetReady ? `asset_status="ready" - backend skipped preprocessing` : `non-weighted file`;
-              console.log(`[Upload] ${file.name}: Upload complete, NO processing tasks (${reason}). Setting to 100% (was ${Math.round((currentFp.loaded / currentFp.size) * 100)}%)`);
               fileMap!.set(file.name, { ...currentFp, status: "completed", loaded: currentFp.size });
             }
           }
@@ -590,11 +575,9 @@ export class UploadTaskManager {
             this.setState(sessionId, { phase: "failed" });
           } else {
             // Fallback: some files are still pending (shouldn't happen here)
-            console.warn("[UploadTaskManager] Unexpected state: not all files done but no processing tasks");
           }
         } else {
           // Not all files done yet (shouldn't reach here normally)
-          console.warn("[UploadTaskManager] Upload loop completed but some files not in terminal state");
         }
 
       } catch (err: any) {
@@ -623,7 +606,6 @@ export class UploadTaskManager {
   }
 
   async cancelFile(sessionId: string, filename: string) {
-      console.log(`[UploadTaskManager] Canceling file: ${filename}`);
       const sessionControllers = this.controllers.get(sessionId);
       const controller = sessionControllers?.get(filename);
       
