@@ -235,6 +235,7 @@ export type TaskDetails = {
   progress_message?: string | null;
   progress_percent?: number | null;
   toolcall_id?: string;
+  parent_id?: number | null;
 };
 
 export interface ToolGenerationRequest {
