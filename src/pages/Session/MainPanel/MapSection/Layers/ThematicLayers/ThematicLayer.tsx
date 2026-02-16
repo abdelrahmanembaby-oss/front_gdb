@@ -32,7 +32,7 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
       const res = await api.get("/visualizations/tiles/access", {
         params,
       });
-      return res.data as { token: string };
+      return res.data as { token: string; url?: string };
     },
     onError: (err: unknown) => {
       handleTileServerUnavailable(err);
@@ -43,10 +43,18 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
 
   if (!tileAccess?.token) return null;
 
-  const fullUrl = `${getTileBaseUrl().replace(/\/$/, "")}/tiles/vector/{z}/{x}/{y}.pbf?token=${tileAccess.token}`;
+  // Use the tiles defined in the config if available (Modern Dynamic path)
+  // Otherwise fallback to the token-based proxy URL (Legacy Static path)
+  const sourceId = Object.keys(maplibre?.sources || {})[0] || id;
+  const configTiles = maplibre?.sources?.[sourceId]?.tiles;
+  
+  const tileBase = tileAccess.url || getTileBaseUrl().replace(/\/$/, "");
+  const fallbackUrl = `${tileBase.replace(/\/$/, "")}/vector/{z}/{x}/{y}.pbf?token=${tileAccess.token}`;
+  
+  const finalTiles = configTiles || [fallbackUrl];
 
   return (
-    <Source id={id} type="vector" tiles={[fullUrl]} scheme="xyz">
+    <Source id={id} type="vector" tiles={finalTiles} scheme="xyz">
       {maplibre?.layers?.map((mlLayer: any) => {
         return (
           <Layer

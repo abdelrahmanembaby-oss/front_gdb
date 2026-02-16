@@ -8,6 +8,7 @@ export interface RasterAccess {
   token: string;
   tileBaseUrl: string;
   expiresAt?: string;
+  metadata?: any;
 }
 
 const TOKEN_REFRESH_WINDOW_MS = 60 * 1000;
@@ -36,8 +37,9 @@ export const useRasterTileAccess = (sessionId?: string) => {
         const access: RasterAccess = {
           assetId: assetId,
           token: res.data.token as string,
-          tileBaseUrl: getTileBaseUrl(),
+          tileBaseUrl: (res.data.url as string) || getTileBaseUrl(),
           expiresAt: res.data.expires_at as string,
+          metadata: res.data.metadata,
         };
         queryClient.setQueryData(["raster", assetId, sessionId], access);
         return access;

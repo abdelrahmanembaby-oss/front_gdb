@@ -36,6 +36,8 @@ export interface PersistedUploadState {
   selectedFormat: string | null;
   primaryExt: string | null;
   fileProgresses: FileProgress[]; // Per-file progress tracking
+  startTime: number | null; // Added: Timestamp when upload started
+  duration: number | null; // Added: Final duration in milliseconds
 }
 
 export interface FormatConfig {

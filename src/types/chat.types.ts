@@ -25,3 +25,10 @@ export type SSEMessage = {
   data: Record<string, any>;
 };
 
+export type TaskStep = {
+  step_id: string;
+  step_name: string;
+  status: "pending" | "progress" | "success" | "failure";
+  message: string;
+};
+

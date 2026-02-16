@@ -11,9 +11,32 @@ interface RasterLayerProps {
   fitOnLoad?: boolean;
   colormap?: string; // optional colormap name or custom JSON colormap
   rescale?: string; // optional rescale values e.g., "0,100"
+  metadata?: any;
 }
 
-// ... CogInfo interfaces remain same ...
+interface CogInfoGeoJSON {
+  type: "Feature";
+  bbox: [number, number, number, number];
+  properties: {
+    count: number;
+    dtype: string;
+    nodata_value?: number;
+    colorinterp: string[];
+    [key: string]: any;
+  };
+}
+
+interface CogStatistics {
+  [key: string]: {
+    min: number;
+    max: number;
+    mean: number;
+    std: number;
+    percentile_2?: number;
+    percentile_98?: number;
+    [key: string]: any;
+  };
+}
 
 const isRGBImage = (colorinterp: string[]): boolean =>
   colorinterp.length >= 3 &&
@@ -32,6 +55,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
   fitOnLoad = false,
   colormap,
   rescale,
+  metadata,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const safeId = useMemo(() => assetId.replace(/[^a-zA-Z0-9_-]/g, "_"), [assetId]);
@@ -40,10 +64,28 @@ const RasterLayer: FC<RasterLayerProps> = ({
   const { current: map } = useMap();
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // 🧠 Fetch COG info as GeoJSON
+  // 🧩 Transform Backend Metadata to CogInfo format if available
+  const precalcInfo = useMemo(() => {
+    if (!metadata?.info) return null;
+    
+    return {
+      bbox: metadata.info.bounds,
+      properties: metadata.info
+    };
+  }, [metadata]);
+
+  const precalcStats = useMemo(() => {
+    return metadata?.statistics || null;
+  }, [metadata]);
+
+  // 🧠 Fetch COG info as GeoJSON (SKIPPED if metadata present and valid)
   const { data: cogInfoGeo, isLoading, isError } = useQuery({
     queryKey: ["cog-info-geojson", sessionId, assetId, token],
     queryFn: async () => {
+      if (precalcInfo && precalcInfo.properties.count > 0) {
+        return precalcInfo as CogInfoGeoJSON;
+      }
+      
       const params = new URLSearchParams({
         token,
         crs: "EPSG:4326",
@@ -56,6 +98,8 @@ const RasterLayer: FC<RasterLayerProps> = ({
     },
     enabled: !!token && !!baseUrl,
     staleTime: 10 * 60 * 1000,
+    // Only use as initialData if we have actual band counts
+    initialData: (precalcInfo && precalcInfo.properties.count > 0) ? precalcInfo as CogInfoGeoJSON : undefined,
   });
 
   const cogInfo = cogInfoGeo?.properties;
@@ -63,10 +107,24 @@ const RasterLayer: FC<RasterLayerProps> = ({
   const isSingleBand = cogInfo?.count === 1;
   const isRGB = cogInfo ? isRGBImage(cogInfo.colorinterp) : false;
 
-  // 🧮 Fetch statistics if single-band
+  // 📝 Status Logging
+  useEffect(() => {
+    if (cogInfo) {
+      const isFromBackend = !!metadata?.info && metadata.info.count > 0;
+      if (isFromBackend) {
+        console.info(`[RasterLayer] ${name}: Using optimized backend metadata.`);
+      } else {
+        console.warn(`[RasterLayer] ${name}: Backend metadata missing or invalid. Used TiTiler fallback.`);
+      }
+    }
+  }, [cogInfo, metadata, name]);
+
+  // 🧮 Fetch statistics if not a standard RGB image (SKIPPED if metadata present and valid)
   const { data: cogStats } = useQuery({
     queryKey: ["cog-statistics", sessionId, assetId, token],
     queryFn: async () => {
+      if (precalcStats && Object.keys(precalcStats).length > 0) return precalcStats as CogStatistics;
+
       const params = new URLSearchParams({ token });
       const res = await fetch(`${baseUrl}/cog/statistics?${params.toString()}`);
       if (!res.ok) {
@@ -74,8 +132,10 @@ const RasterLayer: FC<RasterLayerProps> = ({
       }
       return (await res.json()) as CogStatistics;
     },
-    enabled: !!token && !!baseUrl && isSingleBand && !isRGB,
+    enabled: !!token && !!baseUrl && !isRGB,
     staleTime: 10 * 60 * 1000,
+    // Only use as initialData if we have actual stats
+    initialData: (precalcStats && Object.keys(precalcStats).length > 0) ? precalcStats as CogStatistics : undefined,
   });
 
   // 🧩 Build tile URL dynamically
@@ -116,8 +176,31 @@ const RasterLayer: FC<RasterLayerProps> = ({
         params.set("rescale", `${min},${max}`);
       }
     } else {
+      // Multiband Data (e.g., 6 bands)
       const numBands = Math.min(cogInfo.count, 3);
-      for (let i = 1; i <= numBands; i++) params.append("bidx", String(i));
+      const rescaleParts: string[] = [];
+
+      for (let i = 1; i <= numBands; i++) {
+        params.append("bidx", String(i));
+        
+        // Find stats for this band to calculate rescaling
+        const bandKey = `b${i}`;
+        const bStats = cogStats ? (cogStats as any)[bandKey] : null;
+        
+        if (rescale) {
+          rescaleParts.push(rescale);
+        } else if (bStats) {
+          const min = bStats.percentile_2 ?? bStats.min;
+          const max = bStats.percentile_98 ?? bStats.max;
+          rescaleParts.push(`${min},${max}`);
+        } else {
+          rescaleParts.push("0,255");
+        }
+      }
+
+      if (rescaleParts.length > 0) {
+        rescaleParts.forEach(val => params.append("rescale", val));
+      }
     }
 
     return `${baseUrl}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?${params.toString()}`;

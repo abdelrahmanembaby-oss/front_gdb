@@ -104,7 +104,7 @@ export const FileItem: React.FC<FileItemProps> = ({
           await queryClient.invalidateQueries({ queryKey });
         }
       } else {
-        const queryKey = ["vector", file.asset_id, sessionId];
+        const queryKey = ["dynamic-vector", file.asset_id, sessionId];
         const queryState = queryClient.getQueryState(queryKey);
         if (queryState?.status === "error") {
           await queryClient.invalidateQueries({ queryKey });

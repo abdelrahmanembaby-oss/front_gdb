@@ -1,5 +1,7 @@
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
+import { useDispatch } from "react-redux";
+import { setVectorLayerMetadata } from "@/redux/slices/mapSlice";
 import { getColorForLayer } from "../../../../../../utils/colors";
 
 interface VectorLayerMetadata {
@@ -53,28 +55,52 @@ const getLayerPaint = (geomType: string, color: string) => {
   }
 };
 
+// Map GeoJSON geometry type -> our geometry string
+const mvtGeomToString = (geomType: string): string => {
+  const g = geomType.toLowerCase();
+  if (g.includes("polygon")) return "Polygon";
+  if (g.includes("line")) return "LineString";
+  return "Point";
+};
+
 const VectorLayer: React.FC<VectorLayerProps> = ({
   layerData,
   layerIndex,
   metadata,
 }) => {
   const color = getColorForLayer(layerIndex);
-  const sourceId = `${layerData.name}`;
+  const sourceId = `dynamic-${layerData.name}`;
+  const assetId = layerData.assetId ?? layerData.name;
   const { current: map } = useMap();
+  const dispatch = useDispatch();
+  const detectedRef = useRef(false);
 
   useEffect(() => {
     if (!map) return;
+    detectedRef.current = false;
 
     const onError = (e: any) => {
       if (e.sourceId === sourceId) {
-        console.error(`[VectorLayer] MapLibre source error — source=${sourceId}`, e.error);
+        console.error(`[VectorLayer] source error — source=${sourceId}`, e.error);
       }
     };
 
     const onSourceData = (e: any) => {
-      if (e.sourceId === sourceId) {
-        // Source loaded
-      }
+      if (e.sourceId !== sourceId || !e.tile || detectedRef.current) return;
+
+      // Sample a feature to detect the geometry type
+      const features = map.querySourceFeatures(sourceId, { sourceLayer: assetId });
+      if (!features.length) return;
+
+      const geomType = features[0]?.geometry?.type ?? "Point";
+      detectedRef.current = true;
+
+      dispatch(
+        setVectorLayerMetadata({
+          assetId,
+          metadata: [{ id: assetId, geometry: mvtGeomToString(geomType) }],
+        })
+      );
     };
 
     map.on("error", onError);
@@ -83,43 +109,31 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
       map.off("error", onError);
       map.off("sourcedata", onSourceData);
     };
-  }, [map, sourceId]);
+  }, [map, sourceId, assetId, dispatch]);
 
-  // Get min/max zoom and bounds from metadata (use first layer's values or defaults)
-  // Tippecanoe metadata values are often strings, so we cast to Number
-  const sourceMinZoom = metadata[0]?.minzoom !== undefined ? Number(metadata[0].minzoom) : 0;
-  const sourceMaxZoom = metadata[0]?.maxzoom !== undefined ? Number(metadata[0].maxzoom) : 22;
-  
-  // Tippecanoe bounds is usually a comma-separated string in metadata.json
-  let sourceBounds: any = metadata[0]?.bounds;
-  if (typeof sourceBounds === "string") {
-    sourceBounds = sourceBounds.split(",").map(Number);
-  } else if (Array.isArray(sourceBounds)) {
-    sourceBounds = sourceBounds.map(Number);
-  }
-
-  // Use the URL from VectorLayers.tsx directly
-  const mvtUrl = layerData.url;
-
-  // Construct source props
   const sourceProps: any = {
     id: sourceId,
     type: "vector",
-    minzoom: isNaN(sourceMinZoom) ? 0 : sourceMinZoom,
-    maxzoom: isNaN(sourceMaxZoom) ? 22 : sourceMaxZoom,
-    bounds: Array.isArray(sourceBounds) && sourceBounds.length === 4 ? sourceBounds : undefined,
-    tiles: [mvtUrl],
+    minzoom: 0,
+    maxzoom: 22,
+    tiles: [layerData.url],
     scheme: "xyz",
   };
 
-  return (
-    <Source {...sourceProps}>
-      {metadata.length > 0 ? (
-        metadata.map((layerMeta) => {
+  // If we have bounds in metadata, apply them to the source to avoid out-of-bounds requests
+  const bounds = metadata?.[0]?.bounds;
+  if (bounds && Array.isArray(bounds) && bounds.length === 4) {
+    sourceProps.bounds = bounds;
+  }
+
+  // If we have detected metadata, render the correct single layer type
+  if (metadata.length > 0) {
+    return (
+      <Source {...sourceProps}>
+        {metadata.map((layerMeta) => {
           const layerId = `${sourceId}-${layerMeta.id}`;
           const geomType = layerMeta.geometry || "Point";
           const sourceLayer = layerMeta.id;
-
           return (
             <Layer
               key={layerId}
@@ -132,22 +146,45 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
               paint={getLayerPaint(geomType, color)}
             />
           );
-        })
-      ) : (
-        <Layer
-          id={`${sourceId}-default`}
-          type="fill"
-          minzoom={0}
-          maxzoom={24}
-          source={sourceId}
-          source-layer={layerData.assetId ?? sourceId}
-          paint={{
-            "fill-color": color,
-            "fill-opacity": 0.4,
-            "fill-outline-color": color,
-          }}
-        />
-      )}
+        })}
+      </Source>
+    );
+  }
+
+  // Before geometry is detected, render all 3 types with geometry-type filters
+  // so the correct one shows immediately without waiting for a re-render
+  return (
+    <Source {...sourceProps}>
+      <Layer
+        id={`${sourceId}-fill`}
+        type="fill"
+        minzoom={0}
+        maxzoom={24}
+        source={sourceId}
+        source-layer={assetId}
+        filter={["in", ["geometry-type"], ["literal", ["Polygon", "MultiPolygon"]]]}
+        paint={{ "fill-color": color, "fill-opacity": 0.4, "fill-outline-color": color }}
+      />
+      <Layer
+        id={`${sourceId}-line`}
+        type="line"
+        minzoom={0}
+        maxzoom={24}
+        source={sourceId}
+        source-layer={assetId}
+        filter={["in", ["geometry-type"], ["literal", ["LineString", "MultiLineString"]]]}
+        paint={{ "line-color": color, "line-width": 2 }}
+      />
+      <Layer
+        id={`${sourceId}-circle`}
+        type="circle"
+        minzoom={0}
+        maxzoom={24}
+        source={sourceId}
+        source-layer={assetId}
+        filter={["in", ["geometry-type"], ["literal", ["Point", "MultiPoint"]]]}
+        paint={{ "circle-color": color, "circle-radius": 5, "circle-stroke-width": 1, "circle-stroke-color": "#ffffff" }}
+      />
     </Source>
   );
 };

@@ -96,12 +96,11 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const uploadPct = uploadState?.uploadPct || 0;
   const processingPct = uploadState?.processingPct || 0;
   const fileProgresses = uploadState?.fileProgresses || [];
+  const uploadDurationMs = uploadState?.duration || null;
   
   // Derive resume status from data: if any file was marked as resumed and isn't finished
   const isResuming = fileProgresses.some(f => f.isResumed && f.status !== "completed");
-
   const failedFiles = fileProgresses.filter(f => f.status === "failed").map(f => f.filename);
-  const uploadDurationMs = null; // No longer persisted, could be calculated from startedAt if needed
 
   // Derive completion groups for the success UI from fileProgresses
   const displayCompleteGroupsData = React.useMemo(() => {
@@ -146,12 +145,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   useEffect(() => {
     if (phase === "done" || phase === "partial_success") {
       onFilesUploaded();
-      // Only clear files on full success, keep them for partial success (user may retry)
-      if (phase === "done") {
-        clearFiles();
-      }
     }
-  }, [phase, clearFiles]);
+  }, [phase]);
 
   const handlePanelClose = () => {
     if (sessionId && ["failed", "canceled", "done"].includes(phase)) {
@@ -189,39 +184,10 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     startUploadProcess(onFilesUploaded);
   };
 
-  const [reconnectingFilename, setReconnectingFilename] = useState<string | null>(null);
-  const reconnectInputRef = React.useRef<HTMLInputElement>(null);
-
-  const handleReconnectClick = (filename: string) => {
-    setReconnectingFilename(filename);
-    reconnectInputRef.current?.click();
-  };
-
-  const handleReconnectFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = Array.from(e.target.files || []);
-    if (!selected.length || !reconnectingFilename || !sessionId) return;
-
-    const file = selected[0];
-    if (file.name !== reconnectingFilename) {
-      addToast({
-        title: "Wrong File",
-        description: `Please select the original file: ${reconnectingFilename}`,
-        color: "danger",
-      });
-    } else {
-      await UploadTaskManager.instance.reconnectFile(sessionId, file, primaryExt, selectedFormat);
-      addToast({
-        title: "Reconnected",
-        description: `Resuming upload for ${file.name}`,
-        color: "success",
-      });
-    }
-    setReconnectingFilename(null);
-    if (reconnectInputRef.current) reconnectInputRef.current.value = "";
-  };
-
   const hasFiles = files && files.length > 0;
   const isActuallyUploading = sessionId ? UploadTaskManager.instance.isUploading(sessionId) : false;
+
+  const isTerminal = ["done", "failed", "partial_success", "canceled"].includes(phase);
 
   const getUploadButtonConfig = () => {
     if (phase === "uploading" && isActuallyUploading) {
@@ -260,140 +226,106 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
       </div>
 
       <div className="flex-1 overflow-y-auto px-5 py-4">
-        {/* Server format warning */}
-        {supportedFormatsQuery.isError && (
-          <div className="flex items-start gap-2 p-2.5 mb-3 bg-amber-50 border border-amber-200 rounded-lg">
-            <FiAlertCircle className="text-amber-600 flex-shrink-0 mt-0.5" size={14} />
-            <p className="text-xs text-amber-700">
-              Using cached formats. Server list unavailable.
-            </p>
-          </div>
-        )}
-
-        <FormatSelector
-          selectedFormat={selectedFormat}
-          onFormatChange={handleFormatSelect}
-          supportedFormats={supportedFormats}
-        />
-
-        {selectedFormat && (
-          <>
-            <FileInput
-              selectedFormat={selectedFormat}
-              supportedFormats={supportedFormats}
-              onFileChange={setFiles}
-            />
-            <FileList files={files} missingExts={missingExts} />
-
-            {/* Action buttons */}
-            {showActionButtons && (
-              <div className="flex gap-2 mt-4">
-                <Button
-                  onPress={handleUpload}
-                  isDisabled={buttonConfig.disabled}
-                  className={`flex-1 ${buttonConfig.disabled ? "bg-gray-300" : "bg-gray-900 hover:bg-gray-800"} text-white font-medium transition-colors`}
-                >
-                  {buttonConfig.label}
-                </Button>
-
-                {(phase === "uploading" || phase === "processing") && (
-                  <Button
-                    onPress={() => {
-                      if (sessionId) UploadTaskManager.instance.cancelUpload(sessionId, files);
-                    }}
-                    variant="bordered"
-                    className="flex-1 border-red-300 text-red-600 hover:bg-red-50"
-                  >
-                    Cancel
-                  </Button>
-                )}
-              </div>
-            )}
-
-            {/* Resume indicator */}
-            {isResuming && phase === "uploading" && (
-              <div className="flex items-center gap-2 mt-3 p-2 bg-blue-50 border border-blue-200 rounded-lg">
-                <span className="text-blue-500 text-sm">↻</span>
-                <p className="text-xs text-blue-700">
-                  Resuming previous upload...
-                </p>
-              </div>
-            )}
-
-            <UploadProgress 
-              uploadPct={uploadPct} 
-              processingPct={processingPct} 
-              phase={phase} 
-              fileProgresses={fileProgresses} 
-              sessionId={sessionId}
-              onReconnect={handleReconnectClick}
-            />
-
-            <input
-              type="file"
-              ref={reconnectInputRef}
-              onChange={handleReconnectFile}
-              className="hidden"
-            />
-          </>
-        )}
-
-        {/* Success state */}
-        {phase === "done" && displayCompleteGroups.length > 0 && (
-          <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+        {/* Terminal state summaries - Shown at the top to 'take over' the panel */}
+        {phase === "done" && (
+          <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
                 <FiCheckCircle className="text-green-600" size={16} />
                 <span className="text-sm font-semibold text-green-700">Upload complete</span>
               </div>
               {uploadDurationMs && (
-                <span className="text-xs text-green-600 tabular-nums">
+                <span className="text-[11px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-medium tabular-nums">
                   {formatMs(uploadDurationMs)}
                 </span>
               )}
             </div>
-            <ul className="space-y-1 ml-6">
-              {displayCompleteGroups.map((key) => {
-                const names = displayCompletedGroupNames[key] || [key];
-                return (
-                  <li key={key} className="text-sm text-green-700 break-all">
-                    {names.join(", ")}
-                  </li>
-                );
-              })}
-            </ul>
+            
+            {displayCompleteGroups.length > 0 && (
+              <ul className="space-y-1 mb-3 ml-6">
+                {displayCompleteGroups.map((key) => {
+                  const names = displayCompletedGroupNames[key] || [key];
+                  return (
+                    <li key={key} className="text-xs text-green-700 break-all list-disc">
+                      {names.join(", ")}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <Button
+              size="sm"
+              onPress={() => {
+                UploadTaskManager.instance.clear(sessionId!);
+                clearFiles();
+                setSelectedFormat("");
+                setPrimaryExt("");
+              }}
+              className="w-full bg-green-600 hover:bg-green-700 text-white font-medium h-8"
+            >
+              Finish
+            </Button>
           </div>
         )}
 
-        {/* Failed state */}
         {phase === "failed" && (
-          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+          <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
             <div className="flex items-center gap-2 mb-2">
               <FiXCircle className="text-red-600" size={16} />
               <span className="text-sm font-semibold text-red-700">Upload failed</span>
             </div>
-            <p className="text-xs text-red-600 ml-6">
+            <p className="text-xs text-red-600 ml-6 mb-3">
               Something went wrong. Please try again or check your connection.
             </p>
+            <Button
+              size="sm"
+              onPress={() => {
+                UploadTaskManager.instance.clear(sessionId!);
+                clearFiles();
+                setSelectedFormat("");
+                setPrimaryExt("");
+              }}
+              className="w-full bg-red-600 hover:bg-red-700 text-white font-medium h-8"
+            >
+              Clear & Retry
+            </Button>
           </div>
         )}
 
-        {/* Canceled state */}
         {phase === "canceled" && (
-          <div className="mt-4 p-3 bg-gray-50 border border-gray-200 rounded-lg">
-            <div className="flex items-center gap-2">
+          <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
+            <div className="flex items-center gap-2 mb-3">
               <FiXCircle className="text-gray-500" size={16} />
               <span className="text-sm font-medium text-gray-600">Upload canceled</span>
             </div>
+            <Button
+              size="sm"
+              onPress={() => {
+                UploadTaskManager.instance.clear(sessionId!);
+                clearFiles();
+                setSelectedFormat("");
+                setPrimaryExt("");
+              }}
+              className="w-full bg-gray-500 hover:bg-gray-600 text-white font-medium h-8"
+            >
+              Clear All
+            </Button>
           </div>
         )}
 
-        {/* Partial success state - some files succeeded, some failed */}
         {phase === "partial_success" && (
-          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-            <div className="flex items-center gap-2 mb-2">
-              <FiAlertCircle className="text-amber-600" size={16} />
-              <span className="text-sm font-semibold text-amber-700">Partial upload</span>
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <FiAlertCircle className="text-amber-600" size={16} />
+                <span className="text-sm font-semibold text-amber-700">Partial upload</span>
+              </div>
+              {uploadDurationMs && (
+                <span className="text-[11px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded font-medium tabular-nums">
+                  {formatMs(uploadDurationMs)}
+                </span>
+              )}
             </div>
             <p className="text-xs text-amber-700 ml-6 mb-2">
               {fileProgresses.filter(f => f.status === "completed").length} file(s) uploaded successfully.
@@ -407,34 +339,136 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
                 </li>
               ))}
             </ul>
-            <Button
-              size="sm"
-              onPress={handleUpload}
-              className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium"
-            >
-              Retry Failed Files
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                onPress={handleUpload}
+                className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-medium h-8"
+              >
+                Retry
+              </Button>
+              <Button
+                size="sm"
+                variant="bordered"
+                onPress={() => {
+                  UploadTaskManager.instance.clear(sessionId!);
+                  clearFiles();
+                  setSelectedFormat("");
+                  setPrimaryExt("");
+                }}
+                className="flex-1 border-amber-200 text-amber-700 hover:bg-amber-100 h-8"
+              >
+                Dismiss
+              </Button>
+            </div>
           </div>
         )}
 
-        {/* Validation errors (missing files) */}
-        {incompleteGroups.length > 0 && phase === "idle" && (
-          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-            <div className="flex items-center gap-2 mb-2">
-              <FiAlertCircle className="text-amber-600" size={16} />
-              <span className="text-sm font-semibold text-amber-700">Missing required files</span>
+        {/* Selection UI - Only shown when in 'idle' phase */}
+        {phase === "idle" && (
+          <>
+            {/* Server format warning */}
+            {supportedFormatsQuery.isError && (
+              <div className="flex items-start gap-2 p-2.5 mb-3 bg-amber-50 border border-amber-200 rounded-lg">
+                <FiAlertCircle className="text-amber-600 flex-shrink-0 mt-0.5" size={14} />
+                <p className="text-xs text-amber-700">
+                  Using cached formats. Server list unavailable.
+                </p>
+              </div>
+            )}
+
+            <FormatSelector
+              selectedFormat={selectedFormat}
+              onFormatChange={handleFormatSelect}
+              supportedFormats={supportedFormats}
+            />
+
+            {selectedFormat && (
+              <>
+                <FileInput
+                  selectedFormat={selectedFormat}
+                  supportedFormats={supportedFormats}
+                  onFileChange={setFiles}
+                />
+                <FileList files={files} missingExts={missingExts} />
+
+                {/* Action buttons */}
+                {showActionButtons && (
+                  <div className="flex gap-2 mt-4">
+                    <Button
+                      onPress={handleUpload}
+                      isDisabled={buttonConfig.disabled}
+                      className={`flex-1 ${buttonConfig.disabled ? "bg-gray-300" : "bg-gray-900 hover:bg-gray-800"} text-white font-medium transition-colors`}
+                    >
+                      {buttonConfig.label}
+                    </Button>
+                  </div>
+                )}
+
+                {/* Validation errors (missing files) */}
+                {incompleteGroups.length > 0 && (
+                  <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                    <div className="flex items-center gap-2 mb-2">
+                      <FiAlertCircle className="text-amber-600" size={16} />
+                      <span className="text-sm font-semibold text-amber-700">Missing required files</span>
+                    </div>
+                    <ul className="space-y-1.5 ml-6">
+                      {Object.entries(failedDetails).map(([key, missing]) => {
+                        const names = displayCompletedGroupNames[key] || [key];
+                        return (
+                          <li key={key} className="text-xs text-amber-700">
+                            <span className="font-medium">{names.join(", ")}</span>
+                            <span className="text-amber-600"> — needs: {missing.join(", ")}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )}
+
+        {/* Progress UI - Shown during active phases */}
+        {(phase === "uploading" || phase === "processing") && selectedFormat && (
+          <div className="mt-2">
+            {/* Action buttons for active phases */}
+            <div className="flex gap-2 mb-4">
+              <Button
+                isDisabled={true}
+                className="flex-1 bg-gray-300 text-white font-medium transition-colors"
+              >
+                {buttonConfig.label}
+              </Button>
+
+              <Button
+                onPress={() => {
+                  if (sessionId) UploadTaskManager.instance.cancelUpload(sessionId, files);
+                }}
+                variant="bordered"
+                className="flex-1 border-red-300 text-red-600 hover:bg-red-50"
+              >
+                Cancel
+              </Button>
             </div>
-            <ul className="space-y-1.5 ml-6">
-              {Object.entries(failedDetails).map(([key, missing]) => {
-                const names = displayCompletedGroupNames[key] || [key];
-                return (
-                  <li key={key} className="text-xs text-amber-700">
-                    <span className="font-medium">{names.join(", ")}</span>
-                    <span className="text-amber-600"> — needs: {missing.join(", ")}</span>
-                  </li>
-                );
-              })}
-            </ul>
+
+            {/* Resume indicator */}
+            {isResuming && phase === "uploading" && (
+              <div className="flex items-center gap-2 mb-3 p-2 bg-blue-50 border border-blue-200 rounded-lg">
+                <span className="text-blue-500 text-sm">↻</span>
+                <p className="text-xs text-blue-700">
+                  Resuming previous upload...
+                </p>
+              </div>
+            )}
+
+            <UploadProgress
+              uploadPct={uploadPct}
+              processingPct={processingPct}
+              phase={phase}
+              fileProgresses={fileProgresses}
+            />
           </div>
         )}
       </div>

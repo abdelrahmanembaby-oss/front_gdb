@@ -49,6 +49,7 @@ const RasterLayers = React.memo(() => {
           token: access.token,
           tileBaseUrl: access.tileBaseUrl,
           expiresAt: access.expiresAt,
+          metadata: access.metadata,
         };
       },
       onError: (err) => {
@@ -88,6 +89,7 @@ const RasterLayers = React.memo(() => {
           assetId={raster.assetId}
           token={raster.token}
           tileBaseUrl={raster.tileBaseUrl}
+          metadata={raster.metadata}
         />
       ))}
     </>

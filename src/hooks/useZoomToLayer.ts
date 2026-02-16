@@ -11,8 +11,8 @@ import {
 } from "@/redux/slices/mapSlice";
 
 type ZoomTarget =
-  | { layerType: LayerType.RASTER | LayerType.VECTOR; name: string; assetId?: string }
-  | { layerType: LayerType.THEMATIC; mapConfig: MapConfig };
+  | { layerType: typeof LayerType.RASTER | typeof LayerType.VECTOR; name: string; assetId?: string }
+  | { layerType: typeof LayerType.THEMATIC; mapConfig: MapConfig };
 
 const buildZoomId = (prefix: string) => `${Date.now()}-${prefix}`;
 

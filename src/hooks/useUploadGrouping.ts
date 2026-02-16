@@ -32,12 +32,16 @@ export const useUploadGrouping = (
   } | null>(null);
 
   const storageKey = `upload_file_metadata_${sessionId}`;
+  const [hasCleared, setHasCleared] = useState(false);
 
   // Session storage sync - Store full file metadata instead of just names
   useEffect(() => {
     if (!sessionId) return;
     try {
       if (!files.length) {
+        // Only restore if we haven't explicitly cleared in this session
+        if (hasCleared) return;
+
         const raw = sessionStorage.getItem(storageKey);
         if (raw) {
           const fileMetadata: Array<{ name: string; size: number; type: string; lastModified: number }> = JSON.parse(raw);
@@ -55,6 +59,8 @@ export const useUploadGrouping = (
           }
         }
       } else {
+        // If we have files, we definitely haven't cleared them now
+        setHasCleared(false);
         // Cache full file metadata
         const fileMetadata = files.map(f => ({
           name: f.name,
@@ -67,9 +73,10 @@ export const useUploadGrouping = (
     } catch (e) {
       console.warn("Failed to sync sessionStorage", e);
     }
-  }, [files, sessionId, storageKey]);
+  }, [files, sessionId, storageKey, hasCleared]);
 
   const clearFiles = useCallback(() => {
+    setHasCleared(true);
     setFiles([]);
     setCompleteGroups([]);
     setIncompleteGroups([]);

@@ -1,8 +1,7 @@
 import React, { useState } from "react";
 import type { UploadProgressProps, FileProgress } from "../../../../types/upload.types";
-import { FiChevronDown, FiChevronUp, FiCheck, FiX, FiLoader, FiClock, FiLink } from "react-icons/fi";
+import { FiChevronDown, FiChevronUp, FiCheck, FiX, FiLoader, FiClock } from "react-icons/fi";
 import { MdDoneAll } from "react-icons/md";
-import { UploadTaskManager } from "../../../../services/UploadTaskManager";
 import { Button } from "@heroui/react";
 
 const formatBytes = (bytes: number): string => {
@@ -13,16 +12,10 @@ const formatBytes = (bytes: number): string => {
   return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
 };
 
-const FileProgressItem: React.FC<{ 
-  file: FileProgress; 
-  sessionId: string;
-  onReconnect?: (filename: string) => void;
-}> = ({ file, sessionId, onReconnect }) => {
+const FileProgressItem: React.FC<{
+  file: FileProgress;
+}> = ({ file }) => {
   const pct = file.size > 0 ? Math.round((file.loaded / file.size) * 100) : 0;
-  
-  // Detect if handle is missing (orphaned after refresh)
-  const isOrphaned = ["uploading", "processing", "pending"].includes(file.status) && 
-                    UploadTaskManager.instance.isHandleMissing(sessionId, file.filename);
 
   const statusConfig = {
     pending: {
@@ -70,37 +63,15 @@ const FileProgressItem: React.FC<{
     <div className="py-2.5 first:pt-1 last:pb-1 w-full min-w-0">
       <div className="flex items-center gap-2 text-xs w-full min-w-0">
         <span className="flex-shrink-0">{statusConfig.icon}</span>
-        <div className="flex-1 flex flex-col min-w-0">
-          <span className="truncate text-gray-700 font-medium" title={file.filename}>
-            {file.filename}
-          </span>
-          {isOrphaned && (
-            <span className="text-[10px] text-amber-600 font-medium flex items-center gap-1">
-              <FiLink size={10} /> Connection lost
-            </span>
-          )}
-        </div>
-        
+        <span className="flex-1 truncate text-gray-700 font-medium" title={file.filename}>
+          {file.filename}
+        </span>
         <div className="flex items-center gap-2 ml-auto">
-          {isOrphaned ? (
-            <Button
-              size="sm"
-              variant="flat"
-              color="warning"
-              className="h-6 min-w-0 px-2 text-[10px] font-bold"
-              onPress={() => onReconnect?.(file.filename)}
-            >
-              Reconnect
-            </Button>
-          ) : (
-            <>
-              <span className="text-gray-400 whitespace-nowrap text-[11px]">
-                {(file.status === "uploading" || file.status === "processing") ? `${formatBytes(file.loaded)} / ${formatBytes(file.size)}` : (file.status === "skipped" ? "Existing" : formatBytes(file.size))}
-              </span>
-              {(file.status === "uploading" || file.status === "processing") && (
-                <span className={`${statusConfig.textColor} font-semibold w-9 text-right`}>{pct}%</span>
-              )}
-            </>
+          <span className="text-gray-400 whitespace-nowrap text-[11px]">
+            {(file.status === "uploading" || file.status === "processing") ? `${formatBytes(file.loaded)} / ${formatBytes(file.size)}` : (file.status === "skipped" ? "Existing" : formatBytes(file.size))}
+          </span>
+          {(file.status === "uploading" || file.status === "processing") && (
+            <span className={`${statusConfig.textColor} font-semibold w-9 text-right`}>{pct}%</span>
           )}
         </div>
       </div>
@@ -148,16 +119,11 @@ const getStatusMessage = (
   return "Preparing...";
 };
 
-export const UploadProgress: React.FC<UploadProgressProps & { 
-  sessionId?: string;
-  onReconnect?: (filename: string) => void;
-}> = ({
+export const UploadProgress: React.FC<UploadProgressProps> = ({
   uploadPct,
   processingPct,
   phase,
   fileProgresses = [],
-  sessionId,
-  onReconnect,
 }) => {
   const [expanded, setExpanded] = useState(true);
   const isUploading = phase === "uploading";
@@ -229,11 +195,9 @@ export const UploadProgress: React.FC<UploadProgressProps & {
           {expanded && (
             <div className="px-3 max-h-44 overflow-y-auto overflow-x-hidden divide-y divide-gray-50 bg-white">
               {fileProgresses.map((file) => (
-                <FileProgressItem 
-                  key={file.filename} 
-                  file={file} 
-                  sessionId={sessionId || ""} 
-                  onReconnect={onReconnect}
+                <FileProgressItem
+                  key={file.filename}
+                  file={file}
                 />
               ))}
             </div>

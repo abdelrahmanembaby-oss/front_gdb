@@ -1,6 +1,6 @@
 import { addToast } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import BrandLoading from "../../../../components/BrandLoading";
@@ -16,10 +16,13 @@ import {
   TaskStatus,
 } from "../../../../constants/taskStatus";
 import { SSEEventType } from "../../../../constants/sseEvents";
-import type { Message, SSEMessage } from "../../../../types/chat.types";
+import type { Message, SSEMessage, TaskStep } from "../../../../types/chat.types";
 import type { TaskDetails } from "../../../../types/api.types";
 import { getTaskProgress } from "@/utils/taskUtils";
 import { FaCheckCircle, FaExclamationCircle, FaCircleNotch, FaRegCircle } from "react-icons/fa";
+
+// Ephemeral inline steps keyed by task_id → step_id → TaskStep
+type StepMap = Record<number, Record<string, TaskStep>>;
 
 interface RunningTasksProps {
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
@@ -29,25 +32,44 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const dispatch = useDispatch();
   const processingTasks = useSelector(selectProcessingTasks);
-  
+  const [inlineSteps, setInlineSteps] = useState<StepMap>({});
+  const inlineStepsRef = useRef<StepMap>({});
+
   const { data: tasks = [] } = useSessionTasks(
-    sessionId, 
-    [], 
-    true, 
-    30000 
+    sessionId,
+    [],
+    true,
+    30000
   );
-  
+
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
 
   const handleSSEMessage = useCallback(
     (msg: SSEMessage) => {
-      const task = msg.data;
-      if (!task) return;
+      const data = msg.data;
+      if (!data) return;
 
       switch (msg.type) {
-        case SSEEventType.TASK_STATE:
-          if (!task.toolcall_id) return;
+        case SSEEventType.TASK_STEP: {
+          const { task_id, step_id, step_name, status, message } = data;
+          if (!task_id || !step_id) break;
+          const prev = inlineStepsRef.current;
+          const updated: StepMap = {
+            ...prev,
+            [task_id]: {
+              ...(prev[task_id] ?? {}),
+              [step_id]: { step_id, step_name, status, message },
+            },
+          };
+          inlineStepsRef.current = updated;
+          setInlineSteps(updated);
+          break;
+        }
+
+        case SSEEventType.TASK_STATE: {
+          const task = data;
+          if (!task.toolcall_id && !task.parent_id) return;
 
           if (
             ![
@@ -63,6 +85,7 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
             }, 30000);
           }
 
+
           queryClient.setQueryData<TaskDetails[]>(
             ["session-tasks", sessionId, [], true],
             (old = []) => {
@@ -71,9 +94,9 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
                 const currentTask = old[idx];
                 const isFinished = !ACTIVE_TASK_STATUSES.has(currentTask.status);
                 const isIncomingActive = ACTIVE_TASK_STATUSES.has(task.status);
-                
+
                 if (isFinished && isIncomingActive) {
-                   return old;
+                  return old;
                 }
 
                 const updated = [...old];
@@ -96,9 +119,10 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
             });
           }
           break;
+        }
 
         case SSEEventType.AGENT_TASK_COMPLETED:
-          dispatch(finishProcessing(task.task_id));
+          dispatch(finishProcessing(data.task_id));
           break;
 
         default:
@@ -113,17 +137,27 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
     return unsubscribe;
   }, [subscribe, handleSSEMessage]);
 
-  // 🔹 Logic: Group children by active parents
-  const rootTasks = tasks.filter(t => !t.parent_id && (ACTIVE_TASK_STATUSES.has(t.status) || processingTasks[t.task_id]));
+  // One visible card per workflow name — keep only the most recent generation
+  const rootTasks = Object.values(
+    tasks
+      .filter(t => !t.parent_id && (ACTIVE_TASK_STATUSES.has(t.status) || processingTasks[t.task_id]))
+      .reduce((acc, t) => {
+        if (!acc[t.name] || t.task_id > acc[t.name].task_id) acc[t.name] = t;
+        return acc;
+      }, {} as Record<string, TaskDetails>)
+  );
   const allSubTasks = tasks.filter(t => t.parent_id);
 
   const renderStatusIcon = (status: string) => {
     switch (status) {
       case TaskStatus.SUCCESS:
+      case "success":
         return <FaCheckCircle className="text-green-500" size={14} />;
       case TaskStatus.FAILURE:
+      case "failure":
         return <FaExclamationCircle className="text-red-500" size={14} />;
       case TaskStatus.PROGRESS:
+      case "progress":
         return <FaCircleNotch className="text-blue-500 animate-spin" size={14} />;
       default:
         return <FaRegCircle className="text-slate-300" size={14} />;
@@ -133,15 +167,17 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
   return (
     <div className="flex flex-col gap-4">
       {rootTasks.map((parent) => {
-        const children = allSubTasks.filter(st => Number(st.parent_id) === Number(parent.task_id));
+        const dbChildren = allSubTasks.filter(st => Number(st.parent_id) === Number(parent.task_id));
+        const stepChildren = Object.values(inlineSteps[parent.task_id] ?? {});
+        const hasChildren = dbChildren.length > 0 || stepChildren.length > 0;
         const parentProgress = getTaskProgress(parent);
-        
+
         return (
           <div key={parent.task_id} className="flex items-start gap-2 justify-start group animate-in fade-in slide-in-from-left-4 duration-500">
             <div className="w-6 h-6 flex-shrink-0 mt-1">
               <BrandLoading />
             </div>
-            
+
             <div className="w-full max-w-2xl border rounded-2xl shadow-sm bg-white border-slate-200 overflow-hidden rounded-bl-none">
               {/* Header */}
               <div className="px-4 py-3 bg-slate-50/50 border-b border-slate-100 flex justify-between items-center">
@@ -167,19 +203,19 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
                   </p>
                 )}
 
-                {/* Sub-tasks Timeline */}
-                {children.length > 0 && (
+                {/* Steps Timeline (DB subtasks + inline steps) */}
+                {hasChildren && (
                   <div className="relative pl-2 pt-2">
                     {/* Vertical Rail */}
                     <div className="absolute left-[15px] top-4 bottom-4 w-[2px] bg-slate-100" />
-                    
+
                     <div className="space-y-5">
-                      {children.sort((a,b) => a.task_id - b.task_id).map((child) => (
+                      {/* Real DB subtasks */}
+                      {dbChildren.sort((a, b) => a.task_id - b.task_id).map((child) => (
                         <div key={child.task_id} className="relative flex items-start gap-4">
                           <div className="relative z-10 bg-white p-0.5 rounded-full mt-1">
                             {renderStatusIcon(child.status)}
                           </div>
-                          
                           <div className="flex flex-col gap-0.5">
                             <div className="flex items-center gap-2">
                               <span className={`text-sm font-medium ${child.status === TaskStatus.PROGRESS ? 'text-blue-600' : 'text-slate-700'}`}>
@@ -195,12 +231,34 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
                           </div>
                         </div>
                       ))}
+
+                      {/* Inline step events (ephemeral, no DB row) */}
+                      {stepChildren.map((step) => (
+                        <div key={step.step_id} className="relative flex items-start gap-4">
+                          <div className="relative z-10 bg-white p-0.5 rounded-full mt-1">
+                            {renderStatusIcon(step.status)}
+                          </div>
+                          <div className="flex flex-col gap-0.5">
+                            <div className="flex items-center gap-2">
+                              <span className={`text-sm font-medium ${step.status === 'progress' ? 'text-blue-600' : 'text-slate-700'}`}>
+                                {step.step_name}
+                              </span>
+                              {step.status === "success" && (
+                                <span className="text-[10px] font-bold text-green-600 bg-green-50 px-1.5 py-0.5 rounded uppercase">Done</span>
+                              )}
+                            </div>
+                            <span className="text-xs text-slate-500">
+                              {step.message || (step.status === "success" ? "Completed successfully" : "Running...")}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}
 
-                {/* Current Main Action (if no children or if parent is just starting) */}
-                {children.length === 0 && (
+                {/* Spinner fallback when no steps yet */}
+                {!hasChildren && (
                   <div className="flex items-center gap-3 text-sm text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200">
                     <FaCircleNotch className="animate-spin text-blue-400" />
                     <span>{parent.progress_message || "Initializing workflow..."}</span>
