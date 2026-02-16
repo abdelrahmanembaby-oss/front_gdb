@@ -42,6 +42,7 @@ export interface PersistedUploadState {
 
 export interface FormatConfig {
   label: string;
+  kind?: string;
   primaryExt: string;
   required: string[];
   optional?: string[];

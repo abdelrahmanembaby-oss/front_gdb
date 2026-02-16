@@ -15,6 +15,7 @@ export const SUPPORTED_FORMATS: Record<
   string,
   {
     label: string;
+    kind: string;
     primaryExt: string;
     required: string[];
     optional?: string[];
@@ -25,6 +26,7 @@ export const SUPPORTED_FORMATS: Record<
 > = {
   vector_shapefile: {
     label: "Shapefile",
+    kind: "vector",
     primaryExt: ".shp",
     required: [".shx", ".dbf", ".prj"],
     optional: [
@@ -42,9 +44,10 @@ export const SUPPORTED_FORMATS: Record<
     ],
     active: true,
   },
-  vector_gpkg: { label: "GPKG", primaryExt: ".gpkg", required: [], optional: [], active: true },
+  vector_gpkg: { label: "GPKG", kind: "vector", primaryExt: ".gpkg", required: [], optional: [], active: true },
   container_gdb: {
     label: "FileGDB",
+    kind: "vector",
     primaryExt: ".gdb",
     required: [],
     optional: [],
@@ -52,13 +55,14 @@ export const SUPPORTED_FORMATS: Record<
     isDirectory: true,
     active: true,
   },
-  tabular_csv: { label: "CSV", primaryExt: ".csv", required: [], alternatePrimaryExts: [".tsv"], active: true },
-  generic_document_pdf: { label: "PDF", primaryExt: ".pdf", required: [], active: true },
-  generic_document_word: { label: "Word", primaryExt: ".docx", required: [], alternatePrimaryExts: [".doc"], active: true },
-  tabular_excel: { label: "Excel", primaryExt: ".xlsx", required: [], alternatePrimaryExts: [".xls"], active: true },
-  generic_document_ppt: { label: "PowerPoint", primaryExt: ".pptx", required: [], alternatePrimaryExts: [".ppt"], active: true },
+  tabular_csv: { label: "CSV", kind: "tabular", primaryExt: ".csv", required: [], alternatePrimaryExts: [".tsv"], active: true },
+  generic_document_pdf: { label: "PDF", kind: "document", primaryExt: ".pdf", required: [], active: true },
+  generic_document_word: { label: "Word", kind: "document", primaryExt: ".docx", required: [], alternatePrimaryExts: [".doc"], active: true },
+  tabular_excel: { label: "Excel", kind: "tabular", primaryExt: ".xlsx", required: [], alternatePrimaryExts: [".xls"], active: true },
+  generic_document_ppt: { label: "PowerPoint", kind: "document", primaryExt: ".pptx", required: [], alternatePrimaryExts: [".ppt"], active: true },
   raster_geotiff: {
     label: "Raster (GeoTIFF)",
+    kind: "raster",
     primaryExt: ".tif",
     required: [],
     optional: [".tfw"],
@@ -67,72 +71,22 @@ export const SUPPORTED_FORMATS: Record<
   },
   vector_geojson: {
     label: "GeoJSON",
+    kind: "vector",
     primaryExt: ".geojson",
     required: [],
     optional: [],
     active: true,
   },
-  vector_kml: { label: "KML", primaryExt: ".kml", required: [], optional: [], active: false },
-  raster_netcdf: { label: "NetCDF", primaryExt: ".nc", required: [], active: false },
-  raster_zarr: { label: "ZARR", primaryExt: ".zarr", required: [], isDirectory: true, active: false },
-  tabular_parquet: { label: "Parquet", primaryExt: ".parquet", required: [], active: true },
+  vector_kml: { label: "KML", kind: "vector", primaryExt: ".kml", required: [], optional: [], active: false },
+  raster_netcdf: { label: "NetCDF", kind: "raster", primaryExt: ".nc", required: [], active: false },
+  raster_zarr: { label: "ZARR", kind: "raster", primaryExt: ".zarr", required: [], isDirectory: true, active: false },
+  tabular_parquet: { label: "Parquet", kind: "vector", primaryExt: ".parquet", required: [], active: true },
 };
 
 export const LAYER_Z_INDICES = {
   BASE_TILE: 1,
   MAP_LAYER: 10,
 };
-
-export const TABLE_FILE_EXTS = [
-  ".csv",
-  ".geojson",
-  ".shp",
-  ".gpkg",
-  ".kml",
-  ".xyz",
-  ".parquet",
-  ".nc",
-  ".zarr",
-  ".fgb",
-];
-
-export const MAP_FILE_EXTS = [
-  ".geojson",
-  ".shp",
-  ".gpkg",
-  ".gdb",
-  ".kml",
-  ".tif",
-  ".tiff",
-  ".zarr",
-  ".fgb",
-];
-
-export const RASTER_FILE_EXTS = [
-  ".tif",
-  ".tiff",
-  ".jp2",
-  ".grb",
-  ".grb2",
-  ".img",
-  ".zarr",
-];
-
-export const VECTOR_FILE_EXTS = [
-  ".geojson",
-  ".shp",
-  ".gpkg",
-  ".gdb",
-  ".kml",
-  ".kmz",
-  ".gml",
-  ".fgb",
-];
-
-export const PDF_FILE_EXTS = [".pdf"];
-export const WORD_FILE_EXTS = [".doc", ".docx"];
-export const EXCEL_FILE_EXTS = [".xls", ".xlsx"];
-export const POWERPOINT_FILE_EXTS = [".ppt", ".pptx"];
 
 export type FileType =
   | "RASTER"

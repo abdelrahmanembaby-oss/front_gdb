@@ -3,7 +3,7 @@ import { SSEEventType } from "../constants/sseEvents";
 import { type PersistedUploadState, type FileProgress } from "../types/upload.types";
 import { ResumableUploadEngine } from "./ResumableUploadEngine";
 import type { UploadCompleteResponse } from "../types/api.types";
-import { SUPPORTED_FORMATS, MAP_FILE_EXTS } from "../utils/data";
+import { SUPPORTED_FORMATS } from "../utils/data";
 import { getTaskMetadata, getTaskProgress } from "../utils/taskUtils";
 import { UploadProgressCalculator } from "../utils/uploadProgress";
 import store from "../redux/store";
@@ -366,9 +366,10 @@ export class UploadTaskManager {
         allInstructions.forEach(({ file, instruction: instr, assetId }) => {
           const lowerName = file.name.toLowerCase();
 
-          // Only apply weighting if it's a map file AND preprocessing is actually enabled on the server
-          // Note: Only apply to known geospatial formats that backend always preprocesses
-          const isWeighted = preprocessingEnabled && MAP_FILE_EXTS.some(ext => lowerName.endsWith(ext));
+          // Apply weighting (70/30) to all primary files since they all undergo preprocessing now.
+          // Note: Sidecar files (like .shx, .dbf) don't get their own preprocessing tasks,
+          // they are consumed by the primary file's task.
+          const isWeighted = preprocessingEnabled && instr.upload_type === "primary";
 
           // Use resume_offset directly — bytes already received by GCS
           let initialLoaded = instr.resume_offset || 0;
@@ -386,7 +387,7 @@ export class UploadTaskManager {
             assetId: assetId,  // Store asset_id for task tracking
             isResumed: (instr.resume_offset != null && instr.resume_offset > 0) || instr.already_completed,
             isWeighted,
-            role: "primary" // Determined by backend
+            role: instr.upload_type as any || "primary"
           };
 
           fileMap!.set(file.name, progress);
@@ -417,6 +418,7 @@ export class UploadTaskManager {
             return;
           }
 
+          // Use the weighted status determined during initialization
           const isWeighted = fp.isWeighted || false;
 
           // Store weighted status in FileProgress for later use and update status

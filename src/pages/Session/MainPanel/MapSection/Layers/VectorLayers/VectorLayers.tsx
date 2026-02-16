@@ -1,80 +1,57 @@
-import api from "@/axios/Axios";
 import {
   selectSelectedLayers,
   selectVectorLayersMetadata,
 } from "@/redux/slices/mapSlice";
-import { useQueries } from "@tanstack/react-query";
 import React from "react";
 import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import VectorLayer from "./VectorLayer";
 import { LayerType } from "@/constants/layerTypes";
-import { config } from "@/config/config";
+import { useVectorTileSource } from "@/hooks/useVectorTileSource";
 
-interface VectorData {
-  name: string;
-  url: string;
-  assetId?: string;
+interface VectorLayerWrapperProps {
+  assetId: string;
+  layerIndex: number;
 }
+
+const VectorLayerWrapper: React.FC<VectorLayerWrapperProps> = ({ assetId, layerIndex }) => {
+  const { id: sessionId } = useParams<{ id: string }>();
+  const vectorLayersMetadata = useSelector(selectVectorLayersMetadata);
+  
+  const { url, metadata, isLoading } = useVectorTileSource(assetId, sessionId);
+
+  if (isLoading || !url) return null;
+
+  // Use the merged metadata from Redux (hook handles the dispatch)
+  const finalMetadata = vectorLayersMetadata[assetId] || metadata || [];
+
+  return (
+    <VectorLayer
+      key={assetId}
+      layerData={{ name: assetId, url, assetId }}
+      layerIndex={layerIndex}
+      metadata={finalMetadata}
+    />
+  );
+};
 
 const VectorLayers: React.FC = () => {
   const selectedLayers = useSelector(selectSelectedLayers);
-  const vectorLayersMetadata = useSelector(selectVectorLayersMetadata);
-  const dynamicLayers = selectedLayers.filter(
-    (l) => l.layerType === LayerType.VECTOR
-  );
-  const { id: sessionId } = useParams<{ id: string }>();
-
-  const dynamicVectorQueries = useQueries({
-    queries: dynamicLayers.map((layer) => ({
-      queryKey: ["dynamic-vector", layer.assetId, sessionId],
-      queryFn: async () => {
-        if (!layer.assetId) return null;
-
-        // 1. Get tile access token (same pattern as PBF / COG)
-        const { data: tokenData } = await api.get(
-          `/visualizations/tiles/access?asset_id=${layer.assetId}&type=geoparquet&session_id=${sessionId}`
-        );
-
-        // 2. Construct the dynamic MVT tile URL
-        const tileBase =
-          tokenData.url ||
-          `${config.apiBaseUrl.replace(/\/$/, "")}/visualizations/tiles/dynamic`;
-        const mvtUrl = `${tileBase.replace(/\/$/, "")}/${layer.assetId}/{z}/{x}/{y}.pbf?session_id=${tokenData.token}`;
-
-        return {
-          name: layer.assetId,
-          url: mvtUrl,
-          assetId: layer.assetId,
-        };
-      },
-      enabled: !!sessionId && !!layer.assetId,
-      staleTime: 20 * 60 * 1000,
-    })),
-  });
-
-  const vectorData = dynamicVectorQueries
-    .map((q) => q.data)
-    .filter(
-      (d): d is VectorData =>
-        d !== null && d !== undefined && typeof d.url === "string" && d.url !== ""
-    );
+  const vectorLayers = selectedLayers.filter((l) => l.layerType === LayerType.VECTOR);
 
   return (
     <>
-      {vectorData.map((layerData) => {
+      {vectorLayers.map((layer) => {
         const layerIndex = selectedLayers.findIndex(
-          (l) => l.assetId === layerData.assetId
+          (l) => l.assetId === layer.assetId
         );
-        if (layerIndex === -1) return null;
+        if (layerIndex === -1 || !layer.assetId) return null;
 
-        const metadata = vectorLayersMetadata[layerData.assetId || ""] || [];
         return (
-          <VectorLayer
-            key={layerData.assetId}
-            layerData={layerData}
-            layerIndex={layerIndex}
-            metadata={metadata}
+          <VectorLayerWrapper 
+            key={layer.assetId} 
+            assetId={layer.assetId} 
+            layerIndex={layerIndex} 
           />
         );
       })}

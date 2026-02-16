@@ -1,15 +1,7 @@
 import type { SessionFile } from "../types/session.types";
 import {
-    EXCEL_FILE_EXTS,
     FILE_TYPE_ICONS,
-    MAP_FILE_EXTS,
-    PDF_FILE_EXTS,
-    POWERPOINT_FILE_EXTS,
-    RASTER_FILE_EXTS,
     SUPPORTED_FORMATS,
-    TABLE_FILE_EXTS,
-    VECTOR_FILE_EXTS,
-    WORD_FILE_EXTS,
 } from "./data";
 import type { FileType, FileTypeIconConfig } from "./data";
 
@@ -50,17 +42,25 @@ export const classifyFile = (
     const lowerName = name.toLowerCase();
     const ext = "." + (lowerName.split(".").pop() || "");
 
-    // 1. Direct classification if Kind is provided (preferred)
-    const knownKind = options.kind?.toLowerCase();
-    const isRaster = knownKind === "raster" || RASTER_FILE_EXTS.some((e) => lowerName.endsWith(e));
-    let isVector = knownKind === "vector" || VECTOR_FILE_EXTS.some((e) => lowerName.endsWith(e));
+    // 1. Resolve format info from SUPPORTED_FORMATS if possible
+    let formatInfo = Object.values(SUPPORTED_FORMATS).find(
+        (f) =>
+            f.primaryExt.toLowerCase() === ext ||
+            f.alternatePrimaryExts?.some((alt) => alt.toLowerCase() === ext)
+    );
+
+    // 2. Direct classification if Kind is provided (preferred)
+    const knownKind = options.kind?.toLowerCase() || formatInfo?.kind;
+
+    const isRaster = knownKind === "raster";
+    let isVector = knownKind === "vector";
     // Vector and tabular files both have tables (attribute tables for vector, data tables for tabular)
-    const isTable = knownKind === "tabular" || knownKind === "vector" || TABLE_FILE_EXTS.some((e) => lowerName.endsWith(e));
-    const isPdf = knownKind === "document" && lowerName.endsWith(".pdf") || PDF_FILE_EXTS.some((e) => lowerName.endsWith(e));
-    const isWord = WORD_FILE_EXTS.some((e) => lowerName.endsWith(e));
-    const isExcel = EXCEL_FILE_EXTS.some((e) => lowerName.endsWith(e));
-    const isPowerPoint = POWERPOINT_FILE_EXTS.some((e) => lowerName.endsWith(e));
-    const isGdb = (knownKind === "vector" && lowerName.endsWith(".gdb")) || lowerName.endsWith(".gdb");
+    const isTable = knownKind === "tabular" || knownKind === "vector";
+    const isPdf = (knownKind === "document" || knownKind === "other") && lowerName.endsWith(".pdf");
+    const isWord = (knownKind === "document" || knownKind === "other") && (lowerName.endsWith(".doc") || lowerName.endsWith(".docx"));
+    const isExcel = (knownKind === "tabular" || knownKind === "other") && (lowerName.endsWith(".xls") || lowerName.endsWith(".xlsx"));
+    const isPowerPoint = (knownKind === "document" || knownKind === "other") && (lowerName.endsWith(".ppt") || lowerName.endsWith(".pptx"));
+    const isGdb = knownKind === "vector" && lowerName.endsWith(".gdb") || lowerName.endsWith(".gdb");
 
     let isMap = isRaster || isVector;
 
@@ -96,7 +96,7 @@ export const classifyFile = (
         label = "PowerPoint";
     }
 
-    // Special handling for GeoParquet
+    // Special handling for GeoParquet (always Vector/Map)
     if (ext === ".parquet" && (knownKind === "vector" || options.isGeoParquet)) {
         isVector = true;
         isMap = true;

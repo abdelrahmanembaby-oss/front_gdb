@@ -1,0 +1,88 @@
+import api from "@/axios/Axios";
+import { setVectorLayerMetadata } from "@/redux/slices/mapSlice";
+import { useQuery } from "@tanstack/react-query";
+import { useDispatch } from "react-redux";
+import { config } from "@/config/config";
+
+export interface VectorTileSource {
+  url: string;
+  metadata: any[];
+  isLoading: boolean;
+  error: any;
+}
+
+/**
+ * Custom hook to fetch tile access and construct URL for a vector asset.
+ * Handles Tippecanoe metadata parsing and Redux state sync.
+ * Supports fallback to filename for legacy assets.
+ */
+export const useVectorTileSource = (assetId?: string, sessionId?: string, filename?: string): VectorTileSource => {
+  const dispatch = useDispatch();
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["vector-tile-source", assetId || filename, sessionId],
+    queryFn: async () => {
+      if ((!assetId && !filename) || !sessionId) return null;
+
+      const params: any = { session_id: sessionId, type: "pbf" };
+      if (assetId) {
+        params.asset_id = assetId;
+      } else if (filename) {
+        params.filename = filename;
+      }
+
+      // 1. Get PBF tile access token
+      const { data: tokenData } = await api.get("/visualizations/tiles/access", { params });
+
+      // 2. Construct the proxy tile URL
+      const tileBase = tokenData.url || `${config.apiBaseUrl.replace(/\/$/, "")}/tiles`;
+      const mvtUrl = `${tileBase.replace(/\/$/, "")}/vector/{z}/{x}/{y}.pbf?token=${tokenData.token}`;
+
+      // 3. Process metadata
+      const rawMetadata = tokenData.metadata || {};
+      let detectedGeometry = 'Polygon';
+      const targetId = assetId || filename || "";
+      
+      // Tippecanoe stores detailed stats in a stringified 'json' field
+      if (rawMetadata.json) {
+        try {
+          const parsedJson = JSON.parse(rawMetadata.json);
+          const layerStats = parsedJson.tilestats?.layers?.find(
+            (l: any) => l.layer === targetId
+          );
+          if (layerStats?.geometry) {
+            detectedGeometry = layerStats.geometry;
+          }
+        } catch (e) {
+          console.warn("[useVectorTileSource] Failed to parse tippecanoe json metadata", e);
+        }
+      }
+
+      const meta = [{ 
+        id: targetId, 
+        geometry: detectedGeometry,
+        ...rawMetadata
+      }];
+
+      // 🔹 Optimization: Dispatch to Redux immediately so 'Zoom to Layer' works
+      dispatch(setVectorLayerMetadata({
+        assetId: targetId,
+        metadata: meta,
+      }));
+
+      return {
+        url: mvtUrl,
+        metadata: meta
+      };
+    },
+    enabled: (!!assetId || !!filename) && !!sessionId,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  return {
+    url: data?.url || "",
+    metadata: data?.metadata || [],
+    isLoading,
+    error
+  };
+};
