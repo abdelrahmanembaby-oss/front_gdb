@@ -2,6 +2,8 @@ import { HeroUIProvider } from "@heroui/react";
 import { ToastProvider } from "@heroui/toast";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "maplibre-gl/dist/maplibre-gl.css";
+import maplibregl from "maplibre-gl";
+import { Protocol } from "pmtiles";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
@@ -11,6 +13,10 @@ import App from "./App.tsx";
 import { AuthProvider } from "./context/AuthContext/AuthProvider";
 import "./index.css";
 import store, { persistor } from "./redux/store";
+
+// Register PMTiles protocol for MapLibre
+const protocol = new Protocol();
+maplibregl.addProtocol("pmtiles", protocol.tile);
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -25,10 +25,8 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
 
   // Thematic layers always use the fresh URL from the hook, 
   // ensuring tokens are valid and dedicated servers are used.
-  const finalTiles = [url];
-
   return (
-    <Source id={id} type="vector" tiles={finalTiles} scheme="xyz">
+    <Source id={id} type="vector" url={url} scheme="xyz">
       {maplibre?.layers?.map((mlLayer: any) => {
         return (
           <Layer

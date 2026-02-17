@@ -94,10 +94,10 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   const sourceProps: any = {
     id: sourceId,
     type: "vector",
+    url: mvtUrl,
     minzoom: isNaN(sourceMinZoom) ? 0 : sourceMinZoom,
     maxzoom: isNaN(sourceMaxZoom) ? 22 : sourceMaxZoom,
     bounds: Array.isArray(sourceBounds) && sourceBounds.length === 4 ? sourceBounds : undefined,
-    tiles: [mvtUrl],
     scheme: "xyz",
   };
 

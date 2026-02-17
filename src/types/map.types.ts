@@ -9,8 +9,8 @@ export interface MapConfig {
   name: string;
   assetId?: string;
   dataset: string;
-  pbf_url?: string | null;
-  pbf_asset?: string;
+  pmtiles_url?: string | null;
+  pmtiles_asset?: string;
   is_permanent: boolean;
   column: string;
   legend: any;

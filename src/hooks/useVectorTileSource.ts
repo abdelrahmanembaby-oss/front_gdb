@@ -14,7 +14,7 @@ export interface VectorTileSource {
 /**
  * Custom hook to fetch tile access and construct URL for a vector asset.
  * Handles Tippecanoe metadata parsing and Redux state sync.
- * Supports fallback to filename for legacy assets.
+ * Now supports PMTiles for high-performance single-file visualization.
  */
 export const useVectorTileSource = (assetId?: string, sessionId?: string, filename?: string): VectorTileSource => {
   const dispatch = useDispatch();
@@ -24,19 +24,21 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
     queryFn: async () => {
       if ((!assetId && !filename) || !sessionId) return null;
 
-      const params: any = { session_id: sessionId, type: "pbf" };
+      const params: any = { session_id: sessionId, type: "pmtiles" };
       if (assetId) {
         params.asset_id = assetId;
       } else if (filename) {
         params.filename = filename;
       }
 
-      // 1. Get PBF tile access token
+      // 1. Get PMTiles access token
       const { data: tokenData } = await api.get("/visualizations/tiles/access", { params });
 
-      // 2. Construct the proxy tile URL
-      const tileBase = tokenData.url || `${config.apiBaseUrl.replace(/\/$/, "")}/tiles`;
-      const mvtUrl = `${tileBase.replace(/\/$/, "")}/vector/{z}/{x}/{y}.pbf?token=${tokenData.token}`;
+      // 2. Construct the PMTiles URL
+      // Endpoint is: /api/v1/tiles/pmtiles?token=...
+      // We prepend pmtiles:// so MapLibre uses our custom protocol
+      const tileBase = tokenData.url || `${config.apiBaseUrl.replace(/\/$/, "")}/tiles/pmtiles`;
+      const pmtilesUrl = `pmtiles://${tileBase.replace(/\/$/, "")}?token=${tokenData.token}`;
 
       // 3. Process metadata
       const rawMetadata = tokenData.metadata || {};
@@ -71,7 +73,7 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
       }));
 
       return {
-        url: mvtUrl,
+        url: pmtilesUrl,
         metadata: meta
       };
     },

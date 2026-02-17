@@ -18,6 +18,7 @@ const DevDashboardUserManagement = lazy(
   () => import("./pages/DevDashboard/UserManagement")
 );
 const GenerateTool = lazy(() => import("./pages/GenerateTool"));
+const SpatialLab = lazy(() => import("./pages/SpatialLab"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -99,6 +100,7 @@ const App = () => {
               </ProtectedRoute>
             }
           />
+          <Route path="/spatial-lab" element={<SpatialLab />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
