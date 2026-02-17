@@ -182,7 +182,9 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
               {/* Header */}
               <div className="px-4 py-3 bg-slate-50/50 border-b border-slate-100 flex justify-between items-center">
                 <div className="flex flex-col">
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Workflow</span>
+                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    {parent.tool_type === 'workflow' ? 'Workflow' : 'Tool'}
+                  </span>
                   <span className="font-semibold text-slate-800">
                     {parent.name.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
                   </span>

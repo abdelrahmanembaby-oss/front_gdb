@@ -236,6 +236,7 @@ export type TaskDetails = {
   progress_percent?: number | null;
   toolcall_id?: string;
   parent_id?: number | null;
+  tool_type?: 'tool' | 'workflow';
 };
 
 export interface ToolGenerationRequest {
