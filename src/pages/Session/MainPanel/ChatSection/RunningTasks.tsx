@@ -205,8 +205,8 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
                   </p>
                 )}
 
-                {/* Steps Timeline (DB subtasks + inline steps) */}
-                {hasChildren && (
+                {/* Steps Timeline (DB subtasks + inline steps) - ONLY for Workflows */}
+                {parent.tool_type === 'workflow' && hasChildren && (
                   <div className="relative pl-2 pt-2">
                     {/* Vertical Rail */}
                     <div className="absolute left-[15px] top-4 bottom-4 w-[2px] bg-slate-100" />
@@ -259,11 +259,14 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
                   </div>
                 )}
 
-                {/* Spinner fallback when no steps yet */}
-                {!hasChildren && (
+                {/* Status bar for Tools OR Workflows that haven't started steps yet */}
+                {(parent.tool_type !== 'workflow' || !hasChildren) && (
                   <div className="flex items-center gap-3 text-sm text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200">
-                    <FaCircleNotch className="animate-spin text-blue-400" />
-                    <span>{parent.progress_message || "Initializing workflow..."}</span>
+                    <FaCircleNotch className={`animate-spin ${parent.status === TaskStatus.PROGRESS ? 'text-blue-400' : 'text-slate-300'}`} />
+                    <span>
+                      {parent.progress_message || 
+                       (parent.tool_type === 'workflow' ? "Initializing workflow..." : "Executing tool...")}
+                    </span>
                   </div>
                 )}
               </div>
