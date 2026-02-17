@@ -119,7 +119,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
     }
   }, [cogInfo, metadata, name]);
 
-  // 🧮 Fetch statistics if not a standard RGB image (SKIPPED if metadata present and valid)
+  // 🧮 Fetch statistics if not a standard RGB image OR if it's high-bit RGB (SKIPPED if metadata present and valid)
   const { data: cogStats } = useQuery({
     queryKey: ["cog-statistics", sessionId, assetId, token],
     queryFn: async () => {
@@ -132,7 +132,8 @@ const RasterLayer: FC<RasterLayerProps> = ({
       }
       return (await res.json()) as CogStatistics;
     },
-    enabled: !!token && !!baseUrl && !isRGB,
+    // Enable for all non-uint8 data (including RGB) or standard multi-band
+    enabled: !!token && !!baseUrl && (!isRGB || cogInfo?.dtype !== "uint8"),
     staleTime: 10 * 60 * 1000,
     // Only use as initialData if we have actual stats
     initialData: (precalcStats && Object.keys(precalcStats).length > 0) ? precalcStats as CogStatistics : undefined,
@@ -149,6 +150,12 @@ const RasterLayer: FC<RasterLayerProps> = ({
       params.set("nodata", String(cogInfo.nodata_value));
     }
 
+    // Helper to get stats for a band index (supports both 'b1' and '1' keys)
+    const getBandStats = (idx: number) => {
+      if (!cogStats) return null;
+      return (cogStats as any)[`b${idx}`] || (cogStats as any)[String(idx)];
+    };
+
     if (isRGB) {
       params.set("bidx", "1");
       params.append("bidx", "2");
@@ -158,9 +165,24 @@ const RasterLayer: FC<RasterLayerProps> = ({
         if (rescale) {
           params.set("rescale", rescale);
         } else {
-          params.append("rescale", "0,255");
-          params.append("rescale", "0,255");
-          params.append("rescale", "0,255");
+          // Use stats for each RGB band if available to prevent clipping
+          const rStats = getBandStats(1);
+          const gStats = getBandStats(2);
+          const bStats = getBandStats(3);
+
+          if (rStats && gStats && bStats) {
+            const rRange = `${rStats.percentile_2 ?? rStats.min},${rStats.percentile_98 ?? rStats.max}`;
+            const gRange = `${gStats.percentile_2 ?? gStats.min},${gStats.percentile_98 ?? gStats.max}`;
+            const bRange = `${bStats.percentile_2 ?? bStats.min},${bStats.percentile_98 ?? bStats.max}`;
+            params.append("rescale", rRange);
+            params.append("rescale", gRange);
+            params.append("rescale", bRange);
+          } else {
+            // Default fallback
+            params.append("rescale", "0,255");
+            params.append("rescale", "0,255");
+            params.append("rescale", "0,255");
+          }
         }
       }
     } else if (isSingleBand) {
@@ -170,10 +192,13 @@ const RasterLayer: FC<RasterLayerProps> = ({
 
       if (rescale) {
         params.set("rescale", rescale);
-      } else if (cogStats?.b1) {
-        const min = cogStats.b1.percentile_2 || cogStats.b1.min;
-        const max = cogStats.b1.percentile_98 || cogStats.b1.max;
-        params.set("rescale", `${min},${max}`);
+      } else {
+        const bStats = getBandStats(1);
+        if (bStats) {
+          const min = bStats.percentile_2 ?? bStats.min;
+          const max = bStats.percentile_98 ?? bStats.max;
+          params.set("rescale", `${min},${max}`);
+        }
       }
     } else {
       // Multiband Data (e.g., 6 bands)
@@ -184,8 +209,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
         params.append("bidx", String(i));
         
         // Find stats for this band to calculate rescaling
-        const bandKey = `b${i}`;
-        const bStats = cogStats ? (cogStats as any)[bandKey] : null;
+        const bStats = getBandStats(i);
         
         if (rescale) {
           rescaleParts.push(rescale);
