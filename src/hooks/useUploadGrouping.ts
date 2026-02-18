@@ -93,12 +93,15 @@ export const useUploadGrouping = (
     if (!realFiles.length) return null;
 
     // Filter out existing filenames that are part of the current active upload
-    // This allows resuming without triggering the "Files will be renamed" collision modal
-    const currentUploadFilenames = new Set(
-      UploadTaskManager.instance.getState(sessionId || "").fileProgresses.map(f => f.filename.toLowerCase())
+    // This allows resuming without triggering the "Files will be renamed" collision modal.
+    // existingFilenames contains asset names (stems like "dem"), while fileProgresses
+    // contains full filenames (like "dem.tif") — compare by stem to avoid mismatches.
+    const currentUploadStems = new Set(
+      UploadTaskManager.instance.getState(sessionId || "").fileProgresses
+        .map(f => f.filename.replace(/\.[^/.]+$/, "").toLowerCase())
     );
     const trulyExistingFilenames = existingFilenames.filter(
-      name => !currentUploadFilenames.has(name.toLowerCase())
+      name => !currentUploadStems.has(name.toLowerCase())
     );
 
     const { renamedFiles, renameMessages, renameMap } = handleFileRenaming(realFiles, trulyExistingFilenames);

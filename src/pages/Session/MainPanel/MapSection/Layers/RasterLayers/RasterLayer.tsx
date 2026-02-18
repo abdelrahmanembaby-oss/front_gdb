@@ -64,18 +64,45 @@ const RasterLayer: FC<RasterLayerProps> = ({
   const { current: map } = useMap();
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // 🧩 Transform Backend Metadata to CogInfo format if available
+  // 🧩 Transform slim backend metadata → CogInfoGeoJSON shape
   const precalcInfo = useMemo(() => {
-    if (!metadata?.info) return null;
-    
+    if (!metadata?.bands_count || !metadata?.wgs84_bounds) return null;
+
+    // Normalize GDAL type names (e.g. "Byte") to TiTiler dtype format (e.g. "uint8")
+    const gdalToTitiler: Record<string, string> = {
+      Byte: "uint8", UInt16: "uint16", Int16: "int16",
+      UInt32: "uint32", Int32: "int32", Float32: "float32", Float64: "float64",
+    };
+    const firstBand = metadata.bands?.[0];
+    const dtype = gdalToTitiler[firstBand?.type ?? ""] ?? firstBand?.type ?? "uint8";
+    const colorinterp = (metadata.bands ?? []).map((b: any) =>
+      (b.colorInterpretation ?? "").toLowerCase()
+    );
+
     return {
-      bbox: metadata.info.bounds,
-      properties: metadata.info
+      type: "Feature" as const,
+      bbox: metadata.wgs84_bounds as [number, number, number, number],
+      properties: {
+        count: metadata.bands_count,
+        dtype,
+        nodata_value: firstBand?.noDataValue ?? null,
+        colorinterp,
+      },
     };
   }, [metadata]);
 
+  // Transform slim bands[] stats → TiTiler format { b1: {min, max, mean, std} }
+  // Only include bands with valid (non-null) min/max to avoid rescale=null,null
   const precalcStats = useMemo(() => {
-    return metadata?.statistics || null;
+    if (!metadata?.bands?.length) return null;
+    const stats: Record<string, any> = {};
+    for (const band of metadata.bands) {
+      const s = band.stats;
+      if (s && s.min != null && s.max != null) {
+        stats[`b${band.band}`] = { min: s.min, max: s.max, mean: s.mean, std: s.stddev };
+      }
+    }
+    return Object.keys(stats).length > 0 ? stats : null;
   }, [metadata]);
 
   // 🧠 Fetch COG info as GeoJSON (SKIPPED if metadata present and valid)
@@ -110,7 +137,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
   // 📝 Status Logging
   useEffect(() => {
     if (cogInfo) {
-      const isFromBackend = !!metadata?.info && metadata.info.count > 0;
+      const isFromBackend = !!metadata?.bands_count && metadata.bands_count > 0;
       if (isFromBackend) {
         console.info(`[RasterLayer] ${name}: Using optimized backend metadata.`);
       } else {
@@ -119,24 +146,20 @@ const RasterLayer: FC<RasterLayerProps> = ({
     }
   }, [cogInfo, metadata, name]);
 
-  // 🧮 Fetch statistics if not a standard RGB image OR if it's high-bit RGB (SKIPPED if metadata present and valid)
+  // 🧮 Fetch statistics from TiTiler (percentile_2/98 for proper rescaling).
+  // placeholderData shows backend stats immediately while TiTiler fetch is in-flight.
+  // Never use initialData here — it would prevent TiTiler from being queried at all.
   const { data: cogStats } = useQuery({
     queryKey: ["cog-statistics", sessionId, assetId, token],
     queryFn: async () => {
-      if (precalcStats && Object.keys(precalcStats).length > 0) return precalcStats as CogStatistics;
-
       const params = new URLSearchParams({ token });
       const res = await fetch(`${baseUrl}/cog/statistics?${params.toString()}`);
-      if (!res.ok) {
-        throw new Error("Failed to load COG statistics");
-      }
+      if (!res.ok) throw new Error("Failed to load COG statistics");
       return (await res.json()) as CogStatistics;
     },
-    // Enable for all non-uint8 data (including RGB) or standard multi-band
     enabled: !!token && !!baseUrl && (!isRGB || cogInfo?.dtype !== "uint8"),
     staleTime: 10 * 60 * 1000,
-    // Only use as initialData if we have actual stats
-    initialData: (precalcStats && Object.keys(precalcStats).length > 0) ? precalcStats as CogStatistics : undefined,
+    placeholderData: precalcStats as CogStatistics ?? undefined,
   });
 
   // 🧩 Build tile URL dynamically
@@ -170,19 +193,13 @@ const RasterLayer: FC<RasterLayerProps> = ({
           const gStats = getBandStats(2);
           const bStats = getBandStats(3);
 
-          if (rStats && gStats && bStats) {
-            const rRange = `${rStats.percentile_2 ?? rStats.min},${rStats.percentile_98 ?? rStats.max}`;
-            const gRange = `${gStats.percentile_2 ?? gStats.min},${gStats.percentile_98 ?? gStats.max}`;
-            const bRange = `${bStats.percentile_2 ?? bStats.min},${bStats.percentile_98 ?? bStats.max}`;
-            params.append("rescale", rRange);
-            params.append("rescale", gRange);
-            params.append("rescale", bRange);
-          } else {
-            // Default fallback
-            params.append("rescale", "0,255");
-            params.append("rescale", "0,255");
-            params.append("rescale", "0,255");
+          if (rStats && gStats && bStats &&
+              rStats.min != null && gStats.min != null && bStats.min != null) {
+            params.append("rescale", `${rStats.percentile_2 ?? rStats.min},${rStats.percentile_98 ?? rStats.max}`);
+            params.append("rescale", `${gStats.percentile_2 ?? gStats.min},${gStats.percentile_98 ?? gStats.max}`);
+            params.append("rescale", `${bStats.percentile_2 ?? bStats.min},${bStats.percentile_98 ?? bStats.max}`);
           }
+          // If no stats yet, omit rescale — TiTiler uses dtype-native range
         }
       }
     } else if (isSingleBand) {
@@ -201,28 +218,30 @@ const RasterLayer: FC<RasterLayerProps> = ({
         }
       }
     } else {
-      // Multiband Data (e.g., 6 bands)
+      // Multiband Data (e.g., 6 bands) — render first 3 as RGB composite
       const numBands = Math.min(cogInfo.count, 3);
       const rescaleParts: string[] = [];
+      let allStatsValid = true;
 
       for (let i = 1; i <= numBands; i++) {
         params.append("bidx", String(i));
-        
-        // Find stats for this band to calculate rescaling
-        const bStats = getBandStats(i);
-        
+
         if (rescale) {
           rescaleParts.push(rescale);
-        } else if (bStats) {
-          const min = bStats.percentile_2 ?? bStats.min;
-          const max = bStats.percentile_98 ?? bStats.max;
-          rescaleParts.push(`${min},${max}`);
         } else {
-          rescaleParts.push("0,255");
+          const bStats = getBandStats(i);
+          if (bStats && bStats.min != null && bStats.max != null) {
+            rescaleParts.push(`${bStats.percentile_2 ?? bStats.min},${bStats.percentile_98 ?? bStats.max}`);
+          } else {
+            allStatsValid = false;
+          }
         }
       }
 
-      if (rescaleParts.length > 0) {
+      // Only apply rescale if we have valid ranges for ALL selected bands.
+      // Partial rescale causes TiTiler to error. If stats not ready yet,
+      // omit rescale — TiTiler will use the dtype native range.
+      if (rescaleParts.length === numBands && (rescale || allStatsValid)) {
         rescaleParts.forEach(val => params.append("rescale", val));
       }
     }

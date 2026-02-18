@@ -12,7 +12,7 @@ import { UploadTaskManager } from "../../../../services/UploadTaskManager";
 import type { SessionFile } from "../../../../types/session.types";
 import { type UploadPanelProps, type FileProgress } from "../../../../types/upload.types";
 import { SUPPORTED_FORMATS } from "../../../../utils/data";
-import { formatMs, buildGroupsByRawBasename, validateGroupsPerRaw } from "../../../../utils/uploadUtils";
+import { formatMs } from "../../../../utils/uploadUtils";
 import { FileInput } from "./FileInput";
 import { FileList } from "./FileList";
 import { FormatSelector } from "./FormatSelector";
@@ -103,37 +103,36 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const failedFiles = fileProgresses.filter(f => f.status === "failed").map(f => f.filename);
 
   // Derive completion groups for the success UI from fileProgresses
+  // Groups completed+skipped files by stem for display — no format config dependency
   const displayCompleteGroupsData = React.useMemo(() => {
-    if (phase !== "done" || !fileProgresses.length) return { displayCompleteGroups: [], displayCompletedGroupNames: {} };
+    if (!["done", "partial_success"].includes(phase) || !fileProgresses.length) {
+      return { displayCompleteGroups: [], displayCompletedGroupNames: {} };
+    }
 
-    // We only group files that are actually 'completed'
-    const completedFiles = fileProgresses
-      .filter(f => f.status === "completed")
-      .map(f => {
-        // Mock a File object for the grouping utility
-        const mockFile = new File([], f.filename);
-        return mockFile;
-      });
-
-    if (!completedFiles.length) return { displayCompleteGroups: [], displayCompletedGroupNames: {} };
-
-    const groups = buildGroupsByRawBasename(completedFiles);
-    
-    const cfg = supportedFormats[selectedFormat];
-    const primaryExts = cfg ? [cfg.primaryExt, ...(cfg.alternatePrimaryExts || [])] : [];
-    
-    // We use a relaxed version of validateGroupsPerRaw here since they are already 'completed' on server
-    const { completed, displayMap } = validateGroupsPerRaw(
-      groups,
-      primaryExt,
-      primaryExts,
-      [] // No required files needed for display-only logic
+    const terminalFiles = fileProgresses.filter(
+      f => f.status === "completed" || f.status === "skipped"
     );
+    if (!terminalFiles.length) return { displayCompleteGroups: [], displayCompletedGroupNames: {} };
 
-    return { displayCompleteGroups: completed, displayCompletedGroupNames: displayMap };
-  }, [phase, fileProgresses, selectedFormat, supportedFormats, primaryExt]);
+    // Group by stem — deduplicate so each stem appears once
+    const stemMap = new Map<string, string[]>();
+    for (const fp of terminalFiles) {
+      const stem = fp.filename.replace(/\.[^/.]+$/, "");
+      if (!stemMap.has(stem)) stemMap.set(stem, []);
+      stemMap.get(stem)!.push(fp.filename);
+    }
+
+    const displayCompleteGroups = Array.from(stemMap.keys());
+    const displayCompletedGroupNames: Record<string, string[]> = Object.fromEntries(stemMap.entries());
+
+    return { displayCompleteGroups, displayCompletedGroupNames };
+  }, [phase, fileProgresses]);
 
   const { displayCompleteGroups, displayCompletedGroupNames } = displayCompleteGroupsData;
+
+  // Counts for success banner
+  const uploadedCount = fileProgresses.filter(f => f.status === "completed").length;
+  const skippedCount = fileProgresses.filter(f => f.status === "skipped").length;
 
 
   const onFilesUploaded = () => {
@@ -232,7 +231,9 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
                 <FiCheckCircle className="text-green-600" size={16} />
-                <span className="text-sm font-semibold text-green-700">Upload complete</span>
+                <span className="text-sm font-semibold text-green-700">
+                  {uploadedCount > 0 ? "Upload complete" : "Files already existed"}
+                </span>
               </div>
               {uploadDurationMs && (
                 <span className="text-[11px] bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-medium tabular-nums">
@@ -240,7 +241,15 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
                 </span>
               )}
             </div>
-            
+
+            {(uploadedCount > 0 || skippedCount > 0) && (
+              <p className="text-xs text-green-600 ml-6 mb-2">
+                {uploadedCount > 0 && `${uploadedCount} file${uploadedCount !== 1 ? "s" : ""} uploaded`}
+                {uploadedCount > 0 && skippedCount > 0 && " · "}
+                {skippedCount > 0 && `${skippedCount} already existed (skipped)`}
+              </p>
+            )}
+
             {displayCompleteGroups.length > 0 && (
               <ul className="space-y-1 mb-3 ml-6">
                 {displayCompleteGroups.map((key) => {

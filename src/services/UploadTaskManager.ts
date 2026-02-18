@@ -13,6 +13,7 @@ import { setSessionState, clearSession } from "../redux/slices/uploadSlice";
 interface UploadInstruction {
   upload_id: string;
   filename: string;
+  role: string;             // "primary" | "sidecar"
   upload_url: string;       // GCS resumable session URI
   upload_type: string;
   resume_offset?: number;   // Bytes already received by GCS
@@ -271,7 +272,7 @@ export class UploadTaskManager {
 
     // Reset Redux state if starting a FRESH upload
     // If we are in 'uploading' or 'processing' phase, we skip the reset to allow smooth resumption
-    if (prevState.phase === "idle" && (hasOldFiles || prevState.phase !== "idle")) {
+    if (prevState.phase === "idle" && hasOldFiles) {
         this.setState(sessionId, {
             uploadPct: 0,
             processingPct: 0,
@@ -279,8 +280,6 @@ export class UploadTaskManager {
             taskProgresses: {},
             taskStatuses: {},
             fileProgresses: [], // Clear old files immediately
-            startTime: Date.now(),
-            duration: null,
         });
     }
 
@@ -297,6 +296,8 @@ export class UploadTaskManager {
       phase: "uploading",
       primaryExt,
       selectedFormat,
+      startTime: Date.now(), // Always reset on new upload start
+      duration: null,
       // Note: fileProgresses remains empty until /init returns
     });
 
@@ -369,13 +370,13 @@ export class UploadTaskManager {
           // Apply weighting (70/30) to all primary files since they all undergo preprocessing now.
           // Note: Sidecar files (like .shx, .dbf) don't get their own preprocessing tasks,
           // they are consumed by the primary file's task.
-          const isWeighted = preprocessingEnabled && instr.upload_type === "primary";
+          const isWeighted = preprocessingEnabled && instr.role === "primary";
 
           // Use resume_offset directly — bytes already received by GCS
           let initialLoaded = instr.resume_offset || 0;
           if (isWeighted) initialLoaded = Math.round(initialLoaded * 0.7);
 
-          const initialStatus = instr.already_completed ? "completed" : "pending";
+          const initialStatus = instr.already_completed ? "skipped" : "pending";
           if (instr.already_completed) initialLoaded = file.size;
 
           const progress: FileProgress = {
@@ -387,7 +388,7 @@ export class UploadTaskManager {
             assetId: assetId,  // Store asset_id for task tracking
             isResumed: (instr.resume_offset != null && instr.resume_offset > 0) || instr.already_completed,
             isWeighted,
-            role: instr.upload_type as any || "primary"
+            role: instr.role as any || "primary"
           };
 
           fileMap!.set(file.name, progress);
@@ -412,8 +413,8 @@ export class UploadTaskManager {
           this.controllers.get(sessionId)?.set(file.name, fileController);
 
           if (instr.already_completed) {
-            // Create new object instead of mutating (redux-persist freezes objects)
-            fileMap!.set(file.name, { ...fp, status: "completed", loaded: fp.size });
+            // File already exists on the server — mark as skipped so UI can distinguish
+            fileMap!.set(file.name, { ...fp, status: "skipped", loaded: fp.size });
             this.syncProgressToRedux(sessionId, true);
             return;
           }
@@ -434,14 +435,6 @@ export class UploadTaskManager {
             // Throttled Redux sync (max 2x per second)
             this.syncProgressToRedux(sessionId, true);
           };
-
-          if (instr.already_completed) {
-            // Create new object instead of mutating (redux-persist freezes objects)
-            const currentFp = fileMap!.get(file.name)!;
-            fileMap!.set(file.name, { ...currentFp, status: "skipped", loaded: currentFp.size });
-            this.syncProgressToRedux(sessionId, true);
-            return;
-          }
 
           const engine = new ResumableUploadEngine(file, instr.upload_url, {
             signal: fileController.signal,
