@@ -44,13 +44,16 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
       const rawMetadata = tokenData.metadata || {};
       let detectedGeometry = 'Polygon';
       const targetId = assetId || filename || "";
-      
+      // layer_name is the actual vector layer name baked into the PMTiles file by tippecanoe.
+      // For tool-generated outputs this differs from assetId — always prefer it.
+      const layerName = rawMetadata.layer_name || targetId;
+
       // Tippecanoe stores detailed stats in a stringified 'json' field
       if (rawMetadata.json) {
         try {
           const parsedJson = JSON.parse(rawMetadata.json);
           const layerStats = parsedJson.tilestats?.layers?.find(
-            (l: any) => l.layer === targetId
+            (l: any) => l.layer === layerName
           );
           if (layerStats?.geometry) {
             detectedGeometry = layerStats.geometry;
@@ -60,8 +63,8 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
         }
       }
 
-      const meta = [{ 
-        id: targetId, 
+      const meta = [{
+        id: layerName,
         geometry: detectedGeometry,
         ...rawMetadata
       }];
