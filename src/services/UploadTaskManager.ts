@@ -521,7 +521,7 @@ export class UploadTaskManager {
         const cancelledCount = currentFileProgresses.filter(f => f.status === "cancelled").length;
         const totalCount = currentFileProgresses.length;
 
-        const allDoneOrCanceled = currentFileProgresses.every(f => ["completed", "skipped", "cancelled"].includes(f.status));
+        const allDoneOrCanceled = currentFileProgresses.every(f => ["completed", "skipped", "cancelled", "failed"].includes(f.status));
 
         if (state.phase === "processing") {
           // Files uploaded but preprocessing is still running. SSE will determine final phase.

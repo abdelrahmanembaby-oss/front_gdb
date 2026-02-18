@@ -21,7 +21,8 @@ const SessionNotifier: React.FC<{ sessionId: string; state: PersistedUploadState
         color: "success",
         timeout: 5000,
       });
-      dispatch(clearSession(sessionId));
+      // Don't clear here! UploadPanel needs this state to show the success view.
+      // User will clear it by clicking "Finish" in the panel.
     } else if (state.phase === "partial_success") {
       const successCount = state.fileProgresses.filter(f => f.status === "completed" || f.status === "skipped").length;
       const failedCount = state.fileProgresses.filter(f => f.status === "failed").length;
@@ -39,7 +40,7 @@ const SessionNotifier: React.FC<{ sessionId: string; state: PersistedUploadState
         color: "danger",
         timeout: 5000,
       });
-      dispatch(clearSession(sessionId));
+      // Don't clear here either! Let the user see the error in the panel and click "Clear & Retry".
     }
   }, [state.phase, state.fileProgresses, sessionId, dispatch]);
 

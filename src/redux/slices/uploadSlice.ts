@@ -18,6 +18,8 @@ const defaultSessionState: PersistedUploadState = {
   selectedFormat: null,
   primaryExt: null,
   fileProgresses: [],
+  startTime: null,
+  duration: null,
 };
 
 const initialState: UploadSessionsState = {
