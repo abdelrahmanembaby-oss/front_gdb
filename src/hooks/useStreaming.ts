@@ -144,6 +144,19 @@ export const useStreaming = ({
 
           case "on_custom_event":
             if (event.data.type === "custom_response_chunk") {
+              // 🔹 Fix: If the current message already has tool calls, it means this custom event 
+              // is likely a follow-up confirmation (like "Task started"). 
+              // We force a new message bubble by clearing the current ref.
+              if (currentMessageIdRef.current) {
+                setMessages((prev) => {
+                  const currentMsg = prev.find(m => m.id === currentMessageIdRef.current);
+                  if (currentMsg && currentMsg.tool_calls && currentMsg.tool_calls.length > 0) {
+                    currentMessageIdRef.current = null;
+                  }
+                  return prev;
+                });
+              }
+
               // First chunk — create the streaming message
               if (!currentMessageIdRef.current) {
                 const msg = createBaseMessage(
@@ -396,6 +409,17 @@ export const useStreaming = ({
           signal: abortControllerRef.current.signal,
         }
       );
+
+      // 🔹 Fallback: If the request finished successfully, ensure streaming is marked as done
+      // even if the SSE 'end' event was missed due to network jitter.
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.isStreaming || msg.isAnalyzing
+            ? { ...msg, isStreaming: false, isAnalyzing: false }
+            : msg
+        )
+      );
+      setIsStreaming(false);
     } catch (error: any) {
       if (error.name === "CanceledError") console.log("Stream aborted");
       else {
@@ -418,6 +442,7 @@ export const useStreaming = ({
       setIsStreaming(false);
     } finally {
       abortControllerRef.current = null;
+      // No setIsStreaming(false) here to avoid race with the state updates above
     }
   };
 
