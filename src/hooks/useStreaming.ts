@@ -265,7 +265,7 @@ export const useStreaming = ({
               const toolMsg: Message = {
                 id: crypto.randomUUID(),
                 type: "tool",
-                content: JSON.stringify(event.data.output),
+                content: event.data.output,
                 tool_call_id: toolCallId,
                 name: event.data?.name,
                 additional_kwargs: {

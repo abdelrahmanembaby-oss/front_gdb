@@ -6,7 +6,7 @@ import { AiOutlineFile } from "react-icons/ai";
 import type { IconType } from "react-icons";
 import { config } from "@/config/config";
 
-export const toolCallArgsToHide = ["session_id", "toolcall_id"];
+export const toolCallArgsToHide = ["session_id", "toolcall_id", "user_id"];
 
 export const genericStreamErrorMessage =
   "Sorry, I'm having trouble generating a response right now. Please try again in a moment.";

@@ -175,22 +175,53 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
                     <span className="font-semibold text-gray-600">
                       Arguments:
                     </span>
-                    <div className="mt-1 space-y-2">
+                    <div className="mt-1 space-y-3">
                       {Object.entries(filteredArgs).map(([key, val]) => (
-                        <div key={key}>
-                          <strong>{key}:</strong>
+                        <div key={key} className="space-y-1">
+                          {key !== "code" && (
+                            <span className="text-[10px] uppercase font-bold text-gray-400 tracking-tight">
+                              {key}
+                            </span>
+                          )}
+                          
                           {key === "code" ? (
                             <CodeBlock
                               language="python"
                               code={val as string}
-                              className="mt-1 rounded"
+                              className="rounded-lg shadow-sm border border-purple-100"
                             />
+                          ) : key === "compute" && typeof val === "object" && val !== null ? (
+                            <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/60 shadow-sm flex items-start gap-3">
+                              <div className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-[10px] font-mono font-black uppercase tracking-wider border border-emerald-200 shadow-sm flex-shrink-0">
+                                {(val as any).tier}
+                              </div>
+                              {(val as any).reasoning && (
+                                <p className="text-[11px] text-slate-600 leading-tight italic border-l-2 border-emerald-200 pl-2 py-0.5 mt-0.5">
+                                  {(val as any).reasoning}
+                                </p>
+                              )}
+                            </div>
+                          ) : Array.isArray(val) ? (
+                            <div className="flex flex-wrap gap-1.5 mt-1">
+                              {val.map((item, i) => (
+                                <div key={i} className="px-2 py-0.5 bg-gray-100 text-gray-600 rounded text-[10px] font-mono border border-gray-200 shadow-sm">
+                                  {typeof item === "object" ? JSON.stringify(item) : String(item)}
+                                </div>
+                              ))}
+                            </div>
+                          ) : typeof val === "object" && val !== null ? (
+                            <div className="bg-gray-50/50 p-2 rounded-lg border border-gray-100 space-y-1">
+                              {Object.entries(val).map(([k, v]) => (
+                                <div key={k} className="flex gap-2 text-[11px] leading-tight">
+                                  <span className="text-gray-400 font-semibold whitespace-nowrap min-w-[60px]">{k}:</span>
+                                  <span className="text-gray-700 font-mono break-all">{typeof v === "object" ? JSON.stringify(v) : String(v)}</span>
+                                </div>
+                              ))}
+                            </div>
                           ) : (
-                            <pre className="bg-gray-50 p-2 rounded mt-1 overflow-x-auto text-xs">
-                              {Array.isArray(val)
-                                ? formatJSON(val)
-                                : String(val)}
-                            </pre>
+                            <div className="bg-gray-50/80 p-2 rounded-lg text-[11px] text-gray-700 font-medium border border-gray-100 break-words">
+                              {String(val)}
+                            </div>
                           )}
                         </div>
                       ))}
