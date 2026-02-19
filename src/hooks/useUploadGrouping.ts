@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { 
   handleFileRenaming, 
   buildGroupsByRawBasename, 
@@ -31,65 +31,17 @@ export const useUploadGrouping = (
     groupNames: Record<string, string[]>;
   } | null>(null);
 
-  const storageKey = `upload_file_metadata_${sessionId}`;
-  const [hasCleared, setHasCleared] = useState(false);
-
-  // Session storage sync - Store full file metadata instead of just names
-  useEffect(() => {
-    if (!sessionId) return;
-    try {
-      if (!files.length) {
-        // Only restore if we haven't explicitly cleared in this session
-        if (hasCleared) return;
-
-        const raw = sessionStorage.getItem(storageKey);
-        if (raw) {
-          const fileMetadata: Array<{ name: string; size: number; type: string; lastModified: number }> = JSON.parse(raw);
-          if (fileMetadata.length) {
-            // Create File objects from cached metadata
-            const restoredFiles = fileMetadata.map(meta => {
-              // Create a placeholder File-like object with metadata
-              const file = new File([], meta.name, { type: meta.type, lastModified: meta.lastModified });
-              // Augment with size (File API doesn't allow setting size directly)
-              Object.defineProperty(file, 'size', { value: meta.size, writable: false });
-              Object.defineProperty(file, '__placeholder', { value: true, writable: false });
-              return file;
-            });
-            setFiles(restoredFiles);
-          }
-        }
-      } else {
-        // If we have files, we definitely haven't cleared them now
-        setHasCleared(false);
-        // Cache full file metadata
-        const fileMetadata = files.map(f => ({
-          name: f.name,
-          size: f.size,
-          type: f.type,
-          lastModified: f.lastModified
-        }));
-        sessionStorage.setItem(storageKey, JSON.stringify(fileMetadata));
-      }
-    } catch (e) {
-      console.warn("Failed to sync sessionStorage", e);
-    }
-  }, [files, sessionId, storageKey, hasCleared]);
-
   const clearFiles = useCallback(() => {
-    setHasCleared(true);
     setFiles([]);
     setCompleteGroups([]);
     setIncompleteGroups([]);
     setFailedDetails({});
     setCompletedGroupNames({});
     setMissingExts([]);
-    try {
-      sessionStorage.removeItem(storageKey);
-    } catch {}
-  }, [storageKey]);
+  }, []);
 
   const validateAndPrepare = useCallback(() => {
-    const realFiles = files.filter((f: any) => !f?.__placeholder);
+    const realFiles = files;
     if (!realFiles.length) return null;
 
     // Filter out existing filenames that are part of the current active upload

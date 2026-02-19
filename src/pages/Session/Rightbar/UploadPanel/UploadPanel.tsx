@@ -1,4 +1,4 @@
-import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, addToast } from "@heroui/react";
+import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useState } from "react";
 import { FiX, FiUploadCloud, FiAlertCircle, FiCheckCircle, FiXCircle } from "react-icons/fi";
@@ -17,7 +17,7 @@ import { FileInput } from "./FileInput";
 import { FileList } from "./FileList";
 import { FormatSelector } from "./FormatSelector";
 import { UploadProgress } from "./UploadProgress";
-import store, { type RootState } from "../../../../redux/store";
+import { type RootState } from "../../../../redux/store";
 
 const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const { id: sessionId } = useParams<{ id: string }>();
@@ -40,16 +40,14 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const existingFilenames = existingFiles.map((f) => f.name);
 
-  // 2. Format Selection State (restored from Redux if available)
-  const [selectedFormat, setSelectedFormat] = useState<string>(() => {
-    // Restore from Redux on mount if there's an active upload
-    const persisted = sessionId ? store.getState().upload.sessions[sessionId] : null;
-    return persisted?.selectedFormat || "";
-  });
-  const [primaryExt, setPrimaryExt] = useState<string>(() => {
-    const persisted = sessionId ? store.getState().upload.sessions[sessionId] : null;
-    return persisted?.primaryExt || "";
-  });
+  // 2. Global Upload State (Redux) — placed here so format state can initialize from it
+  const uploadState = useSelector((state: RootState) =>
+    sessionId ? state.upload.sessions[sessionId] : null
+  );
+
+  // Format Selection State (initialized from Redux if an upload was active)
+  const [selectedFormat, setSelectedFormat] = useState<string>(uploadState?.selectedFormat ?? "");
+  const [primaryExt, setPrimaryExt] = useState<string>(uploadState?.primaryExt ?? "");
   const [requiredFiles, setRequiredFiles] = useState<string[]>([]);
 
   // Restore requiredFiles from format config on mount if format was restored
@@ -87,11 +85,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     requiredFiles
   );
 
-  // 4. Global Upload State (Redux)
-  const uploadState = useSelector((state: RootState) =>
-    sessionId ? state.upload.sessions[sessionId] : null
-  );
-
+  // 4. Derived upload state
   const phase = uploadState?.phase || "idle";
   const uploadPct = uploadState?.uploadPct || 0;
   const processingPct = uploadState?.processingPct || 0;
@@ -169,17 +163,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   };
 
   const handleUpload = () => {
-    const hasOnlyPlaceholders = files.length > 0 && files.every((f: any) => f?.__placeholder);
-    
-    if (hasOnlyPlaceholders && (phase === "uploading" || phase === "idle")) {
-      addToast({
-        title: "Files Required",
-        description: "Please re-select or drag your files again to resume the upload.",
-        color: "warning",
-      });
-      return;
-    }
-    
     startUploadProcess(onFilesUploaded);
   };
 
@@ -196,7 +179,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
       return { label: "Processing...", disabled: true };
     }
     
-    const noRealFiles = files.length === 0 || files.every((f: any) => f?.__placeholder);
+    const noRealFiles = files.length === 0;
     if (noRealFiles && phase === "idle") {
       return { label: "Upload", disabled: true };
     }

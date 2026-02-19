@@ -36,8 +36,20 @@ const filterTerminalStates = createTransform(
       )
     };
   },
-  // State being loaded FROM localStorage (inbound) - no filtering needed
-  (state: any) => state,
+  // State being loaded FROM localStorage (inbound) - strip terminal states defensively
+  // Handles race conditions where done/failed/canceled leaked into localStorage before the
+  // outbound transform could run (e.g., rapid refresh after upload completion)
+  (state: any) => {
+    if (!state?.sessions) return state;
+    return {
+      ...state,
+      sessions: Object.fromEntries(
+        Object.entries(state.sessions).filter(([_, session]: [string, any]) =>
+          !["done", "failed", "canceled"].includes(session.phase)
+        )
+      )
+    };
+  },
   { whitelist: ['upload'] }
 );
 
