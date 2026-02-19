@@ -14,7 +14,7 @@ interface SessionSlice {
   modelsError: string | null;
   leftbarCollapsed: boolean;
   isUploading: boolean;
-  processingTasks: Record<number, boolean>;
+  processingTasks: Record<number, "active" | "summarizing">;
   activePanel: PanelType | null;
 }
 
@@ -52,7 +52,13 @@ const sessionSlice = createSlice({
       state.leftbarCollapsed = !state.leftbarCollapsed;
     },
     startProcessing: (state, action: PayloadAction<number>) => {
-      state.processingTasks[action.payload] = true;
+      state.processingTasks[action.payload] = "active";
+    },
+    // Transition to "summarizing" — card stays but shows "Generating response…" content
+    completeProcessing: (state, action: PayloadAction<number>) => {
+      if (state.processingTasks[action.payload]) {
+        state.processingTasks[action.payload] = "summarizing";
+      }
     },
     finishProcessing: (state, action: PayloadAction<number>) => {
       delete state.processingTasks[action.payload];
@@ -74,6 +80,7 @@ export const {
   setLeftbarCollapsed,
   toggleLeftbarCollapsed,
   startProcessing,
+  completeProcessing,
   finishProcessing,
   setIsUploading,
   setActivePanel

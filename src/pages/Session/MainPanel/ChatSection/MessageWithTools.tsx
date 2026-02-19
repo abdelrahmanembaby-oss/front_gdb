@@ -7,10 +7,11 @@ import {
 } from "@heroui/react";
 import { useMutation } from "@tanstack/react-query";
 import React, { useCallback, useState } from "react";
-import { FaSave } from "react-icons/fa";
+import { FaCheckCircle, FaSave } from "react-icons/fa";
 import api from "../../../../axios/Axios";
 import BrandLoading from "../../../../components/BrandLoading";
 import { CodeBlock } from "../../../../components/CodeBlock";
+import CollapsibleJSON from "../../../../components/CollapsibleJSON";
 import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
 import ThreeDotsLoading from "../../../../components/ThreeDotsLoading";
 import type { Message, ToolCall } from "../../../../types/chat.types";
@@ -25,13 +26,6 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
   const [expandedToolCalls, setExpandedToolCalls] = useState<Set<string>>(
     new Set()
   );
-
-  const isTemporaryWarning = msg.additional_kwargs?.is_temporary_warning;
-
-  const appendTemporaryWarning = (content?: string) => {
-    if (!isTemporaryWarning || !content) return content;
-    return `${content}\n\n<span style="color: red;">⚠️ Temporary files are deleted every day at midnight (US/Eastern). If needed, make them permanent to avoid losing files.</span>`;
-  };
 
   const toggleToolCall = useCallback((toolCallId: string) => {
     setExpandedToolCalls((prev) => {
@@ -224,7 +218,7 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
     if (msg.isAnalyzing) {
       return (
         <div className="space-y-3">
-          {msg.content && <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>}
+          {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
           <div className="flex items-center gap-2">
             <div className="w-12 h-12">
               <BrandLoading />
@@ -238,7 +232,7 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
     if (msg.isStreaming) {
       return (
         <div className="space-y-3">
-          {msg.content && <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>}
+          {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
           {renderToolCalls(msg.tool_calls)}
         </div>
       );
@@ -246,32 +240,27 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
 
     return (
       <div className="space-y-3">
-        {msg.content && <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>}
+        {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
         {renderToolCalls(msg.tool_calls)}
       </div>
     );
   };
 
   const renderToolMessage = () => {
+    const rawContent = typeof msg.content === "string"
+      ? msg.content
+      : JSON.stringify(msg.content);
+
     return (
-      <div className="border-l-4 border-green-400 bg-green-50 p-3 rounded">
-        <div className="flex items-center gap-2 mb-2">
-          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-            ⚙️ {msg.name || "Tool Response"}
+      <div className="rounded-xl border border-emerald-100 bg-emerald-50/40 overflow-hidden">
+        <div className="flex items-center gap-2 px-3 py-2 border-b border-emerald-100 bg-emerald-50">
+          <FaCheckCircle className="text-emerald-500 flex-shrink-0" size={11} />
+          <span className="text-xs font-semibold text-emerald-700 uppercase tracking-wide truncate">
+            {msg.name || "Tool Result"}
           </span>
         </div>
-        <div className="mb-2 text-xs">
-          <pre className="bg-white p-2 rounded border text-xs overflow-x-auto whitespace-pre-wrap max-w-full">
-            {typeof msg.content === "string"
-              ? (() => {
-                try {
-                  return JSON.stringify(JSON.parse(msg.content), null, 2);
-                } catch {
-                  return msg.content;
-                }
-              })()
-              : JSON.stringify(msg.content, null, 2)}
-          </pre>
+        <div className="px-3 py-2">
+          <CollapsibleJSON content={rawContent} maxLines={6} />
         </div>
       </div>
     );
@@ -287,7 +276,7 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
       default:
         return (
           <div className="space-y-3">
-            {msg.content && <MarkdownRenderer>{appendTemporaryWarning(msg.content)}</MarkdownRenderer>}
+            {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
             {renderToolCalls(msg.tool_calls)}
           </div>
         );
@@ -307,8 +296,10 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
 
   return (
     <div
-      className={`flex items-start gap-2 ${msg.type === "human" ? "justify-end pr-6" : "justify-start"
-        }`}
+      className={`flex items-start gap-2
+        ${msg.type === "human" ? "justify-end pr-6" : "justify-start"}
+        ${msg.type === "tool" ? "animate-in fade-in slide-in-from-bottom-2 duration-400" : ""}
+      `}
     >
       {(msg.type === "ai" || msg.type === "tool") && (
         <img
@@ -325,7 +316,7 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
             : msg.type === "human"
               ? "bg-blue-50 text-gray-900 rounded-br-none"
               : msg.type === "tool"
-                ? "bg-green-50 text-gray-900 rounded-bl-none"
+                ? "bg-white/80 text-gray-900 rounded-bl-none border border-emerald-100 shadow-sm"
                 : "bg-gray-100 text-gray-900 rounded-bl-none"
           }`}
       >

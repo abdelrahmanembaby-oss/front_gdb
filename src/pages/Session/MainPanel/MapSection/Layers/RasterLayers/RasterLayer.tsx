@@ -47,6 +47,9 @@ const isRGBImage = (colorinterp: string[]): boolean =>
 const getDefaultColormap = (dtype: string): string =>
   dtype.includes("float") ? "terrain" : "viridis";
 
+const isPaletteImage = (colorinterp: string[]): boolean =>
+  colorinterp.some(ci => ci.toLowerCase() === "palette");
+
 const RasterLayer: FC<RasterLayerProps> = ({
   name,
   assetId,
@@ -68,7 +71,6 @@ const RasterLayer: FC<RasterLayerProps> = ({
   const precalcInfo = useMemo(() => {
     if (!metadata?.bands_count || !metadata?.wgs84_bounds) return null;
 
-    // Normalize GDAL type names (e.g. "Byte") to TiTiler dtype format (e.g. "uint8")
     const gdalToTitiler: Record<string, string> = {
       Byte: "uint8", UInt16: "uint16", Int16: "int16",
       UInt32: "uint32", Int32: "int32", Float32: "float32", Float64: "float64",
@@ -91,8 +93,29 @@ const RasterLayer: FC<RasterLayerProps> = ({
     };
   }, [metadata]);
 
+  // 🧠 Fetch COG info ONLY if precalcInfo is missing
+  const { data: networkInfo, isLoading, isError } = useQuery({
+    queryKey: ["cog-info-geojson", sessionId, assetId, token],
+    queryFn: async () => {
+      const params = new URLSearchParams({ token, crs: "EPSG:4326" });
+      const res = await fetch(`${baseUrl}/cog/info.geojson?${params.toString()}`);
+      if (!res.ok) throw new Error("Failed to load COG info");
+      return (await res.json()) as CogInfoGeoJSON;
+    },
+    enabled: !precalcInfo && !!token && !!baseUrl,
+    staleTime: 10 * 60 * 1000,
+  });
+
+  // Combine sources: Local always wins
+  const cogInfoGeo = precalcInfo || networkInfo;
+  const cogInfo = cogInfoGeo?.properties;
+  const bounds = cogInfoGeo?.bbox;
+
+  const isSingleBand = cogInfo?.count === 1;
+  const isRGB = cogInfo ? isRGBImage(cogInfo.colorinterp) : false;
+  const isPalette = cogInfo ? isPaletteImage(cogInfo.colorinterp) : false;
+
   // Transform slim bands[] stats → TiTiler format { b1: {min, max, mean, std} }
-  // Only include bands with valid (non-null) min/max to avoid rescale=null,null
   const precalcStats = useMemo(() => {
     if (!metadata?.bands?.length) return null;
     const stats: Record<string, any> = {};
@@ -105,51 +128,8 @@ const RasterLayer: FC<RasterLayerProps> = ({
     return Object.keys(stats).length > 0 ? stats : null;
   }, [metadata]);
 
-  // 🧠 Fetch COG info as GeoJSON (SKIPPED if metadata present and valid)
-  const { data: cogInfoGeo, isLoading, isError } = useQuery({
-    queryKey: ["cog-info-geojson", sessionId, assetId, token],
-    queryFn: async () => {
-      if (precalcInfo && precalcInfo.properties.count > 0) {
-        return precalcInfo as CogInfoGeoJSON;
-      }
-      
-      const params = new URLSearchParams({
-        token,
-        crs: "EPSG:4326",
-      });
-      const res = await fetch(`${baseUrl}/cog/info.geojson?${params.toString()}`);
-      if (!res.ok) {
-        throw new Error("Failed to load COG info");
-      }
-      return (await res.json()) as CogInfoGeoJSON;
-    },
-    enabled: !!token && !!baseUrl,
-    staleTime: 10 * 60 * 1000,
-    // Only use as initialData if we have actual band counts
-    initialData: (precalcInfo && precalcInfo.properties.count > 0) ? precalcInfo as CogInfoGeoJSON : undefined,
-  });
-
-  const cogInfo = cogInfoGeo?.properties;
-  const bounds = cogInfoGeo?.bbox;
-  const isSingleBand = cogInfo?.count === 1;
-  const isRGB = cogInfo ? isRGBImage(cogInfo.colorinterp) : false;
-
-  // 📝 Status Logging
-  useEffect(() => {
-    if (cogInfo) {
-      const isFromBackend = !!metadata?.bands_count && metadata.bands_count > 0;
-      if (isFromBackend) {
-        console.info(`[RasterLayer] ${name}: Using optimized backend metadata.`);
-      } else {
-        console.warn(`[RasterLayer] ${name}: Backend metadata missing or invalid. Used TiTiler fallback.`);
-      }
-    }
-  }, [cogInfo, metadata, name]);
-
-  // 🧮 Fetch statistics from TiTiler (percentile_2/98 for proper rescaling).
-  // placeholderData shows backend stats immediately while TiTiler fetch is in-flight.
-  // Never use initialData here — it would prevent TiTiler from being queried at all.
-  const { data: cogStats } = useQuery({
+  // 🧮 Fetch statistics ONLY if precalcStats is missing
+  const { data: networkStats } = useQuery({
     queryKey: ["cog-statistics", sessionId, assetId, token],
     queryFn: async () => {
       const params = new URLSearchParams({ token });
@@ -157,10 +137,11 @@ const RasterLayer: FC<RasterLayerProps> = ({
       if (!res.ok) throw new Error("Failed to load COG statistics");
       return (await res.json()) as CogStatistics;
     },
-    enabled: !!token && !!baseUrl && (!isRGB || cogInfo?.dtype !== "uint8"),
+    enabled: !precalcStats && !!token && !!baseUrl && (!isRGB || cogInfo?.dtype !== "uint8") && !isPalette,
     staleTime: 10 * 60 * 1000,
-    placeholderData: precalcStats as CogStatistics ?? undefined,
   });
+
+  const cogStats = precalcStats || networkStats;
 
   // 🧩 Build tile URL dynamically
   const tileUrl = useMemo(() => {
@@ -201,6 +182,22 @@ const RasterLayer: FC<RasterLayerProps> = ({
           }
           // If no stats yet, omit rescale — TiTiler uses dtype-native range
         }
+      }
+    } else if (isPalette) {
+      // 🎨 Palette-indexed image (Thematic/Classified)
+      // TiTiler will use the internal color table by default.
+      // We must AVOID colormap_name and rescale to preserve intended colors.
+      params.set("bidx", "1");
+      params.set("resampling", "nearest"); // Prevent color blurring
+      
+      if (colormap) {
+        // Allow overriding with a custom colormap if explicitly provided
+        params.set("colormap_name", colormap);
+      }
+      
+      if (rescale) {
+        // Only rescale if explicitly requested by props
+        params.set("rescale", rescale);
       }
     } else if (isSingleBand) {
       params.set("bidx", "1");

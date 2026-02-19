@@ -143,8 +143,43 @@ export const useStreaming = ({
             return;
 
           case "on_custom_event":
-            if (event.data.type === "custom_response") {
-              // Single-shot AI message
+            if (event.data.type === "custom_response_chunk") {
+              // First chunk — create the streaming message
+              if (!currentMessageIdRef.current) {
+                const msg = createBaseMessage(
+                  {
+                    content: event.data.chunk,
+                    isStreaming: true,
+                    isAnalyzing: false,
+                    additional_kwargs: event.data.additional_kwargs || {},
+                  },
+                  event.data.created_at
+                );
+                setMessages((prev) => [...prev, msg]);
+                currentMessageIdRef.current = msg.id;
+              } else {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === currentMessageIdRef.current
+                      ? { ...m, content: m.content + event.data.chunk, isStreaming: true }
+                      : m
+                  )
+                );
+              }
+            } else if (event.data.type === "custom_response_end") {
+              // Mark current message done, create next placeholder for the resumed stream
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === currentMessageIdRef.current
+                    ? { ...m, isStreaming: false, additional_kwargs: { ...m.additional_kwargs, ...(event.data.additional_kwargs || {}) } }
+                    : m
+                )
+              );
+              const nextPlaceholder = createBaseMessage({}, event.data.created_at);
+              setMessages((prev) => [...prev, nextPlaceholder]);
+              currentMessageIdRef.current = nextPlaceholder.id;
+            } else if (event.data.type === "custom_response") {
+              // Fallback: legacy single-shot message (should not normally be hit)
               setMessages((prev) => [
                 ...prev,
                 createBaseMessage(
@@ -157,11 +192,9 @@ export const useStreaming = ({
                   event.data.created_at
                 ),
               ]);
-
-              // Prepare next streaming placeholder
-              const newStreamingMsg = createBaseMessage({}, event.data.created_at);
-              setMessages((prev) => [...prev, newStreamingMsg]);
-              currentMessageIdRef.current = newStreamingMsg.id;
+              const nextPlaceholder = createBaseMessage({}, event.data.created_at);
+              setMessages((prev) => [...prev, nextPlaceholder]);
+              currentMessageIdRef.current = nextPlaceholder.id;
             }
             return;
 

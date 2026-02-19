@@ -8,13 +8,6 @@ type MessageWithoutToolsProps = {
 };
 
 const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
-  const isTemporaryWarning = msg.additional_kwargs?.is_temporary_warning;
-
-  const appendTemporaryWarning = (content?: string) => {
-    if (!isTemporaryWarning || !content) return content;
-    return `${content}\n\n<span style="color: red;">⚠️ Temporary files are deleted every day at midnight (US/Eastern). If needed, make them permanent to avoid losing files.</span>`;
-  };
-
   const renderMessageContent = () => {
     // Case 1: AI is thinking (streaming, no content yet, not analyzing, no tool calls)
     if (
@@ -33,7 +26,7 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
         <div className="space-y-3">
           {msg.content && (
             <div className="relative">
-              <MarkdownRenderer>{appendTemporaryWarning(msg.content as string)}</MarkdownRenderer>
+              <MarkdownRenderer>{msg.content as string}</MarkdownRenderer>
             </div>
           )}
           <div className="flex items-center gap-2">
@@ -48,7 +41,7 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
     if (msg.type === "ai" && msg.isStreaming && msg.content) {
       return (
         <div className="relative space-y-3">
-          <MarkdownRenderer>{appendTemporaryWarning(msg.content as string)}</MarkdownRenderer>
+          <MarkdownRenderer>{msg.content as string}</MarkdownRenderer>
         </div>
       );
     }
@@ -61,7 +54,7 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
     // Default: just show the content (human or ai final message)
     return (
       <div className="space-y-3">
-        <MarkdownRenderer>{appendTemporaryWarning(msg.content as string)}</MarkdownRenderer>
+        <MarkdownRenderer>{msg.content as string}</MarkdownRenderer>
       </div>
     );
   };
