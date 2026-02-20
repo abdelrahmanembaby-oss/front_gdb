@@ -285,3 +285,45 @@ export interface MapConfig {
 export interface MapConfigResponse {
   maps: MapConfig[];
 }
+
+export interface Job {
+  id: number;
+  name: string;
+  executor: string;
+  identifier: string;
+  cpu: number;
+  memory_mib: number;
+  cpu_price_per_sec: number;
+  memory_price_per_sec: number;
+  base_fee: number;
+  config: Record<string, any>;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface JobCreateRequest {
+  name: string;
+  executor: string;
+  identifier: string;
+  cpu: number;
+  memory_mib: number;
+  cpu_price_per_sec: number;
+  memory_price_per_sec: number;
+  base_fee: number;
+  config: Record<string, any>;
+  is_active: boolean;
+}
+
+export interface JobUpdateRequest {
+  name?: string;
+  executor?: string;
+  identifier?: string;
+  cpu?: number;
+  memory_mib?: number;
+  cpu_price_per_sec?: number;
+  memory_price_per_sec?: number;
+  base_fee?: number;
+  config?: Record<string, any>;
+  is_active?: boolean;
+}

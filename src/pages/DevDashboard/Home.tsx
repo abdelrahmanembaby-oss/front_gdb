@@ -1,6 +1,6 @@
 import { Button, Card, CardBody, Link } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
-import { FaCode, FaCog, FaHome, FaChartLine, FaUserShield } from "react-icons/fa";
+import { FaCode, FaCog, FaHome, FaChartLine, FaUserShield, FaServer } from "react-icons/fa";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function DevDashboardHome() {
@@ -80,6 +80,33 @@ export default function DevDashboardHome() {
                 onPress={() => navigate("/devdashboard/tools")}
               >
                 Go to Tools
+              </Button>
+            </CardBody>
+          </Card>
+
+          {/* Jobs Card */}
+          <Card
+            className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
+            onClick={() => navigate("/devdashboard/jobs")}
+          >
+            <CardBody className="p-12 text-center">
+              <div className="mb-6 flex justify-center">
+                <div className="bg-cyan-100 p-6 rounded-full">
+                  <FaServer size={64} className="text-cyan-600" />
+                </div>
+              </div>
+              <h2 className="text-3xl font-bold text-slate-800 mb-4">Hardware</h2>
+              <p className="text-slate-600 text-lg mb-6">
+                Configure compute tiers, vCPU/RAM limits and pricing
+              </p>
+              <Button
+                color="primary"
+                variant="flat"
+                size="lg"
+                className="w-full"
+                onPress={() => navigate("/devdashboard/jobs")}
+              >
+                Manage Tiers
               </Button>
             </CardBody>
           </Card>

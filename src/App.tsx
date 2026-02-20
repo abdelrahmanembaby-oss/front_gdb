@@ -10,6 +10,7 @@ import Session from "./pages/Session";
 const DevDashboardHome = lazy(() => import("./pages/DevDashboard/Home"));
 const DevDashboardCodes = lazy(() => import("./pages/DevDashboard/Codes"));
 const DevDashboardTools = lazy(() => import("./pages/DevDashboard/Tools"));
+const DevDashboardJobs = lazy(() => import("./pages/DevDashboard/Jobs"));
 const DevDashboardUsage = lazy(() => import("./pages/DevDashboard/Usage"));
 const DevDashboardUserUsage = lazy(
   () => import("./pages/DevDashboard/UserUsageReport")
@@ -65,6 +66,14 @@ const App = () => {
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
                 <DevDashboardTools />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/devdashboard/jobs"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
+                <DevDashboardJobs />
               </ProtectedRoute>
             }
           />
