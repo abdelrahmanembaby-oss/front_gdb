@@ -34,19 +34,29 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     url: string,
     resourceType: maplibregl.ResourceType | undefined
   ) => {
+    // 1. Mapbox Authentication
     if (isMapboxURL(url)) {
       return transformMapboxUrl(url, resourceType, config.mapboxApiKey);
     }
 
-    // Add authentication for our own API requests (MVT tiles, etc.)
+    // 2. External Tile Server (devvtiles.griidai.com)
+    if (url.includes("devvtiles.griidai.com")) {
+      const apiKey = sessionStorage.getItem("ext_tile_key");
+      if (apiKey) {
+        return {
+          url,
+          headers: { "X-API-Key": apiKey }
+        };
+      }
+    }
+
+    // 3. Internal API Authentication
     if (url.includes(config.apiBaseUrl) || url.startsWith('/api/v1/')) {
       const token = localStorage.getItem("access_token");
       if (token) {
         return {
           url,
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
+          headers: { 'Authorization': `Bearer ${token}` }
         };
       }
     }

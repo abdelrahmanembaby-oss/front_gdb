@@ -6,6 +6,7 @@ import { config } from "@/config/config";
 
 export interface VectorTileSource {
   url: string;
+  token: string;
   metadata: any[];
   isLoading: boolean;
   error: any;
@@ -13,8 +14,6 @@ export interface VectorTileSource {
 
 /**
  * Custom hook to fetch tile access and construct URL for a vector asset.
- * Handles Tippecanoe metadata parsing and Redux state sync.
- * Now supports PMTiles for high-performance single-file visualization.
  */
 export const useVectorTileSource = (assetId?: string, sessionId?: string, filename?: string): VectorTileSource => {
   const dispatch = useDispatch();
@@ -31,61 +30,44 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
         params.filename = filename;
       }
 
-      // 1. Get PMTiles access token
+      // 1. Get Access Data
       const { data: tokenData } = await api.get("/visualizations/tiles/access", { params });
 
-      // 2. Construct the PMTiles URL
-      // Endpoint is: /api/v1/tiles/pmtiles?token=...
-      // We prepend pmtiles:// so MapLibre uses our custom protocol
-      const tileBase = tokenData.url;
-      let pmtilesUrl: string;
+      const rawMetadata = tokenData.metadata || {};
+      const isExternal = !!rawMetadata.is_external;
+      const targetId = assetId || filename || "";
+      const layerName = rawMetadata.layer_name || targetId;
 
-      if (tileBase.includes("?key=")) {
-        // 🔹 External pre-authenticated URL
-        pmtilesUrl = `pmtiles://${tileBase}`;
+      // 2. Resolve URL
+      // If external, use standard vector. If internal, use pmtiles:// range-proxy
+      let vectorUrl = tokenData.url;
+      if (isExternal) {
+        sessionStorage.setItem("ext_tile_key", tokenData.token);
       } else {
-        // Internal range-proxy path
-        const base = tileBase || `${config.apiBaseUrl.replace(/\/$/, "")}/tiles/pmtiles`;
-        pmtilesUrl = `pmtiles://${base.replace(/\/$/, "")}?token=${tokenData.token}`;
+        const base = vectorUrl || `${config.apiBaseUrl.replace(/\/$/, "")}/tiles/pmtiles`;
+        vectorUrl = `pmtiles://${base.replace(/\/$/, "")}?token=${tokenData.token}`;
       }
 
       // 3. Process metadata
-      const rawMetadata = tokenData.metadata || {};
       let detectedGeometry = 'Polygon';
-      const targetId = assetId || filename || "";
-      // layer_name is the actual vector layer name baked into the PMTiles file by tippecanoe.
-      // For tool-generated outputs this differs from assetId — always prefer it.
-      const layerName = rawMetadata.layer_name || targetId;
-
-      // Tippecanoe stores detailed stats in a stringified 'json' field
       if (rawMetadata.json) {
         try {
           const parsedJson = JSON.parse(rawMetadata.json);
-          const layerStats = parsedJson.tilestats?.layers?.find(
-            (l: any) => l.layer === layerName
-          );
-          if (layerStats?.geometry) {
-            detectedGeometry = layerStats.geometry;
-          }
+          const layerStats = parsedJson.tilestats?.layers?.find((l: any) => l.layer === layerName);
+          if (layerStats?.geometry) detectedGeometry = layerStats.geometry;
         } catch (e) {
-          console.warn("[useVectorTileSource] Failed to parse tippecanoe json metadata", e);
+          console.warn("[useVectorTileSource] Metadata parse failed", e);
         }
       }
 
-      const meta = [{
-        id: layerName,
-        geometry: detectedGeometry,
-        ...rawMetadata
-      }];
+      const meta = [{ id: layerName, geometry: detectedGeometry, ...rawMetadata }];
 
-      // 🔹 Optimization: Dispatch to Redux immediately so 'Zoom to Layer' works
-      dispatch(setVectorLayerMetadata({
-        assetId: targetId,
-        metadata: meta,
-      }));
+      // Sync to Redux for global features (Zoom, etc.)
+      dispatch(setVectorLayerMetadata({ assetId: targetId, metadata: meta }));
 
       return {
-        url: pmtilesUrl,
+        url: vectorUrl,
+        token: tokenData.token,
         metadata: meta
       };
     },
@@ -95,6 +77,7 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
 
   return {
     url: data?.url || "",
+    token: data?.token || "",
     metadata: data?.metadata || [],
     isLoading,
     error
