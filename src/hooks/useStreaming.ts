@@ -77,7 +77,7 @@ export const useStreaming = ({
       isStreaming: true,
       isAnalyzing: false,
       tool_calls: [],
-      additional_kwargs: { created_at: eventTime || new Date().toISOString() },
+      additional_kwargs: { created_at: eventTime }, // No fallback to new Date()
       ...overrides,
     }),
     []

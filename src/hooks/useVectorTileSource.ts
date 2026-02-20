@@ -37,8 +37,17 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
       // 2. Construct the PMTiles URL
       // Endpoint is: /api/v1/tiles/pmtiles?token=...
       // We prepend pmtiles:// so MapLibre uses our custom protocol
-      const tileBase = tokenData.url || `${config.apiBaseUrl.replace(/\/$/, "")}/tiles/pmtiles`;
-      const pmtilesUrl = `pmtiles://${tileBase.replace(/\/$/, "")}?token=${tokenData.token}`;
+      const tileBase = tokenData.url;
+      let pmtilesUrl: string;
+
+      if (tileBase.includes("?key=")) {
+        // 🔹 External pre-authenticated URL
+        pmtilesUrl = `pmtiles://${tileBase}`;
+      } else {
+        // Internal range-proxy path
+        const base = tileBase || `${config.apiBaseUrl.replace(/\/$/, "")}/tiles/pmtiles`;
+        pmtilesUrl = `pmtiles://${base.replace(/\/$/, "")}?token=${tokenData.token}`;
+      }
 
       // 3. Process metadata
       const rawMetadata = tokenData.metadata || {};

@@ -116,25 +116,32 @@ const ChatSection = React.memo<ChatSectionProps>(({
                 : null;
 
             const showDateSeparator = (() => {
-              if (index === 0) return true;
-              
-              // If current message has no timestamp, it's a fresh local message.
-              // We assume it's "Today" and don't show a separator if the chat already started.
+              // 1. Never show a separator for a message without a timestamp (Placeholders)
               if (!currentMsgDateStr) return false;
+
+              // 2. Always show for the first message in the chat
+              if (index === 0) return true;
 
               const currentDate = new Date(currentMsgDateStr);
               if (isNaN(currentDate.getTime())) return false;
 
-              // If the previous message has no timestamp, compare current against "Now"
-              if (!prevMsgDateStr) {
-                return !isSameDay(currentDate, new Date());
+              // 3. If previous message had no timestamp, we compare against the last valid message 
+              // that actually HAD a date to avoid duplicate headers.
+              let lastValidDateStr = prevMsgDateStr;
+              if (!lastValidDateStr) {
+                // Look back through history for the closest message with a date
+                for (let i = index - 1; i >= 0; i--) {
+                  if (filteredMessages[i].additional_kwargs?.created_at) {
+                    lastValidDateStr = filteredMessages[i].additional_kwargs.created_at;
+                    break;
+                  }
+                }
               }
 
-              const prevDate = new Date(prevMsgDateStr);
-              if (isNaN(prevDate.getTime())) {
-                return !isSameDay(currentDate, new Date());
-              }
+              // 4. If we still find no previous date, it's effectively the first real message
+              if (!lastValidDateStr) return true;
 
+              const prevDate = new Date(lastValidDateStr);
               return !isSameDay(currentDate, prevDate);
             })();
 
