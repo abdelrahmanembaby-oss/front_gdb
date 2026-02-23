@@ -42,6 +42,25 @@ export const useMapZoom = () => {
           finish();
           return;
         }
+
+        // 🔹 Industrial Fix: Use pre-calculated bounds from metadata first
+        const metadataBounds = access.metadata?.wgs84_bounds;
+        if (Array.isArray(metadataBounds) && metadataBounds.length === 4) {
+          fitBounds([
+            [metadataBounds[0], metadataBounds[1]],
+            [metadataBounds[2], metadataBounds[3]],
+          ]);
+          finish();
+          return;
+        }
+
+        // 🔹 Fallback: Only fetch from network if it's NOT an external service
+        const isExternal = !!access.metadata?.is_external;
+        if (isExternal) {
+          finish();
+          return;
+        }
+
         const baseUrl = access.tileBaseUrl.replace(/\/$/, "");
         const buildUrl = (token: string) =>
           `${baseUrl}/cog/info.geojson?${new URLSearchParams({

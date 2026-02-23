@@ -29,7 +29,7 @@ const isCompanyEmail = (value: string) =>
   value.trim().toLowerCase().endsWith(COMPANY_EMAIL_DOMAIN);
 
 const LoginModal: React.FC = () => {
-  const { isLoginOpen, closeLogin, login, requestOtp, register } = useAuth();
+  const { isLoginOpen, closeLogin, login, requestOtp, register, loginWithGoogle } = useAuth();
 
   const [tab, setTab] = useState<LoginTab>("login");
   const [email, setEmail] = useState("");
@@ -221,6 +221,7 @@ const LoginModal: React.FC = () => {
                   setToast(null);
                   setError(null);
               }}
+              onGoogleLogin={loginWithGoogle}
               isLoading={busy}
             />
           )}
@@ -241,6 +242,7 @@ const LoginModal: React.FC = () => {
               onLastNameChange={setLastName}
               onOtpChange={setOtp}
               onSubmit={onSubmit}
+              onGoogleLogin={loginWithGoogle}
               isLoading={busy}
             />
           )}

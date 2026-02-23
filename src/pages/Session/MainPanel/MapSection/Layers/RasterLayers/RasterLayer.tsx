@@ -67,6 +67,8 @@ const RasterLayer: FC<RasterLayerProps> = ({
   const { current: map } = useMap();
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  const isExternal = useMemo(() => !!metadata?.is_external, [metadata]);
+
   // 🧩 Transform slim backend metadata → CogInfoGeoJSON shape
   const precalcInfo = useMemo(() => {
     if (!metadata?.bands_count || !metadata?.wgs84_bounds) return null;
@@ -93,7 +95,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
     };
   }, [metadata]);
 
-  // 🧠 Fetch COG info ONLY if precalcInfo is missing
+  // 🧠 Fetch COG info ONLY if precalcInfo is missing AND it's not an external service
   const { data: networkInfo, isLoading, isError } = useQuery({
     queryKey: ["cog-info-geojson", sessionId, assetId, token],
     queryFn: async () => {
@@ -102,7 +104,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
       if (!res.ok) throw new Error("Failed to load COG info");
       return (await res.json()) as CogInfoGeoJSON;
     },
-    enabled: !precalcInfo && !!token && !!baseUrl,
+    enabled: !precalcInfo && !!token && !!baseUrl && !isExternal,
     staleTime: 10 * 60 * 1000,
   });
 
@@ -128,7 +130,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
     return Object.keys(stats).length > 0 ? stats : null;
   }, [metadata]);
 
-  // 🧮 Fetch statistics ONLY if precalcStats is missing
+  // 🧮 Fetch statistics ONLY if precalcStats is missing AND it's not an external service
   const { data: networkStats } = useQuery({
     queryKey: ["cog-statistics", sessionId, assetId, token],
     queryFn: async () => {
@@ -137,7 +139,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
       if (!res.ok) throw new Error("Failed to load COG statistics");
       return (await res.json()) as CogStatistics;
     },
-    enabled: !precalcStats && !!token && !!baseUrl && (!isRGB || cogInfo?.dtype !== "uint8") && !isPalette,
+    enabled: !precalcStats && !!token && !!baseUrl && (!isRGB || cogInfo?.dtype !== "uint8") && !isPalette && !isExternal,
     staleTime: 10 * 60 * 1000,
   });
 
@@ -243,8 +245,14 @@ const RasterLayer: FC<RasterLayerProps> = ({
       }
     }
 
+    if (isExternal) {
+      // 🔹 External Gateway Pattern: Simplified restful path
+      // Format: {gateway}/{session_id}/{filename_no_ext}/{z}/{x}/{y}.png
+      return `${baseUrl}/{z}/{x}/{y}.png`;
+    }
+
     return `${baseUrl}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?${params.toString()}`;
-  }, [cogInfo, cogStats, baseUrl, token, isRGB, isSingleBand, colormap, rescale]);
+  }, [cogInfo, cogStats, baseUrl, token, isRGB, isSingleBand, colormap, rescale, isExternal]);
 
   // 🗺️ Fit map on load safely (now using lon/lat bounds)
   useEffect(() => {

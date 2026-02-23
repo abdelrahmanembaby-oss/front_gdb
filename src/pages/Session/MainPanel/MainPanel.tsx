@@ -2,7 +2,7 @@ import api from "@/axios/Axios";
 import { useAuth } from "@/hooks/useAuth";
 import { useSSE } from "@/hooks/useSSE";
 import { useStreaming } from "@/hooks/useStreaming";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -30,7 +30,7 @@ export default function MainPanel() {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, openLogin } = useAuth();
   const { isConnected, streamStatus, streamError, reconnect } = useSSE();
   const dispatch = useDispatch();
   const isMapExpanded = useSelector(selectIsExpanded);
@@ -41,7 +41,28 @@ export default function MainPanel() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [forceScrollToken, setForceScrollToken] = useState(0);
   const [isSessionReady, setIsSessionReady] = useState(false);
-  const [isCreatingSession, setIsCreatingSession] = useState(false);
+
+  // Mutation: Create session
+  const createSession = useMutation({
+    mutationFn: async () => {
+      const res = await api.post("/session");
+      return res.data;
+    },
+    onSuccess: (newSession) => {
+      queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
+        old ? [newSession, ...old] : [newSession]
+      );
+      navigate(`/session/${newSession.session_id}`);
+    },
+  });
+
+  const handleCreateSession = useCallback(() => {
+    if (!isAuthenticated) {
+      openLogin();
+    } else {
+      createSession.mutate();
+    }
+  }, [isAuthenticated, openLogin, createSession]);
 
   const [showToolCalls, setShowToolCalls] = useState<boolean>(() => {
     const saved = localStorage.getItem("showToolCalls");
@@ -90,7 +111,6 @@ export default function MainPanel() {
     if (!isAuthenticated) {
       setMessages([]);
       setIsSessionReady(false);
-      setIsCreatingSession(false);
       currentSessionIdRef.current = undefined;
       initialMessageProcessedRef.current = false;
       pendingStreamRef.current = null;
@@ -166,7 +186,6 @@ export default function MainPanel() {
       if (currentSessionIdRef.current !== sessionId) {
         setMessages([]);
         setIsSessionReady(false);
-        setIsCreatingSession(false);
         currentSessionIdRef.current = sessionId;
         initialMessageProcessedRef.current = false;
         pendingStreamRef.current = null;
@@ -232,45 +251,12 @@ export default function MainPanel() {
     initSession();
   }, [sessionId, isAuthenticated]);
 
-  // ------------------------
-  // Message sending
-  // ------------------------
-  const createNewSession = useCallback(
-    async (text: string) => {
-      if (isCreatingSession) return;
-      setIsCreatingSession(true);
-
-      try {
-        const res = await api.post("/session");
-        const newSession = res.data;
-
-        queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
-          old ? [newSession, ...old] : [newSession]
-        );
-
-        navigate(`/session/${newSession.session_id}`, {
-          state: { initialMessage: text },
-          replace: true,
-        });
-      } catch (error) {
-        console.error("Failed to create session:", error);
-        setIsCreatingSession(false);
-      }
-    },
-    [isCreatingSession, queryClient, navigate]
-  );
-
   const handleSendMessage = useCallback(
     async (text: string) => {
-      if (!text.trim() || isStreaming || isCreatingSession || !isSessionReady)
+      if (!text.trim() || isStreaming || !isSessionReady || !sessionId)
         return;
 
       try {
-        if (!sessionId) {
-          await createNewSession(text);
-          return;
-        }
-
         const humanMessage: Message = {
           id: crypto.randomUUID(),
           content: text,
@@ -289,13 +275,11 @@ export default function MainPanel() {
     [
       sessionId,
       isStreaming,
-      isCreatingSession,
       isSessionReady,
       streamResponse,
-      createNewSession,
     ]
   );
-  const isLoading = isCreatingSession || !isSessionReady;
+  const isLoading = !isSessionReady;
 
   // ------------------------
   // Map dragging
@@ -403,15 +387,18 @@ export default function MainPanel() {
                 showToolCalls={showToolCalls}
                 setMessages={setMessages}
                 forceScrollToken={forceScrollToken}
+                onCreateSession={handleCreateSession}
+                isCreatingSession={createSession.isPending}
               />
             </div>
           </div>
 
-          <Rightbar
-            createNewSession={createNewSession}
-            isLoading={isLoading}
-            isStreaming={isStreaming}
-          />
+          {sessionId && (
+            <Rightbar
+              isStreaming={isStreaming}
+              isLoading={isLoading}
+            />
+          )}
         </div>
 
         {streamStatus === "degraded" && (
@@ -429,15 +416,17 @@ export default function MainPanel() {
           </div>
         )}
 
-        <InputBar
-          key={sessionId}
-          showToolCalls={showToolCalls}
-          setShowToolCalls={setShowToolCalls}
-          isStreaming={isStreaming}
-          isLoading={isLoading}
-          onSend={handleSendMessage}
-          cancelStream={cancelStream}
-        />
+        {sessionId && (
+          <InputBar
+            key={sessionId}
+            showToolCalls={showToolCalls}
+            setShowToolCalls={setShowToolCalls}
+            isStreaming={isStreaming}
+            isLoading={isLoading}
+            onSend={handleSendMessage}
+            cancelStream={cancelStream}
+          />
+        )}
 
 
       </div>

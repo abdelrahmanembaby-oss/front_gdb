@@ -327,3 +327,45 @@ export interface JobUpdateRequest {
   config?: Record<string, any>;
   is_active?: boolean;
 }
+
+export interface JobPerformanceReportRequest {
+  start_date: string;
+  end_date: string;
+  job_id?: number | null;
+  status?: string | null;
+}
+
+export interface JobPerformanceReportItem {
+  task_id: number;
+  external_id: string;
+  tool_name: string;
+  status: string;
+  duration_seconds: number;
+  
+  // Allocation
+  tier_name: string;
+  allocated_cpu: number;
+  allocated_mem_mib: number;
+  
+  // Utilization
+  cpu_min?: number | null;
+  cpu_max?: number | null;
+  cpu_avg?: number | null;
+  mem_min_mib?: number | null;
+  mem_max_mib?: number | null;
+  mem_avg_mib?: number | null;
+  
+  // Efficiency (%)
+  cpu_efficiency?: number | null;
+  mem_efficiency?: number | null;
+  
+  error_message?: string | null;
+  created_at: string;
+}
+
+export interface PaginatedJobPerformanceResponse {
+  items: JobPerformanceReportItem[];
+  total: number;
+  page: number;
+  page_size: number;
+}

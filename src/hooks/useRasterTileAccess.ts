@@ -34,6 +34,11 @@ export const useRasterTileAccess = (sessionId?: string) => {
         const res = await api.get("/visualizations/tiles/access", {
           params: { asset_id: assetId, session_id: sessionId, type: "cog" },
         });
+        const isExternal = !!res.data.metadata?.is_external;
+        if (isExternal && res.data.token) {
+          sessionStorage.setItem("ext_tile_key", res.data.token);
+        }
+
         const access: RasterAccess = {
           assetId: assetId,
           token: res.data.token as string,

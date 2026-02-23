@@ -1,20 +1,46 @@
 import { PiGlobe } from 'react-icons/pi';
 import { TbCube } from 'react-icons/tb';
 import { FiAlertTriangle } from 'react-icons/fi';
+import { Button } from '@heroui/react';
+import { GoPlus } from 'react-icons/go';
 
-const Disclaimer = () => {
+interface DisclaimerProps {
+  onCreateSession: () => void;
+  isCreatingSession: boolean;
+  isHomePage?: boolean;
+}
+
+const Disclaimer: React.FC<DisclaimerProps> = ({ onCreateSession, isCreatingSession, isHomePage }) => {
   return (
-    <div className="h-full text-center flex flex-col items-center justify-center">
+    <div className="h-full text-center flex flex-col items-center justify-center py-10">
       <div className="flex flex-col items-center justify-center gap-4">
         <img
           src="/logo.png"
           alt="GriidAi Logo"
-          className="h-12 object-contain"
+          className="h-16 object-contain"
         />
-        <p className="text-gray-500 text-base">Simplify Spatial Engineering</p>
+        <div className="space-y-1">
+          <h2 className="text-2xl font-bold text-gray-800">Welcome to GriidAI</h2>
+          <p className="text-gray-500 text-base">Simplify Spatial Engineering with AI</p>
+        </div>
       </div>
 
-      <div className="mt-10 flex flex-wrap justify-center gap-6 max-w-5xl mx-auto w-full">
+      {isHomePage && (
+        <div className="mt-8">
+          <Button
+            color="primary"
+            size="md"
+            onPress={onCreateSession}
+            isLoading={isCreatingSession}
+            className="bg-[#2C798C] text-white font-medium px-6 rounded-xl shadow-md hover:shadow-lg transition-all"
+            startContent={!isCreatingSession && <GoPlus size={18} />}
+          >
+            Start New Chat
+          </Button>
+        </div>
+      )}
+
+      <div className="mt-12 flex flex-wrap justify-center gap-6 max-w-5xl mx-auto w-full">
 
         {/* Box 1: Vision (Blue Globe) */}
         <div className="p-5 bg-white border border-gray-200 rounded-lg shadow-sm text-left flex-1 min-w-[260px] max-w-sm">

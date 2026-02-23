@@ -26,6 +26,8 @@ export type AuthContextShape = {
   openLogin: () => void;
   closeLogin: () => void;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => void;
+  handleExternalAuth: (tokens: TokenPair) => Promise<void>;
   requestOtp: (email: string, purpose: "register") => Promise<void>;
   register: (
     email: string,

@@ -11,6 +11,8 @@ interface ChatSectionProps {
   showToolCalls: boolean;
   setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   forceScrollToken: number;
+  onCreateSession: () => void;
+  isCreatingSession: boolean;
 }
 
 const isSameDay = (d1?: Date, d2?: Date) => {
@@ -50,6 +52,8 @@ const ChatSection = React.memo<ChatSectionProps>(({
   showToolCalls,
   setMessages,
   forceScrollToken,
+  onCreateSession,
+  isCreatingSession,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
 
@@ -105,7 +109,11 @@ const ChatSection = React.memo<ChatSectionProps>(({
       className="overflow-y-auto px-4 sm:px-10 pt-16 pb-6 bg-white flex-1"
     >
       {messages.length === 0 || !sessionId ? (
-        <Disclaimer />
+        <Disclaimer 
+          onCreateSession={onCreateSession}
+          isCreatingSession={isCreatingSession}
+          isHomePage={!sessionId}
+        />
       ) : (
         <div className="w-full max-w-6xl mx-auto space-y-5">
           {filteredMessages.map((msg, index) => {

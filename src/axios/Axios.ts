@@ -9,10 +9,9 @@ const api = axios.create({
 api.interceptors.request.use((request) => {
   const token = localStorage.getItem("access_token");
 
-  if (token) {
+  // Only set header from localStorage if it's not already provided manually
+  if (!request.headers.get("Authorization") && token) {
     request.headers.set("Authorization", `Bearer ${token}`);
-  } else {
-    request.headers.delete("Authorization");
   }
 
   return request;

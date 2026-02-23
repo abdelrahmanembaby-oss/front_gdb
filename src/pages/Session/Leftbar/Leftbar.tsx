@@ -153,6 +153,20 @@ const Leftbar = () => {
     setSessionToDelete(null);
   };
 
+  // Mutation: Create session
+  const createSession = useMutation({
+    mutationFn: async () => {
+      const res = await api.post("/session");
+      return res.data;
+    },
+    onSuccess: (newSession) => {
+      queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
+        old ? [newSession, ...old] : [newSession]
+      );
+      navigate(`/session/${newSession.session_id}`);
+    },
+  });
+
   const toggleCollapse = () => {
     dispatch(toggleLeftbarCollapsed());
     if (leftbarCollapsed && editingId) {
@@ -180,6 +194,8 @@ const Leftbar = () => {
           handleSessionClick={handleSessionClick}
           handleRenameClick={handleRenameClick}
           handleDeleteSession={handleDeleteSession}
+          onCreateSession={() => createSession.mutate()}
+          isCreatingSession={createSession.isPending}
         />
         <UserCard />
       </div>

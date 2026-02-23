@@ -24,7 +24,7 @@ import {
 } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaServer, FaMicrochip, FaMemory, FaDollarSign } from "react-icons/fa";
+import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaServer, FaMicrochip, FaMemory, FaDollarSign, FaChartBar } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { Job, JobCreateRequest, JobUpdateRequest } from "../../types/api.types";
@@ -282,6 +282,17 @@ export default function Jobs() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
+                        <Tooltip content="View Analytics">
+                          <Button
+                            isIconOnly
+                            size="sm"
+                            variant="light"
+                            color="secondary"
+                            onPress={() => navigate(`/devdashboard/performance?jobId=${item.id}`)}
+                          >
+                            <FaChartBar />
+                          </Button>
+                        </Tooltip>
                         <Tooltip content="Edit Tier">
                           <Button
                             isIconOnly

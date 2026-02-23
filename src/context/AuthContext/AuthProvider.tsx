@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
+import { config } from "../../config/config";
 import { AuthContext, type TokenPair, type User } from "./AuthContext";
 
 const STORAGE_KEY = "griidai.auth";
@@ -96,6 +97,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setIsLoginOpen(false);
   };
 
+  const loginWithGoogle = () => {
+    const baseUrl = config.apiBaseUrl.replace(/\/$/, "");
+    const url = `${baseUrl}/auth/google/login`;
+    console.log("[Auth] Redirecting to Google Login:", url);
+    window.location.href = url;
+  };
+
+  const handleExternalAuth = async (tokenPair: TokenPair) => {
+    setIsLoading(true);
+    try {
+      // 🔹 Bootstrap Fetch: Pass token explicitly to avoid relying on interceptor/localStorage
+      const { data: userData } = await api.get<User>("/auth/me", {
+        headers: { Authorization: `Bearer ${tokenPair.access_token}` },
+      });
+
+      // Unified atomic save
+      persist(tokenPair, userData);
+    } catch (err) {
+      console.error("External auth finalization failed", err);
+      persist(null, null);
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const requestOtp = async (email: string, purpose: "register") => {
     await api.post("/auth/otp/request", { email, purpose });
   };
@@ -147,6 +174,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       openLogin: () => setIsLoginOpen(true),
       closeLogin: () => setIsLoginOpen(false),
       login,
+      loginWithGoogle,
+      handleExternalAuth,
       requestOtp,
       register,
       logout,

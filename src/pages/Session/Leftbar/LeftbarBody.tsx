@@ -5,19 +5,23 @@ import type { SessionInfo } from "@/types/session.types";
 import { Button, Skeleton } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useSelector } from "react-redux";
-import { Link } from "react-router-dom";
-import SessionCard from "./SessionCard";
 import { GoPlus } from "react-icons/go";
+import SessionCard from "./SessionCard";
+
 interface LeftbarBodyProps {
   handleSessionClick: (id: string) => void;
   handleRenameClick: (session: SessionInfo) => void;
   handleDeleteSession: (id: string) => void;
+  onCreateSession: () => void;
+  isCreatingSession: boolean;
 }
 
 const LeftbarBody = ({
   handleSessionClick,
   handleRenameClick,
   handleDeleteSession,
+  onCreateSession,
+  isCreatingSession,
 }: LeftbarBodyProps) => {
   const { isAuthenticated, openLogin } = useAuth();
   const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
@@ -39,9 +43,14 @@ const LeftbarBody = ({
       {/* New Chat */}
       <div className="px-3 py-3">
         <Button
-          as={Link}
-          to={"/"}
-          onPress={() => !isAuthenticated && openLogin()}
+          onPress={() => {
+            if (!isAuthenticated) {
+              openLogin();
+            } else {
+              onCreateSession();
+            }
+          }}
+          isLoading={isCreatingSession}
           className={`w-full justify-start border-1 border-gray-200 bg-white hover:bg-gray-50 h-10 rounded-xl px-2 gap-3 transition-colors ${leftbarCollapsed ? "justify-center px-0" : ""
             }`}
           startContent={

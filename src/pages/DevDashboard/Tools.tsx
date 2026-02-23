@@ -427,6 +427,14 @@ export default function Tools() {
                   label="Search tools"
                   placeholder="Name or display name"
                   value={searchInput}
+                  isClearable
+                  onClear={() => {
+                    setSearchInput("");
+                    const next = new URLSearchParams(searchParams);
+                    next.delete("q");
+                    next.set("page", "1");
+                    setSearchParams(next);
+                  }}
                   onChange={(e) => setSearchInput(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
@@ -438,7 +446,6 @@ export default function Tools() {
                   color="primary"
                   startContent={<FaSearch />}
                   onPress={handleSearch}
-                  isDisabled={!searchInput.trim()}
                   size="lg"
                 >
                   Search

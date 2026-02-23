@@ -1,6 +1,7 @@
 import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { useAuth } from "@/hooks/useAuth";
 import {
+  Avatar,
   Button,
   Dropdown,
   DropdownItem,
@@ -10,12 +11,14 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaSignOutAlt } from "react-icons/fa";
-import { IoSettingsOutline } from "react-icons/io5"; // Clean gear icon
+import { IoSettingsOutline, IoPersonOutline } from "react-icons/io5"; // Added person icon
+import { useNavigate } from "react-router-dom"; // Added navigate
 import api from "../../../axios/Axios";
 
 const UserCard = () => {
   const { isAuthenticated, user, logout, openLogin } = useAuth();
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const navigate = useNavigate();
 
   // --- Storage Logic ---
   const { data: storageUsage, isLoading: isLoadingStorage } = useQuery<{
@@ -47,14 +50,6 @@ const UserCard = () => {
   const temporaryPercentage = storageUsage
     ? (storageUsage.temporary_files_bytes / STORAGE_LIMIT_BYTES) * 100
     : 0;
-
-  // --- User Initials Logic ---
-  const getInitials = () => {
-    if (!user) return "";
-    const f = user.first_name?.charAt(0) || "";
-    const l = user.last_name?.charAt(0) || "";
-    return (f + l).toUpperCase();
-  };
 
   const fullName = user
     ? `${user.first_name || ""} ${user.last_name || ""}`.trim()
@@ -137,9 +132,12 @@ const UserCard = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               {/* Avatar Circle */}
-              <div className="h-10 w-10 rounded-full bg-[#E2E8F0] text-[#2C798C] flex items-center justify-center text-sm font-bold tracking-wide">
-                {getInitials()}
-              </div>
+              <Avatar 
+                src={(user as any)?.profile_picture}
+                name={user?.first_name}
+                showFallback
+                className="w-10 h-10 text-xs font-bold"
+              />
 
               {/* Name & Plan */}
               <div className="flex flex-col">
@@ -161,6 +159,13 @@ const UserCard = () => {
                 </button>
               </DropdownTrigger>
               <DropdownMenu aria-label="User Actions" variant="flat">
+                <DropdownItem
+                  key="profile"
+                  startContent={<IoPersonOutline />}
+                  onPress={() => navigate("/profile")}
+                >
+                  My Profile
+                </DropdownItem>
                 <DropdownItem
                   key="logout"
                   className="text-danger"

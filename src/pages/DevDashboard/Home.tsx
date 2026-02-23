@@ -141,6 +141,35 @@ export default function DevDashboardHome() {
             </Card>
           )}
 
+          {/* Performance Report Card */}
+          <Card
+            className="shadow-lg hover:shadow-xl transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
+            onClick={() => navigate("/devdashboard/performance")}
+          >
+            <CardBody className="p-12 text-center">
+              <div className="mb-6 flex justify-center">
+                <div className="bg-indigo-100 p-6 rounded-full">
+                  <FaChartLine size={64} className="text-indigo-600" />
+                </div>
+              </div>
+              <h2 className="text-3xl font-bold text-slate-800 mb-4">
+                Performance
+              </h2>
+              <p className="text-slate-600 text-lg mb-6">
+                Audit hardware utilization and efficiency metrics
+              </p>
+              <Button
+                color="secondary"
+                variant="flat"
+                size="lg"
+                className="w-full"
+                onPress={() => navigate("/devdashboard/performance")}
+              >
+                View Utilization
+              </Button>
+            </CardBody>
+          </Card>
+
           {/* User Management Card - Only for Super Admins */}
           {hasRole("super_admin") && (
             <Card

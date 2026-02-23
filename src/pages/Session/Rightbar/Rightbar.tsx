@@ -14,13 +14,11 @@ import ToolsPanel from "./ToolsPanel/ToolsPanel";
 import UploadPanel from "./UploadPanel/UploadPanel";
 
 interface RightbarProps {
-  createNewSession: (text: string) => Promise<void>;
   isStreaming: boolean;
   isLoading: boolean;
 }
 
 const Rightbar: React.FC<RightbarProps> = ({
-  createNewSession,
   isLoading,
   isStreaming,
 }) => {
@@ -37,7 +35,7 @@ const Rightbar: React.FC<RightbarProps> = ({
     }
   }, [isAuthenticated]);
 
-  const disableUploadButton = isLoading || isStreaming || !isAuthenticated;
+  const disableUploadButton = isLoading || isStreaming || !isAuthenticated || !sessionId;
 
   // Exact styling from the image: Rounded square (squircle), shadow, white bg for inactive
   const buttonBase =
@@ -56,15 +54,15 @@ const Rightbar: React.FC<RightbarProps> = ({
         <FilePanel />
       )}
 
-      {isAuthenticated && activePanel === "upload" && (
+      {isAuthenticated && sessionId && activePanel === "upload" && (
         <UploadPanel
           onClose={() => dispatch(setActivePanel(null))}
         />
       )}
 
-      {isAuthenticated && activePanel === "library" && <ToolsPanel />}
+      {isAuthenticated && sessionId && activePanel === "library" && <ToolsPanel />}
 
-      {isAuthenticated && activePanel === "llm_select" && <LLMSelectPanel />}
+      {isAuthenticated && sessionId && activePanel === "llm_select" && <LLMSelectPanel />}
 
       {/* Sidebar Container */}
       <aside className="w-14 flex-shrink-0 h-full bg-gray-50/50 border-l border-gray-200 py-6 flex flex-col items-center gap-5 z-20">
@@ -83,7 +81,6 @@ const Rightbar: React.FC<RightbarProps> = ({
         <button
           onClick={async () => {
             if (disableUploadButton) return;
-            if (!sessionId) await createNewSession("");
             dispatch(setActivePanel("upload"));
           }}
           className={`${buttonBase} ${disableUploadButton

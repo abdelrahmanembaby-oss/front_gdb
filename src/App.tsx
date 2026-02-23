@@ -12,6 +12,7 @@ const DevDashboardCodes = lazy(() => import("./pages/DevDashboard/Codes"));
 const DevDashboardTools = lazy(() => import("./pages/DevDashboard/Tools"));
 const DevDashboardJobs = lazy(() => import("./pages/DevDashboard/Jobs"));
 const DevDashboardUsage = lazy(() => import("./pages/DevDashboard/Usage"));
+const DevDashboardPerformance = lazy(() => import("./pages/DevDashboard/Performance"));
 const DevDashboardUserUsage = lazy(
   () => import("./pages/DevDashboard/UserUsageReport")
 );
@@ -21,6 +22,8 @@ const DevDashboardUserManagement = lazy(
 const GenerateTool = lazy(() => import("./pages/GenerateTool"));
 const SpatialLab = lazy(() => import("./pages/SpatialLab"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const AuthCallback = lazy(() => import("./pages/AuthCallback"));
+const Profile = lazy(() => import("./pages/Profile"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const App = () => {
@@ -34,6 +37,15 @@ const App = () => {
               <SSEProvider>
                 <Session />
               </SSEProvider>
+            }
+          />
+          <Route path="/auth/callback" element={<AuthCallback />} />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <Profile />
+              </ProtectedRoute>
             }
           />
           <Route path="/session" element={<Navigate to="/" replace />} />
@@ -82,6 +94,14 @@ const App = () => {
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
                 <DevDashboardUsage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/devdashboard/performance"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
+                <DevDashboardPerformance />
               </ProtectedRoute>
             }
           />
