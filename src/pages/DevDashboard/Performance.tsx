@@ -21,7 +21,7 @@ import {
 } from "@heroui/react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
-import { FaArrowLeft, FaFilter, FaMicrochip, FaMemory, FaHistory, FaTimes, FaExclamationCircle, FaServer, FaChevronRight, FaChevronDown } from "react-icons/fa";
+import { FaArrowLeft, FaFilter, FaMicrochip, FaMemory, FaHistory, FaTimes, FaExclamationCircle, FaServer, FaChevronRight, FaChevronDown, FaSearch } from "react-icons/fa";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { JobPerformanceReportItem, JobPerformanceReportRequest, PaginatedJobPerformanceResponse, Job } from "../../types/api.types";
@@ -49,6 +49,8 @@ export default function DevPerformance() {
     return d.toISOString().slice(0, 10);
   });
   const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [searchInput, setSearchInput] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
   
   const [isQueryEnabled, setIsQueryEnabled] = useState(true);
 
@@ -63,12 +65,13 @@ export default function DevPerformance() {
 
   // Fetch Root Report
   const { data: reportData, isFetching, refetch } = useQuery({
-    queryKey: ["job-performance-report", startDate, endDate, jobIdFromUrl, page, pageSize],
+    queryKey: ["job-performance-report", startDate, endDate, jobIdFromUrl, searchTerm, page, pageSize],
     queryFn: async () => {
       const payload: JobPerformanceReportRequest = {
         start_date: new Date(`${startDate}T00:00:00Z`).toISOString(),
         end_date: new Date(`${endDate}T23:59:59Z`).toISOString(),
         job_id: jobIdFromUrl ? Number(jobIdFromUrl) : undefined,
+        search: searchTerm || undefined,
         page,
         page_size: pageSize,
       };
@@ -78,6 +81,11 @@ export default function DevPerformance() {
     enabled: isQueryEnabled,
     placeholderData: keepPreviousData,
   });
+
+  const handleSearch = () => {
+    setSearchTerm(searchInput);
+    setPage(1);
+  };
 
   // 🔹 Subtask Fetching Logic
   const fetchSubtasks = async (parentId: number) => {
@@ -150,22 +158,6 @@ export default function DevPerformance() {
     };
   }, [reportData]);
 
-  const renderEfficiency = (value: number | null | undefined, label: string) => {
-    if (value === null || value === undefined) return <span className="text-slate-400 italic">No data</span>;
-    let color: "danger" | "warning" | "success" = "danger";
-    if (value > 70) color = "success";
-    else if (value > 30) color = "warning";
-    return (
-      <div className="flex flex-col gap-1 w-full max-w-[120px]">
-        <div className="flex justify-between text-[10px] font-bold uppercase text-slate-500">
-          <span>{label}</span>
-          <span>{value}%</span>
-        </div>
-        <Progress value={value} color={color} size="sm" className="h-1.5" />
-      </div>
-    );
-  };
-
   return (
     <div className="min-h-screen bg-slate-50 p-8 font-sans">
       <title>Performance Report - GriidAI</title>
@@ -186,6 +178,23 @@ export default function DevPerformance() {
         <Card className="border border-slate-200 shadow-sm">
           <CardBody className="p-6">
             <div className="flex flex-wrap items-end gap-4">
+              <div className="flex-1 min-w-[200px]">
+                <Input
+                  label="Search Tasks"
+                  placeholder="Tool name or Task ID..."
+                  labelPlacement="outside"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                  startContent={<FaSearch className="text-slate-400" />}
+                  isClearable
+                  onClear={() => {
+                    setSearchInput("");
+                    setSearchTerm("");
+                  }}
+                  classNames={{label: "text-xs font-semibold uppercase text-slate-500"}}
+                />
+              </div>
               <Input type="date" label="Start Date" labelPlacement="outside" aria-label="Start Date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-48" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} />
               <Input type="date" label="End Date" labelPlacement="outside" aria-label="End Date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-48" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} />
               <Select label="Hardware Tier" labelPlacement="outside" aria-label="Hardware Tier" placeholder="All Tiers" selectedKeys={jobIdFromUrl ? [jobIdFromUrl] : []} className="w-56" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} onSelectionChange={(keys) => {
@@ -197,7 +206,7 @@ export default function DevPerformance() {
               }}>
                 {(jobs || []).map(j => <SelectItem key={j.id} textValue={j.name}>{j.name} ({j.cpu} vCPU, {j.memory_mib/1024}GB)</SelectItem>)}
               </Select>
-              <Button color="primary" startContent={<FaFilter />} onPress={() => refetch()} isLoading={isFetching} className="font-semibold px-8">Apply Filters</Button>
+              <Button color="primary" startContent={<FaFilter />} onPress={() => handleSearch()} isLoading={isFetching} className="font-semibold px-8">Apply Filters</Button>
               {jobIdFromUrl && <Button color="danger" variant="light" startContent={<FaTimes />} onPress={() => { searchParams.delete("jobId"); setSearchParams(searchParams); setPage(1); }}>Clear Filter</Button>}
             </div>
           </CardBody>
@@ -269,7 +278,57 @@ export default function DevPerformance() {
                       {(item.duration_seconds / 60).toFixed(1)}m
                     </span>
                   </TableCell>
-                  <TableCell><div className="flex flex-col gap-3">{renderEfficiency(item.cpu_efficiency, "CPU")}{renderEfficiency(item.mem_efficiency, "RAM")}</div></TableCell>
+                  <TableCell>
+                    <div className="flex flex-col gap-4 min-w-[200px] py-2">
+                      {/* CPU Section */}
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex justify-between items-center text-[10px] font-bold uppercase text-slate-500">
+                          <span className="flex items-center gap-1.5">
+                            <FaMicrochip className="text-blue-500" />
+                            CPU Efficiency
+                          </span>
+                          <span className={item.cpu_efficiency && item.cpu_efficiency > 70 ? "text-success" : item.cpu_efficiency && item.cpu_efficiency > 30 ? "text-warning" : "text-danger"}>
+                            {item.cpu_efficiency?.toFixed(1) || 0}%
+                          </span>
+                        </div>
+                        <Progress 
+                          value={item.cpu_efficiency || 0} 
+                          color={item.cpu_efficiency && item.cpu_efficiency > 70 ? "success" : item.cpu_efficiency && item.cpu_efficiency > 30 ? "warning" : "danger"} 
+                          size="sm" 
+                          className="h-1.5" 
+                        />
+                        <div className="flex justify-between text-[9px] text-slate-400 font-mono tracking-tighter uppercase">
+                          <span>Min: {item.cpu_min?.toFixed(1) || 0}%</span>
+                          <span>Avg: {item.cpu_avg?.toFixed(1) || 0}%</span>
+                          <span>Max: {item.cpu_max?.toFixed(1) || 0}%</span>
+                        </div>
+                      </div>
+
+                      {/* RAM Section */}
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex justify-between items-center text-[10px] font-bold uppercase text-slate-500">
+                          <span className="flex items-center gap-1.5">
+                            <FaMemory className="text-amber-500" />
+                            RAM Efficiency
+                          </span>
+                          <span className={item.mem_efficiency && item.mem_efficiency > 70 ? "text-success" : item.mem_efficiency && item.mem_efficiency > 30 ? "text-warning" : "text-danger"}>
+                            {item.mem_efficiency?.toFixed(1) || 0}%
+                          </span>
+                        </div>
+                        <Progress 
+                          value={item.mem_efficiency || 0} 
+                          color={item.mem_efficiency && item.mem_efficiency > 70 ? "success" : item.mem_efficiency && item.mem_efficiency > 30 ? "warning" : "danger"} 
+                          size="sm" 
+                          className="h-1.5" 
+                        />
+                        <div className="flex justify-between text-[9px] text-slate-400 font-mono tracking-tighter uppercase">
+                          <span>Min: {item.mem_min_mib ? (item.mem_min_mib / 1024).toFixed(1) : 0}G</span>
+                          <span>Avg: {item.mem_avg_mib ? (item.mem_avg_mib / 1024).toFixed(1) : 0}G</span>
+                          <span>Max: {item.mem_max_mib ? (item.mem_max_mib / 1024).toFixed(1) : 0}G</span>
+                        </div>
+                      </div>
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <div className="flex flex-col">
                       <span className={`font-bold ${item.depth === 0 ? 'text-emerald-600' : 'text-slate-600 text-sm'}`}>
