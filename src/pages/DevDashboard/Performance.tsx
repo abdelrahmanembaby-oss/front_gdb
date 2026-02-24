@@ -447,13 +447,18 @@ export default function DevPerformance() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-2 min-w-[120px]">
-                      <Chip size="sm" color={item.status === "SUCCESS" ? "success" : "danger"} variant="solid" className="font-bold">{item.status}</Chip>
-                      {item.error_message && (
-                        <Popover placement="left" showArrow={true}>
-                          <PopoverTrigger><Button isIconOnly size="sm" variant="light" color="danger" aria-label="Error info" className="w-6 h-6 rounded-full"><FaExclamationCircle size={14} /></Button></PopoverTrigger>
-                          <PopoverContent><div className="px-1 py-2 max-w-[300px]"><div className="text-xs font-bold text-red-600 mb-1">Error</div><div className="text-[11px] text-slate-700 whitespace-pre-wrap">{item.error_message}</div></div></PopoverContent>
-                        </Popover>
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-2 min-w-[120px]">
+                        <Chip size="sm" color={item.status === "SUCCESS" ? "success" : "danger"} variant="solid" className="font-bold">{item.status}</Chip>
+                        {item.error_message && (
+                          <Popover placement="left" showArrow={true}>
+                            <PopoverTrigger><Button isIconOnly size="sm" variant="light" color="danger" aria-label="Error info" className="w-6 h-6 rounded-full"><FaExclamationCircle size={14} /></Button></PopoverTrigger>
+                            <PopoverContent><div className="px-1 py-2 max-w-[300px]"><div className="text-xs font-bold text-red-600 mb-1">Error</div><div className="text-[11px] text-slate-700 whitespace-pre-wrap">{item.error_message}</div></div></PopoverContent>
+                          </Popover>
+                        )}
+                      </div>
+                      {item.failure_code && (
+                        <span className="text-[9px] font-bold text-red-500 uppercase tracking-widest">{item.failure_code}</span>
                       )}
                     </div>
                   </TableCell>

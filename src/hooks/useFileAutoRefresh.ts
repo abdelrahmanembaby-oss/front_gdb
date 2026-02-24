@@ -16,11 +16,13 @@ export const useFileAutoRefresh = (sessionId?: string) => {
     if (!sessionId) return;
 
     const handleSSEMessage = (msg: any) => {
-      // 1. Refresh on any successful background task
+      // 1. Refresh on any terminal background task state
       // This covers exports, optimizations, conversions, etc.
       if (msg.type === SSEEventType.TASK_STATE) {
         const task = msg.data;
-        if (task.status === TaskStatus.SUCCESS) {
+        const terminalStatuses = [TaskStatus.SUCCESS, TaskStatus.FAILURE, TaskStatus.CANCELLED];
+        
+        if (terminalStatuses.includes(task.status)) {
           queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
           queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
         }

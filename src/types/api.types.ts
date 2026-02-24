@@ -226,6 +226,7 @@ export type TaskDetails = {
   name: string;
   description: string;
   status: string;
+  failure_code?: string | null;
   result?: Record<string, unknown> | string | null;
   session_id: string;
   message?: string;
@@ -343,6 +344,7 @@ export interface JobPerformanceReportItem {
   intent?: string | null;
   tool_description?: string | null;
   status: string;
+  failure_code?: string | null;
   duration_seconds: number;
   
   // Hierarchical

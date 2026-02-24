@@ -416,32 +416,32 @@ export class UploadTaskManager {
             // File already exists on the server — mark as skipped so UI can distinguish
             fileMap!.set(file.name, { ...fp, status: "skipped", loaded: fp.size });
             this.syncProgressToRedux(sessionId, true);
-            return;
-          }
+            // Proceed to /complete to ensure backend triggers post-processing for failed assets
+          } else {
+            // Use the weighted status determined during initialization
+            const isWeighted = fp.isWeighted || false;
 
-          // Use the weighted status determined during initialization
-          const isWeighted = fp.isWeighted || false;
-
-          // Store weighted status in FileProgress for later use and update status
-          const updatedFp = { ...fp, status: "uploading" as const, isWeighted };
-          fileMap!.set(file.name, updatedFp);
-          this.syncProgressToRedux(sessionId, true);
-
-          const onProgress = (loaded: number) => {
-            const currentFp = fileMap!.get(file.name)!;
-            const newLoaded = isWeighted ? Math.round(loaded * 0.7) : loaded;
-            // Fast in-memory update (no Redux overhead)
-            fileMap!.set(file.name, { ...currentFp, loaded: newLoaded });
-            // Throttled Redux sync (max 2x per second)
+            // Store weighted status in FileProgress for later use and update status
+            const updatedFp = { ...fp, status: "uploading" as const, isWeighted };
+            fileMap!.set(file.name, updatedFp);
             this.syncProgressToRedux(sessionId, true);
-          };
 
-          const engine = new ResumableUploadEngine(file, instr.upload_url, {
-            signal: fileController.signal,
-            resumeOffset: instr.resume_offset || 0,
-            onProgress: (loaded) => onProgress(loaded),
-          });
-          await engine.run();
+            const onProgress = (loaded: number) => {
+              const currentFp = fileMap!.get(file.name)!;
+              const newLoaded = isWeighted ? Math.round(loaded * 0.7) : loaded;
+              // Fast in-memory update (no Redux overhead)
+              fileMap!.set(file.name, { ...currentFp, loaded: newLoaded });
+              // Throttled Redux sync (max 2x per second)
+              this.syncProgressToRedux(sessionId, true);
+            };
+
+            const engine = new ResumableUploadEngine(file, instr.upload_url, {
+              signal: fileController.signal,
+              resumeOffset: instr.resume_offset || 0,
+              onProgress: (loaded) => onProgress(loaded),
+            });
+            await engine.run();
+          }
 
           const res = await api.post<UploadCompleteResponse>(
             `/uploads/${instr.upload_id}/complete`,
