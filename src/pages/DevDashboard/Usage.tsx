@@ -267,18 +267,29 @@ export default function DevUsage() {
             </div>
             
             <div className="mt-4 flex justify-end">
-               <Button
-                  color="primary"
-                  isLoading={isFetching}
-                  isDisabled={isDateRangeInvalid}
-                  startContent={<FaFilter />}
-                  onPress={() => {
-                    setIsQueryEnabled(true);
-                    refetch();
-                  }}
-               >
-                  Generate Report
-               </Button>
+           <Button
+             color="primary"
+             isDisabled={isDateRangeInvalid}
+             startContent={<FaFilter />}
+             onPress={async () => {
+                const payload = getRangePayload();
+
+                const res = await api.post(
+               "/dev/llm-usage/prompt-csv",
+               payload,
+             { responseType: "blob" }
+              );
+
+            const url = window.URL.createObjectURL(new Blob([res.data]));
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "llm_prompt_usage.csv";
+            a.click();
+  }}
+>
+  Generate Report
+</Button>
+
             </div>
           </CardBody>
         </Card>
