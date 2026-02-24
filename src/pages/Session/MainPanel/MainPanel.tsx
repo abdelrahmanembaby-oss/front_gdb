@@ -79,12 +79,6 @@ export default function MainPanel() {
 
   // Refs
   const currentSessionIdRef = useRef<string | undefined>(sessionId);
-  const initialMessageProcessedRef = useRef(false);
-  const pendingStreamRef = useRef<{
-    sessionId: string;
-    message: string;
-    placeholderMessageId: string;
-  } | null>(null);
 
   const { streamResponse, isStreaming, cancelStream } = useStreaming({
     setMessages,
@@ -112,8 +106,6 @@ export default function MainPanel() {
       setMessages([]);
       setIsSessionReady(false);
       currentSessionIdRef.current = undefined;
-      initialMessageProcessedRef.current = false;
-      pendingStreamRef.current = null;
 
       dispatch(setActivePanel(null));
       dispatch(clearLayers());
@@ -143,30 +135,6 @@ export default function MainPanel() {
     [queryClient]
   );
 
-  // Execute pending stream when SSE connects
-  useEffect(() => {
-    if (!isConnected || !pendingStreamRef.current) return;
-
-    const {
-      sessionId: sid,
-      message,
-      placeholderMessageId,
-    } = pendingStreamRef.current;
-    pendingStreamRef.current = null;
-
-    const executeStream = async () => {
-      try {
-        triggerAutoName(sid, message);
-        await streamResponse(message, placeholderMessageId);
-        queryClient.invalidateQueries({ queryKey: ["sessions"] });
-      } catch (error) {
-        console.error("Pending stream error:", error);
-      }
-    };
-
-    executeStream();
-  }, [isConnected, streamResponse, triggerAutoName, queryClient]);
-
   // Cancel stream if session changes
   useEffect(() => {
     if (currentSessionIdRef.current !== sessionId) {
@@ -180,15 +148,11 @@ export default function MainPanel() {
   useEffect(() => {
     if (!isAuthenticated) return;
 
-    const initialMessage = (location.state as any)?.initialMessage;
-
     const initSession = async () => {
       if (currentSessionIdRef.current !== sessionId) {
         setMessages([]);
         setIsSessionReady(false);
         currentSessionIdRef.current = sessionId;
-        initialMessageProcessedRef.current = false;
-        pendingStreamRef.current = null;
         dispatch(clearLayers());
       }
 
@@ -198,50 +162,12 @@ export default function MainPanel() {
       }
 
       try {
-        if (initialMessage && !initialMessageProcessedRef.current) {
-          initialMessageProcessedRef.current = true;
-
-          const humanMessage: Message = {
-            id: crypto.randomUUID(),
-            content: initialMessage,
-            additional_kwargs: { created_at: new Date().toISOString() },
-            type: "human",
-          };
-
-          const placeholderMessageId = crypto.randomUUID();
-          const placeholderMessage: Message = {
-            id: placeholderMessageId,
-            content: "",
-            type: "ai",
-            isStreaming: true,
-            isAnalyzing: false,
-            additional_kwargs: { created_at: new Date().toISOString() },
-          };
-
-          setMessages([humanMessage, placeholderMessage]);
-          setIsSessionReady(true);
-
-          if (!isConnected) {
-            pendingStreamRef.current = {
-              sessionId,
-              message: initialMessage,
-              placeholderMessageId,
-            };
-          } else {
-            await triggerAutoName(sessionId, initialMessage);
-            await streamResponse(initialMessage, placeholderMessageId);
-            queryClient.invalidateQueries({ queryKey: ["sessions"] });
-          }
-
-          window.history.replaceState({}, document.title);
-        } else {
-          const res = await api.get<{ messages: Message[] }>(
-            "/agent/messages",
-            { params: { session_id: sessionId } }
-          );
-          setMessages(res.data.messages || []);
-          setIsSessionReady(true);
-        }
+        const res = await api.get<{ messages: Message[] }>(
+          "/agent/messages",
+          { params: { session_id: sessionId } }
+        );
+        setMessages(res.data.messages || []);
+        setIsSessionReady(true);
       } catch (error) {
         console.error("Session initialization error:", error);
         setIsSessionReady(true);
@@ -257,6 +183,7 @@ export default function MainPanel() {
         return;
 
       try {
+        const isFirstMessage = messages.length === 0;
         const humanMessage: Message = {
           id: crypto.randomUUID(),
           content: text,
@@ -266,6 +193,10 @@ export default function MainPanel() {
 
         setMessages((prev) => [...prev, humanMessage]);
         setForceScrollToken((prev) => prev + 1);
+
+        if (isFirstMessage) {
+          triggerAutoName(sessionId, text);
+        }
 
         await streamResponse(text, undefined);
       } catch (error) {
@@ -277,6 +208,8 @@ export default function MainPanel() {
       isStreaming,
       isSessionReady,
       streamResponse,
+      messages.length,
+      triggerAutoName
     ]
   );
   const isLoading = !isSessionReady;

@@ -38,7 +38,11 @@ const AuthCallback: React.FC = () => {
     finalize();
   }, [searchParams, handleExternalAuth, navigate]);
 
-  return <BrandLoading />;
+  return (
+    <div className="h-screen w-screen bg-white">
+      <BrandLoading />
+    </div>
+  );
 };
 
 export default AuthCallback;

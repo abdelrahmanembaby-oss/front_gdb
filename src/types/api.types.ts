@@ -340,6 +340,8 @@ export interface JobPerformanceReportItem {
   parent_id?: number | null;
   external_id: string;
   tool_name: string;
+  intent?: string | null;
+  tool_description?: string | null;
   status: string;
   duration_seconds: number;
   

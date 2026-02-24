@@ -284,9 +284,25 @@ export default function DevPerformance() {
                       )}
                       <div className="flex flex-col">
                         <div className="flex items-center gap-2">
-                          <span className={`font-bold ${item.depth === 0 ? 'text-slate-900' : 'text-slate-600 text-sm'}`}>{item.tool_name.replace(/_/g, ' ').toUpperCase()}</span>
+                          <span className={`font-bold ${item.depth === 0 ? 'text-slate-900' : 'text-slate-600 text-sm'}`}>
+                            {item.tool_name.replace(/_/g, ' ').toUpperCase()}
+                          </span>
+                          <Tooltip 
+                            content={item.tool_description || "No tool description available."} 
+                            placement="top-start"
+                            className="max-w-[300px]"
+                          >
+                            <div className="cursor-help">
+                              <FaInfoCircle size={10} className="text-slate-400 hover:text-primary transition-colors" />
+                            </div>
+                          </Tooltip>
                           {item.child_count > 0 && <Chip size="sm" variant="dot" color="primary" className="h-5 text-[9px]">{item.child_count} subtasks</Chip>}
                         </div>
+                        {item.intent && (
+                          <span className="text-[10px] text-slate-500 italic mt-0.5 block max-w-[300px] whitespace-normal leading-normal" title={item.intent}>
+                            {item.intent}
+                          </span>
+                        )}
                         <span className="text-[10px] text-slate-400 font-mono mt-1">ID: {item.task_id}</span>
                         <span className="text-[10px] text-slate-500">{new Date(item.created_at).toLocaleString()}</span>
                       </div>
@@ -348,9 +364,9 @@ export default function DevPerformance() {
                                       </div>
                                       <div className="space-y-1 w-full">
                                         {item.io_metrics.inputs.map((f, i) => (
-                                          <div key={i} className="flex justify-between items-center gap-6 py-2 px-3 rounded-lg hover:bg-slate-50 group transition-colors w-full">
-                                            <span className="text-[11px] text-slate-700 font-bold truncate flex-1 min-w-0" title={f.name}>{f.name}</span>
-                                            <span className="text-[10px] font-mono font-bold text-slate-400 group-hover:text-slate-900 whitespace-nowrap">{formatBytes(f.size_bytes)}</span>
+                                          <div key={i} className="flex justify-between items-start gap-6 py-2 px-3 rounded-lg hover:bg-slate-50 group transition-colors w-full">
+                                            <span className="text-[11px] text-slate-700 font-bold flex-1 min-w-0 break-all" title={f.name}>{f.name}</span>
+                                            <span className="text-[10px] font-mono font-bold text-slate-400 group-hover:text-slate-900 whitespace-nowrap mt-0.5">{formatBytes(f.size_bytes)}</span>
                                           </div>
                                         ))}
                                       </div>
@@ -368,7 +384,7 @@ export default function DevPerformance() {
                                         {item.io_metrics.outputs.map((f, i) => (
                                           <div key={i} className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm group hover:border-emerald-300 transition-all w-full">
                                             <div className="flex justify-between items-start gap-4 w-full">
-                                              <span className="text-[11px] font-black text-slate-800 truncate leading-tight flex-1 min-w-0" title={f.name}>{f.name}</span>
+                                              <span className="text-[11px] font-black text-slate-800 flex-1 min-w-0 break-all leading-tight" title={f.name}>{f.name}</span>
                                               <div className="text-right whitespace-nowrap">
                                                 <span className="text-[10px] font-mono font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">{formatBytes(f.size_bytes)}</span>
                                               </div>
@@ -410,13 +426,15 @@ export default function DevPerformance() {
                       <div className="flex items-center gap-2 text-[11px]">
                         <span className="text-slate-400 font-bold w-8 text-[9px] uppercase tracking-tighter">CPU</span>
                         <span className="font-bold text-slate-700">{item.cpu_efficiency?.toFixed(1) || 0}%</span>
-                        <span className="text-slate-300 text-[10px]">({item.cpu_min?.toFixed(0) || 0} - {item.cpu_max?.toFixed(0) || 0}%)</span>
+                        <span className="text-slate-500 text-[10px]">({item.cpu_min?.toFixed(0) || 0} - {item.cpu_max?.toFixed(0) || 0}%)</span>
                       </div>
                       {/* Technical RAM Row */}
                       <div className="flex items-center gap-2 text-[11px]">
                         <span className="text-slate-400 font-bold w-8 text-[9px] uppercase tracking-tighter">RAM</span>
                         <span className="font-bold text-slate-700">{item.mem_efficiency?.toFixed(1) || 0}%</span>
-                        <span className="text-slate-300 text-[10px]">({(item.mem_min_mib || 0).toFixed(0)} - {(item.mem_max_mib || 0).toFixed(0)}M)</span>
+                        <span className="text-slate-500 text-[10px]">
+                          ({((item.mem_min_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)} - {((item.mem_max_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)}%)
+                        </span>
                       </div>
                     </div>
                   </TableCell>
