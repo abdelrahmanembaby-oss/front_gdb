@@ -337,11 +337,16 @@ export interface JobPerformanceReportRequest {
 
 export interface JobPerformanceReportItem {
   task_id: number;
+  parent_id?: number | null;
   external_id: string;
   tool_name: string;
   status: string;
   duration_seconds: number;
   
+  // Hierarchical
+  child_count: number;
+  total_tree_cost: number;
+
   // Allocation
   tier_name: string;
   allocated_cpu: number;
@@ -358,7 +363,18 @@ export interface JobPerformanceReportItem {
   // Efficiency (%)
   cpu_efficiency?: number | null;
   mem_efficiency?: number | null;
+
+  // Data Footprint
+  bytes_processed?: number | null;
+  file_count?: number | null;
+  io_metrics?: {
+    inputs: { id?: string; name: string; size_bytes: number }[];
+    outputs: { id?: string; name: string; size_bytes: number; role?: string; purpose?: string }[];
+    total_bytes: number;
+    file_count: number;
+  } | null;
   
+  estimated_cost?: number | null;
   error_message?: string | null;
   created_at: string;
 }

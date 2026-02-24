@@ -18,10 +18,26 @@ import {
   PopoverContent,
   Select,
   SelectItem,
+  Tooltip,
 } from "@heroui/react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { useState, useMemo, useEffect } from "react";
-import { FaArrowLeft, FaFilter, FaMicrochip, FaMemory, FaHistory, FaTimes, FaExclamationCircle, FaServer, FaChevronRight, FaChevronDown, FaSearch } from "react-icons/fa";
+import { 
+  FaArrowLeft, 
+  FaFilter, 
+  FaMicrochip, 
+  FaMemory, 
+  FaHistory, 
+  FaTimes, 
+  FaExclamationCircle, 
+  FaServer, 
+  FaChevronRight, 
+  FaChevronDown, 
+  FaSearch,
+  FaDatabase,
+  FaFileAlt,
+  FaInfoCircle
+} from "react-icons/fa";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { JobPerformanceReportItem, JobPerformanceReportRequest, PaginatedJobPerformanceResponse, Job } from "../../types/api.types";
@@ -30,6 +46,14 @@ import type { JobPerformanceReportItem, JobPerformanceReportRequest, PaginatedJo
 interface DisplayItem extends JobPerformanceReportItem {
   depth: number;
 }
+
+const formatBytes = (bytes?: number | null) => {
+  if (bytes === undefined || bytes === null || bytes === 0) return "0 B";
+  const k = 1024;
+  const sizes = ["B", "KB", "MB", "GB", "TB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+};
 
 export default function DevPerformance() {
   const navigate = useNavigate();
@@ -240,6 +264,7 @@ export default function DevPerformance() {
             <TableHeader>
               <TableColumn>Execution Details</TableColumn>
               <TableColumn>Hardware Tier</TableColumn>
+              <TableColumn>Data Footprint</TableColumn>
               <TableColumn>Duration</TableColumn>
               <TableColumn>Utilization</TableColumn>
               <TableColumn>Cost</TableColumn>
@@ -274,57 +299,160 @@ export default function DevPerformance() {
                     </div>
                   </TableCell>
                   <TableCell>
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-2 text-slate-700">
+                        <FaDatabase className="text-blue-500 w-3" />
+                        <span className="text-xs font-bold tracking-tight">{formatBytes(item.bytes_processed)}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <FaFileAlt className="text-slate-400 w-3" />
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] uppercase font-bold text-slate-500">{item.file_count || 0} Files</span>
+                          {item.io_metrics && (
+                            <Popover placement="bottom-end" showArrow offset={15}>
+                              <PopoverTrigger>
+                                <Button 
+                                  isIconOnly 
+                                  size="sm" 
+                                  variant="flat" 
+                                  className="w-5 h-5 min-w-0 p-0 bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900 transition-all active:scale-95"
+                                >
+                                  <FaInfoCircle size={10} />
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="p-0 border border-slate-200 shadow-2xl overflow-hidden w-[500px] bg-white rounded-xl">
+                                {/* Clean Audit Header */}
+                                <div className="bg-slate-900 px-5 py-4 flex justify-between items-center">
+                                  <div className="flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center border border-blue-500/30">
+                                      <FaDatabase className="text-blue-400" size={14} />
+                                    </div>
+                                    <div className="flex flex-col">
+                                      <span className="text-white text-xs font-black uppercase tracking-widest leading-none">I/O Manifest</span>
+                                      <span className="text-slate-400 text-[10px] font-mono mt-1 opacity-70">EXEC_ID: {item.external_id?.slice(0, 8)}...</span>
+                                    </div>
+                                  </div>
+                                  <div className="text-right">
+                                    <span className="block text-[9px] font-bold text-slate-500 uppercase tracking-tighter">Total Footprint</span>
+                                    <span className="text-blue-400 font-mono text-sm font-black">{formatBytes(item.bytes_processed)}</span>
+                                  </div>
+                                </div>
+
+                                <div className="max-h-[450px] overflow-y-auto custom-scrollbar">
+                                  {/* Inputs Section */}
+                                  {item.io_metrics.inputs?.length > 0 && (
+                                    <div className="p-5 border-b border-slate-100">
+                                      <div className="flex items-center gap-2 mb-4">
+                                        <span className="px-2 py-0.5 rounded text-[9px] font-black bg-blue-100 text-blue-600 uppercase">Inputs</span>
+                                        <div className="h-px flex-1 bg-slate-100" />
+                                      </div>
+                                      <div className="grid grid-cols-1 gap-1">
+                                        {item.io_metrics.inputs.map((f, i) => (
+                                          <div key={i} className="flex justify-between items-center gap-6 py-2 px-3 rounded-lg hover:bg-slate-50 group transition-colors">
+                                            <span className="text-[11px] text-slate-700 font-bold truncate flex-1" title={f.name}>{f.name}</span>
+                                            <span className="text-[10px] font-mono font-bold text-slate-400 group-hover:text-slate-900">{formatBytes(f.size_bytes)}</span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                  
+                                  {/* Outputs Section */}
+                                  {item.io_metrics.outputs?.length > 0 && (
+                                    <div className="p-5 bg-slate-50/30">
+                                      <div className="flex items-center gap-2 mb-4">
+                                        <span className="px-2 py-0.5 rounded text-[9px] font-black bg-emerald-100 text-emerald-600 uppercase">Outputs</span>
+                                        <div className="h-px flex-1 bg-slate-100" />
+                                      </div>
+                                      <div className="space-y-3">
+                                        {item.io_metrics.outputs.map((f, i) => (
+                                          <div key={i} className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm group hover:border-emerald-300 transition-all">
+                                            <div className="flex justify-between items-start gap-4">
+                                              <span className="text-[11px] font-black text-slate-800 truncate leading-tight flex-1" title={f.name}>{f.name}</span>
+                                              <div className="text-right">
+                                                <span className="text-[10px] font-mono font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">{formatBytes(f.size_bytes)}</span>
+                                              </div>
+                                            </div>
+                                            <div className="flex items-center gap-3 mt-2.5">
+                                              <div className="flex items-center gap-1.5">
+                                                <div className="w-1 h-1 rounded-full bg-slate-300" />
+                                                <span className="text-[9px] font-black text-slate-400 uppercase">{f.role || 'data'}</span>
+                                              </div>
+                                              <div className="flex items-center gap-1.5">
+                                                <div className="w-1 h-1 rounded-full bg-slate-300" />
+                                                <span className="text-[9px] text-slate-400 italic font-medium">{f.purpose}</span>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Summary Footer */}
+                                <div className="bg-slate-50 px-5 py-3 border-t border-slate-200 flex justify-between items-center text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                                  <span>Task Context Verified</span>
+                                  <span className="text-slate-300 font-mono">v2.4.0</span>
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
                     <span className={`font-semibold ${item.depth > 0 ? 'text-slate-600 text-sm' : 'text-slate-800'}`}>
-                      {(item.duration_seconds / 60).toFixed(1)}m
+                      {item.duration_seconds < 60 
+                        ? `${item.duration_seconds.toFixed(1)}s`
+                        : `${(item.duration_seconds / 60).toFixed(1)}m`
+                      }
                     </span>
                   </TableCell>
                   <TableCell>
-                    <div className="flex flex-col gap-4 min-w-[200px] py-2">
-                      {/* CPU Section */}
-                      <div className="flex flex-col gap-1.5">
-                        <div className="flex justify-between items-center text-[10px] font-bold uppercase text-slate-500">
-                          <span className="flex items-center gap-1.5">
-                            <FaMicrochip className="text-blue-500" />
-                            CPU Efficiency
-                          </span>
-                          <span className={item.cpu_efficiency && item.cpu_efficiency > 70 ? "text-success" : item.cpu_efficiency && item.cpu_efficiency > 30 ? "text-warning" : "text-danger"}>
+                    <div className="flex flex-col gap-4 min-w-[160px] py-1">
+                      {/* Technical CPU Stack */}
+                      <div className="flex flex-col">
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <FaMicrochip className="text-blue-500 w-3" />
+                          <span className="text-xs font-black text-slate-800 tracking-tight">
                             {item.cpu_efficiency?.toFixed(1) || 0}%
                           </span>
+                          <span className="text-[9px] font-bold text-slate-300 uppercase tracking-tighter">Average</span>
                         </div>
-                        <Progress 
-                          value={item.cpu_efficiency || 0} 
-                          color={item.cpu_efficiency && item.cpu_efficiency > 70 ? "success" : item.cpu_efficiency && item.cpu_efficiency > 30 ? "warning" : "danger"} 
-                          size="sm" 
-                          className="h-1.5" 
-                        />
-                        <div className="flex justify-between text-[9px] text-slate-400 font-mono tracking-tighter uppercase">
-                          <span>Min: {item.cpu_min?.toFixed(1) || 0}%</span>
-                          <span>Avg: {item.cpu_avg?.toFixed(1) || 0}%</span>
-                          <span>Max: {item.cpu_max?.toFixed(1) || 0}%</span>
+                        <div className="flex items-center gap-1.5 pl-5">
+                          <span className="text-[10px] font-mono font-bold text-slate-400">
+                            {item.cpu_min?.toFixed(0) || 0}% <span className="text-[8px] opacity-50 font-normal">min</span>
+                          </span>
+                          <div className="w-1 h-1 rounded-full bg-slate-200" />
+                          <span className="text-[10px] font-mono font-bold text-slate-400">
+                            {item.cpu_max?.toFixed(0) || 0}% <span className="text-[8px] opacity-50 font-normal">max</span>
+                          </span>
                         </div>
                       </div>
 
-                      {/* RAM Section */}
-                      <div className="flex flex-col gap-1.5">
-                        <div className="flex justify-between items-center text-[10px] font-bold uppercase text-slate-500">
-                          <span className="flex items-center gap-1.5">
-                            <FaMemory className="text-amber-500" />
-                            RAM Efficiency
-                          </span>
-                          <span className={item.mem_efficiency && item.mem_efficiency > 70 ? "text-success" : item.mem_efficiency && item.mem_efficiency > 30 ? "text-warning" : "text-danger"}>
+                      {/* Technical RAM Stack */}
+                      <div className="flex flex-col">
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <FaMemory className="text-amber-500 w-3" />
+                          <span className="text-xs font-black text-slate-800 tracking-tight">
                             {item.mem_efficiency?.toFixed(1) || 0}%
                           </span>
+                          <span className="text-[9px] font-bold text-slate-300 uppercase tracking-tighter">Peak Eff</span>
                         </div>
-                        <Progress 
-                          value={item.mem_efficiency || 0} 
-                          color={item.mem_efficiency && item.mem_efficiency > 70 ? "success" : item.mem_efficiency && item.mem_efficiency > 30 ? "warning" : "danger"} 
-                          size="sm" 
-                          className="h-1.5" 
-                        />
-                        <div className="flex justify-between text-[9px] text-slate-400 font-mono tracking-tighter uppercase">
-                          <span>Min: {item.mem_min_mib ? (item.mem_min_mib / 1024).toFixed(1) : 0}G</span>
-                          <span>Avg: {item.mem_avg_mib ? (item.mem_avg_mib / 1024).toFixed(1) : 0}G</span>
-                          <span>Max: {item.mem_max_mib ? (item.mem_max_mib / 1024).toFixed(1) : 0}G</span>
+                        <div className="flex items-center gap-1.5 pl-5">
+                          <span className="text-[10px] font-mono font-bold text-slate-400">
+                            {(item.mem_min_mib || 0).toFixed(0)}M <span className="text-[8px] opacity-50 font-normal">min</span>
+                          </span>
+                          <div className="w-1 h-1 rounded-full bg-slate-200" />
+                          <span className="text-[10px] font-mono font-bold text-slate-400">
+                            {(item.mem_avg_mib || 0).toFixed(0)}M <span className="text-[8px] opacity-50 font-normal">avg</span>
+                          </span>
+                          <div className="w-1 h-1 rounded-full bg-slate-200" />
+                          <span className="text-[10px] font-mono font-bold text-slate-400">
+                            {(item.mem_max_mib || 0).toFixed(0)}M <span className="text-[8px] opacity-50 font-normal">max</span>
+                          </span>
                         </div>
                       </div>
                     </div>
