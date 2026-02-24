@@ -39,8 +39,11 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       return transformMapboxUrl(url, resourceType, config.mapboxApiKey);
     }
 
-    // 2. External Tile Server (devvtiles.griidai.com or Cloud Run Gateway)
-    if (url.includes("devvtiles.griidai.com") || url.includes("rtiles-gateway-mlfmwq7mbq-ue.a.run.app")) {
+    // 2. External Tile Server (devvtiles or devrtiles)
+    if (
+      url.includes("devvtiles.griidai.com") || 
+      url.includes("devrtiles.griidai.com")
+    ) {
       const apiKey = sessionStorage.getItem("ext_tile_key");
       if (apiKey) {
         return {

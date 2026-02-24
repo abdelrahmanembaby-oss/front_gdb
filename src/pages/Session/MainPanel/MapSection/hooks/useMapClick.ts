@@ -54,24 +54,29 @@ export const useMapClick = () => {
           if (!access) {
             return { name: layer.name, bands: [], hit: false };
           }
-          const baseUrl = access.tileBaseUrl.replace(/\/$/, "");
-          // Remove bidx to fetch all bands
-          const buildParams = (token: string) =>
-            new URLSearchParams({
+          const baseUrl = access.internalTileUrl.replace(/\/$/, "");
+          // Remove bidx to fetch all bands, but include expression if present
+          const buildParams = (token: string) => {
+            const p = new URLSearchParams({
               token,
               coord_crs: "EPSG:4326",
             });
+            if (layer.metadata?.expression) {
+              p.set("expression", layer.metadata.expression);
+            }
+            return p;
+          };
           const pointPath = `${lng},${lat}`;
           const buildUrl = (token: string) =>
             `${baseUrl}/cog/point/${encodeURIComponent(
               pointPath
             )}?${buildParams(token).toString()}`;
           try {
-            let res = await fetch(buildUrl(access.token));
+            let res = await fetch(buildUrl(access.internalToken));
             if (res.status === 401 || res.status === 403) {
               const refreshed = await fetchRasterAccess(handle);
               if (refreshed) {
-                res = await fetch(buildUrl(refreshed.token));
+                res = await fetch(buildUrl(refreshed.internalToken));
               }
             }
             if (!res.ok) {

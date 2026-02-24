@@ -1,14 +1,39 @@
-import React from "react";
+import React, { useState } from "react";
 import { useAuth } from "../hooks/useAuth";
-import { Button, Card, CardBody, Divider, Avatar, Progress } from "@heroui/react";
+import { 
+  Button, 
+  Card, 
+  CardBody, 
+  Divider, 
+  Avatar, 
+  Progress, 
+  Modal, 
+  ModalContent, 
+  ModalHeader, 
+  ModalBody, 
+  ModalFooter, 
+  useDisclosure,
+  Input,
+  addToast
+} from "@heroui/react";
 import { useNavigate } from "react-router-dom";
-import { IoArrowBack, IoMailOutline, IoShieldCheckmarkOutline, IoCloudDoneOutline } from "react-icons/io5";
-import { useQuery } from "@tanstack/react-query";
+import { 
+  IoArrowBack, 
+  IoMailOutline, 
+  IoShieldCheckmarkOutline, 
+  IoCloudDoneOutline,
+  IoWarningOutline,
+  IoTrashOutline
+} from "react-icons/io5";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import api from "../axios/Axios";
 
 const ProfilePage: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { isOpen, onOpen, onClose } = useDisclosure();
+  const [confirmText, setConfirmText] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const { data: storageUsage } = useQuery({
     queryKey: ["storageUsage"],
@@ -17,6 +42,35 @@ const ProfilePage: React.FC = () => {
       return data;
     },
   });
+
+  const deleteAccountMutation = useMutation({
+    mutationFn: async () => {
+      await api.delete("/auth/me");
+    },
+    onSuccess: () => {
+      addToast({ title: "Account deleted successfully", color: "success" });
+      logout();
+      navigate("/login");
+    },
+    onError: (error: any) => {
+      console.error("Account deletion failed:", error);
+      addToast({ 
+        title: "Deletion Failed", 
+        description: error.response?.data?.detail || "Failed to delete account", 
+        color: "danger" 
+      });
+      setIsDeleting(false);
+    }
+  });
+
+  const handleDeleteAccount = () => {
+    if (confirmText !== "DELETE MY ACCOUNT") {
+      addToast({ title: "Validation Error", description: "Please type the confirmation text correctly", color: "warning" });
+      return;
+    }
+    setIsDeleting(true);
+    deleteAccountMutation.mutate();
+  };
 
   const fullName = `${user?.first_name || ""} ${user?.last_name || ""}`.trim();
   const STORAGE_LIMIT_GB = storageUsage?.max_storage_gb || 50;
@@ -112,20 +166,96 @@ const ProfilePage: React.FC = () => {
               <Divider className="bg-gray-100" />
 
               {/* Actions */}
-              <div className="flex justify-end items-center pt-2">
-                <Button 
-                  color="danger" 
-                  variant="flat" 
-                  onPress={logout}
-                  className="font-semibold"
-                >
-                  Logout from GriidAI
-                </Button>
+              <div className="flex flex-col gap-6">
+                <div className="flex justify-end items-center">
+                  <Button 
+                    color="primary" 
+                    variant="flat" 
+                    onPress={logout}
+                    className="font-semibold"
+                  >
+                    Logout from GriidAI
+                  </Button>
+                </div>
+
+                <div className="bg-red-50 border border-red-100 rounded-xl p-6">
+                  <h3 className="text-sm font-bold text-red-600 uppercase tracking-wider mb-2 flex items-center gap-2">
+                    <IoWarningOutline size={18} /> Danger Zone
+                  </h3>
+                  <p className="text-xs text-red-500 mb-4 leading-relaxed">
+                    Once you delete your account, there is no going back. All your datasets, sessions, 
+                    and configuration will be permanently wiped from our systems.
+                  </p>
+                  <Button 
+                    color="danger" 
+                    variant="shadow"
+                    startContent={<IoTrashOutline />}
+                    onPress={onOpen}
+                    className="font-bold"
+                  >
+                    Delete Account Permanently
+                  </Button>
+                </div>
               </div>
             </div>
           </CardBody>
         </Card>
       </div>
+
+      {/* Deletion Confirmation Modal */}
+      <Modal isOpen={isOpen} onClose={onClose} size="md">
+        <ModalContent>
+          {(onClose) => (
+            <>
+              <ModalHeader className="flex flex-col gap-1 text-red-600">
+                <div className="flex items-center gap-2">
+                  <IoWarningOutline size={24} />
+                  <span>Delete Account?</span>
+                </div>
+              </ModalHeader>
+              <ModalBody>
+                <div className="space-y-4">
+                  <p className="text-sm text-gray-600">
+                    This action is <span className="font-bold text-red-600">permanent</span> and will:
+                  </p>
+                  <ul className="list-disc list-inside text-xs text-gray-500 space-y-1 ml-2">
+                    <li>Delete all your uploaded datasets and assets</li>
+                    <li>Remove all chat sessions and history</li>
+                    <li>Purge all generated files from storage</li>
+                    <li>Revoke all active sessions and access</li>
+                  </ul>
+                  
+                  <div className="pt-2">
+                    <p className="text-sm font-medium mb-2">
+                      Please type <span className="font-mono bg-gray-100 px-1 rounded">DELETE MY ACCOUNT</span> to confirm:
+                    </p>
+                    <Input
+                      variant="bordered"
+                      placeholder="Type the confirmation text"
+                      value={confirmText}
+                      onValueChange={setConfirmText}
+                      color={confirmText === "DELETE MY ACCOUNT" ? "success" : "default"}
+                    />
+                  </div>
+                </div>
+              </ModalBody>
+              <ModalFooter>
+                <Button variant="light" onPress={onClose} disabled={isDeleting}>
+                  Cancel
+                </Button>
+                <Button 
+                  color="danger" 
+                  onPress={handleDeleteAccount}
+                  isLoading={isDeleting}
+                  isDisabled={confirmText !== "DELETE MY ACCOUNT"}
+                >
+                  Confirm Deletion
+                </Button>
+              </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
     </div>
   );
 };

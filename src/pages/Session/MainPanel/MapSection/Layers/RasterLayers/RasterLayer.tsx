@@ -8,6 +8,7 @@ interface RasterLayerProps {
   assetId: string;
   token: string;
   tileBaseUrl: string;
+  internalTileUrl: string;
   fitOnLoad?: boolean;
   colormap?: string; // optional colormap name or custom JSON colormap
   rescale?: string; // optional rescale values e.g., "0,100"
@@ -54,7 +55,9 @@ const RasterLayer: FC<RasterLayerProps> = ({
   name,
   assetId,
   token,
+  internalToken,
   tileBaseUrl,
+  internalTileUrl,
   fitOnLoad = false,
   colormap,
   rescale,
@@ -63,6 +66,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
   const { id: sessionId } = useParams<{ id: string }>();
   const safeId = useMemo(() => assetId.replace(/[^a-zA-Z0-9_-]/g, "_"), [assetId]);
   const baseUrl = useMemo(() => tileBaseUrl.replace(/\/$/, ""), [tileBaseUrl]);
+  const queryBaseUrl = useMemo(() => internalTileUrl.replace(/\/$/, ""), [internalTileUrl]);
 
   const { current: map } = useMap();
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -95,16 +99,17 @@ const RasterLayer: FC<RasterLayerProps> = ({
     };
   }, [metadata]);
 
-  // 🧠 Fetch COG info ONLY if precalcInfo is missing AND it's not an external service
+  // 🧠 Fetch COG info ONLY if precalcInfo is missing.
+  // Note: We ALWAYS use queryBaseUrl (Internal) for this utility call.
   const { data: networkInfo, isLoading, isError } = useQuery({
-    queryKey: ["cog-info-geojson", sessionId, assetId, token],
+    queryKey: ["cog-info-geojson", sessionId, assetId, internalToken],
     queryFn: async () => {
-      const params = new URLSearchParams({ token, crs: "EPSG:4326" });
-      const res = await fetch(`${baseUrl}/cog/info.geojson?${params.toString()}`);
+      const params = new URLSearchParams({ token: internalToken, crs: "EPSG:4326" });
+      const res = await fetch(`${queryBaseUrl}/cog/info.geojson?${params.toString()}`);
       if (!res.ok) throw new Error("Failed to load COG info");
       return (await res.json()) as CogInfoGeoJSON;
     },
-    enabled: !precalcInfo && !!token && !!baseUrl && !isExternal,
+    enabled: !precalcInfo && !!internalToken && !!queryBaseUrl,
     staleTime: 10 * 60 * 1000,
   });
 
@@ -130,16 +135,17 @@ const RasterLayer: FC<RasterLayerProps> = ({
     return Object.keys(stats).length > 0 ? stats : null;
   }, [metadata]);
 
-  // 🧮 Fetch statistics ONLY if precalcStats is missing AND it's not an external service
+  // 🧮 Fetch statistics ONLY if precalcStats is missing.
+  // Note: We ALWAYS use queryBaseUrl (Internal) for this utility call.
   const { data: networkStats } = useQuery({
-    queryKey: ["cog-statistics", sessionId, assetId, token],
+    queryKey: ["cog-statistics", sessionId, assetId, internalToken],
     queryFn: async () => {
-      const params = new URLSearchParams({ token });
-      const res = await fetch(`${baseUrl}/cog/statistics?${params.toString()}`);
+      const params = new URLSearchParams({ token: internalToken });
+      const res = await fetch(`${queryBaseUrl}/cog/statistics?${params.toString()}`);
       if (!res.ok) throw new Error("Failed to load COG statistics");
       return (await res.json()) as CogStatistics;
     },
-    enabled: !precalcStats && !!token && !!baseUrl && (!isRGB || cogInfo?.dtype !== "uint8") && !isPalette && !isExternal,
+    enabled: !precalcStats && !!internalToken && !!queryBaseUrl && (!isRGB || cogInfo?.dtype !== "uint8") && !isPalette,
     staleTime: 10 * 60 * 1000,
   });
 
@@ -150,7 +156,11 @@ const RasterLayer: FC<RasterLayerProps> = ({
     if (!cogInfo || !baseUrl || !token) return null;
 
     const params = new URLSearchParams();
-    params.set("token", token);
+    
+    // Only add token to query string for INTERNAL backend tiles
+    if (!isExternal) {
+      params.set("token", token);
+    }
 
     if (cogInfo?.nodata_value !== undefined && cogInfo.nodata_value !== null) {
       params.set("nodata", String(cogInfo.nodata_value));
@@ -187,20 +197,11 @@ const RasterLayer: FC<RasterLayerProps> = ({
       }
     } else if (isPalette) {
       // 🎨 Palette-indexed image (Thematic/Classified)
-      // TiTiler will use the internal color table by default.
-      // We must AVOID colormap_name and rescale to preserve intended colors.
       params.set("bidx", "1");
-      params.set("resampling", "nearest"); // Prevent color blurring
+      params.set("resampling", "nearest"); 
       
-      if (colormap) {
-        // Allow overriding with a custom colormap if explicitly provided
-        params.set("colormap_name", colormap);
-      }
-      
-      if (rescale) {
-        // Only rescale if explicitly requested by props
-        params.set("rescale", rescale);
-      }
+      if (colormap) params.set("colormap_name", colormap);
+      if (rescale) params.set("rescale", rescale);
     } else if (isSingleBand) {
       params.set("bidx", "1");
       const selectedColormap = colormap || getDefaultColormap(cogInfo.dtype);
@@ -217,7 +218,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
         }
       }
     } else {
-      // Multiband Data (e.g., 6 bands) — render first 3 as RGB composite
+      // Multiband Data — render first 3 as RGB composite
       const numBands = Math.min(cogInfo.count, 3);
       const rescaleParts: string[] = [];
       let allStatsValid = true;
@@ -237,22 +238,24 @@ const RasterLayer: FC<RasterLayerProps> = ({
         }
       }
 
-      // Only apply rescale if we have valid ranges for ALL selected bands.
-      // Partial rescale causes TiTiler to error. If stats not ready yet,
-      // omit rescale — TiTiler will use the dtype native range.
       if (rescaleParts.length === numBands && (rescale || allStatsValid)) {
         rescaleParts.forEach(val => params.append("rescale", val));
       }
     }
 
-    if (isExternal) {
-      // 🔹 External Gateway Pattern: Simplified restful path
-      // Format: {gateway}/{session_id}/{filename_no_ext}/{z}/{x}/{y}.png
-      return `${baseUrl}/{z}/{x}/{y}.png`;
+    // 🔹 Expression support (Band Math / Indices)
+    if (metadata?.expression) {
+      params.set("expression", metadata.expression);
     }
 
-    return `${baseUrl}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?${params.toString()}`;
-  }, [cogInfo, cogStats, baseUrl, token, isRGB, isSingleBand, colormap, rescale, isExternal]);
+    const queryString = params.toString();
+    if (isExternal) {
+      // 🔹 External Gateway Pattern: RESTful path + query params
+      return `${baseUrl}/{z}/{x}/{y}.png${queryString ? `?${queryString}` : ""}`;
+    }
+
+    return `${baseUrl}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?${queryString}`;
+  }, [cogInfo, cogStats, baseUrl, token, isRGB, isSingleBand, colormap, rescale, isExternal, metadata]);
 
   // 🗺️ Fit map on load safely (now using lon/lat bounds)
   useEffect(() => {
