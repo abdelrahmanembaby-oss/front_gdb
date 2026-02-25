@@ -340,7 +340,7 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
         />
       )}
       <div
-        className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug break-words
+        className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug break-all
         w-fit max-w-2xl min-w-[9rem]
         ${msg.additional_kwargs?.isError
             ? "bg-red-50 text-red-800 border border-red-200"

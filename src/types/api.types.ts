@@ -358,6 +358,10 @@ export interface JobPerformanceReportItem {
   child_count: number;
   total_tree_cost: number;
 
+  // Escalation tracking
+  escalated_from_id?: number | null;
+  retry_count: number;
+
   // Allocation
   tier_name: string;
   allocated_cpu: number;

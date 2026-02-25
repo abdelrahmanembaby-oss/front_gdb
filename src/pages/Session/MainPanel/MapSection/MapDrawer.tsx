@@ -34,11 +34,11 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       return transformMapboxUrl(url, resourceType, config.mapboxApiKey);
     }
 
-    // 2. External Tile Server (devvtiles or devrtiles or localhost)
+    // 2. External Tile Server (devvtiles or devrtiles or local dev)
     if (
-      (config.rasterTileServerUrl && url.startsWith(config.rasterTileServerUrl)) ||
       url.includes("devvtiles.griidai.com") || 
-      url.includes("devrtiles.griidai.com")
+      url.includes("devrtiles.griidai.com") ||
+      url.includes("localhost:8002")
     ) {
       const apiKey = sessionStorage.getItem("ext_tile_key");
       if (apiKey) {

@@ -79,7 +79,14 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
 
   // Get min/max zoom and bounds from metadata (use first layer's values or defaults)
   const sourceMinZoom = metadata[0]?.minzoom !== undefined ? Number(metadata[0].minzoom) : 0;
-  const sourceMaxZoom = metadata[0]?.maxzoom !== undefined ? Number(metadata[0].maxzoom) : 22;
+  
+  // 🔹 Overzooming Strategy: 
+  // We cap the source's maxzoom (where it stops requesting data) at a reasonable limit (14).
+  // But we allow the layers to go much higher (24) so MapLibre "overzooms" the tiles.
+  const DEFAULT_MAX_DATA_ZOOM = 14; 
+  const sourceMaxZoom = metadata[0]?.maxzoom !== undefined 
+    ? Math.min(Number(metadata[0].maxzoom), DEFAULT_MAX_DATA_ZOOM) 
+    : DEFAULT_MAX_DATA_ZOOM;
   
   let sourceBounds: any = metadata[0]?.bounds;
   if (typeof sourceBounds === "string") {
@@ -90,14 +97,19 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
 
   // Use the URL from VectorLayers.tsx directly
   const mvtUrl = layerData.url;
+  const isTileJson = mvtUrl.toLowerCase().endsWith(".json");
 
   const sourceProps: any = {
     id: sourceId,
     type: "vector",
     url: mvtUrl,
-    minzoom: isNaN(sourceMinZoom) ? 0 : sourceMinZoom,
-    maxzoom: isNaN(sourceMaxZoom) ? 22 : sourceMaxZoom,
-    bounds: Array.isArray(sourceBounds) && sourceBounds.length === 4 ? sourceBounds : undefined,
+    // Only provide these if it's a raw tile template. 
+    // If it's a TileJSON (.json), MapLibre handles this internally from the JSON content.
+    ...(!isTileJson ? {
+      minzoom: isNaN(sourceMinZoom) ? 0 : sourceMinZoom,
+      maxzoom: isNaN(sourceMaxZoom) ? 14 : sourceMaxZoom,
+      bounds: Array.isArray(sourceBounds) && sourceBounds.length === 4 ? sourceBounds : undefined,
+    } : {}),
     scheme: "xyz",
   };
 

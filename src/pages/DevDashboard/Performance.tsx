@@ -37,7 +37,8 @@ import {
   FaDatabase,
   FaFileAlt,
   FaInfoCircle,
-  FaSync
+  FaSync,
+  FaLevelUpAlt
 } from "react-icons/fa";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../axios/Axios";
@@ -159,18 +160,47 @@ export default function DevPerformance() {
 
   // 🔹 Compute Flat List for the Table
   const displayItems = useMemo(() => {
-    const items = reportData?.items || [];
+    const rawItems = reportData?.items || [];
+    
+    // 1. Identify "Retries" (tasks that are escalations of others in the same list)
+    const escalatedIds = new Set(rawItems.filter(i => i.escalated_from_id).map(i => i.task_id));
+    const retriesBySource: Record<number, JobPerformanceReportItem[]> = {};
+    
+    rawItems.forEach(item => {
+      if (item.escalated_from_id) {
+        if (!retriesBySource[item.escalated_from_id]) retriesBySource[item.escalated_from_id] = [];
+        retriesBySource[item.escalated_from_id].push(item);
+      }
+    });
+
     const flat: DisplayItem[] = [];
 
     const processItem = (item: JobPerformanceReportItem, depth: number) => {
       flat.push({ ...item, depth });
+      
+      // A. Show normal subtasks
       if (expandedTasks.has(item.task_id)) {
         const children = subtasksCache[item.task_id] || [];
         children.forEach(child => processItem(child, depth + 1));
       }
+
+      // B. Show Virtual "Escalation" Thread (Auto-expand escalations for visibility)
+      const retries = retriesBySource[item.task_id] || [];
+      retries.forEach(retry => {
+        // Only nest if it's not already in the tree (prevent loops)
+        if (retry.task_id !== item.task_id) {
+          processItem(retry, depth + 1);
+        }
+      });
     };
 
-    items.forEach(rootItem => processItem(rootItem, 0));
+    // 2. Only start processing from non-escalated items (the sources)
+    rawItems.forEach(rootItem => {
+      if (!escalatedIds.has(rootItem.task_id)) {
+        processItem(rootItem, 0);
+      }
+    });
+
     return flat;
   }, [reportData, expandedTasks, subtasksCache]);
 
@@ -327,13 +357,24 @@ export default function DevPerformance() {
                           {expandedTasks.has(item.task_id) ? <FaChevronDown size={12} className="text-primary" /> : <FaChevronRight size={12} />}
                         </Button>
                       ) : (
-                        <div className="w-6 h-6 flex items-center justify-center">{item.depth > 0 && <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />}</div>
+                        <div className="w-6 h-6 flex items-center justify-center">
+                          {item.depth > 0 && (
+                            item.escalated_from_id ? (
+                              <span className="text-warning-500 font-black text-lg">↳</span>
+                            ) : (
+                              <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                            )
+                          )}
+                        </div>
                       )}
                       <div className="flex flex-col">
                         <div className="flex items-center gap-2">
                           <span className={`font-bold ${item.depth === 0 ? 'text-slate-900' : 'text-slate-600 text-sm'}`}>
                             {item.tool_name.replace(/_/g, ' ').toUpperCase()}
                           </span>
+                          {item.escalated_from_id && (
+                            <Chip size="sm" color="warning" variant="flat" className="h-4 text-[8px] font-black uppercase px-1">Auto-Escalated</Chip>
+                          )}
                           <Tooltip 
                             content={item.tool_description || "No tool description available."} 
                             placement="top-start"
@@ -497,7 +538,14 @@ export default function DevPerformance() {
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center gap-2 min-w-[120px]">
                         <Chip size="sm" color={item.status === "SUCCESS" ? "success" : "danger"} variant="solid" className="font-bold">{item.status}</Chip>
-                        {item.error_message && (
+                        {item.failure_code && (
+                          <Tooltip content={`Task failed with ${item.failure_code}${item.child_count > 0 ? '. This triggered an auto-escalation.' : ''}`}>
+                            <div className="cursor-help flex items-center justify-center w-6 h-6 rounded-full bg-red-100 text-red-600">
+                              <FaExclamationCircle size={14} />
+                            </div>
+                          </Tooltip>
+                        )}
+                        {!item.failure_code && item.error_message && (
                           <Popover placement="left" showArrow={true}>
                             <PopoverTrigger><Button isIconOnly size="sm" variant="light" color="danger" aria-label="Error info" className="w-6 h-6 rounded-full"><FaExclamationCircle size={14} /></Button></PopoverTrigger>
                             <PopoverContent><div className="px-1 py-2 max-w-[300px]"><div className="text-xs font-bold text-red-600 mb-1">Error</div><div className="text-[11px] text-slate-700 whitespace-pre-wrap">{item.error_message}</div></div></PopoverContent>
