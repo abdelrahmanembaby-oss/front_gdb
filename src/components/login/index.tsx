@@ -16,8 +16,9 @@ import { ErrorMessage } from "./ErrorMessage";
 import { ForgotPasswordForm } from "./ForgotPasswordForm";
 import { LoginForm } from "./LoginForm";
 import { RegisterForm } from "./RegisterForm";
+import { SessionSelection } from "./SessionSelection";
 import { ToastMessage } from "./ToastMessage";
-import type { LoginTab } from "./types";
+import type { LoginTab, ActiveSession } from "./types";
 
 const PASSWORD_POLICY =
   "Min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special.";
@@ -33,6 +34,9 @@ const LoginModal: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  
+  // State for session selection
+  const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
   
   // State for OTP (Register only)
   const [otp, setOtp] = useState("");
@@ -53,6 +57,7 @@ const LoginModal: React.FC = () => {
     setError(null);
     setToast(null);
     setTab("login");
+    setActiveSessions([]);
   }, []);
 
   // Reset form when modal is closed (to ensure fresh state on next open)
@@ -62,8 +67,8 @@ const LoginModal: React.FC = () => {
     }
   }, [isLoginOpen, resetForm]);
 
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (e: React.FormEvent, revokeSessionId?: string) => {
+    e?.preventDefault();
     setBusy(true);
     setError(null);
     setToast(null);
@@ -71,8 +76,8 @@ const LoginModal: React.FC = () => {
       const trimmedEmail = email.trim();
 
       // --- LOGIN LOGIC ---
-      if (tab === "login") {
-        await login(trimmedEmail, password);
+      if (tab === "login" || tab === "sessions") {
+        await login(trimmedEmail, password, revokeSessionId);
         closeLogin();
       } 
       
@@ -122,7 +127,16 @@ const LoginModal: React.FC = () => {
       }
     } catch (err: any) {
       console.error(err);
-      const errorMessage = err?.response?.data?.detail ?? "Something went wrong";
+      const detail = err?.response?.data?.detail;
+      
+      // 🔹 Concurrency Limit Handling
+      if (err.response?.status === 403 && typeof detail === 'object' && detail.code === 'CONCURRENCY_LIMIT_REACHED') {
+        setActiveSessions(detail.active_sessions);
+        setTab("sessions");
+        return; // Don't reset busy or error, just switch tab
+      }
+
+      const errorMessage = typeof detail === 'string' ? detail : (detail?.message ?? "Something went wrong");
       setError(errorMessage);
       addToast({
         title: "Error",
@@ -144,17 +158,19 @@ const LoginModal: React.FC = () => {
   };
 
   // Reset OTP state and toast when switching tabs
-  const handleTabChange = (key: "login" | "register") => {
-      setTab(key);
+  const handleTabChange = (key: string) => {
+      setTab(key as LoginTab);
       setOtp("");
       setOtpSent(false);
       setError(null);
       setToast(null);
+      setActiveSessions([]);
   };
 
   const getHeaderTitle = () => {
     if (tab === "forgot") return "Forgot Password";
     if (tab === "login") return "Welcome Back";
+    if (tab === "sessions") return "Session Limit";
     return "Create Account";
   };
 
@@ -177,17 +193,26 @@ const LoginModal: React.FC = () => {
           <ToastMessage message={toast} />
           <ErrorMessage message={error} />
 
-          {tab !== "forgot" && (
+          {tab !== "forgot" && tab !== "sessions" && (
             <Tabs
               fullWidth
               selectedKey={tab}
               variant="solid"
-              onSelectionChange={(key) => handleTabChange(key as "login" | "register")}
+              onSelectionChange={(key) => handleTabChange(key as string)}
               className="mb-4"
             >
               <Tab key="login" title="Login" />
               <Tab key="register" title="Register" />
             </Tabs>
+          )}
+
+          {tab === "sessions" && (
+            <SessionSelection
+              sessions={activeSessions}
+              isLoading={busy}
+              onSelect={(sessionId) => onSubmit(null as any, sessionId)}
+              onBack={() => setTab("login")}
+            />
           )}
 
           {tab === "login" && (
@@ -202,7 +227,7 @@ const LoginModal: React.FC = () => {
                   setToast(null);
                   setError(null);
               }}
-              onGoogleLogin={loginWithGoogle}
+              onGoogleLogin={() => loginWithGoogle()}
               isLoading={busy}
             />
           )}
