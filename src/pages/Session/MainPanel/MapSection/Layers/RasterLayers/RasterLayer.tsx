@@ -172,6 +172,23 @@ const RasterLayer: FC<RasterLayerProps> = ({
       return (cogStats as any)[`b${idx}`] || (cogStats as any)[String(idx)];
     };
 
+    // 🔹 Industrial Stretch Calculation: 
+    // Uses mean +/- 2 standard deviations for a balanced "2% cut" look
+    const calculateSmartStretch = (idx: number): string | null => {
+      const stats = getBandStats(idx);
+      if (!stats || stats.min == null || stats.max == null) return null;
+      
+      // If we have mean/std, use them for a better stretch than pure min/max
+      if (stats.mean != null && stats.std != null) {
+        const min = Math.max(stats.min, stats.mean - (2 * stats.std));
+        const max = Math.min(stats.max, stats.mean + (2 * stats.std));
+        return `${min.toFixed(3)},${max.toFixed(3)}`;
+      }
+      
+      // Fallback to percentiles or pure min/max
+      return `${stats.percentile_2 ?? stats.min},${stats.percentile_98 ?? stats.max}`;
+    };
+
     if (isRGB) {
       params.set("bidx", "1");
       params.append("bidx", "2");
@@ -181,18 +198,16 @@ const RasterLayer: FC<RasterLayerProps> = ({
         if (rescale) {
           params.set("rescale", rescale);
         } else {
-          // Use stats for each RGB band if available to prevent clipping
-          const rStats = getBandStats(1);
-          const gStats = getBandStats(2);
-          const bStats = getBandStats(3);
+          // Use smart stretch for each RGB band
+          const rStretch = calculateSmartStretch(1);
+          const gStretch = calculateSmartStretch(2);
+          const bStretch = calculateSmartStretch(3);
 
-          if (rStats && gStats && bStats &&
-              rStats.min != null && gStats.min != null && bStats.min != null) {
-            params.append("rescale", `${rStats.percentile_2 ?? rStats.min},${rStats.percentile_98 ?? rStats.max}`);
-            params.append("rescale", `${gStats.percentile_2 ?? gStats.min},${gStats.percentile_98 ?? gStats.max}`);
-            params.append("rescale", `${bStats.percentile_2 ?? bStats.min},${bStats.percentile_98 ?? bStats.max}`);
+          if (rStretch && gStretch && bStretch) {
+            params.append("rescale", rStretch);
+            params.append("rescale", gStretch);
+            params.append("rescale", bStretch);
           }
-          // If no stats yet, omit rescale — TiTiler uses dtype-native range
         }
       }
     } else if (isPalette) {
@@ -210,18 +225,13 @@ const RasterLayer: FC<RasterLayerProps> = ({
       if (rescale) {
         params.set("rescale", rescale);
       } else {
-        const bStats = getBandStats(1);
-        if (bStats) {
-          const min = bStats.percentile_2 ?? bStats.min;
-          const max = bStats.percentile_98 ?? bStats.max;
-          params.set("rescale", `${min},${max}`);
-        }
+        const stretch = calculateSmartStretch(1);
+        if (stretch) params.set("rescale", stretch);
       }
     } else {
       // Multiband Data — render first 3 as RGB composite
       const numBands = Math.min(cogInfo.count, 3);
       const rescaleParts: string[] = [];
-      let allStatsValid = true;
 
       for (let i = 1; i <= numBands; i++) {
         params.append("bidx", String(i));
@@ -229,16 +239,12 @@ const RasterLayer: FC<RasterLayerProps> = ({
         if (rescale) {
           rescaleParts.push(rescale);
         } else {
-          const bStats = getBandStats(i);
-          if (bStats && bStats.min != null && bStats.max != null) {
-            rescaleParts.push(`${bStats.percentile_2 ?? bStats.min},${bStats.percentile_98 ?? bStats.max}`);
-          } else {
-            allStatsValid = false;
-          }
+          const stretch = calculateSmartStretch(i);
+          if (stretch) rescaleParts.push(stretch);
         }
       }
 
-      if (rescaleParts.length === numBands && (rescale || allStatsValid)) {
+      if (rescaleParts.length === numBands) {
         rescaleParts.forEach(val => params.append("rescale", val));
       }
     }

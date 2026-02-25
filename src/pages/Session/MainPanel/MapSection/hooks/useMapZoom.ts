@@ -22,20 +22,28 @@ export const useMapZoom = () => {
       dispatch(clearZoomRequest(requestId));
     };
 
-    const fitBounds = (bounds: maplibregl.LngLatBoundsLike) => {
-      map.fitBounds(bounds, { padding: 40, duration: 500 });
-    };
-
-    if (zoomRequest.layerType === LayerType.THEMATIC) {
-      if (zoomRequest.bounds) {
-        fitBounds(zoomRequest.bounds);
+    const performZoom = async () => {
+      // 🔹 Industrial Fix: Wait for map readiness
+      // If map style is not loaded, wait for the 'load' event
+      if (!map.loaded()) {
+        await new Promise((resolve) => map.once("load", resolve));
       }
-      finish();
-      return;
-    }
 
-    if (zoomRequest.layerType === LayerType.RASTER && (zoomRequest.assetId || zoomRequest.name)) {
-      (async () => {
+      const fitBounds = (bounds: maplibregl.LngLatBoundsLike) => {
+        // Final safety check: ensuring map object still exists after async waits
+        if (!map) return;
+        map.fitBounds(bounds, { padding: 40, duration: 500 });
+      };
+
+      if (zoomRequest.layerType === LayerType.THEMATIC) {
+        if (zoomRequest.bounds) {
+          fitBounds(zoomRequest.bounds);
+        }
+        finish();
+        return;
+      }
+
+      if (zoomRequest.layerType === LayerType.RASTER && (zoomRequest.assetId || zoomRequest.name)) {
         const handle = zoomRequest.assetId || zoomRequest.name!;
         const access = await getRasterAccess(handle);
         if (!access) {
@@ -43,7 +51,6 @@ export const useMapZoom = () => {
           return;
         }
 
-        // 🔹 Industrial Fix: Use pre-calculated bounds from metadata first
         const metadataBounds = access.metadata?.wgs84_bounds;
         if (Array.isArray(metadataBounds) && metadataBounds.length === 4) {
           fitBounds([
@@ -54,7 +61,6 @@ export const useMapZoom = () => {
           return;
         }
 
-        // 🔹 Fallback: Only fetch from network if it's NOT an external service
         const isExternal = !!access.metadata?.is_external;
         if (isExternal) {
           finish();
@@ -87,56 +93,58 @@ export const useMapZoom = () => {
           ]);
         }
         finish();
-      })();
-      return;
-    }
-
-    if (zoomRequest.layerType === LayerType.VECTOR && (zoomRequest.assetId || zoomRequest.name)) {
-      const sourceId = zoomRequest.assetId || zoomRequest.name!;
-
-      if (zoomRequest.bounds) {
-        let b = zoomRequest.bounds;
-        if (typeof b === "string") {
-          b = b.split(",").map(Number);
-        }
-        if (Array.isArray(b) && b.length === 4) {
-          fitBounds([
-            [b[0], b[1]],
-            [b[2], b[3]],
-          ]);
-          finish();
-          return;
-        }
+        return;
       }
 
-      let attempts = 0;
-      const maxAttempts = 12;
+      if (zoomRequest.layerType === LayerType.VECTOR && (zoomRequest.assetId || zoomRequest.name)) {
+        const sourceId = zoomRequest.assetId || zoomRequest.name!;
 
-      const tryFit = () => {
-        const src: any = map.getSource(sourceId);
-        const bounds = src?.tileBounds?.bounds ?? src?.tileBounds;
-        if (bounds) {
-          if (typeof bounds.toArray === "function") {
-            fitBounds(bounds.toArray());
-          } else if (Array.isArray(bounds) && bounds.length === 4) {
-            fitBounds([
-              [bounds[0], bounds[1]],
-              [bounds[2], bounds[3]],
-            ]);
+        if (zoomRequest.bounds) {
+          let b = zoomRequest.bounds;
+          if (typeof b === "string") {
+            b = b.split(",").map(Number);
           }
-          finish();
-          return;
+          if (Array.isArray(b) && b.length === 4) {
+            fitBounds([
+              [b[0], b[1]],
+              [b[2], b[3]],
+            ]);
+            finish();
+            return;
+          }
         }
 
-        attempts += 1;
-        if (attempts > maxAttempts) {
-          finish();
-          return;
-        }
-        setTimeout(tryFit, 250);
-      };
+        let attempts = 0;
+        const maxAttempts = 12;
 
-      tryFit();
-    }
+        const tryFit = () => {
+          const src: any = map.getSource(sourceId);
+          const bounds = src?.tileBounds?.bounds ?? src?.tileBounds;
+          if (bounds) {
+            if (typeof bounds.toArray === "function") {
+              fitBounds(bounds.toArray());
+            } else if (Array.isArray(bounds) && bounds.length === 4) {
+              fitBounds([
+                [bounds[0], bounds[1]],
+                [bounds[2], bounds[3]],
+              ]);
+            }
+            finish();
+            return;
+          }
+
+          attempts += 1;
+          if (attempts > maxAttempts) {
+            finish();
+            return;
+          }
+          setTimeout(tryFit, 250);
+        };
+
+        tryFit();
+      }
+    };
+
+    performZoom();
   }, [dispatch, fetchRasterAccess, getRasterAccess, map, zoomRequest]);
 };
