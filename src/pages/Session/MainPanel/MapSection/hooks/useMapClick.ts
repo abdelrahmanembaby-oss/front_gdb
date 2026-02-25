@@ -54,25 +54,46 @@ export const useMapClick = () => {
           if (!access) {
             return { name: layer.name, bands: [], hit: false };
           }
-          const baseUrl = access.internalTileUrl.replace(/\/$/, "");
+          
+          const isExternal = !!access.metadata?.is_external;
+          const baseUrl = isExternal 
+            ? (access.tileBaseUrl || "").replace(/\/tiles\/WebMercatorQuad$/, "").replace(/\/$/, "")
+            : (access.internalTileUrl || "").replace(/\/$/, "");
+
+          if (!baseUrl) {
+            console.error("No base URL found for raster layer", { access });
+            return { name: layer.name, bands: [], hit: false };
+          }
+
           // Remove bidx to fetch all bands, but include expression if present
           const buildParams = (token: string) => {
             const p = new URLSearchParams({
-              token,
               coord_crs: "EPSG:4326",
             });
+            
+            if (isExternal) {
+              p.set("api_key", access.token);
+            } else {
+              p.set("token", token);
+            }
+
             if (layer.metadata?.expression) {
               p.set("expression", layer.metadata.expression);
             }
             return p;
           };
           const pointPath = `${lng},${lat}`;
-          const buildUrl = (token: string) =>
-            `${baseUrl}/cog/point/${encodeURIComponent(
+          const buildUrl = (token: string) => {
+            const pathPrefix = isExternal ? "" : "/cog";
+            const url = `${baseUrl}${pathPrefix}/point/${encodeURIComponent(
               pointPath
             )}?${buildParams(token).toString()}`;
+            console.debug("Built raster point URL", { url, isExternal });
+            return url;
+          };
           try {
-            let res = await fetch(buildUrl(access.internalToken));
+            const finalUrl = buildUrl(access.internalToken);
+            let res = await fetch(finalUrl);
             if (res.status === 401 || res.status === 403) {
               const refreshed = await fetchRasterAccess(handle);
               if (refreshed) {

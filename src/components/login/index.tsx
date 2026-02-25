@@ -19,14 +19,10 @@ import { RegisterForm } from "./RegisterForm";
 import { ToastMessage } from "./ToastMessage";
 import type { LoginTab } from "./types";
 
-const COMPANY_EMAIL_DOMAIN = "@techg-x.com";
 const PASSWORD_POLICY =
   "Min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special.";
 const isStrongPassword = (value: string) =>
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(value);
-
-const isCompanyEmail = (value: string) =>
-  value.trim().toLowerCase().endsWith(COMPANY_EMAIL_DOMAIN);
 
 const LoginModal: React.FC = () => {
   const { isLoginOpen, closeLogin, login, requestOtp, register, loginWithGoogle } = useAuth();
@@ -73,21 +69,6 @@ const LoginModal: React.FC = () => {
     setToast(null);
     try {
       const trimmedEmail = email.trim();
-      if (
-        (tab === "login" || tab === "register") &&
-        !isCompanyEmail(trimmedEmail)
-      ) {
-        const restrictedMessage =
-          "Login is limited to approved email domains.";
-        setToast(restrictedMessage);
-        addToast({
-          title: "Domain restricted",
-          description: restrictedMessage,
-          color: "danger",
-        });
-        setBusy(false);
-        return;
-      }
 
       // --- LOGIN LOGIC ---
       if (tab === "login") {

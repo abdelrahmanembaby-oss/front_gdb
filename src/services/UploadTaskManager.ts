@@ -407,20 +407,20 @@ export class UploadTaskManager {
 
         const uploadFile = async (file: File, instr: UploadInstruction) => {
           const fp = fileMap!.get(file.name)!;
+          const isWeighted = fp.isWeighted || false;
+          console.log(`[UploadTaskManager] Starting upload for ${file.name}`, { instr, isWeighted });
           
           // Create per-file AbortController
           const fileController = new AbortController();
           this.controllers.get(sessionId)?.set(file.name, fileController);
 
           if (instr.already_completed) {
+            console.log(`[UploadTaskManager] File ${file.name} already completed on server, skipping upload.`);
             // File already exists on the server — mark as skipped so UI can distinguish
             fileMap!.set(file.name, { ...fp, status: "skipped", loaded: fp.size });
             this.syncProgressToRedux(sessionId, true);
             // Proceed to /complete to ensure backend triggers post-processing for failed assets
           } else {
-            // Use the weighted status determined during initialization
-            const isWeighted = fp.isWeighted || false;
-
             // Store weighted status in FileProgress for later use and update status
             const updatedFp = { ...fp, status: "uploading" as const, isWeighted };
             fileMap!.set(file.name, updatedFp);
@@ -441,13 +441,16 @@ export class UploadTaskManager {
               onProgress: (loaded) => onProgress(loaded),
             });
             await engine.run();
+            console.log(`[UploadTaskManager] Engine finished for ${file.name}`);
           }
 
+          console.log(`[UploadTaskManager] Calling /complete for ${file.name} (upload_id: ${instr.upload_id})`);
           const res = await api.post<UploadCompleteResponse>(
             `/uploads/${instr.upload_id}/complete`,
             {},
             { signal: fileController.signal }
           );
+          console.log(`[UploadTaskManager] /complete response for ${file.name}:`, res.data);
 
           if (res.data.processing_tasks?.length) {
             const current = this.getState(sessionId).processingTasks;
@@ -464,11 +467,11 @@ export class UploadTaskManager {
             const assetReady = res.data.asset_status === "ready";
 
             if (isWeighted && !assetReady) {
-              // Weighted file but backend hasn't created tasks yet - wait for async task creation
+              console.log(`[UploadTaskManager] File ${file.name} waiting for processing.`);
               fileMap!.set(file.name, { ...currentFp, status: "processing" });
               this.setState(sessionId, { phase: "processing" });
             } else {
-              // Either non-weighted file, or backend says asset is ready (preprocessing skipped/done)
+              console.log(`[UploadTaskManager] File ${file.name} completed immediately.`);
               fileMap!.set(file.name, { ...currentFp, status: "completed", loaded: currentFp.size });
             }
           }
@@ -494,6 +497,7 @@ export class UploadTaskManager {
               }
               await uploadFile(file, instr);
             } catch (err: any) {
+              console.error(`[UploadTaskManager] Error uploading ${file.name}:`, err);
               const fp = fileMap!.get(file.name);
               if (!fp) continue;
 
@@ -514,6 +518,7 @@ export class UploadTaskManager {
 
         const state = this.getState(sessionId);
         const currentFileProgresses = Array.from(fileMap!.values());
+        console.log(`[UploadTaskManager] Final check. Files:`, currentFileProgresses);
 
         // Determine final phase based on file completion status
         const completedCount = currentFileProgresses.filter(f => f.status === "completed" || f.status === "skipped").length;
@@ -521,38 +526,32 @@ export class UploadTaskManager {
         const cancelledCount = currentFileProgresses.filter(f => f.status === "cancelled").length;
         const totalCount = currentFileProgresses.length;
 
-        const allDoneOrCanceled = currentFileProgresses.every(f => ["completed", "skipped", "cancelled", "failed"].includes(f.status));
+        const allDoneOrCanceled = totalCount > 0 && currentFileProgresses.every(f => ["completed", "skipped", "cancelled", "failed"].includes(f.status));
 
         if (state.phase === "processing") {
-          // Files uploaded but preprocessing is still running. SSE will determine final phase.
-          // Processing progress now calculated in updateFileProgressFromTask
+          console.log(`[UploadTaskManager] Still in processing phase. Done count: ${completedCount}/${totalCount}`);
         } else if (allDoneOrCanceled) {
           let finalPhase: PersistedUploadState["phase"] = "done";
-          // All files have reached a terminal state
+          console.log(`[UploadTaskManager] All files terminal. Success: ${completedCount}, Failed: ${failedCount}`);
+
           if (completedCount === totalCount) {
-            // All files succeeded
             finalPhase = "done";
             onFilesUploaded();
           } else if (completedCount > 0 && (failedCount > 0 || cancelledCount > 0)) {
-            // Some succeeded, some failed/cancelled
             finalPhase = "partial_success";
             onFilesUploaded();
           } else if (cancelledCount > 0 && failedCount === 0) {
-            // Only cancelled, no failures
             finalPhase = "canceled";
-          } else if (failedCount === totalCount) {
-            // All files failed
+          } else if (failedCount > 0 && failedCount === totalCount) {
             finalPhase = "failed";
           }
 
           const duration = state.startTime ? Date.now() - state.startTime : null;
           this.setState(sessionId, { phase: finalPhase, duration });
-        } else {
-          // Not all files done yet (shouldn't reach here normally)
         }
 
       } catch (err: any) {
-        console.error("[UploadTaskManager] Init failed:", err);
+        console.error("[UploadTaskManager] Fatal session error:", err);
         this.setState(sessionId, { phase: "failed" });
       } finally {
         this.inFlight.delete(sessionId);

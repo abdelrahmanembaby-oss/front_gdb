@@ -1,6 +1,6 @@
 import { addToast } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import { useSessionTasks } from "../../../../hooks/useSessionTasks";
@@ -19,6 +19,7 @@ import { SSEEventType } from "../../../../constants/sseEvents";
 import type { Message, TaskStep } from "../../../../types/chat.types";
 import type { TaskDetails } from "../../../../types/api.types";
 import TaskCard from "./TaskCard";
+import { useSession } from "../../context/SessionContext";
 
 type StepMap = Record<number, Record<string, TaskStep>>;
 

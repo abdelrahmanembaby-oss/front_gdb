@@ -34,8 +34,9 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       return transformMapboxUrl(url, resourceType, config.mapboxApiKey);
     }
 
-    // 2. External Tile Server (devvtiles or devrtiles)
+    // 2. External Tile Server (devvtiles or devrtiles or localhost)
     if (
+      (config.rasterTileServerUrl && url.startsWith(config.rasterTileServerUrl)) ||
       url.includes("devvtiles.griidai.com") || 
       url.includes("devrtiles.griidai.com")
     ) {
@@ -43,7 +44,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       if (apiKey) {
         return {
           url,
-          headers: { "X-API-Key": apiKey }
+          headers: { "x-api-key": apiKey }
         };
       }
     }

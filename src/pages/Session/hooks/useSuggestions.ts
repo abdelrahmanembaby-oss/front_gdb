@@ -1,4 +1,4 @@
-import { useCallback, useState, useTransition, useMemo } from "react";
+import React, { useCallback, useState, useTransition, useMemo } from "react";
 import { getBasename } from "@/utils/files";
 
 interface UseSuggestionsProps {

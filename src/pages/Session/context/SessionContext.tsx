@@ -5,8 +5,8 @@ import { useDispatch } from "react-redux";
 import api from "@/axios/Axios";
 import { useAuth } from "@/hooks/useAuth";
 import { useStreaming } from "@/hooks/useStreaming";
-import { Message } from "@/types/chat.types";
-import { SessionInfo } from "@/types/session.types";
+import type { Message } from "@/types/chat.types";
+import type { SessionInfo } from "@/types/session.types";
 import { clearLayers, setIsExpanded } from "@/redux/slices/mapSlice";
 
 interface SessionContextType {
