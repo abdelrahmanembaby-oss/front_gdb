@@ -4,14 +4,15 @@ import {
   setActivePanel,
   setIsUploading,
 } from "@/redux/slices/sessionSlice";
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { FiDatabase, FiFolder, FiPaperclip, FiTool } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import FilePanel from "./FilePanel/FilePanel";
-import LLMSelectPanel from "./LLMSelectPanel/LLMSelectPanel";
-import ToolsPanel from "./ToolsPanel/ToolsPanel";
-import UploadPanel from "./UploadPanel/UploadPanel";
+
+const FilePanel = lazy(() => import("./FilePanel/FilePanel"));
+const LLMSelectPanel = lazy(() => import("./LLMSelectPanel/LLMSelectPanel"));
+const ToolsPanel = lazy(() => import("./ToolsPanel/ToolsPanel"));
+const UploadPanel = lazy(() => import("./UploadPanel/UploadPanel"));
 
 interface RightbarProps {
   isStreaming: boolean;
@@ -50,19 +51,21 @@ const Rightbar: React.FC<RightbarProps> = ({
   return (
     <>
       {/* Right panels */}
-      {isAuthenticated && sessionId && activePanel === "files" && (
-        <FilePanel />
-      )}
+      <Suspense fallback={<div className="w-80 h-full bg-white border-l border-gray-200 animate-pulse" />}>
+        {isAuthenticated && sessionId && activePanel === "files" && (
+          <FilePanel />
+        )}
 
-      {isAuthenticated && sessionId && activePanel === "upload" && (
-        <UploadPanel
-          onClose={() => dispatch(setActivePanel(null))}
-        />
-      )}
+        {isAuthenticated && sessionId && activePanel === "upload" && (
+          <UploadPanel
+            onClose={() => dispatch(setActivePanel(null))}
+          />
+        )}
 
-      {isAuthenticated && sessionId && activePanel === "library" && <ToolsPanel />}
+        {isAuthenticated && sessionId && activePanel === "library" && <ToolsPanel />}
 
-      {isAuthenticated && sessionId && activePanel === "llm_select" && <LLMSelectPanel />}
+        {isAuthenticated && sessionId && activePanel === "llm_select" && <LLMSelectPanel />}
+      </Suspense>
 
       {/* Sidebar Container */}
       <aside className="w-14 flex-shrink-0 h-full bg-gray-50/50 border-l border-gray-200 py-6 flex flex-col items-center gap-5 z-20">

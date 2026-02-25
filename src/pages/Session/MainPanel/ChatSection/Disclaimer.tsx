@@ -11,6 +11,28 @@ interface DisclaimerProps {
 }
 
 const Disclaimer: React.FC<DisclaimerProps> = ({ onCreateSession, isCreatingSession, isHomePage }) => {
+  if (!isHomePage) {
+    return (
+      <div className="h-full text-center flex flex-col items-center justify-center py-10 opacity-80 animate-in fade-in duration-500">
+        <div className="flex flex-col items-center justify-center gap-4">
+          <img
+            src="/logo.png"
+            alt="GriidAi Logo"
+            className="h-12 object-contain grayscale-[0.2]"
+          />
+          <div className="space-y-1">
+            <h1 className="text-3xl font-extrabold text-gray-800 tracking-tight">
+              How can I help you?
+            </h1>
+            <p className="text-base text-gray-500 font-medium">
+              Upload data or describe a spatial task to get started.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="h-full text-center flex flex-col items-center justify-center py-10">
       <div className="flex flex-col items-center justify-center gap-4">

@@ -25,11 +25,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
 
   const { popupInfo, selectedFeatures, handleFeatureClick, handleClosePopup } = useMapClick();
 
-  useEffect(() => {
-    dispatch(setSelectedLayers([]));
-    dispatch(setIsExpanded(false));
-  }, [sessionId, dispatch]);
-
   const transformRequest = useCallback((
     url: string,
     resourceType: maplibregl.ResourceType | undefined

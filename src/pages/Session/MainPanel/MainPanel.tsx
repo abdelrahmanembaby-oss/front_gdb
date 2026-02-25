@@ -9,15 +9,16 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import Rightbar from "../Rightbar/Rightbar";
 import ChatSection from "./ChatSection/ChatSection";
 import InputBar from "./InputBar/InputBar";
-import MapDrawer from "./MapSection/MapDrawer";
 import ToggleMapButton from "./MapSection/ToggleMapButton";
 import Legend from "./MapSection/Legend";
 import { useInitialTaskSync } from "@/hooks/useInitialTaskSync";
+import { useSessionInit } from "../hooks/useSessionInit";
+import { useMapResizer } from "../hooks/useMapResizer";
+
+const MapDrawer = React.lazy(() => import("./MapSection/MapDrawer"));
 
 import {
-  selectIsExpanded,
   setIsExpanded,
-  toggleExpanded,
   clearLayers,
 } from "../../../redux/slices/mapSlice";
 import { setActivePanel } from "../../../redux/slices/sessionSlice";
@@ -28,19 +29,35 @@ export default function MainPanel() {
   const { id: sessionId } = useParams<{ id: string }>();
   useInitialTaskSync(sessionId);
   const navigate = useNavigate();
-  const location = useLocation();
   const queryClient = useQueryClient();
   const { isAuthenticated, openLogin } = useAuth();
   const { isConnected, streamStatus, streamError, reconnect } = useSSE();
   const dispatch = useDispatch();
-  const isMapExpanded = useSelector(selectIsExpanded);
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  // Phase 1: Custom Hooks
+  const {
+    messages,
+    setMessages,
+    isSessionReady,
+    triggerAutoName,
+    isLoading
+  } = useSessionInit({ sessionId, isAuthenticated });
+
+  const {
+    mapHeight,
+    isDragging,
+    isMapExpanded,
+    shouldRenderMap,
+    handleMouseDown,
+    toggleMap
+  } = useMapResizer(containerRef);
 
   // ------------------------
-  // Session & Message state
+  // Session actions
   // ------------------------
-  const [messages, setMessages] = useState<Message[]>([]);
   const [forceScrollToken, setForceScrollToken] = useState(0);
-  const [isSessionReady, setIsSessionReady] = useState(false);
 
   // Mutation: Create session
   const createSession = useMutation({
@@ -69,17 +86,7 @@ export default function MainPanel() {
     return saved ? JSON.parse(saved) : false;
   });
 
-  const containerRef = useRef<HTMLDivElement | null>(null);
-
-  // Map state
-  const [mapHeight, setMapHeight] = useState(60);
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragStartY, setDragStartY] = useState(0);
-  const [dragStartHeight, setDragStartHeight] = useState(60);
-
-  // Refs
-  const currentSessionIdRef = useRef<string | undefined>(sessionId);
-
+  // Streaming
   const { streamResponse, isStreaming, cancelStream } = useStreaming({
     setMessages,
     onComplete: () => {
@@ -100,82 +107,16 @@ export default function MainPanel() {
     localStorage.setItem("showToolCalls", JSON.stringify(showToolCalls));
   }, [showToolCalls]);
 
-  // Reset UI when auth changes
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setMessages([]);
-      setIsSessionReady(false);
-      currentSessionIdRef.current = undefined;
-
-      dispatch(setActivePanel(null));
-      dispatch(clearLayers());
-    }
-  }, [isAuthenticated]);
-
-  // ------------------------
-  // Session initialization & streaming
-  // ------------------------
-  const triggerAutoName = useCallback(
-    async (sid: string, prompt: string) => {
-      try {
-        const { data } = await api.post(`/session/${sid}/auto-name`, {
-          prompt,
-        });
-        queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
-          old
-            ? old.map((s) =>
-              s.session_id === sid ? { ...s, name: data.name } : s
-            )
-            : []
-        );
-      } catch (err) {
-        console.error("Auto-name failed:", err);
-      }
-    },
-    [queryClient]
-  );
-
   // Cancel stream if session changes
+  const currentSessionIdRef = useRef<string | undefined>(sessionId);
   useEffect(() => {
     if (currentSessionIdRef.current !== sessionId) {
       cancelStream();
+      currentSessionIdRef.current = sessionId;
+      dispatch(setIsExpanded(false));
+      dispatch(clearLayers());
     }
-  }, [sessionId, cancelStream]);
-
-  // ------------------------
-  // Handle initial session messages
-  // ------------------------
-  useEffect(() => {
-    if (!isAuthenticated) return;
-
-    const initSession = async () => {
-      if (currentSessionIdRef.current !== sessionId) {
-        setMessages([]);
-        setIsSessionReady(false);
-        currentSessionIdRef.current = sessionId;
-        dispatch(clearLayers());
-      }
-
-      if (!sessionId) {
-        setIsSessionReady(true);
-        return;
-      }
-
-      try {
-        const res = await api.get<{ messages: Message[] }>(
-          "/agent/messages",
-          { params: { session_id: sessionId } }
-        );
-        setMessages(res.data.messages || []);
-        setIsSessionReady(true);
-      } catch (error) {
-        console.error("Session initialization error:", error);
-        setIsSessionReady(true);
-      }
-    };
-
-    initSession();
-  }, [sessionId, isAuthenticated]);
+  }, [sessionId, cancelStream, dispatch]);
 
   const handleSendMessage = useCallback(
     async (text: string) => {
@@ -209,69 +150,10 @@ export default function MainPanel() {
       isSessionReady,
       streamResponse,
       messages.length,
-      triggerAutoName
+      triggerAutoName,
+      setMessages
     ]
   );
-  const isLoading = !isSessionReady;
-
-  // ------------------------
-  // Map dragging
-  // ------------------------
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      e.preventDefault();
-      setIsDragging(true);
-      setDragStartY(e.clientY);
-      setDragStartHeight(mapHeight);
-
-      if (!isMapExpanded) {
-        dispatch(setIsExpanded(true));
-      }
-    },
-    [mapHeight, isMapExpanded, dispatch]
-  );
-
-  const handleMouseMove = useCallback(
-    (e: MouseEvent) => {
-      if (!isDragging || !containerRef.current) return;
-
-      requestAnimationFrame(() => {
-        const containerRect = containerRef.current?.getBoundingClientRect();
-        if (!containerRect) return;
-
-        const deltaY = e.clientY - dragStartY;
-        const deltaPercent = (deltaY / containerRect.height) * 100;
-
-        let newHeight = dragStartHeight + deltaPercent;
-        newHeight = Math.max(10, Math.min(90, newHeight));
-
-        setMapHeight(newHeight);
-      });
-    },
-    [isDragging, dragStartY, dragStartHeight]
-  );
-
-  const handleMouseUp = useCallback(() => setIsDragging(false), []);
-
-  const toggleMap = useCallback(() => dispatch(toggleExpanded()), [dispatch]);
-
-  useEffect(() => {
-    if (isDragging) {
-      document.addEventListener("mousemove", handleMouseMove);
-      document.addEventListener("mouseup", handleMouseUp);
-      document.body.style.cursor = "ns-resize";
-      document.body.style.userSelect = "none";
-
-      return () => {
-        document.removeEventListener("mousemove", handleMouseMove);
-        document.removeEventListener("mouseup", handleMouseUp);
-        document.body.style.cursor = "";
-        document.body.style.userSelect = "";
-      };
-    }
-  }, [isDragging, handleMouseMove, handleMouseUp]);
-
-  const currentMapHeight = isMapExpanded ? mapHeight : 0;
 
   return (
     <>
@@ -295,10 +177,14 @@ export default function MainPanel() {
                     height: isMapExpanded ? `${mapHeight}%` : "0%",
                     transition: isDragging ? "none" : "height 0.2s ease-in-out",
                     overflow: "hidden",
-                    visibility: isMapExpanded ? "visible" : "hidden",
+                    visibility: isMapExpanded || shouldRenderMap ? "visible" : "hidden",
                   }}
                 >
-                  <MapDrawer isExpanded={isMapExpanded} />
+                  {shouldRenderMap && (
+                    <React.Suspense fallback={<div className="w-full h-full bg-gray-100 animate-pulse" />}>
+                      <MapDrawer isExpanded={isMapExpanded} />
+                    </React.Suspense>
+                  )}
                   {isMapExpanded && <Legend />}
 
                   {isMapExpanded && (

@@ -5,8 +5,8 @@ import LoginModal from "./components/login";
 import GlobalUploadNotifier from "./components/GlobalUploadNotifier";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { SSEProvider } from "./context/SSEContext/SSEProvider";
-import Session from "./pages/Session";
 
+const Session = lazy(() => import("./pages/Session"));
 const DevDashboardHome = lazy(() => import("./pages/DevDashboard/Home"));
 const DevDashboardCodes = lazy(() => import("./pages/DevDashboard/Codes"));
 const DevDashboardTools = lazy(() => import("./pages/DevDashboard/Tools"));

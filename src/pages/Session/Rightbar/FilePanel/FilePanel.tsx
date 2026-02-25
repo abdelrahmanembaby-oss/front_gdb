@@ -4,7 +4,7 @@ import {
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FiSearch, FiX, FiDatabase } from "react-icons/fi";
+import { FiSearch, FiX, FiFolder } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -353,7 +353,7 @@ const FilePanel = () => {
         {/* Header */}
         <div className="flex justify-between items-center py-4 px-5 bg-white border-b border-gray-100">
           <div className="flex items-center gap-2">
-            <FiDatabase className="text-gray-600" size={18} />
+            <FiFolder className="text-gray-600" size={18} />
             <h2 className="font-semibold text-gray-800 text-base">Data Catalog</h2>
           </div>
           <button

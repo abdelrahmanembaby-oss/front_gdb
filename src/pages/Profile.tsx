@@ -14,19 +14,24 @@ import {
   ModalFooter, 
   useDisclosure,
   Input,
-  addToast
+  addToast,
+  Chip
 } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
 import { 
-  IoArrowBack, 
-  IoMailOutline, 
-  IoShieldCheckmarkOutline, 
-  IoCloudDoneOutline,
-  IoWarningOutline,
-  IoTrashOutline
-} from "react-icons/io5";
+  FaArrowLeft, 
+  FaEnvelope, 
+  FaShieldAlt, 
+  FaDatabase,
+  FaExclamationTriangle,
+  FaTrash,
+  FaSignOutAlt,
+  FaHistory,
+  FaCube
+} from "react-icons/fa";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import api from "../axios/Axios";
+import { ConfirmationModal } from "../components/ConfirmationModal";
 
 const ProfilePage: React.FC = () => {
   const { user, logout } = useAuth();
@@ -34,11 +39,21 @@ const ProfilePage: React.FC = () => {
   const { isOpen, onOpen, onClose } = useDisclosure();
   const [confirmText, setConfirmText] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
-  const { data: storageUsage } = useQuery({
+  // 1. Fetch Ecosystem Stats
+  const { data: storageUsage, isLoading: isLoadingStorage } = useQuery({
     queryKey: ["storageUsage"],
     queryFn: async () => {
       const { data } = await api.get("/files/storage/usage");
+      return data;
+    },
+  });
+
+  const { data: sessions = [] } = useQuery({
+    queryKey: ["sessions"],
+    queryFn: async () => {
+      const { data } = await api.get("/session");
       return data;
     },
   });
@@ -50,7 +65,7 @@ const ProfilePage: React.FC = () => {
     onSuccess: () => {
       addToast({ title: "Account deleted successfully", color: "success" });
       logout();
-      navigate("/login");
+      navigate("/");
     },
     onError: (error: any) => {
       console.error("Account deletion failed:", error);
@@ -72,6 +87,13 @@ const ProfilePage: React.FC = () => {
     deleteAccountMutation.mutate();
   };
 
+  const handleLogoutClick = () => setIsLogoutModalOpen(true);
+  const confirmLogout = () => {
+    logout();
+    setIsLogoutModalOpen(false);
+  };
+  const cancelLogout = () => setIsLogoutModalOpen(false);
+
   const fullName = `${user?.first_name || ""} ${user?.last_name || ""}`.trim();
   const STORAGE_LIMIT_GB = storageUsage?.max_storage_gb || 50;
   const storagePercentage = storageUsage 
@@ -79,168 +101,217 @@ const ProfilePage: React.FC = () => {
     : 0;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center py-12 px-4">
-      <div className="w-full max-w-2xl">
-        <Button 
-          variant="light" 
-          startContent={<IoArrowBack />} 
-          onPress={() => navigate(-1)}
-          className="mb-6 text-gray-600"
-        >
-          Back to Workspace
-        </Button>
+    <div className="min-h-screen bg-slate-50 flex flex-col items-center py-12 px-4 font-sans">
+      <div className="w-full max-w-3xl">
+        <div className="flex items-center justify-between mb-8">
+          <Button 
+            variant="flat" 
+            startContent={<FaArrowLeft />} 
+            onPress={() => navigate(-1)}
+            className="bg-white border border-slate-200 text-slate-600 hover:border-slate-300 transition-all font-semibold"
+          >
+            Exit to Workspace
+          </Button>
+          
+          <Button 
+            color="danger" 
+            variant="flat" 
+            startContent={<FaSignOutAlt />}
+            onPress={handleLogoutClick}
+            className="font-bold"
+          >
+            Logout
+          </Button>
+        </div>
 
-        <Card className="shadow-sm border border-gray-200 overflow-hidden">
-          <CardBody className="p-0">
-            {/* Header / Avatar Section */}
-            <div className="bg-[#2C798C] p-8 flex flex-col items-center text-white">
-              <Avatar
-                src={(user as any)?.profile_picture || undefined}
-                name={user?.first_name}
-                className="w-24 h-24 text-2xl border-4 border-white/20 mb-4"
-                showFallback
-              />
-              <h1 className="text-2xl font-bold">{fullName}</h1>
-              <p className="text-white/80 text-sm mt-1 uppercase tracking-widest font-semibold">
-                {user?.roles?.join(" • ") || "User"}
-              </p>
-            </div>
-
-            <div className="p-8 space-y-8">
-              {/* Account Details */}
-              <section>
-                <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider mb-4 flex items-center gap-2">
-                  <IoShieldCheckmarkOutline /> Account Information
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-gray-100 rounded-lg text-gray-500">
-                      <IoMailOutline size={20} />
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Email Address</p>
-                      <p className="text-sm font-medium text-gray-800">{user?.email}</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-gray-100 rounded-lg text-gray-500">
-                      <IoCloudDoneOutline size={20} />
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Authentication</p>
-                      <p className="text-sm font-medium text-gray-800">
-                        {(user as any)?.google_id ? "Google OAuth" : "Email & Password"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              <Divider className="bg-gray-100" />
-
-              {/* Platform Resources */}
-              <section>
-                <div className="flex justify-between items-end mb-4">
-                  <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-2">
-                    Platform Storage
-                  </h3>
-                  <span className="text-sm font-bold text-[#2C798C]">
-                    {storageUsage?.total_size || "0MB"} / {STORAGE_LIMIT_GB}GB
-                  </span>
-                </div>
-                
-                <Progress 
-                  value={storagePercentage} 
-                  color="primary"
-                  className="h-3"
-                  classNames={{
-                    indicator: "bg-[#2C798C]"
-                  }}
+        <div className="space-y-6">
+          {/* Identity Passport */}
+          <Card className="shadow-sm border border-slate-200 overflow-hidden bg-white">
+            <CardBody className="p-8">
+              <div className="flex flex-col md:flex-row items-center gap-8">
+                <Avatar
+                  src={(user as any)?.profile_picture || undefined}
+                  name={user?.first_name}
+                  className="w-28 h-24 text-3xl font-black bg-slate-100 text-slate-400 border border-slate-200 rounded-3xl"
+                  showFallback
                 />
-                <p className="text-xs text-gray-500 mt-3 leading-relaxed">
-                  Your storage is used for raster tiles, GeoParquet fragments, and analytical results. 
-                  Temporary files are automatically purged after 7 days.
-                </p>
-              </section>
-
-              <Divider className="bg-gray-100" />
-
-              {/* Actions */}
-              <div className="flex flex-col gap-6">
-                <div className="flex justify-end items-center">
-                  <Button 
-                    color="primary" 
-                    variant="flat" 
-                    onPress={logout}
-                    className="font-semibold"
-                  >
-                    Logout from GriidAI
-                  </Button>
-                </div>
-
-                <div className="bg-red-50 border border-red-100 rounded-xl p-6">
-                  <h3 className="text-sm font-bold text-red-600 uppercase tracking-wider mb-2 flex items-center gap-2">
-                    <IoWarningOutline size={18} /> Danger Zone
-                  </h3>
-                  <p className="text-xs text-red-500 mb-4 leading-relaxed">
-                    Once you delete your account, there is no going back. All your datasets, sessions, 
-                    and configuration will be permanently wiped from our systems.
-                  </p>
-                  <Button 
-                    color="danger" 
-                    variant="shadow"
-                    startContent={<IoTrashOutline />}
-                    onPress={onOpen}
-                    className="font-bold"
-                  >
-                    Delete Account Permanently
-                  </Button>
+                <div className="flex-1 text-center md:text-left space-y-2">
+                  <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
+                    <h1 className="text-3xl font-black text-slate-900 tracking-tight">{fullName}</h1>
+                    <Chip size="sm" variant="flat" color="primary" className="font-bold uppercase text-[10px] tracking-widest bg-blue-50 text-blue-600">
+                      {(user as any)?.google_id ? "Google Identity" : "Verified Account"}
+                    </Chip>
+                  </div>
+                  <div className="flex items-center justify-center md:justify-start gap-2 text-slate-500 font-medium">
+                    <FaEnvelope size={14} className="text-slate-300" />
+                    <span className="text-base">{user?.email}</span>
+                  </div>
+                  <div className="flex flex-wrap justify-center md:justify-start gap-2 pt-2">
+                    {user?.roles?.map(role => (
+                      <Chip key={role} size="sm" variant="dot" className="font-bold text-slate-600 capitalize">
+                        {role.replace('_', ' ')}
+                      </Chip>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
-          </CardBody>
-        </Card>
+            </CardBody>
+          </Card>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Account Ecosystem Summary */}
+            <Card className="shadow-sm border border-slate-200 bg-white">
+              <CardBody className="p-6 space-y-6">
+                <h3 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
+                  <FaCube size={14} className="text-slate-300" /> Account Ecosystem
+                </h3>
+                
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-slate-50 rounded-xl text-slate-400 border border-slate-100">
+                        <FaHistory size={16} />
+                      </div>
+                      <span className="text-sm font-bold text-slate-700">Active Sessions</span>
+                    </div>
+                    <span className="text-lg font-black text-slate-900">{sessions?.length || 0}</span>
+                  </div>
+
+                  <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-slate-50 rounded-xl text-slate-400 border border-slate-100">
+                        <FaDatabase size={16} />
+                      </div>
+                      <span className="text-sm font-bold text-slate-700">Stored Assets</span>
+                    </div>
+                    <span className="text-lg font-black text-slate-900">{storageUsage?.files?.length || 0}</span>
+                  </div>
+                </div>
+              </CardBody>
+            </Card>
+
+            {/* Platform Resource Audit */}
+            <Card className="shadow-sm border border-slate-200 bg-white">
+              <CardBody className="p-6 space-y-6">
+                <h3 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
+                  <FaShieldAlt size={14} className="text-slate-300" /> Resource Allocation
+                </h3>
+                
+                <div className="space-y-4">
+                  <div className="flex justify-between items-end">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-xs font-bold text-slate-500">Storage Utilization</span>
+                      <span className="text-xl font-black text-slate-900 tracking-tighter">
+                        {storageUsage?.total_size || "0 B"} <span className="text-slate-300 font-medium text-sm">/ {STORAGE_LIMIT_GB} GB</span>
+                      </span>
+                    </div>
+                    <span className="text-xs font-black text-slate-400 mb-1">{storagePercentage.toFixed(1)}%</span>
+                  </div>
+                  
+                  <Progress 
+                    value={storagePercentage} 
+                    color="primary"
+                    className="h-2.5"
+                    classNames={{
+                      indicator: "bg-primary shadow-[0_0_8px_rgba(44,121,140,0.3)]",
+                      track: "bg-slate-100"
+                    }}
+                  />
+                  
+                  <div className="flex items-center gap-4 pt-2">
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-2 h-2 rounded-full bg-primary" />
+                      <span className="text-[10px] font-bold text-slate-500 uppercase">Permanent</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-2 h-2 rounded-full bg-orange-400" />
+                      <span className="text-[10px] font-bold text-slate-500 uppercase">Temporary</span>
+                    </div>
+                  </div>
+                </div>
+              </CardBody>
+            </Card>
+          </div>
+
+          {/* Account Termination */}
+          <Card className="shadow-sm border border-red-100 bg-white border-dashed">
+            <CardBody className="p-8 flex flex-col md:flex-row items-center justify-between gap-6">
+              <div className="space-y-1 flex-1 text-center md:text-left">
+                <h3 className="text-sm font-black text-red-600 uppercase tracking-widest flex items-center justify-center md:justify-start gap-2">
+                  <FaExclamationTriangle size={14} /> Account Termination
+                </h3>
+                <p className="text-xs text-slate-500 leading-relaxed max-w-md">
+                  Permanently remove your account, associated datasets, and all compute history from the GriidAI platform. 
+                  This action is immediate and IRREVERSIBLE.
+                </p>
+              </div>
+              <Button 
+                color="danger" 
+                variant="flat"
+                startContent={<FaTrash />}
+                onPress={onOpen}
+                className="font-black px-8 h-12 rounded-2xl"
+              >
+                Terminate Account
+              </Button>
+            </CardBody>
+          </Card>
+        </div>
       </div>
 
-      {/* Deletion Confirmation Modal */}
-      <Modal isOpen={isOpen} onClose={onClose} size="md">
-        <ModalContent>
+      {/* Termination Modal */}
+      <Modal isOpen={isOpen} onClose={onClose} size="md" className="font-sans">
+        <ModalContent className="p-4">
           {(onClose) => (
             <>
               <ModalHeader className="flex flex-col gap-1 text-red-600">
-                <div className="flex items-center gap-2">
-                  <IoWarningOutline size={24} />
-                  <span>Delete Account?</span>
+                <div className="flex items-center gap-3">
+                  <div className="bg-red-50 p-3 rounded-2xl">
+                    <FaExclamationTriangle size={24} />
+                  </div>
+                  <span className="text-xl font-black tracking-tight uppercase">Confirm Termination</span>
                 </div>
               </ModalHeader>
               <ModalBody>
-                <div className="space-y-4">
-                  <p className="text-sm text-gray-600">
-                    This action is <span className="font-bold text-red-600">permanent</span> and will:
-                  </p>
-                  <ul className="list-disc list-inside text-xs text-gray-500 space-y-1 ml-2">
-                    <li>Delete all your uploaded datasets and assets</li>
-                    <li>Remove all chat sessions and history</li>
-                    <li>Purge all generated files from storage</li>
-                    <li>Revoke all active sessions and access</li>
-                  </ul>
+                <div className="space-y-6">
+                  <div className="p-4 bg-slate-50 border border-slate-100 rounded-2xl">
+                    <p className="text-sm text-slate-600 font-bold mb-3 uppercase tracking-tighter text-[10px]">Purge Protocol Impact:</p>
+                    <ul className="space-y-2">
+                      <li className="flex items-start gap-2 text-xs text-slate-500">
+                        <div className="w-1 h-1 rounded-full bg-red-400 mt-1.5 flex-shrink-0" />
+                        <span>All {storageUsage?.files?.length || 0} assets will be physically deleted from cloud storage.</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-500">
+                        <div className="w-1 h-1 rounded-full bg-red-400 mt-1.5 flex-shrink-0" />
+                        <span>All {sessions?.length || 0} chat sessions and history will be permanently deleted.</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-500">
+                        <div className="w-1 h-1 rounded-full bg-red-400 mt-1.5 flex-shrink-0" />
+                        <span>Security tokens and platform credentials will be revoked.</span>
+                      </li>
+                    </ul>
+                  </div>
                   
-                  <div className="pt-2">
-                    <p className="text-sm font-medium mb-2">
-                      Please type <span className="font-mono bg-gray-100 px-1 rounded">DELETE MY ACCOUNT</span> to confirm:
+                  <div>
+                    <p className="text-sm font-bold text-slate-700 mb-3">
+                      Type <span className="font-mono bg-slate-100 px-2 py-0.5 rounded text-red-600 uppercase">DELETE MY ACCOUNT</span> to verify:
                     </p>
                     <Input
                       variant="bordered"
-                      placeholder="Type the confirmation text"
+                      placeholder="Verification text..."
                       value={confirmText}
                       onValueChange={setConfirmText}
+                      classNames={{
+                        input: "font-mono font-bold uppercase",
+                        inputWrapper: "border-2 rounded-2xl h-12"
+                      }}
                       color={confirmText === "DELETE MY ACCOUNT" ? "success" : "default"}
                     />
                   </div>
                 </div>
               </ModalBody>
-              <ModalFooter>
-                <Button variant="light" onPress={onClose} disabled={isDeleting}>
+              <ModalFooter className="gap-3 pt-6">
+                <Button variant="flat" onPress={onClose} disabled={isDeleting} className="flex-1 font-bold h-12 rounded-2xl">
                   Cancel
                 </Button>
                 <Button 
@@ -248,16 +319,30 @@ const ProfilePage: React.FC = () => {
                   onPress={handleDeleteAccount}
                   isLoading={isDeleting}
                   isDisabled={confirmText !== "DELETE MY ACCOUNT"}
+                  className="flex-1 font-black h-12 rounded-2xl"
                 >
-                  Confirm Deletion
+                  Terminate
                 </Button>
               </ModalFooter>
             </>
           )}
         </ModalContent>
       </Modal>
+
+      {/* Logout Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={isLogoutModalOpen}
+        onClose={cancelLogout}
+        onConfirm={confirmLogout}
+        title="Confirm Logout"
+        message="Are you sure you want to logout? You will need to login again to continue."
+        confirmLabel="Logout"
+        cancelLabel="Cancel"
+        confirmColor="danger"
+      />
     </div>
   );
 };
 
 export default ProfilePage;
+
