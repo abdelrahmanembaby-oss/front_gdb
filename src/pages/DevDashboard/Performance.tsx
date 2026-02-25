@@ -36,7 +36,8 @@ import {
   FaSearch,
   FaDatabase,
   FaFileAlt,
-  FaInfoCircle
+  FaInfoCircle,
+  FaSync
 } from "react-icons/fa";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../axios/Axios";
@@ -59,6 +60,7 @@ export default function DevPerformance() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const jobIdFromUrl = searchParams.get("jobId");
+  const statusFromUrl = searchParams.get("status") || "all";
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -76,6 +78,15 @@ export default function DevPerformance() {
   const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   
+  // 🔹 Debounced Search Effect
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setSearchTerm(searchInput);
+      setPage(1);
+    }, 500);
+    return () => clearTimeout(handler);
+  }, [searchInput]);
+
   const [isQueryEnabled, setIsQueryEnabled] = useState(true);
 
   // Fetch Jobs for the dropdown
@@ -89,12 +100,13 @@ export default function DevPerformance() {
 
   // Fetch Root Report
   const { data: reportData, isFetching, refetch } = useQuery({
-    queryKey: ["job-performance-report", startDate, endDate, jobIdFromUrl, searchTerm, page, pageSize],
+    queryKey: ["job-performance-report", startDate, endDate, jobIdFromUrl, statusFromUrl, searchTerm, page, pageSize],
     queryFn: async () => {
       const payload: JobPerformanceReportRequest = {
         start_date: new Date(`${startDate}T00:00:00Z`).toISOString(),
         end_date: new Date(`${endDate}T23:59:59Z`).toISOString(),
         job_id: jobIdFromUrl ? Number(jobIdFromUrl) : undefined,
+        status: statusFromUrl !== "all" ? statusFromUrl : undefined,
         search: searchTerm || undefined,
         page,
         page_size: pageSize,
@@ -105,11 +117,6 @@ export default function DevPerformance() {
     enabled: isQueryEnabled,
     placeholderData: keepPreviousData,
   });
-
-  const handleSearch = () => {
-    setSearchTerm(searchInput);
-    setPage(1);
-  };
 
   // 🔹 Subtask Fetching Logic
   const fetchSubtasks = async (parentId: number) => {
@@ -205,11 +212,10 @@ export default function DevPerformance() {
               <div className="flex-1 min-w-[200px]">
                 <Input
                   label="Search Tasks"
-                  placeholder="Tool name or Task ID..."
+                  placeholder="ID or Name..."
                   labelPlacement="outside"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                   startContent={<FaSearch className="text-slate-400" />}
                   isClearable
                   onClear={() => {
@@ -219,9 +225,9 @@ export default function DevPerformance() {
                   classNames={{label: "text-xs font-semibold uppercase text-slate-500"}}
                 />
               </div>
-              <Input type="date" label="Start Date" labelPlacement="outside" aria-label="Start Date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-48" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} />
-              <Input type="date" label="End Date" labelPlacement="outside" aria-label="End Date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-48" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} />
-              <Select label="Hardware Tier" labelPlacement="outside" aria-label="Hardware Tier" placeholder="All Tiers" selectedKeys={jobIdFromUrl ? [jobIdFromUrl] : []} className="w-56" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} onSelectionChange={(keys) => {
+              <Input type="date" label="Start Date" labelPlacement="outside" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-44" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} />
+              <Input type="date" label="End Date" labelPlacement="outside" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-44" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} />
+              <Select label="Hardware Tier" labelPlacement="outside" placeholder="All Tiers" selectedKeys={jobIdFromUrl ? [jobIdFromUrl] : []} className="w-48" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} onSelectionChange={(keys) => {
                 const selected = Array.from(keys)[0] as string;
                 if (selected) searchParams.set("jobId", selected);
                 else searchParams.delete("jobId");
@@ -230,8 +236,49 @@ export default function DevPerformance() {
               }}>
                 {(jobs || []).map(j => <SelectItem key={j.id} textValue={j.name}>{j.name} ({j.cpu} vCPU, {j.memory_mib/1024}GB)</SelectItem>)}
               </Select>
-              <Button color="primary" startContent={<FaFilter />} onPress={() => handleSearch()} isLoading={isFetching} className="font-semibold px-8">Apply Filters</Button>
-              {jobIdFromUrl && <Button color="danger" variant="light" startContent={<FaTimes />} onPress={() => { searchParams.delete("jobId"); setSearchParams(searchParams); setPage(1); }}>Clear Filter</Button>}
+
+              <Select label="Task Status" labelPlacement="outside" placeholder="All Status" selectedKeys={[statusFromUrl]} className="w-40" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} onSelectionChange={(keys) => {
+                const selected = Array.from(keys)[0] as string;
+                if (selected && selected !== "all") searchParams.set("status", selected);
+                else searchParams.delete("status");
+                setSearchParams(searchParams);
+                setPage(1);
+              }}>
+                <SelectItem key="all">All</SelectItem>
+                <SelectItem key="SUCCESS">Success</SelectItem>
+                <SelectItem key="FAILURE">Failure</SelectItem>
+                <SelectItem key="CANCELLED">Cancelled</SelectItem>
+              </Select>
+              
+              <div className="flex items-center gap-2">
+                <Button 
+                  isIconOnly 
+                  variant="flat" 
+                  onPress={() => refetch()} 
+                  isLoading={isFetching}
+                  className="bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all active:scale-95 h-10 w-10"
+                  title="Refresh Records"
+                >
+                  <FaSync size={14} className={isFetching ? "animate-spin" : ""} />
+                </Button>
+                {(jobIdFromUrl || statusFromUrl !== "all") && (
+                  <Button 
+                    isIconOnly
+                    color="danger" 
+                    variant="flat" 
+                    onPress={() => { 
+                      searchParams.delete("jobId"); 
+                      searchParams.delete("status"); 
+                      setSearchParams(searchParams); 
+                      setPage(1); 
+                    }}
+                    className="h-10 w-10"
+                    title="Clear Filters"
+                  >
+                    <FaTimes size={14} />
+                  </Button>
+                )}
+              </div>
             </div>
           </CardBody>
         </Card>

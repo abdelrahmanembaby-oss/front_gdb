@@ -296,7 +296,10 @@ export interface Job {
   memory_mib: number;
   cpu_price_per_sec: number;
   memory_price_per_sec: number;
+  ssd_price_per_gb_sec: number;
   base_fee: number;
+  ssd_count: number;
+  task_count?: number;
   config: Record<string, any>;
   is_active: boolean;
   created_at?: string;
@@ -311,7 +314,9 @@ export interface JobCreateRequest {
   memory_mib: number;
   cpu_price_per_sec: number;
   memory_price_per_sec: number;
+  ssd_price_per_gb_sec: number;
   base_fee: number;
+  ssd_count: number;
   config: Record<string, any>;
   is_active: boolean;
 }
@@ -324,7 +329,9 @@ export interface JobUpdateRequest {
   memory_mib?: number;
   cpu_price_per_sec?: number;
   memory_price_per_sec?: number;
+  ssd_price_per_gb_sec?: number;
   base_fee?: number;
+  ssd_count?: number;
   config?: Record<string, any>;
   is_active?: boolean;
 }

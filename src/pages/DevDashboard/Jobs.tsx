@@ -2,6 +2,7 @@ import {
   Button,
   Card,
   CardBody,
+  Chip,
   Input,
   Modal,
   ModalBody,
@@ -24,10 +25,11 @@ import {
 } from "@heroui/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaServer, FaMicrochip, FaMemory, FaDollarSign, FaChartBar } from "react-icons/fa";
+import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaServer, FaMicrochip, FaMemory, FaDollarSign, FaChartBar, FaDatabase, FaPowerOff } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { Job, JobCreateRequest, JobUpdateRequest } from "../../types/api.types";
+import { ConfirmationModal } from "../../components/ConfirmationModal";
 
 export default function Jobs() {
   const navigate = useNavigate();
@@ -36,14 +38,32 @@ export default function Jobs() {
   const [editingItem, setEditingItem] = useState<Job | null>(null);
   const [modalMode, setModalMode] = useState<"add" | "edit" | null>(null);
   
+  // 1. Fetch Backend Defaults
+  const { data: jobDefaults } = useQuery({
+    queryKey: ["job-defaults"],
+    queryFn: async () => {
+      const res = await api.get<{
+        cpu_rate: number;
+        mem_rate: number;
+        ssd_rate: number;
+        base_fee: number;
+        default_memory_mib: number;
+        default_cpu: number;
+      }>("/dev/jobs/defaults");
+      return res.data;
+    },
+  });
+
   // Form State
   const [name, setName] = useState("");
   const [executor, setExecutor] = useState("cloud_run");
   const [identifier, setIdentifier] = useState("");
   const [cpu, setCpu] = useState(1.0);
   const [memoryMib, setMemoryMib] = useState(2048);
-  const [cpuPrice, setCpuPrice] = useState(0.00002400);
-  const [memoryPrice, setMemoryPrice] = useState(0.00000250);
+  const [cpuPrice, setCpuPrice] = useState(0.0);
+  const [memoryPrice, setMemoryPrice] = useState(0.0);
+  const [ssdPrice, setSsdPrice] = useState(0.0);
+  const [ssdCount, setSsdCount] = useState(0);
   const [baseFee, setBaseFee] = useState(0.0);
   const [isActive, setIsActive] = useState(true);
 
@@ -57,6 +77,12 @@ export default function Jobs() {
     isOpen: isDeleteOpen,
     onOpen: onDeleteOpen,
     onClose: onDeleteClose,
+  } = useDisclosure();
+
+  const {
+    isOpen: isStatusOpen,
+    onOpen: onStatusOpen,
+    onClose: onStatusClose,
   } = useDisclosure();
 
   // Fetch jobs
@@ -117,11 +143,16 @@ export default function Jobs() {
     setName("");
     setExecutor("cloud_run");
     setIdentifier("");
-    setCpu(1.0);
-    setMemoryMib(2048);
-    setCpuPrice(0.00002400);
-    setMemoryPrice(0.00000250);
-    setBaseFee(0.0);
+    
+    // 💡 Use Backend Defaults if available
+    setCpu(jobDefaults?.default_cpu ?? 1.0);
+    setMemoryMib(jobDefaults?.default_memory_mib ?? 2048);
+    setCpuPrice(jobDefaults?.cpu_rate ?? 0.0);
+    setMemoryPrice(jobDefaults?.mem_rate ?? 0.0);
+    setSsdPrice(jobDefaults?.ssd_rate ?? 0.0);
+    setBaseFee(jobDefaults?.base_fee ?? 0.0);
+    
+    setSsdCount(0);
     setIsActive(true);
   };
 
@@ -140,6 +171,8 @@ export default function Jobs() {
     setMemoryMib(item.memory_mib);
     setCpuPrice(item.cpu_price_per_sec);
     setMemoryPrice(item.memory_price_per_sec);
+    setSsdPrice(item.ssd_price_per_gb_sec);
+    setSsdCount(item.ssd_count);
     setBaseFee(item.base_fee);
     setIsActive(item.is_active);
     setModalMode("edit");
@@ -151,6 +184,21 @@ export default function Jobs() {
     onDeleteOpen();
   };
 
+  const handleStatusToggleClick = (item: Job) => {
+    setEditingItem(item);
+    onStatusOpen();
+  };
+
+  const handleStatusConfirm = () => {
+    if (editingItem) {
+      updateMutation.mutate({ 
+        id: editingItem.id, 
+        payload: { is_active: !editingItem.is_active } 
+      });
+      onStatusClose();
+    }
+  };
+
   const handleSave = () => {
     const payload = {
       name,
@@ -160,6 +208,8 @@ export default function Jobs() {
       memory_mib: memoryMib,
       cpu_price_per_sec: cpuPrice,
       memory_price_per_sec: memoryPrice,
+      ssd_price_per_gb_sec: ssdPrice,
+      ssd_count: ssdCount,
       base_fee: baseFee,
       is_active: isActive,
       config: editingItem?.config || {}
@@ -241,14 +291,14 @@ export default function Jobs() {
                 emptyContent={isLoading ? "Loading..." : "No hardware tiers found"}
               >
                 {(jobs || []).map((item) => (
-                  <TableRow key={item.id}>
+                  <TableRow key={item.id} className={item.is_active ? "" : "opacity-50 grayscale-[0.5] bg-slate-50/50"}>
                     <TableCell className="font-bold text-slate-700">
                       <div className="flex items-center gap-2">
-                        <code className="bg-slate-100 px-2 py-1 rounded text-primary">{item.name}</code>
+                        <code className={`px-2 py-1 rounded ${item.is_active ? 'bg-slate-100 text-primary' : 'bg-slate-200 text-slate-500'}`}>{item.name}</code>
                       </div>
                     </TableCell>
                     <TableCell>
-                      <span className="uppercase text-xs font-bold bg-blue-50 text-blue-600 px-2 py-1 rounded">
+                      <span className={`uppercase text-xs font-bold px-2 py-1 rounded ${item.is_active ? 'bg-blue-50 text-blue-600' : 'bg-slate-100 text-slate-400'}`}>
                         {item.executor}
                       </span>
                     </TableCell>
@@ -257,12 +307,17 @@ export default function Jobs() {
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-2 text-xs text-slate-600">
+                        <div className="flex items-center gap-2 text-xs text-slate-600 font-medium">
                           <FaMicrochip size={10} /> {item.cpu} vCPU
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-slate-600">
+                        <div className="flex items-center gap-2 text-xs text-slate-600 font-medium">
                           <FaMemory size={10} /> {(item.memory_mib / 1024).toFixed(1)} GB
                         </div>
+                        {item.ssd_count > 0 && (
+                          <div className={`flex items-center gap-2 text-xs font-bold ${item.is_active ? 'text-blue-600' : 'text-slate-400'}`}>
+                            <FaDatabase size={10} /> {item.ssd_count}x SSD ({item.ssd_count * 375}GB)
+                          </div>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -273,27 +328,38 @@ export default function Jobs() {
                         <div className="flex items-center gap-2 text-[10px] text-slate-500 font-mono">
                           MEM: ${item.memory_price_per_sec.toFixed(8)}
                         </div>
+                        {item.ssd_count > 0 && (
+                          <div className={`flex items-center gap-2 text-[10px] font-mono ${item.is_active ? 'text-blue-500' : 'text-slate-400'}`}>
+                            SSD: ${item.ssd_price_per_gb_sec.toFixed(10)}
+                          </div>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>
-                      <span className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase ${item.is_active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                        {item.is_active ? "Active" : "Inactive"}
-                      </span>
+                      <div className="flex flex-col gap-1">
+                        <Chip size="sm" variant="flat" color={item.is_active ? "success" : "default"} className="font-black uppercase text-[10px]">
+                          {item.is_active ? "Active" : "Inactive"}
+                        </Chip>
+                        <span className="text-[9px] text-slate-400 font-bold uppercase tracking-tighter ml-1">
+                          {item.task_count || 0} Tasks Linked
+                        </span>
+                      </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <Tooltip content="View Analytics">
+                        <Tooltip content={item.is_active ? "Deactivate Tier" : "Activate Tier"}>
                           <Button
                             isIconOnly
                             size="sm"
-                            variant="light"
-                            color="secondary"
-                            onPress={() => navigate(`/devdashboard/performance?jobId=${item.id}`)}
+                            variant="flat"
+                            color={item.is_active ? "warning" : "success"}
+                            onPress={() => handleStatusToggleClick(item)}
+                            isLoading={updateMutation.isPending && editingItem?.id === item.id}
                           >
-                            <FaChartBar />
+                            <FaPowerOff size={12} />
                           </Button>
                         </Tooltip>
-                        <Tooltip content="Edit Tier">
+                        <Tooltip content="Edit Details">
                           <Button
                             isIconOnly
                             size="sm"
@@ -304,16 +370,19 @@ export default function Jobs() {
                             <FaEdit />
                           </Button>
                         </Tooltip>
-                        <Tooltip content="Delete Tier">
-                          <Button
-                            isIconOnly
-                            size="sm"
-                            variant="light"
-                            color="danger"
-                            onPress={() => handleDelete(item)}
-                          >
-                            <FaTrash />
-                          </Button>
+                        <Tooltip content={item.task_count && item.task_count > 0 ? "Cannot delete tier with existing tasks" : "Delete Tier"}>
+                          <span className="inline-block">
+                            <Button
+                              isIconOnly
+                              size="sm"
+                              variant="light"
+                              color="danger"
+                              isDisabled={item.task_count ? item.task_count > 0 : false}
+                              onPress={() => handleDelete(item)}
+                            >
+                              <FaTrash />
+                            </Button>
+                          </span>
                         </Tooltip>
                       </div>
                     </TableCell>
@@ -397,9 +466,25 @@ export default function Jobs() {
                   />
                   <Input
                     type="number"
+                    label="SSD $/GB/sec"
+                    value={String(ssdPrice)}
+                    onChange={(e) => setSsdPrice(Number(e.target.value))}
+                    step="0.0000000001"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4 mt-4">
+                  <Input
+                    type="number"
                     label="Base Fee $"
                     value={String(baseFee)}
                     onChange={(e) => setBaseFee(Number(e.target.value))}
+                  />
+                  <Input
+                    type="number"
+                    label="Local SSD Count (375GB ea)"
+                    value={String(ssdCount)}
+                    onChange={(e) => setSsdCount(Number(e.target.value))}
+                    startContent={<FaDatabase className="text-slate-400" />}
                   />
                 </div>
               </div>
@@ -423,30 +508,32 @@ export default function Jobs() {
           </ModalContent>
         </Modal>
 
-        {/* Delete Modal */}
-        <Modal isOpen={isDeleteOpen} onClose={onDeleteClose}>
-          <ModalContent>
-            <ModalHeader>Delete Hardware Tier</ModalHeader>
-            <ModalBody>
-              <p>
-                Are you sure you want to delete the tier <code className="text-danger font-bold">{editingItem?.name}</code>? 
-                Existing tasks using this tier will keep their reference, but no new tasks can be scheduled on it.
-              </p>
-            </ModalBody>
-            <ModalFooter>
-              <Button variant="light" onPress={onDeleteClose}>
-                Cancel
-              </Button>
-              <Button
-                color="danger"
-                onPress={() => editingItem && deleteMutation.mutate(editingItem.id)}
-                isLoading={deleteMutation.isPending}
-              >
-                Delete Tier
-              </Button>
-            </ModalFooter>
-          </ModalContent>
-        </Modal>
+        {/* Deactivate/Activate Confirmation */}
+        <ConfirmationModal 
+          isOpen={isStatusOpen}
+          onClose={onStatusClose}
+          onConfirm={handleStatusConfirm}
+          title={editingItem?.is_active ? "Deactivate Hardware Tier" : "Activate Hardware Tier"}
+          message={editingItem?.is_active 
+            ? "Are you sure you want to deactivate this tier? It will no longer be selectable for new tasks."
+            : "Are you sure you want to reactivate this tier? It will become available for platform resource selection."
+          }
+          itemName={editingItem?.name}
+          confirmLabel={editingItem?.is_active ? "Deactivate" : "Activate"}
+          confirmColor={editingItem?.is_active ? "warning" : "success"}
+        />
+
+        {/* Delete Confirmation */}
+        <ConfirmationModal
+          isOpen={isDeleteOpen}
+          onClose={onDeleteClose}
+          onConfirm={() => editingItem && deleteMutation.mutate(editingItem.id)}
+          title="Delete Hardware Tier"
+          message="Are you sure you want to permanently delete this tier? This action cannot be undone."
+          itemName={editingItem?.name}
+          confirmLabel="Delete Permanently"
+          confirmColor="danger"
+        />
       </div>
     </div>
   );
