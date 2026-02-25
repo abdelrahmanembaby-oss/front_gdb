@@ -23,11 +23,10 @@ import TaskCard from "./TaskCard";
 type StepMap = Record<number, Record<string, TaskStep>>;
 
 interface RunningTasksProps {
-  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
 }
 
-const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
-  const { id: sessionId } = useParams<{ id: string }>();
+const RunningTasks = React.memo<RunningTasksProps>(() => {
+  const { sessionId, setMessages } = useSession();
   const dispatch = useDispatch();
   const processingTasks = useSelector(selectProcessingTasks);
   const processingTasksRef = useRef(processingTasks);
@@ -188,6 +187,8 @@ const RunningTasks: React.FC<RunningTasksProps> = ({ setMessages }) => {
       })}
     </div>
   );
-};
+});
+
+RunningTasks.displayName = "RunningTasks";
 
 export default RunningTasks;

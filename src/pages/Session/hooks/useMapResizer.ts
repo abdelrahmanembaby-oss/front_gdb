@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { selectIsExpanded, setIsExpanded, toggleExpanded } from "@/redux/slices/mapSlice";
 
@@ -8,9 +8,20 @@ export const useMapResizer = (containerRef: React.RefObject<HTMLDivElement | nul
   
   const [mapHeight, setMapHeight] = useState(60);
   const [isDragging, setIsDragging] = useState(false);
-  const [dragStartY, setDragStartY] = useState(0);
-  const [dragStartHeight, setDragStartHeight] = useState(60);
+  
+  const dragStartYRef = useRef(0);
+  const dragStartHeightRef = useRef(60);
+  const currentHeightRef = useRef(60);
+  
   const [shouldRenderMap, setShouldRenderMap] = useState(false);
+
+  // Initialize CSS variable on mount or expanded change
+  useEffect(() => {
+    if (containerRef.current) {
+      containerRef.current.style.setProperty("--map-panel-height", `${mapHeight}%`);
+      currentHeightRef.current = mapHeight;
+    }
+  }, [containerRef]);
 
   // Sync shouldRenderMap with isMapExpanded but with a delay for closing animation
   useEffect(() => {
@@ -28,14 +39,14 @@ export const useMapResizer = (containerRef: React.RefObject<HTMLDivElement | nul
     (e: React.MouseEvent) => {
       e.preventDefault();
       setIsDragging(true);
-      setDragStartY(e.clientY);
-      setDragStartHeight(mapHeight);
+      dragStartYRef.current = e.clientY;
+      dragStartHeightRef.current = currentHeightRef.current;
 
       if (!isMapExpanded) {
         dispatch(setIsExpanded(true));
       }
     },
-    [mapHeight, isMapExpanded, dispatch]
+    [isMapExpanded, dispatch]
   );
 
   const handleMouseMove = useCallback(
@@ -46,19 +57,25 @@ export const useMapResizer = (containerRef: React.RefObject<HTMLDivElement | nul
         const containerRect = containerRef.current?.getBoundingClientRect();
         if (!containerRect) return;
 
-        const deltaY = e.clientY - dragStartY;
+        const deltaY = e.clientY - dragStartYRef.current;
         const deltaPercent = (deltaY / containerRect.height) * 100;
 
-        let newHeight = dragStartHeight + deltaPercent;
+        let newHeight = dragStartHeightRef.current + deltaPercent;
         newHeight = Math.max(10, Math.min(90, newHeight));
 
-        setMapHeight(newHeight);
+        currentHeightRef.current = newHeight;
+        containerRef.current?.style.setProperty("--map-panel-height", `${newHeight}%`);
       });
     },
-    [isDragging, dragStartY, dragStartHeight, containerRef]
+    [isDragging, containerRef]
   );
 
-  const handleMouseUp = useCallback(() => setIsDragging(false), []);
+  const handleMouseUp = useCallback(() => {
+    if (isDragging) {
+      setIsDragging(false);
+      setMapHeight(currentHeightRef.current);
+    }
+  }, [isDragging]);
 
   const toggleMap = useCallback(() => dispatch(toggleExpanded()), [dispatch]);
 

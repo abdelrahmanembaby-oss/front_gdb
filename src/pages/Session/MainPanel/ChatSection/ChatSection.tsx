@@ -5,12 +5,9 @@ import Disclaimer from "./Disclaimer";
 import MessageWithTools from "./MessageWithTools";
 import MessageWithoutTools from "./MessageWithoutTools";
 import RunningTasks from "./RunningTasks";
+import { useSession } from "../../context/SessionContext";
 
 interface ChatSectionProps {
-  messages: Message[];
-  showToolCalls: boolean;
-  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
-  forceScrollToken: number;
   onCreateSession: () => void;
   isCreatingSession: boolean;
 }
@@ -48,14 +45,16 @@ const formatDateLabel = (dateStr?: string) => {
 };
 
 const ChatSection = React.memo<ChatSectionProps>(({
-  messages,
-  showToolCalls,
-  setMessages,
-  forceScrollToken,
   onCreateSession,
   isCreatingSession,
 }) => {
-  const { id: sessionId } = useParams<{ id: string }>();
+  const { 
+    messages, 
+    showToolCalls, 
+    setMessages, 
+    forceScrollToken, 
+    sessionId 
+  } = useSession();
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -170,7 +169,7 @@ const ChatSection = React.memo<ChatSectionProps>(({
               </React.Fragment>
             );
           })}
-          <RunningTasks setMessages={setMessages} />
+          <RunningTasks />
           <div ref={bottomRef} className="h-4" />
         </div>
       )}

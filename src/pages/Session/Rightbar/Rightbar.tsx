@@ -8,6 +8,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { FiDatabase, FiFolder, FiPaperclip, FiTool } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
+import { useSession } from "../context/SessionContext";
 
 const FilePanel = lazy(() => import("./FilePanel/FilePanel"));
 const LLMSelectPanel = lazy(() => import("./LLMSelectPanel/LLMSelectPanel"));
@@ -15,15 +16,10 @@ const ToolsPanel = lazy(() => import("./ToolsPanel/ToolsPanel"));
 const UploadPanel = lazy(() => import("./UploadPanel/UploadPanel"));
 
 interface RightbarProps {
-  isStreaming: boolean;
-  isLoading: boolean;
 }
 
-const Rightbar: React.FC<RightbarProps> = ({
-  isLoading,
-  isStreaming,
-}) => {
-  const { id: sessionId } = useParams<{ id: string }>();
+const Rightbar: React.FC<RightbarProps> = () => {
+  const { isStreaming, isLoading, sessionId } = useSession();
   const { isAuthenticated } = useAuth();
 
   const activePanel = useSelector(selectActivePanel);

@@ -12,6 +12,7 @@ import {
 import Leftbar from "./Leftbar/Leftbar";
 import MainPanel from "./MainPanel/MainPanel";
 import { useFileAutoRefresh } from "@/hooks/useFileAutoRefresh";
+import { SessionProvider } from "./context/SessionContext";
 
 interface SessionExistsResponse {
   session_id: string;
@@ -89,9 +90,11 @@ export default function Session() {
 
 
   return (
-    <main className="flex h-screen w-screen overflow-hidden relative">
-      <Leftbar />
-      <MainPanel />
-    </main>
+    <SessionProvider>
+      <main className="flex h-screen w-screen overflow-hidden relative">
+        <Leftbar />
+        <MainPanel />
+      </main>
+    </SessionProvider>
   );
 }
