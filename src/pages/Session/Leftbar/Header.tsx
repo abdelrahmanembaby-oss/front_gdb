@@ -1,6 +1,5 @@
 import { selectLeftbarCollapsed, setActivePanel } from "@/redux/slices/sessionSlice";
 import { Button } from "@heroui/react";
-import { BsGrid } from "react-icons/bs";
 import { TbLayoutSidebar } from "react-icons/tb";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
@@ -34,10 +33,10 @@ const LeftbarHeader = ({ toggleCollapse }: LeftbarHeaderProps) => {
         variant="light"
         size="sm"
         onPress={toggleCollapse}
-        className={`cursor-w-resize min-w-8 h-8 text-gray-800 hover:bg-gray-100 ${leftbarCollapsed ? "mx-auto" : ""
+        className={`cursor-w-resize min-w-8 h-8 text-gray-600 hover:bg-gray-100 ${leftbarCollapsed ? "mx-auto" : ""
           }`}
       >
-        <BsGrid className="text-base" />
+        <TbLayoutSidebar className="text-xl" />
       </Button>
     </div>
   );

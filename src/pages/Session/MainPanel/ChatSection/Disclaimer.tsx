@@ -17,11 +17,15 @@ const Disclaimer: React.FC<DisclaimerProps> = ({ onCreateSession, isCreatingSess
         <img
           src="/logo.png"
           alt="GriidAi Logo"
-          className="h-16 object-contain"
+          className="h-14 object-contain"
         />
         <div className="space-y-1">
-          <h2 className="text-2xl font-bold text-gray-800">Welcome to GriidAI</h2>
-          <p className="text-gray-500 text-base">Simplify Spatial Engineering with AI</p>
+          <h1 className="text-4xl font-extrabold text-gray-800 tracking-tight">
+            Welcome to GriidAI
+          </h1>
+          <p className="text-base text-gray-500 font-medium">
+            Simplify Spatial Engineering with AI
+          </p>
         </div>
       </div>
 
