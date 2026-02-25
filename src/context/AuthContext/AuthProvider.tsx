@@ -80,12 +80,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, revokeSessionId?: string) => {
     const body = new URLSearchParams({
       username: email,
       password,
       grant_type: "password",
     });
+    if (revokeSessionId) {
+      body.append("revoke_session_id", revokeSessionId);
+    }
     const { data } = await api.post<{ user: User; tokens: TokenPair }>(
       "/auth/login",
       body,
@@ -97,9 +100,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setIsLoginOpen(false);
   };
 
-  const loginWithGoogle = () => {
+  const loginWithGoogle = (revokeSessionId?: string) => {
     const baseUrl = config.apiBaseUrl.replace(/\/$/, "");
-    const url = `${baseUrl}/auth/google/login`;
+    let url = `${baseUrl}/auth/google/login`;
+    
+    // If we need to revoke a session during Google login, pass it as a query param
+    // The backend google_login endpoint will need to preserve this through the flow
+    if (revokeSessionId) {
+      url += `?revoke_session_id=${revokeSessionId}`;
+    }
+    
     console.log("[Auth] Redirecting to Google Login:", url);
     window.location.href = url;
   };
@@ -149,10 +159,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setIsLoginOpen(false);
   };
 
-  const logout = () => {
-    persist(null, null);
-    queryClient.clear();
-    navigate("/", { replace: true });
+  const logout = async () => {
+    try {
+      // 🔹 Server-side logout: Inform backend to revoke the session
+      // This is crucial for the 3-device concurrency limit
+      await api.post("/auth/logout");
+    } catch (err) {
+      console.warn("Backend logout failed (session may already be expired):", err);
+    } finally {
+      // Always clear local state regardless of server response
+      persist(null, null);
+      queryClient.clear();
+      navigate("/", { replace: true });
+    }
   };
 
   const hasRole = useMemo(() => {

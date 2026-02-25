@@ -25,8 +25,8 @@ export type AuthContextShape = {
   hasRole: (role: string | string[]) => boolean;
   openLogin: () => void;
   closeLogin: () => void;
-  login: (email: string, password: string) => Promise<void>;
-  loginWithGoogle: () => void;
+  login: (email: string, password: string, revokeSessionId?: string) => Promise<void>;
+  loginWithGoogle: (revokeSessionId?: string) => void;
   handleExternalAuth: (tokens: TokenPair) => Promise<void>;
   requestOtp: (email: string, purpose: "register") => Promise<void>;
   register: (
