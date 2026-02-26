@@ -17,7 +17,6 @@ interface UploadInstruction {
   upload_url: string;       // GCS resumable session URI
   upload_type: string;
   resume_offset?: number;   // Bytes already received by GCS
-  already_completed?: boolean;
 }
 
 export class UploadTaskManager {
@@ -203,12 +202,12 @@ export class UploadTaskManager {
 
     // All preprocessing done or no tasks - determine final phase from file statuses
     const fileProgresses = state.fileProgresses || [];
-    const completedCount = fileProgresses.filter(f => f.status === "completed" || f.status === "skipped").length;
+    const completedCount = fileProgresses.filter(f => f.status === "completed").length;
     const failedCount = fileProgresses.filter(f => f.status === "failed").length;
     const totalCount = fileProgresses.length;
 
     // Check if ALL files are in a terminal state before transitioning out of processing
-    const allTerminal = fileProgresses.every(f => ["completed", "failed", "cancelled", "skipped"].includes(f.status));
+    const allTerminal = fileProgresses.every(f => ["completed", "failed", "cancelled"].includes(f.status));
     
     if (allTerminal || !hasTasks) {
       let finalPhase: PersistedUploadState["phase"] = "done";
@@ -376,17 +375,14 @@ export class UploadTaskManager {
           let initialLoaded = instr.resume_offset || 0;
           if (isWeighted) initialLoaded = Math.round(initialLoaded * 0.7);
 
-          const initialStatus = instr.already_completed ? "skipped" : "pending";
-          if (instr.already_completed) initialLoaded = file.size;
-
           const progress: FileProgress = {
             filename: file.name,
             size: file.size,
             loaded: initialLoaded,
-            status: initialStatus,
+            status: "pending",
             uploadId: instr.upload_id,
             assetId: assetId,  // Store asset_id for task tracking
-            isResumed: (instr.resume_offset != null && instr.resume_offset > 0) || instr.already_completed,
+            isResumed: (instr.resume_offset != null && instr.resume_offset > 0),
             isWeighted,
             role: instr.role as any || "primary"
           };
@@ -414,35 +410,27 @@ export class UploadTaskManager {
           const fileController = new AbortController();
           this.controllers.get(sessionId)?.set(file.name, fileController);
 
-          if (instr.already_completed) {
-            console.log(`[UploadTaskManager] File ${file.name} already completed on server, skipping upload.`);
-            // File already exists on the server — mark as skipped so UI can distinguish
-            fileMap!.set(file.name, { ...fp, status: "skipped", loaded: fp.size });
-            this.syncProgressToRedux(sessionId, true);
-            // Proceed to /complete to ensure backend triggers post-processing for failed assets
-          } else {
-            // Store weighted status in FileProgress for later use and update status
-            const updatedFp = { ...fp, status: "uploading" as const, isWeighted };
-            fileMap!.set(file.name, updatedFp);
-            this.syncProgressToRedux(sessionId, true);
+          // Store weighted status in FileProgress for later use and update status
+          const updatedFp = { ...fp, status: "uploading" as const, isWeighted };
+          fileMap!.set(file.name, updatedFp);
+          this.syncProgressToRedux(sessionId, true);
 
-            const onProgress = (loaded: number) => {
-              const currentFp = fileMap!.get(file.name)!;
-              const newLoaded = isWeighted ? Math.round(loaded * 0.7) : loaded;
-              // Fast in-memory update (no Redux overhead)
-              fileMap!.set(file.name, { ...currentFp, loaded: newLoaded });
-              // Throttled Redux sync (max 2x per second)
-              this.syncProgressToRedux(sessionId, true);
-            };
+          const onProgress = (loaded: number) => {
+            const currentFp = fileMap!.get(file.name)!;
+            const newLoaded = isWeighted ? Math.round(loaded * 0.7) : loaded;
+            // Fast in-memory update (no Redux overhead)
+            fileMap!.set(file.name, { ...currentFp, loaded: newLoaded });
+            // Throttled Redux sync (max 2x per second)
+            this.syncProgressToRedux(sessionId, true);
+          };
 
-            const engine = new ResumableUploadEngine(file, instr.upload_url, {
-              signal: fileController.signal,
-              resumeOffset: instr.resume_offset || 0,
-              onProgress: (loaded) => onProgress(loaded),
-            });
-            await engine.run();
-            console.log(`[UploadTaskManager] Engine finished for ${file.name}`);
-          }
+          const engine = new ResumableUploadEngine(file, instr.upload_url, {
+            signal: fileController.signal,
+            resumeOffset: instr.resume_offset || 0,
+            onProgress: (loaded) => onProgress(loaded),
+          });
+          await engine.run();
+          console.log(`[UploadTaskManager] Engine finished for ${file.name}`);
 
           console.log(`[UploadTaskManager] Calling /complete for ${file.name} (upload_id: ${instr.upload_id})`);
           const res = await api.post<UploadCompleteResponse>(
@@ -521,12 +509,12 @@ export class UploadTaskManager {
         console.log(`[UploadTaskManager] Final check. Files:`, currentFileProgresses);
 
         // Determine final phase based on file completion status
-        const completedCount = currentFileProgresses.filter(f => f.status === "completed" || f.status === "skipped").length;
+        const completedCount = currentFileProgresses.filter(f => f.status === "completed").length;
         const failedCount = currentFileProgresses.filter(f => f.status === "failed").length;
         const cancelledCount = currentFileProgresses.filter(f => f.status === "cancelled").length;
         const totalCount = currentFileProgresses.length;
 
-        const allDoneOrCanceled = totalCount > 0 && currentFileProgresses.every(f => ["completed", "skipped", "cancelled", "failed"].includes(f.status));
+        const allDoneOrCanceled = totalCount > 0 && currentFileProgresses.every(f => ["completed", "cancelled", "failed"].includes(f.status));
 
         if (state.phase === "processing") {
           console.log(`[UploadTaskManager] Still in processing phase. Done count: ${completedCount}/${totalCount}`);

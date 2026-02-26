@@ -41,6 +41,13 @@ interface MapSlice {
   zoomRequest: ZoomRequest | null;
   lastManualZoomAt: number;
   hasInitialLocationZoom: boolean;
+  viewState: {
+    longitude: number;
+    latitude: number;
+    zoom: number;
+    pitch: number;
+    bearing: number;
+  } | null;
 }
 
 const initialState: MapSlice = {
@@ -51,6 +58,7 @@ const initialState: MapSlice = {
   zoomRequest: null,
   lastManualZoomAt: 0,
   hasInitialLocationZoom: false,
+  viewState: null,
 };
 
 const mapSlice = createSlice({
@@ -147,6 +155,9 @@ const mapSlice = createSlice({
     setHasInitialLocationZoom: (state, action: PayloadAction<boolean>) => {
       state.hasInitialLocationZoom = action.payload;
     },
+    setViewState: (state, action: PayloadAction<MapSlice["viewState"]>) => {
+      state.viewState = action.payload;
+    },
     clearZoomRequest: (state, action: PayloadAction<string | undefined>) => {
       if (!action.payload || state.zoomRequest?.id === action.payload) {
         state.zoomRequest = null;
@@ -169,6 +180,7 @@ export const {
   clearVectorLayerMetadata,
   requestZoomToLayer,
   setHasInitialLocationZoom,
+  setViewState,
   clearZoomRequest,
 } = mapSlice.actions;
 
@@ -223,6 +235,11 @@ export const selectLastManualZoomAt = createSelector(
 export const selectHasInitialLocationZoom = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.hasInitialLocationZoom
+);
+
+export const selectViewState = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.viewState
 );
 
 export type { LayerProgress, VectorLayerMetadata, ZoomRequest };

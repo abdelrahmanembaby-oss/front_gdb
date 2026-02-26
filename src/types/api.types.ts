@@ -354,6 +354,13 @@ export interface JobPerformanceReportItem {
   failure_code?: string | null;
   duration_seconds: number;
   
+  // User Context
+  user?: {
+    id: number;
+    full_name: string;
+    email: string;
+  } | null;
+
   // Hierarchical
   child_count: number;
   total_tree_cost: number;

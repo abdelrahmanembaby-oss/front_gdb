@@ -340,6 +340,7 @@ export default function DevPerformance() {
           <Table aria-label="Performance table" removeWrapper classNames={{ th: "bg-slate-800 text-white font-bold uppercase text-[11px]", td: "py-4 text-slate-700" }}>
             <TableHeader>
               <TableColumn>Execution Details</TableColumn>
+              <TableColumn>User</TableColumn>
               <TableColumn>Hardware Tier</TableColumn>
               <TableColumn>Data Footprint</TableColumn>
               <TableColumn>Duration</TableColumn>
@@ -394,6 +395,12 @@ export default function DevPerformance() {
                         <span className="text-[10px] text-slate-400 font-mono mt-1">ID: {item.task_id}</span>
                         <span className="text-[10px] text-slate-500">{new Date(item.created_at).toLocaleString()}</span>
                       </div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs font-bold text-slate-800">{item.user?.full_name || "Unknown User"}</span>
+                      <span className="text-[10px] text-slate-400 font-mono">UID: {item.user?.id || "N/A"}</span>
                     </div>
                   </TableCell>
                   <TableCell>

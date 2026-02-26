@@ -50,17 +50,35 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
 
       // 3. Process metadata
       let detectedGeometry = 'Polygon';
+      let minzoom = rawMetadata.minzoom;
+      let maxzoom = rawMetadata.maxzoom;
+
       if (rawMetadata.json) {
         try {
           const parsedJson = JSON.parse(rawMetadata.json);
-          const layerStats = parsedJson.tilestats?.layers?.find((l: any) => l.layer === layerName);
-          if (layerStats?.geometry) detectedGeometry = layerStats.geometry;
+          
+          // 🔹 Try to find the specific layer stats
+          const layerStats = parsedJson.tilestats?.layers?.find((l: any) => l.layer === layerName) || parsedJson.tilestats?.layers?.[0];
+          
+          if (layerStats) {
+            if (layerStats.geometry) detectedGeometry = layerStats.geometry;
+          }
+
+          // Tippecanoe usually puts min/max zoom at the top level of the inner JSON
+          if (parsedJson.minzoom !== undefined) minzoom = Number(parsedJson.minzoom);
+          if (parsedJson.maxzoom !== undefined) maxzoom = Number(parsedJson.maxzoom);
         } catch (e) {
           console.warn("[useVectorTileSource] Metadata parse failed", e);
         }
       }
 
-      const meta = [{ id: layerName, geometry: detectedGeometry, ...rawMetadata }];
+      const meta = [{ 
+        id: layerName, 
+        geometry: detectedGeometry, 
+        minzoom: minzoom !== undefined ? Number(minzoom) : undefined,
+        maxzoom: maxzoom !== undefined ? Number(maxzoom) : undefined,
+        ...rawMetadata 
+      }];
 
       // Sync to Redux for global features (Zoom, etc.)
       dispatch(setVectorLayerMetadata({ assetId: targetId, metadata: meta }));

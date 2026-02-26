@@ -1,10 +1,15 @@
 import { config } from "@/config/config";
-import { setIsExpanded, setSelectedLayers } from "@/redux/slices/mapSlice";
+import { 
+  setIsExpanded, 
+  setSelectedLayers, 
+  selectViewState, 
+  setViewState 
+} from "@/redux/slices/mapSlice";
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 import { isMapboxURL, transformMapboxUrl } from "maplibregl-mapbox-request-transformer";
-import React, { useCallback, useEffect } from "react";
-import { useDispatch } from "react-redux";
+import React, { useCallback, useEffect, useMemo } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import BasemapToggle from "./BasemapToggle";
 import RasterLayers from "./Layers/RasterLayers/RasterLayers";
@@ -22,8 +27,27 @@ interface MapDrawerProps {
 const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const dispatch = useDispatch();
   const { id: sessionId } = useParams<{ id: string }>();
+  const persistedViewState = useSelector(selectViewState);
 
   const { popupInfo, selectedFeatures, handleFeatureClick, handleClosePopup } = useMapClick();
+
+  // 🔹 Use persisted state if available, otherwise default to US center
+  const initialViewState = useMemo(() => {
+    if (persistedViewState) return persistedViewState;
+    return { longitude: -98.5795, latitude: 39.8283, zoom: 3 };
+  }, [persistedViewState]);
+
+  // 🔹 Debounced state capture to prevent Redux spamming
+  const handleMove = useCallback((evt: any) => {
+    const vs = evt.viewState;
+    dispatch(setViewState({
+      longitude: vs.longitude,
+      latitude: vs.latitude,
+      zoom: vs.zoom,
+      pitch: vs.pitch,
+      bearing: vs.bearing
+    }));
+  }, [dispatch]);
 
   const transformRequest = useCallback((
     url: string,
@@ -70,7 +94,8 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   return (
     <div className="relative w-full h-full">
       <ReactMap
-        initialViewState={{ longitude: -98.5795, latitude: 39.8283, zoom: 9 }}
+        initialViewState={initialViewState}
+        onMove={handleMove}
         style={{ width: "100%", height: "100%" }}
         mapStyle="mapbox://styles/mapbox/streets-v12"
         onClick={handleFeatureClick}
