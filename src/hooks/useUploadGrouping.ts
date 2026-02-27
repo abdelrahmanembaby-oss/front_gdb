@@ -12,7 +12,7 @@ export const useUploadGrouping = (
   sessionId: string | undefined,
   selectedFormat: string,
   supportedFormats: Record<string, FormatConfig>,
-  existingFilenames: string[],
+  existingFiles: any[], // Use any for now, matches the session file structure
   primaryExt: string,
   requiredFiles: string[]
 ) => {
@@ -44,19 +44,23 @@ export const useUploadGrouping = (
     const realFiles = files;
     if (!realFiles.length) return null;
 
-    // Filter out existing filenames that are part of the current active upload
-    // This allows resuming without triggering the "Files will be renamed" collision modal.
-    // existingFilenames contains asset names (stems like "dem"), while fileProgresses
-    // contains full filenames (like "dem.tif") — compare by stem to avoid mismatches.
-    const currentUploadStems = new Set(
+    // Filter out existing files that are part of the current active upload
+    // to allow resuming without collisions.
+    const currentUploadFiles = new Set(
       UploadTaskManager.instance.getState(sessionId || "").fileProgresses
-        .map(f => f.filename.replace(/\.[^/.]+$/, "").toLowerCase())
+        .map(f => f.filename.toLowerCase())
     );
-    const trulyExistingFilenames = existingFilenames.filter(
-      name => !currentUploadStems.has(name.toLowerCase())
-    );
+    
+    // We pass rich metadata to allow format-aware collision detection
+    const trulyExistingMetadata = (existingFiles || [])
+      .filter(f => !currentUploadFiles.has(f.name.toLowerCase()))
+      .map(f => ({
+        name: f.name,
+        kind: f.kind,
+        role: f.role || "primary"
+      }));
 
-    const { renamedFiles, renameMessages, renameMap } = handleFileRenaming(realFiles, trulyExistingFilenames);
+    const { renamedFiles, renameMessages, renameMap } = handleFileRenaming(realFiles, trulyExistingMetadata);
     const groups = buildGroupsByRawBasename(renamedFiles, renameMap);
     
     const cfg = supportedFormats[selectedFormat];
@@ -101,7 +105,7 @@ export const useUploadGrouping = (
         displayMap, 
         renameMessages: renameMessages || [] 
     };
-  }, [files, existingFilenames, selectedFormat, supportedFormats, primaryExt, requiredFiles]);
+  }, [files, existingFiles, selectedFormat, supportedFormats, primaryExt, requiredFiles]);
 
   const startUploadProcess = useCallback((onFilesUploaded: () => void) => {
     const prepared = validateAndPrepare();

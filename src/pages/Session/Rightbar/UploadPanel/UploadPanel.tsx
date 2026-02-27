@@ -38,8 +38,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     enabled: isAuthenticated && !!sessionId,
   });
 
-  const existingFilenames = existingFiles.map((f) => f.name);
-
   // 2. Global Upload State (Redux) — placed here so format state can initialize from it
   const uploadState = useSelector((state: RootState) =>
     sessionId ? state.upload.sessions[sessionId] : null
@@ -80,7 +78,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     sessionId,
     selectedFormat,
     supportedFormats,
-    existingFilenames,
+    existingFiles,
     primaryExt,
     requiredFiles
   );

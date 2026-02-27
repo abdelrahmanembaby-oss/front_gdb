@@ -129,15 +129,32 @@ export class UploadTaskManager {
     const assetId = getTaskMetadata(task, "asset_id");
 
     const state = this.getState(sessionId);
+    
+    // 🔹 AUTO-ADOPT escalated or related preprocessing tasks
+    // If we see a preprocess_asset task for this session that we aren't tracking, add it.
+    let currentProcessingTasks = state.processingTasks || [];
+    if (taskName === "preprocess_asset" && !currentProcessingTasks.includes(taskId)) {
+       currentProcessingTasks = [...currentProcessingTasks, taskId];
+    }
+
     const fileProgresses = state.fileProgresses || [];
 
     if (taskName !== "preprocess_asset" || !assetId) {
+      // If we added a task ID but it's not a preprocess_asset task we care about for a specific file,
+      // we still want to update the overall processing tasks list.
+      if (currentProcessingTasks.length !== (state.processingTasks || []).length) {
+          this.setState(sessionId, { processingTasks: currentProcessingTasks });
+      }
       return;
     }
 
     // Find all files for this asset
     const assetFiles = fileProgresses.filter(fp => fp.assetId === assetId);
     if (assetFiles.length === 0) {
+      // Even if no files match yet (unlikely), update the tasks list
+      if (currentProcessingTasks.length !== (state.processingTasks || []).length) {
+          this.setState(sessionId, { processingTasks: currentProcessingTasks });
+      }
       return;
     }
 
@@ -152,7 +169,20 @@ export class UploadTaskManager {
       if (status === "SUCCESS") {
         updatedFp = { ...fp, status: "completed" as const, loaded: fp.size };
       } else if (["FAILURE", "CANCELLED"].includes(status)) {
-        updatedFp = { ...fp, status: "failed" as const, error: "Processing failed" };
+        // 🔹 INDUSTRIAL ESCALATION GUARD:
+        // If the backend is escalating (OOM retry), do NOT mark as failed.
+        // Instead, stay in 'processing' and reset visual to 70% (the start of processing).
+        const isEscalating = task.progress_message?.toLowerCase().includes("escalating") || 
+                            task.retry_count > 0 || 
+                            task.escalated_from_id != null;
+
+        if (isEscalating) {
+           console.log(`[UploadTaskManager] Escalation detected for task ${taskId}. Resetting ${fp.filename} to 70%...`);
+           const baseLoaded = UploadProgressCalculator.calculateLoaded(fp, 0, true);
+           updatedFp = { ...fp, status: "processing" as const, loaded: baseLoaded };
+        } else {
+           updatedFp = { ...fp, status: "failed" as const, error: "Processing failed" };
+        }
       } else {
         const newLoaded = UploadProgressCalculator.calculateLoaded(fp, progress, true);
         updatedFp = { ...fp, status: "processing" as const, loaded: newLoaded };
@@ -172,7 +202,7 @@ export class UploadTaskManager {
     const newTaskProgresses = { ...state.taskProgresses, [taskId]: progress };
     const newTaskStatuses = { ...state.taskStatuses, [taskId]: status };
     const processingPct = UploadProgressCalculator.calculateProcessingProgress(
-      state.processingTasks,
+      currentProcessingTasks,
       newTaskProgresses,
       newTaskStatuses
     );
@@ -182,6 +212,7 @@ export class UploadTaskManager {
       fileProgresses: updatedFiles,
       taskProgresses: newTaskProgresses,
       taskStatuses: newTaskStatuses,
+      processingTasks: currentProcessingTasks,
       uploadPct,
       processingPct,
     });
@@ -641,13 +672,15 @@ export class UploadTaskManager {
         this.controllers.delete(sessionId);
       }
 
-      // Cancel all uploads on backend
+      // 🔹 INDUSTRIAL PURGE: Cancel ALL uploads on backend, including completed ones.
+      // This ensures that 'Cancel' truly clears all records as requested.
       for (const fp of state.fileProgresses) {
-        if (fp.uploadId && fp.status !== "completed") {
+        if (fp.uploadId) {
           try {
+            console.log(`[UploadTaskManager] Purging upload ${fp.uploadId} (${fp.filename})`);
             await api.delete(`/uploads/${fp.uploadId}`);
           } catch (e) {
-            console.warn(`Failed to cancel upload ${fp.uploadId} on server:`, e);
+            console.warn(`Failed to purge upload ${fp.uploadId} on server:`, e);
           }
         }
       }
@@ -656,9 +689,7 @@ export class UploadTaskManager {
       const fileMap = this.fileProgressMaps.get(sessionId);
       if (fileMap) {
         for (const [filename, fp] of fileMap.entries()) {
-          if (fp.status !== "completed") {
-             fileMap.set(filename, { ...fp, status: "cancelled", error: "Cancelled by user" });
-          }
+          fileMap.set(filename, { ...fp, status: "cancelled", error: "Cancelled by user" });
         }
       }
     }

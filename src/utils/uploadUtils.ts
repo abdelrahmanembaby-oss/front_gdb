@@ -26,7 +26,10 @@ export const getAcceptedFileTypes = (
 
 export const rawBasename = (name: string): string => name.replace(/\.[^.]+$/, "");
 
-export const extOf = (name: string): string => name.slice(name.lastIndexOf(".")).toLowerCase();
+export const extOf = (name: string): string => {
+  const lastDot = name.lastIndexOf(".");
+  return lastDot === -1 ? "" : name.slice(lastDot).toLowerCase();
+};
 
 export type UploadGroup = {
   files: File[];
@@ -158,18 +161,24 @@ export const getMissingExts = (
 
 export const handleFileRenaming = (
   files: File[],
-  existingFilenames: string[]
+  existingFiles: { name: string; kind: string; role: string }[]
 ): { renamedFiles: File[]; renameMessages: string[]; renameMap?: Record<string, string> } => {
-  const existingLowerNames = new Set(existingFilenames.map((n) => n.toLowerCase()));
-  const existingStems = new Set(existingFilenames.map((n) => rawBasename(n).toLowerCase()));
+  // 1. Map existing files for fast lookup
+  const existingByFullName = new Set(existingFiles.map(f => f.name.toLowerCase()));
+  
+  // Stems of existing primary files grouped by kind
+  const primaryStemsByKind: Record<string, Set<string>> = {};
+  existingFiles.forEach(f => {
+    if (f.role === "primary" || f.role === "cog" || f.role === "geoparquet") {
+      if (!primaryStemsByKind[f.kind]) primaryStemsByKind[f.kind] = new Set();
+      primaryStemsByKind[f.kind].add(rawBasename(f.name).toLowerCase());
+    }
+  });
 
-  const hasZarr =
-    files.some(
-      (f) =>
-        ((f as any).webkitRelativePath as string | undefined)?.includes(
-          ".zarr/"
-        ) || f.name.toLowerCase().endsWith(".zarr")
-    ) || false;
+  const hasZarr = files.some(f => 
+    ((f as any).webkitRelativePath as string | undefined)?.includes(".zarr/") || 
+    f.name.toLowerCase().endsWith(".zarr")
+  );
 
   if (hasZarr) {
     const byStore = new Map<string, File[]>();
@@ -191,7 +200,8 @@ export const handleFileRenaming = (
       let newStore = store;
       let n = 1;
       
-      while (existingLowerNames.has(newStore.toLowerCase()) || existingStems.has(rawBasename(newStore).toLowerCase())) {
+      const stem = rawBasename(store).toLowerCase();
+      while (existingByFullName.has(newStore.toLowerCase()) || (primaryStemsByKind["raster"]?.has(stem))) {
         const baseWithoutExt = store.replace(/\.zarr$/i, "");
         newStore = `${baseWithoutExt} (${n++}).zarr`;
       }
@@ -200,11 +210,9 @@ export const handleFileRenaming = (
         renameMessages.push(`${store} ➜ ${newStore}`);
         renameMap[store.toLowerCase()] = newStore;
       }
-      existingLowerNames.add(newStore.toLowerCase());
-      existingStems.add(rawBasename(newStore).toLowerCase());
+      existingByFullName.add(newStore.toLowerCase());
     }
 
-    // Store rename mapping on files as a custom property
     files.forEach((f) => {
       const rel = (f as any).webkitRelativePath as string | undefined;
       if (rel) {
@@ -212,9 +220,7 @@ export const handleFileRenaming = (
         if (match) {
           const originalStore = match[2] || "";
           const newStore = renameMap[originalStore.toLowerCase()];
-          if (newStore) {
-            (f as any).__renamedFolderName = newStore;
-          }
+          if (newStore) (f as any).__renamedFolderName = newStore;
         }
       }
     });
@@ -222,6 +228,7 @@ export const handleFileRenaming = (
     return { renamedFiles: files, renameMessages, renameMap };
   }
 
+  // 2. Standard File Logic
   const fileGroups: Record<string, File[]> = {};
   files.forEach((file) => {
     const base = rawBasename(file.name);
@@ -233,35 +240,33 @@ export const handleFileRenaming = (
   const renameMessages: string[] = [];
 
   Object.entries(fileGroups).forEach(([base, fileList]) => {
-    const hasConflict = existingStems.has(base.toLowerCase()) || 
-                       fileList.some(f => existingLowerNames.has(f.name.toLowerCase()));
+    // A conflict occurs ONLY if:
+    // 1. Any file in the current list has an EXACT filename match in the session.
+    const hasLiteralConflict = fileList.some(f => existingByFullName.has(f.name.toLowerCase()));
     
-    if (hasConflict) {
+    if (hasLiteralConflict) {
       let count = 1;
       let newBase = `${base} (${count})`;
       
-      while (existingStems.has(newBase.toLowerCase()) || 
-             fileList.some(f => {
-               const ext = f.name.slice(f.name.indexOf("."));
-               return existingLowerNames.has(`${newBase}${ext}`.toLowerCase());
+      while (fileList.some(f => {
+               const ext = extOf(f.name);
+               return existingByFullName.has(`${newBase}${ext}`.toLowerCase());
              })) {
         count++;
         newBase = `${base} (${count})`;
       }
 
       fileList.forEach((f) => {
-        const ext = f.name.slice(f.name.indexOf("."));
+        const ext = extOf(f.name);
         const newFileName = `${newBase}${ext}`;
         renameMessages.push(`${f.name} ➜ ${newFileName}`);
         renamedFiles.push(new File([f], newFileName, { type: f.type }));
-        existingLowerNames.add(newFileName.toLowerCase());
-        existingStems.add(newBase.toLowerCase());
+        existingByFullName.add(newFileName.toLowerCase());
       });
     } else {
       renamedFiles.push(...fileList);
-      existingStems.add(base.toLowerCase());
       fileList.forEach((f) => {
-        existingLowerNames.add(f.name.toLowerCase());
+        existingByFullName.add(f.name.toLowerCase());
       });
     }
   });
