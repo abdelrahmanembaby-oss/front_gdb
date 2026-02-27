@@ -50,13 +50,26 @@ const MapEffects: FC<MapEffectsProps> = ({ isExpanded }) => {
 
     // Rule 5: Fly to user location if detected (Priority 3: One-time welcome)
     if (userLocation) {
-      console.log("[MapEffects] Performing one-time initial fly to user:", userLocation);
-      map.flyTo({
-        center: [userLocation.lng, userLocation.lat],
-        zoom: USER_LOCATION_ZOOM,
-        duration: USER_LOCATION_ANIMATION_MS,
-      });
-      dispatch(setHasInitialLocationZoom(true));
+      const triggerFlyTo = () => {
+        // 🚀 Industrial Fix: Small delay to ensure container transition has started
+        // and dimensions are stable for the animation.
+        setTimeout(() => {
+          if (!map) return;
+          console.log("[MapEffects] Performing one-time initial fly to user:", userLocation);
+          map.flyTo({
+            center: [userLocation.lng, userLocation.lat],
+            zoom: USER_LOCATION_ZOOM,
+            duration: USER_LOCATION_ANIMATION_MS,
+          });
+          dispatch(setHasInitialLocationZoom(true));
+        }, 300);
+      };
+
+      if (map.loaded()) {
+        triggerFlyTo();
+      } else {
+        map.once("load", triggerFlyTo);
+      }
     }
   }, [map, isExpanded, userLocation, zoomRequest, persistedViewState, hasInitialZoomed, dispatch]);
 

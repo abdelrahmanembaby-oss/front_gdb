@@ -29,6 +29,10 @@ export const useMapZoom = () => {
         await new Promise((resolve) => map.once("load", resolve));
       }
 
+      // 🚀 Industrial Fix: If the map just expanded, wait for transition
+      // so fitBounds calculates against the correct container size.
+      await new Promise(resolve => setTimeout(resolve, 250));
+
       const fitBounds = (bounds: maplibregl.LngLatBoundsLike) => {
         // Final safety check: ensuring map object still exists after async waits
         if (!map) return;
