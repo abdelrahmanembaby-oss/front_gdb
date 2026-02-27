@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
+import { useStorageStatus } from "@/hooks/useStorageStatus";
 import { useSSE } from "../../../../hooks/useSSE";
 import { useSessionTasks } from "../../../../hooks/useSessionTasks";
 import type { PaginatedToolResponse, TaskDetails } from "../../../../types/api.types";
@@ -34,6 +35,8 @@ const InputBar = React.memo(() => {
   const { streamStatus } = useSSE();
   const { data: tasks = [] } = useSessionTasks(sessionId);
   const { isAuthenticated } = useAuth();
+  // Storage quota status
+  const { storageFull } = useStorageStatus(isAuthenticated);
 
   // Queries for suggestions data
   const { data: uploadedFiles = [] } = useQuery<SessionFile[]>({
@@ -112,18 +115,19 @@ const InputBar = React.memo(() => {
   }, [text, onSend]);
 
   const disableSendButton = useMemo(
-    () =>
-      isLoading ||
-      isStreaming ||
-      (streamStatus === "disconnected" && !!sessionId) ||
-      (!text && !hasActiveTasks),
-    [isLoading, isStreaming, streamStatus, sessionId, text, hasActiveTasks]
-  );
+  () =>
+    storageFull ||
+    isLoading ||
+    isStreaming ||
+    (streamStatus === "disconnected" && !!sessionId) ||
+    (!text && !hasActiveTasks),
+  [storageFull, isLoading, isStreaming, streamStatus, sessionId, text, hasActiveTasks]
+);
 
   const disableInputBar = useMemo(
-    () => isLoading || isStreaming || hasActiveTasks,
-    [isLoading, isStreaming, hasActiveTasks]
-  );
+  () => storageFull || isLoading || isStreaming || hasActiveTasks,
+  [storageFull, isLoading, isStreaming, hasActiveTasks]
+);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // Handle suggestions first

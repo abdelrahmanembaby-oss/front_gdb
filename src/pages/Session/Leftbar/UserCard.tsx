@@ -18,9 +18,11 @@ import { useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import api from "../../../axios/Axios";
+import { useStorageStatus } from "@/hooks/useStorageStatus";
 
 const UserCard = () => {
   const { isAuthenticated, user, logout, openLogin } = useAuth();
+  const { storageUsed, storageQuota, storageFull } = useStorageStatus(isAuthenticated);
   const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const navigate = useNavigate();

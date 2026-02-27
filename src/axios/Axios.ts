@@ -46,7 +46,6 @@ const forceLogout = (
 
   addToast({ title, description, color, timeout: 3000 });
 
-  // small delay so toast appears before redirect
   setTimeout(() => {
     logoutInProgress = false;
     window.location.href = "/";
@@ -59,7 +58,39 @@ api.interceptors.response.use(
     const originalRequest = error.config;
     const refreshToken = localStorage.getItem("refresh_token");
 
-    // --- Handle expired/invalid access token (401) ---
+    // ============================================================
+    // ✅ STORAGE FULL FROM AGENT (403)
+    // ============================================================
+    if (
+      error.response?.status === 403 &&
+      error.response?.data?.error === "STORAGE_FULL"
+    ) {
+      addToast({
+        title: "Storage full",
+        description: "Delete files or purchase tokens to continue.",
+        color: "warning",
+        timeout: 4000,
+      });
+
+      return Promise.reject(error);
+    }
+
+    // ============================================================
+    // ✅ STORAGE FULL FROM UPLOAD (413)
+    // ============================================================
+    if (error.response?.status === 413) {
+      addToast({
+        title: "Storage quota full",
+        description: "Delete some files or upgrade token.",
+        color: "warning",
+        timeout: 4000,
+      });
+      return Promise.reject(error);
+    }
+
+    // ============================================================
+    // 🔐 HANDLE EXPIRED ACCESS TOKEN (401)
+    // ============================================================
     if (
       error.response?.status === 401 &&
       refreshToken &&
@@ -91,6 +122,7 @@ api.interceptors.response.use(
 
         originalRequest.headers["Authorization"] =
           "Bearer " + data.access_token;
+
         return api(originalRequest);
       } catch (err) {
         processQueue(err, null);
@@ -103,7 +135,9 @@ api.interceptors.response.use(
       }
     }
 
-    // --- Handle deleted user (404 User not found) ---
+    // ============================================================
+    // ❌ USER DELETED (404)
+    // ============================================================
     if (
       error.response?.status === 404 &&
       error.response?.data?.detail === "User not found"
