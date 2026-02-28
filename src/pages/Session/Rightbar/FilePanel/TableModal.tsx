@@ -14,6 +14,7 @@ import api from "../../../../axios/Axios";
 import type { SessionFile } from "../../../../types/session.types";
 import { getBasename } from "../../../../utils/files";
 import { parseGdbLayerName } from "../../../../utils/gdb";
+import { TABLE_HIDDEN_COLUMNS } from "../../../../utils/data";
 
 interface TableModalProps {
   file: SessionFile | null;
@@ -102,7 +103,7 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
               <table className="min-w-max text-sm border-collapse w-full">
                 <thead className="bg-gray-200 sticky top-0">
                   <tr>
-                    {Object.keys(rowsData.rows[0]).map((key) => (
+                    {Object.keys(rowsData.rows[0]).filter((key) => !TABLE_HIDDEN_COLUMNS.includes(key)).map((key) => (
                       <th
                         key={key}
                         className="border-b border-gray-300 px-4 py-2 text-left text-gray-700 font-medium text-sm"
@@ -118,7 +119,7 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
                       key={i}
                       className={i % 2 === 0 ? "bg-white" : "bg-gray-50"}
                     >
-                      {Object.entries(row).map(([key, val], j) => (
+                      {Object.entries(row).filter(([key]) => !TABLE_HIDDEN_COLUMNS.includes(key)).map(([key, val], j) => (
                         <td
                           key={j}
                           className="border-b border-gray-200 px-4 py-2 text-xs max-w-[300px] whitespace-pre-wrap break-words text-gray-800"

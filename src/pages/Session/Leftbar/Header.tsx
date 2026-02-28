@@ -3,6 +3,7 @@ import { Button } from "@heroui/react";
 import { TbLayoutSidebar } from "react-icons/tb";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
 
 interface LeftbarHeaderProps {
   toggleCollapse: () => void;
@@ -13,30 +14,39 @@ const LeftbarHeader = ({ toggleCollapse }: LeftbarHeaderProps) => {
   const dispatch = useDispatch();
 
   return (
-    <div className="sticky top-0 bg-white border-b border-gray-200 px-3 py-3 flex items-center justify-between z-10">
-      {!leftbarCollapsed && (
-        <Link
-          to="/"
-          onClick={() => dispatch(setActivePanel(null))}
-          className="text-[#2C798C] cursor-pointer flex items-center p-2 gap-2 rounded-lg hover:bg-gray-100 transition-colors duration-200 w-fit"
-        >
-          <img src="/logo.png" alt="GriidAI Logo" className="h-8 w-auto" />
-          <span className="font-raleway text-2xl font-bold">
-            GriidAi
-            <sup className="italic text-sm ">TM</sup>
-          </span>
-
-        </Link>
-      )}
+    <div className="sticky top-0 bg-white border-b border-gray-100 px-4 py-4 flex items-center justify-between z-10 min-h-[73px]">
+      <AnimatePresence mode="wait">
+        {!leftbarCollapsed && (
+          <motion.div
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -10 }}
+            transition={{ duration: 0.2 }}
+          >
+            <Link
+              to="/"
+              onClick={() => dispatch(setActivePanel(null))}
+              className="text-[#2C798C] cursor-pointer flex items-center gap-2 rounded-lg transition-colors duration-200 w-fit"
+            >
+              <img src="/logo.png" alt="GriidAI Logo" className="h-7 w-auto" />
+              <span className="font-raleway text-xl font-bold whitespace-nowrap">
+                GriidAi
+                <sup className="italic text-[10px] ml-0.5">TM</sup>
+              </span>
+            </Link>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      
       <Button
         isIconOnly
         variant="light"
         size="sm"
         onPress={toggleCollapse}
-        className={`cursor-w-resize min-w-8 h-8 text-gray-600 hover:bg-gray-100 ${leftbarCollapsed ? "mx-auto" : ""
+        className={`min-w-9 h-9 text-gray-400 hover:text-[#2C798C] hover:bg-[#2C798C]/5 transition-all ${leftbarCollapsed ? "mx-auto" : ""
           }`}
       >
-        <TbLayoutSidebar className="text-xl" />
+        <TbLayoutSidebar className={`text-xl transition-transform duration-300 ${leftbarCollapsed ? "rotate-180" : ""}`} />
       </Button>
     </div>
   );

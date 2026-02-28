@@ -45,8 +45,6 @@ const isRGBImage = (colorinterp: string[]): boolean =>
   colorinterp[1] === "green" &&
   colorinterp[2] === "blue";
 
-const getDefaultColormap = (dtype: string): string =>
-  dtype.includes("float") ? "terrain" : "viridis";
 
 const isPaletteImage = (colorinterp: string[]): boolean =>
   colorinterp.some(ci => ci.toLowerCase() === "palette");
@@ -219,7 +217,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
       if (rescale) params.set("rescale", rescale);
     } else if (isSingleBand) {
       params.set("bidx", "1");
-      const selectedColormap = colormap || getDefaultColormap(cogInfo.dtype);
+      const selectedColormap = colormap || "gray";
       params.set("colormap_name", selectedColormap);
 
       if (rescale) {

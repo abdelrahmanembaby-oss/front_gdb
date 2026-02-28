@@ -1,12 +1,16 @@
+import { selectLeftbarCollapsed } from "@/redux/slices/sessionSlice";
 import type { SessionInfo } from "@/types/session.types";
 import {
   Dropdown,
   DropdownItem,
   DropdownMenu,
   DropdownTrigger,
+  Tooltip,
 } from "@heroui/react";
 import { FaEllipsisH, FaPen, FaTrash } from "react-icons/fa";
+import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
 
 interface Props {
   session: SessionInfo;
@@ -22,51 +26,91 @@ const SessionCard = ({
   handleDeleteSession,
 }: Props) => {
   const { id: currentSessionId } = useParams<{ id: string }>();
+  const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
   const isActive = session.session_id === currentSessionId;
 
-  return (
+  const cardContent = (
     <div
-      key={session.session_id}
       onClick={() => handleSessionClick(session.session_id)}
-      className={`group cursor-pointer px-4 py-2 rounded-md text-sm w-full flex justify-between items-center transition
+      className={`group cursor-pointer py-2.5 rounded-xl text-sm w-full flex items-center transition-all duration-200 relative
         ${isActive
-          ? "bg-gray-200 border-gray-300 text-gray-900"
-          : "bg-white border-gray-200 hover:bg-gray-50"
+          ? "bg-[#2C798C]/10 text-[#2C798C] shadow-sm"
+          : "bg-white text-gray-600 hover:bg-gray-50"
         }
+        ${leftbarCollapsed ? "px-0 justify-center" : "px-4"}
       `}
     >
-      <div className="flex-1 truncate">{session.name}</div>
-      <div
-        className="opacity-0 group-hover:opacity-100 transition-opacity"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <Dropdown>
-          <DropdownTrigger>
-            <button className="cursor-pointer p-1 text-gray-500 hover:text-gray-800">
-              <FaEllipsisH />
-            </button>
-          </DropdownTrigger>
-          <DropdownMenu aria-label="Session actions">
-            <DropdownItem
-              key="rename"
-              startContent={<FaPen className="text-gray-600" />}
-              onClick={() => handleRenameClick(session)}
+      {/* Active State Accent Bar */}
+      {isActive && !leftbarCollapsed && (
+        <motion.div 
+          layoutId="active-bar"
+          className="absolute left-1 w-1 h-5 bg-[#2C798C] rounded-full" 
+        />
+      )}
+
+      <AnimatePresence mode="wait">
+        {leftbarCollapsed ? (
+          <motion.div
+            key="collapsed"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className={`font-bold text-[10px] uppercase tracking-tighter ${isActive ? "text-[#2C798C]" : "text-gray-400"}`}
+          >
+            {session.name.substring(0, 2)}
+          </motion.div>
+        ) : (
+          <motion.div 
+            key="expanded"
+            initial={{ opacity: 0, x: -5 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -5 }}
+            className="flex-1 flex justify-between items-center min-w-0"
+          >
+            <span className="truncate font-medium pr-2">{session.name}</span>
+            <div
+              className={`flex-shrink-0 transition-opacity ${isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
+              onClick={(e) => e.stopPropagation()}
             >
-              Rename
-            </DropdownItem>
-            <DropdownItem
-              key="delete"
-              className="text-danger"
-              startContent={<FaTrash className="text-red-600" />}
-              onClick={() => handleDeleteSession(session.session_id)}
-            >
-              Delete
-            </DropdownItem>
-          </DropdownMenu>
-        </Dropdown>
-      </div>
+              <Dropdown placement="bottom-end">
+                <DropdownTrigger>
+                  <button className="cursor-pointer p-1 text-gray-400 hover:text-gray-600 outline-none">
+                    <FaEllipsisH size={14} />
+                  </button>
+                </DropdownTrigger>
+                <DropdownMenu aria-label="Session actions">
+                  <DropdownItem
+                    key="rename"
+                    startContent={<FaPen className="text-gray-400" size={12} />}
+                    onClick={() => handleRenameClick(session)}
+                  >
+                    Rename
+                  </DropdownItem>
+                  <DropdownItem
+                    key="delete"
+                    className="text-danger"
+                    startContent={<FaTrash className="text-danger/70" size={12} />}
+                    onClick={() => handleDeleteSession(session.session_id)}
+                  >
+                    Delete
+                  </DropdownItem>
+                </DropdownMenu>
+              </Dropdown>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
+
+  if (leftbarCollapsed) {
+    return (
+      <Tooltip content={session.name} placement="right" delay={0} closeDelay={0}>
+        {cardContent}
+      </Tooltip>
+    );
+  }
+
+  return cardContent;
 };
 
 export default SessionCard;

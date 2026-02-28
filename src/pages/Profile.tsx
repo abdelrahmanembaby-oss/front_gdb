@@ -15,7 +15,8 @@ import {
   useDisclosure,
   Input,
   addToast,
-  Chip
+  Chip,
+  Tooltip
 } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
 import { 
@@ -29,7 +30,9 @@ import {
   FaHistory,
   FaCube
 } from "react-icons/fa";
+import { TbLogout, TbArrowLeft, TbDatabase, TbHistory, TbShieldCheck, TbUser, TbAlertTriangle } from "react-icons/tb";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 import api from "../axios/Axios";
 import { ConfirmationModal } from "../components/ConfirmationModal";
 
@@ -100,228 +103,283 @@ const ProfilePage: React.FC = () => {
     ? (storageUsage.total_bytes / (STORAGE_LIMIT_GB * 1024 * 1024 * 1024)) * 100 
     : 0;
 
+  const containerVariants = {
+    hidden: { opacity: 0, y: 20 },
+    visible: { 
+      opacity: 1, 
+      y: 0,
+      transition: { 
+        duration: 0.5,
+        staggerChildren: 0.1
+      }
+    }
+  };
+
+  const itemVariants = {
+    hidden: { opacity: 0, y: 10 },
+    visible: { opacity: 1, y: 0 }
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center py-12 px-4 font-sans">
-      <div className="w-full max-w-3xl">
-        <div className="flex items-center justify-between mb-8">
+    <div className="min-h-screen bg-white flex flex-col items-center py-12 px-4 md:px-8 font-sans">
+      <motion.div 
+        variants={containerVariants}
+        initial="hidden"
+        animate="visible"
+        className="w-full max-w-4xl"
+      >
+        <div className="flex items-center justify-between mb-10">
           <Button 
-            variant="flat" 
-            startContent={<FaArrowLeft />} 
+            variant="light" 
+            startContent={<TbArrowLeft size={20} />} 
             onPress={() => navigate(-1)}
-            className="bg-white border border-slate-200 text-slate-600 hover:border-slate-300 transition-all font-semibold"
+            className="text-gray-500 hover:text-[#2C798C] hover:bg-[#2C798C]/5 transition-all font-semibold rounded-xl"
           >
-            Exit to Workspace
+            Back to App
           </Button>
           
           <Button 
             color="danger" 
             variant="flat" 
-            startContent={<FaSignOutAlt />}
+            startContent={<TbLogout size={20} />}
             onPress={handleLogoutClick}
-            className="font-bold"
+            className="font-bold rounded-xl px-6 bg-red-50 text-red-500"
           >
             Logout
           </Button>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-8">
           {/* Identity Passport */}
-          <Card className="shadow-sm border border-slate-200 overflow-hidden bg-white">
-            <CardBody className="p-8">
-              <div className="flex flex-col md:flex-row items-center gap-8">
-                <Avatar
-                  src={(user as any)?.profile_picture || undefined}
-                  name={user?.first_name}
-                  className="w-28 h-24 text-3xl font-black bg-slate-100 text-slate-400 border border-slate-200 rounded-3xl"
-                  showFallback
-                />
-                <div className="flex-1 text-center md:text-left space-y-2">
-                  <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
-                    <h1 className="text-3xl font-black text-slate-900 tracking-tight">{fullName}</h1>
-                    <Chip size="sm" variant="flat" color="primary" className="font-bold uppercase text-[10px] tracking-widest bg-blue-50 text-blue-600">
-                      {(user as any)?.google_id ? "Google Identity" : "Verified Account"}
-                    </Chip>
+          <motion.div variants={itemVariants}>
+            <Card className="shadow-none border border-gray-100 rounded-2xl bg-white overflow-hidden">
+              <CardBody className="p-8 md:p-10">
+                <div className="flex flex-col md:flex-row items-center gap-8 md:gap-12">
+                  <div className="relative group">
+                    <Avatar
+                      src={(user as any)?.profile_picture || undefined}
+                      name={user?.first_name}
+                      className="w-32 h-32 text-3xl font-bold bg-gray-50 text-gray-300 ring-4 ring-white shadow-sm"
+                      showFallback
+                    />
+                    <div className="absolute -bottom-2 -right-2 bg-[#2C798C] text-white p-2 rounded-xl shadow-lg">
+                      <TbUser size={18} />
+                    </div>
                   </div>
-                  <div className="flex items-center justify-center md:justify-start gap-2 text-slate-500 font-medium">
-                    <FaEnvelope size={14} className="text-slate-300" />
-                    <span className="text-base">{user?.email}</span>
-                  </div>
-                  <div className="flex flex-wrap justify-center md:justify-start gap-2 pt-2">
-                    {user?.roles?.map(role => (
-                      <Chip key={role} size="sm" variant="dot" className="font-bold text-slate-600 capitalize">
-                        {role.replace('_', ' ')}
+                  
+                  <div className="flex-1 text-center md:text-left space-y-4">
+                    <div className="flex flex-wrap items-center justify-center md:justify-start gap-4">
+                      <h1 className="text-4xl font-bold text-gray-900 tracking-tight">{fullName}</h1>
+                      <Chip 
+                        size="sm" 
+                        variant="flat" 
+                        className="font-bold uppercase text-[10px] tracking-widest bg-[#2C798C]/10 text-[#2C798C] px-3 py-1 h-auto"
+                      >
+                        {(user as any)?.google_id ? "Google SSO" : "Verified Account"}
                       </Chip>
-                    ))}
+                    </div>
+                    
+                    <div className="flex items-center justify-center md:justify-start gap-2.5 text-gray-500 font-medium text-lg">
+                      <FaEnvelope size={16} className="text-gray-300" />
+                      <span>{user?.email}</span>
+                    </div>
+
+                    <div className="flex flex-wrap justify-center md:justify-start gap-2.5 pt-2">
+                      {user?.roles?.map(role => (
+                        <Chip 
+                          key={role} 
+                          size="sm" 
+                          variant="flat" 
+                          className="font-bold text-gray-600 capitalize bg-gray-100/80 px-3"
+                        >
+                          {role.replace('_', ' ')}
+                        </Chip>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </CardBody>
-          </Card>
+              </CardBody>
+            </Card>
+          </motion.div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <motion.div variants={itemVariants} className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {/* Account Ecosystem Summary */}
-            <Card className="shadow-sm border border-slate-200 bg-white">
-              <CardBody className="p-6 space-y-6">
-                <h3 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
-                  <FaCube size={14} className="text-slate-300" /> Account Ecosystem
-                </h3>
-                
-                <div className="space-y-4">
-                  <div className="flex justify-between items-center">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-slate-50 rounded-xl text-slate-400 border border-slate-100">
-                        <FaHistory size={16} />
-                      </div>
-                      <span className="text-sm font-bold text-slate-700">Active Sessions</span>
+            <Card className="shadow-none border border-gray-100 rounded-2xl bg-white">
+              <CardBody className="p-8 space-y-8">
+                <div className="flex items-center gap-3">
+                   <div className="p-2.5 bg-[#2C798C]/5 rounded-xl text-[#2C798C]">
+                      <TbDatabase size={22} />
                     </div>
-                    <span className="text-lg font-black text-slate-900">{sessions?.length || 0}</span>
+                    <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider">Account Stats</h3>
+                </div>
+                
+                <div className="space-y-6">
+                  <div className="flex justify-between items-center bg-gray-50/50 p-4 rounded-2xl border border-gray-50">
+                    <div className="flex items-center gap-4">
+                      <div className="p-2 bg-white rounded-xl text-gray-400 border border-gray-100">
+                        <TbHistory size={20} />
+                      </div>
+                      <span className="text-sm font-semibold text-gray-600">Active Sessions</span>
+                    </div>
+                    <span className="text-2xl font-bold text-gray-900">{sessions?.length || 0}</span>
                   </div>
 
-                  <div className="flex justify-between items-center">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-slate-50 rounded-xl text-slate-400 border border-slate-100">
-                        <FaDatabase size={16} />
+                  <div className="flex justify-between items-center bg-gray-50/50 p-4 rounded-2xl border border-gray-50">
+                    <div className="flex items-center gap-4">
+                      <div className="p-2 bg-white rounded-xl text-gray-400 border border-gray-100">
+                        <TbDatabase size={20} />
                       </div>
-                      <span className="text-sm font-bold text-slate-700">Stored Assets</span>
+                      <span className="text-sm font-semibold text-gray-600">Total Assets</span>
                     </div>
-                    <span className="text-lg font-black text-slate-900">{storageUsage?.files?.length || 0}</span>
+                    <span className="text-2xl font-bold text-gray-900">{storageUsage?.files?.length || 0}</span>
                   </div>
                 </div>
               </CardBody>
             </Card>
 
             {/* Platform Resource Audit */}
-            <Card className="shadow-sm border border-slate-200 bg-white">
-              <CardBody className="p-6 space-y-6">
-                <h3 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
-                  <FaShieldAlt size={14} className="text-slate-300" /> Resource Allocation
-                </h3>
+            <Card className="shadow-none border border-gray-100 rounded-2xl bg-white">
+              <CardBody className="p-8 space-y-8">
+                <div className="flex items-center gap-3">
+                   <div className="p-2.5 bg-[#2C798C]/5 rounded-xl text-[#2C798C]">
+                      <TbShieldCheck size={22} />
+                    </div>
+                    <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider">Storage Usage</h3>
+                </div>
                 
-                <div className="space-y-4">
+                <div className="space-y-6">
                   <div className="flex justify-between items-end">
-                    <div className="flex flex-col gap-1">
-                      <span className="text-xs font-bold text-slate-500">Storage Utilization</span>
-                      <span className="text-xl font-black text-slate-900 tracking-tighter">
-                        {storageUsage?.total_size || "0 B"} <span className="text-slate-300 font-medium text-sm">/ {STORAGE_LIMIT_GB} GB</span>
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs font-bold text-gray-400 uppercase tracking-tighter">Utilization</span>
+                      <span className="text-3xl font-bold text-gray-900 tracking-tight">
+                        {storageUsage?.total_size || "0 B"} <span className="text-gray-300 font-medium text-lg">/ {STORAGE_LIMIT_GB} GB</span>
                       </span>
                     </div>
-                    <span className="text-xs font-black text-slate-400 mb-1">{storagePercentage.toFixed(1)}%</span>
+                    <Chip size="sm" className="bg-[#2C798C] text-white font-bold px-2 h-6">{storagePercentage.toFixed(1)}%</Chip>
                   </div>
                   
                   <Progress 
                     value={storagePercentage} 
-                    color="primary"
-                    className="h-2.5"
+                    className="h-3"
                     classNames={{
-                      indicator: "bg-primary shadow-[0_0_8px_rgba(44,121,140,0.3)]",
-                      track: "bg-slate-100"
+                      indicator: "bg-[#2C798C] rounded-full",
+                      track: "bg-gray-100 rounded-full"
                     }}
                   />
                   
-                  <div className="flex items-center gap-4 pt-2">
-                    <div className="flex items-center gap-1.5">
-                      <div className="w-2 h-2 rounded-full bg-primary" />
-                      <span className="text-[10px] font-bold text-slate-500 uppercase">Permanent</span>
+                  <div className="flex items-center gap-6 pt-1">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2.5 h-2.5 rounded-full bg-[#2C798C]" />
+                      <span className="text-[11px] font-bold text-gray-500 uppercase">Permanent</span>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <div className="w-2 h-2 rounded-full bg-orange-400" />
-                      <span className="text-[10px] font-bold text-slate-500 uppercase">Temporary</span>
+                    <div className="flex items-center gap-2">
+                      <div className="w-2.5 h-2.5 rounded-full bg-orange-400" />
+                      <span className="text-[11px] font-bold text-gray-500 uppercase">Temporary</span>
                     </div>
                   </div>
                 </div>
               </CardBody>
             </Card>
-          </div>
+          </motion.div>
 
           {/* Account Termination */}
-          <Card className="shadow-sm border border-red-100 bg-white border-dashed">
-            <CardBody className="p-8 flex flex-col md:flex-row items-center justify-between gap-6">
-              <div className="space-y-1 flex-1 text-center md:text-left">
-                <h3 className="text-sm font-black text-red-600 uppercase tracking-widest flex items-center justify-center md:justify-start gap-2">
-                  <FaExclamationTriangle size={14} /> Account Termination
-                </h3>
-                <p className="text-xs text-slate-500 leading-relaxed max-w-md">
-                  Permanently remove your account, associated datasets, and all compute history from the GriidAI platform. 
-                  This action is immediate and IRREVERSIBLE.
-                </p>
-              </div>
-              <Button 
-                color="danger" 
-                variant="flat"
-                startContent={<FaTrash />}
-                onPress={onOpen}
-                className="font-black px-8 h-12 rounded-2xl"
-              >
-                Terminate Account
-              </Button>
-            </CardBody>
-          </Card>
+          <motion.div variants={itemVariants}>
+            <Card className="shadow-none border border-red-50 rounded-2xl bg-white border-dashed">
+              <CardBody className="p-8 md:p-10 flex flex-col md:flex-row items-center justify-between gap-8">
+                <div className="space-y-2 flex-1 text-center md:text-left">
+                  <h3 className="text-sm font-bold text-red-500 uppercase tracking-widest flex items-center justify-center md:justify-start gap-2.5">
+                    <TbAlertTriangle size={20} /> Account Danger Zone
+                  </h3>
+                  <p className="text-sm text-gray-500 leading-relaxed max-w-lg">
+                    Permanently delete your account and all associated data including sessions, files, and compute history. 
+                    <span className="font-bold text-red-500/80"> This action is irreversible.</span>
+                  </p>
+                </div>
+                <Button 
+                  color="danger" 
+                  variant="flat"
+                  startContent={<FaTrash size={14} />}
+                  onPress={onOpen}
+                  className="font-bold px-8 h-12 rounded-xl bg-red-50 text-red-500 border border-red-100 hover:bg-red-500 hover:text-white transition-all"
+                >
+                  Terminate Account
+                </Button>
+              </CardBody>
+            </Card>
+          </motion.div>
         </div>
-      </div>
+      </motion.div>
 
       {/* Termination Modal */}
-      <Modal isOpen={isOpen} onClose={onClose} size="md" className="font-sans">
-        <ModalContent className="p-4">
+      <Modal isOpen={isOpen} onClose={onClose} size="lg" className="font-sans" scrollBehavior="inside">
+        <ModalContent className="p-6 rounded-[2rem]">
           {(onClose) => (
             <>
-              <ModalHeader className="flex flex-col gap-1 text-red-600">
-                <div className="flex items-center gap-3">
-                  <div className="bg-red-50 p-3 rounded-2xl">
-                    <FaExclamationTriangle size={24} />
+              <ModalHeader className="pb-4">
+                <div className="flex items-center gap-4">
+                  <div className="bg-red-50 p-3.5 rounded-2xl text-red-500">
+                    <TbAlertTriangle size={28} />
                   </div>
-                  <span className="text-xl font-black tracking-tight uppercase">Confirm Termination</span>
+                  <div className="flex flex-col">
+                    <span className="text-2xl font-bold tracking-tight text-gray-900">Confirm Deletion</span>
+                    <span className="text-xs text-red-400 font-bold uppercase tracking-wider">Identity Purge Protocol</span>
+                  </div>
                 </div>
               </ModalHeader>
-              <ModalBody>
-                <div className="space-y-6">
-                  <div className="p-4 bg-slate-50 border border-slate-100 rounded-2xl">
-                    <p className="text-sm text-slate-600 font-bold mb-3 uppercase tracking-tighter text-[10px]">Purge Protocol Impact:</p>
-                    <ul className="space-y-2">
-                      <li className="flex items-start gap-2 text-xs text-slate-500">
-                        <div className="w-1 h-1 rounded-full bg-red-400 mt-1.5 flex-shrink-0" />
-                        <span>All {storageUsage?.files?.length || 0} assets will be physically deleted from cloud storage.</span>
+              <ModalBody className="py-6">
+                <div className="space-y-8">
+                  <div className="p-6 bg-red-50/30 border border-red-50 rounded-[1.5rem] space-y-4">
+                    <p className="text-xs font-bold text-red-500 uppercase tracking-widest">Immediate Impacts:</p>
+                    <ul className="space-y-3">
+                      <li className="flex items-start gap-3 text-sm text-gray-600 font-medium">
+                        <div className="w-1.5 h-1.5 rounded-full bg-red-400 mt-2 flex-shrink-0" />
+                        <span>All {storageUsage?.files?.length || 0} cloud assets will be physically purged.</span>
                       </li>
-                      <li className="flex items-start gap-2 text-xs text-slate-500">
-                        <div className="w-1 h-1 rounded-full bg-red-400 mt-1.5 flex-shrink-0" />
-                        <span>All {sessions?.length || 0} chat sessions and history will be permanently deleted.</span>
+                      <li className="flex items-start gap-3 text-sm text-gray-600 font-medium">
+                        <div className="w-1.5 h-1.5 rounded-full bg-red-400 mt-2 flex-shrink-0" />
+                        <span>All {sessions?.length || 0} compute sessions will be destroyed.</span>
                       </li>
-                      <li className="flex items-start gap-2 text-xs text-slate-500">
-                        <div className="w-1 h-1 rounded-full bg-red-400 mt-1.5 flex-shrink-0" />
-                        <span>Security tokens and platform credentials will be revoked.</span>
+                      <li className="flex items-start gap-3 text-sm text-gray-600 font-medium">
+                        <div className="w-1.5 h-1.5 rounded-full bg-red-400 mt-2 flex-shrink-0" />
+                        <span>Security tokens and credentials will be revoked immediately.</span>
                       </li>
                     </ul>
                   </div>
                   
-                  <div>
-                    <p className="text-sm font-bold text-slate-700 mb-3">
-                      Type <span className="font-mono bg-slate-100 px-2 py-0.5 rounded text-red-600 uppercase">DELETE MY ACCOUNT</span> to verify:
+                  <div className="space-y-4">
+                    <p className="text-sm font-semibold text-gray-700 text-center">
+                      To confirm, please type <span className="font-mono bg-red-50 px-2 py-0.5 rounded text-red-600 font-bold">DELETE MY ACCOUNT</span>
                     </p>
                     <Input
                       variant="bordered"
-                      placeholder="Verification text..."
+                      placeholder="Type confirmation here..."
                       value={confirmText}
                       onValueChange={setConfirmText}
                       classNames={{
-                        input: "font-mono font-bold uppercase",
-                        inputWrapper: "border-2 rounded-2xl h-12"
+                        input: "font-mono font-bold text-center text-lg",
+                        inputWrapper: `border-2 rounded-2xl h-14 transition-all duration-300 ${confirmText === "DELETE MY ACCOUNT" ? "border-green-500 bg-green-50/10" : "border-gray-100 hover:border-red-200"}`
                       }}
-                      color={confirmText === "DELETE MY ACCOUNT" ? "success" : "default"}
                     />
                   </div>
                 </div>
               </ModalBody>
-              <ModalFooter className="gap-3 pt-6">
-                <Button variant="flat" onPress={onClose} disabled={isDeleting} className="flex-1 font-bold h-12 rounded-2xl">
-                  Cancel
+              <ModalFooter className="gap-4 pt-4">
+                <Button 
+                  variant="light" 
+                  onPress={onClose} 
+                  disabled={isDeleting} 
+                  className="flex-1 font-bold h-12 rounded-xl text-gray-400 hover:bg-gray-100"
+                >
+                  Keep Account
                 </Button>
                 <Button 
                   color="danger" 
                   onPress={handleDeleteAccount}
                   isLoading={isDeleting}
                   isDisabled={confirmText !== "DELETE MY ACCOUNT"}
-                  className="flex-1 font-black h-12 rounded-2xl"
+                  className="flex-1 font-bold h-12 rounded-xl bg-red-500 text-white shadow-lg shadow-red-200"
                 >
-                  Terminate
+                  Confirm Purge
                 </Button>
               </ModalFooter>
             </>

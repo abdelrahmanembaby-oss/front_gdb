@@ -7,7 +7,7 @@ import {
 import { lazy, Suspense, useEffect } from "react";
 import { FiDatabase, FiFolder, FiPaperclip, FiTool } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
-import { useParams } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
 import { useSession } from "../context/SessionContext";
 
 const FilePanel = lazy(() => import("./FilePanel/FilePanel"));
@@ -44,24 +44,104 @@ const Rightbar: React.FC<RightbarProps> = () => {
   const activeClass =
     "bg-[#2C798C] text-white shadow-md ring-2 ring-offset-2 ring-[#2C798C]/20"; // Teal active state
 
+  // Container variants handle the overall open/close (width)
+  const containerVariants = {
+    closed: { width: 0, opacity: 0 },
+    open: {
+      width: 320,
+      opacity: 1,
+      transition: {
+        type: "spring",
+        stiffness: 400, // Faster spring
+        damping: 35,
+      }
+    }
+  };
+
+  // Content variants handle the swap between panels (fade/slide)
+  const contentVariants = {
+    initial: { opacity: 0, x: 8 }, // Smaller slide distance
+    animate: { opacity: 1, x: 0 },
+    exit: { opacity: 0, x: -8 },
+  };
+
   return (
     <>
-      {/* Right panels */}
-      <Suspense fallback={<div className="w-80 h-full bg-white border-l border-gray-200 animate-pulse" />}>
-        {isAuthenticated && sessionId && activePanel === "files" && (
-          <FilePanel />
-        )}
+      {/* Right panels container */}
+      <motion.div
+        initial="closed"
+        animate={activePanel ? "open" : "closed"}
+        variants={containerVariants}
+        className="h-full bg-white border-l border-gray-200 overflow-hidden flex-shrink-0 relative"
+      >
+        <AnimatePresence mode="wait">
+          {isAuthenticated && sessionId && activePanel === "files" && (
+            <motion.div
+              key="files"
+              variants={contentVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="absolute inset-0"
+              transition={{ duration: 0.15, ease: "easeOut" }}
+            >
+              <Suspense fallback={<div className="w-full h-full bg-white animate-pulse" />}>
+                <FilePanel />
+              </Suspense>
+            </motion.div>
+          )}
 
-        {isAuthenticated && sessionId && activePanel === "upload" && (
-          <UploadPanel
-            onClose={() => dispatch(setActivePanel(null))}
-          />
-        )}
+          {isAuthenticated && sessionId && activePanel === "upload" && (
+            <motion.div
+              key="upload"
+              variants={contentVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="absolute inset-0"
+              transition={{ duration: 0.15, ease: "easeOut" }}
+            >
+              <Suspense fallback={<div className="w-full h-full bg-white animate-pulse" />}>
+                <UploadPanel
+                  onClose={() => dispatch(setActivePanel(null))}
+                />
+              </Suspense>
+            </motion.div>
+          )}
 
-        {isAuthenticated && sessionId && activePanel === "library" && <ToolsPanel />}
+          {isAuthenticated && sessionId && activePanel === "library" && (
+            <motion.div
+              key="library"
+              variants={contentVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="absolute inset-0"
+              transition={{ duration: 0.15, ease: "easeOut" }}
+            >
+              <Suspense fallback={<div className="w-full h-full bg-white animate-pulse" />}>
+                <ToolsPanel />
+              </Suspense>
+            </motion.div>
+          )}
 
-        {isAuthenticated && sessionId && activePanel === "llm_select" && <LLMSelectPanel />}
-      </Suspense>
+          {isAuthenticated && sessionId && activePanel === "llm_select" && (
+            <motion.div
+              key="llm_select"
+              variants={contentVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="absolute inset-0"
+              transition={{ duration: 0.15, ease: "easeOut" }}
+            >
+              <Suspense fallback={<div className="w-full h-full bg-white animate-pulse" />}>
+                <LLMSelectPanel />
+              </Suspense>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
 
       {/* Sidebar Container */}
       <aside className="w-14 flex-shrink-0 h-full bg-gray-50/50 border-l border-gray-200 py-6 flex flex-col items-center gap-5 z-20">

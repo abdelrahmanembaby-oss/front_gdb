@@ -37,8 +37,8 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     return { longitude: -98.5795, latitude: 39.8283, zoom: 3 };
   }, [persistedViewState]);
 
-  // 🔹 Debounced state capture to prevent Redux spamming
-  const handleMove = useCallback((evt: any) => {
+  // 🔹 Only update Redux when movement ends to avoid performance lag
+  const handleMoveEnd = useCallback((evt: any) => {
     const vs = evt.viewState;
     dispatch(setViewState({
       longitude: vs.longitude,
@@ -91,12 +91,14 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     console.error('[MapLibre Error]', evt.error);
   }, []);
 
+  const mapStyle = useMemo(() => ({ width: "100%", height: "100%" }), []);
+
   return (
     <div className="relative w-full h-full">
       <ReactMap
         initialViewState={initialViewState}
-        onMove={handleMove}
-        style={{ width: "100%", height: "100%" }}
+        onMoveEnd={handleMoveEnd}
+        style={mapStyle}
         mapStyle="mapbox://styles/mapbox/streets-v12"
         onClick={handleFeatureClick}
         validateStyle={false}

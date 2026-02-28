@@ -349,7 +349,7 @@ const FilePanel = () => {
 
   return (
     <>
-      <div className="w-80 h-full bg-white border-l border-gray-200 shadow-sm flex flex-col transition-all duration-300 font-sans">
+      <div className="w-80 h-full bg-white shadow-sm flex flex-col font-sans">
         {/* Header */}
         <div className="flex justify-between items-center py-4 px-5 bg-white border-b border-gray-100">
           <div className="flex items-center gap-2">

@@ -1,5 +1,6 @@
 import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { useAuth } from "@/hooks/useAuth";
+import { selectLeftbarCollapsed } from "@/redux/slices/sessionSlice";
 import {
   Avatar,
   Button,
@@ -7,16 +8,20 @@ import {
   DropdownItem,
   DropdownMenu,
   DropdownTrigger,
+  Tooltip,
 } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaSignOutAlt } from "react-icons/fa";
-import { IoSettingsOutline, IoPersonOutline } from "react-icons/io5"; // Added person icon
-import { useNavigate } from "react-router-dom"; // Added navigate
+import { IoSettingsOutline, IoPersonOutline } from "react-icons/io5";
+import { useSelector } from "react-redux";
+import { motion, AnimatePresence } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 import api from "../../../axios/Axios";
 
 const UserCard = () => {
   const { isAuthenticated, user, logout, openLogin } = useAuth();
+  const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -63,125 +68,161 @@ const UserCard = () => {
   };
   const cancelLogout = () => setIsLogoutModalOpen(false);
 
+  const userActionDropdown = (
+    <Dropdown placement={leftbarCollapsed ? "right-end" : "top-end"}>
+      <DropdownTrigger>
+        <button
+          className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors outline-none cursor-pointer"
+          aria-label="Settings"
+        >
+          <IoSettingsOutline size={20} />
+        </button>
+      </DropdownTrigger>
+      <DropdownMenu aria-label="User Actions" variant="flat">
+        <DropdownItem
+          key="profile"
+          startContent={<IoPersonOutline />}
+          onPress={() => navigate("/profile")}
+        >
+          My Profile
+        </DropdownItem>
+        <DropdownItem
+          key="logout"
+          className="text-danger"
+          color="danger"
+          startContent={<FaSignOutAlt />}
+          onPress={handleLogoutClick}
+        >
+          Logout
+        </DropdownItem>
+      </DropdownMenu>
+    </Dropdown>
+  );
+
   return (
-    <div className="w-full bg-white p-4">
+    <div className="w-full bg-white border-t border-gray-100 p-4">
       {!isAuthenticated ? (
-        // --- Logged Out State ---
         <Button
           variant="flat"
           color="primary"
-          // Note: Used 'primary' to match the Teal theme, or stick to 'success' as before if preferred.
-          className="w-full font-medium bg-[#2C798C]/10 text-[#2C798C]"
+          className={`w-full font-medium bg-[#2C798C]/5 text-[#2C798C] hover:bg-[#2C798C]/10 transition-all rounded-xl ${
+            leftbarCollapsed ? "min-w-0 p-0 h-10 w-10 mx-auto" : "h-11"
+          }`}
           onPress={openLogin}
+          isIconOnly={leftbarCollapsed}
         >
-          Login / Signup
+          {leftbarCollapsed ? <FaSignOutAlt className="rotate-180" /> : "Login / Signup"}
         </Button>
       ) : (
-        // --- Logged In State (New UI) ---
-        <>
+        <div className="flex flex-col gap-5">
           {/* --- Storage Section --- */}
-          {!isLoadingStorage && storageUsage && (
-            <div className="mb-6">
-              <div className="flex justify-between items-end mb-2">
-                <span className="text-[#2C798C] text-xs">Storage</span>
-                <span className="text-[#2C798C] text-xs">
+          <AnimatePresence mode="popLayout">
+            {!leftbarCollapsed && !isLoadingStorage && storageUsage && (
+              <motion.div
+                layout
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="overflow-hidden"
+              >
+                <div className="flex justify-between items-end mb-2 whitespace-nowrap">
+                  <span className="text-[#2C798C] text-xs font-semibold">Storage</span>
+                  <span className="text-[#2C798C] text-xs font-medium">
+                    {storageUsage.total_size} / {STORAGE_LIMIT_GB} GB
+                  </span>
+                </div>
 
-                  {storageUsage.total_size} {" "}
-
-                  of {STORAGE_LIMIT_GB} GB
-                </span>
-              </div>
-
-              {/* Progress Bar */}
-              <div className="h-3 w-full overflow-hidden rounded-full bg-gray-100 relative mb-3">
-                {/* Permanent (Cyan #2C798C) */}
-                <div
-                  className="h-full absolute left-0 top-0 transition-all duration-300 rounded-full"
-                  style={{
-                    width: `${Math.min(
-                      permanentPercentage + temporaryPercentage,
-                      100
-                    )}%`,
-                    backgroundColor: "#2C798C",
-                    zIndex: 10,
-                  }}
-                />
-              </div>
-
-              {/* Legend */}
-              <div className="flex items-center gap-6 text-xs">
-                <div className="flex items-center gap-2">
+                <div className="h-3 w-full overflow-hidden rounded-full bg-gray-100 relative mb-3">
                   <div
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: "#2C798C" }}
+                    className="h-full absolute left-0 top-0 transition-all duration-500 rounded-full"
+                    style={{
+                      width: `${Math.min(
+                        permanentPercentage + temporaryPercentage,
+                        100
+                      )}%`,
+                      backgroundColor: "#2C798C",
+                    }}
                   />
-                  <span className="text-[#2C798C] font-medium">Permanent</span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-2.5 h-2.5 rounded-full bg-orange-400" />
-                  <span className="text-[#2C798C] font-medium">Temporary</span>
+
+                <div className="flex items-center gap-6 text-xs whitespace-nowrap">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: "#2C798C" }} />
+                    <span className="text-[#2C798C] font-medium">Permanent</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-2.5 h-2.5 rounded-full bg-orange-400" />
+                    <span className="text-[#2C798C] font-medium">Temporary</span>
+                  </div>
                 </div>
-              </div>
-            </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {leftbarCollapsed && (
+             <motion.div layout>
+               <Tooltip 
+                content={
+                  <div className="p-1">
+                    <div className="font-bold mb-1">Storage Usage</div>
+                    <div className="text-xs">{storageUsage?.total_size} of {STORAGE_LIMIT_GB}GB used</div>
+                  </div>
+                } 
+                placement="right"
+               >
+                 <div className="mx-auto w-10 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                    <div 
+                      className="h-full bg-[#2C798C]" 
+                      style={{ width: `${Math.min(permanentPercentage + temporaryPercentage, 100)}%` }} 
+                    />
+                 </div>
+               </Tooltip>
+             </motion.div>
           )}
 
-          {/* Separator Line */}
-          <hr className="border-gray-100 mb-4" />
+          {/* --- User Profile Section --- */}
+          <motion.div 
+            layout
+            className={`flex items-center ${leftbarCollapsed ? "justify-center flex-col gap-4" : "justify-between"}`}
+          >
+            <div className={`flex items-center gap-3 min-w-0 ${leftbarCollapsed ? "flex-col" : ""}`}>
+              <motion.div layout className="flex-shrink-0 w-9 h-9">
+                <Tooltip content={fullName} placement="right" isDisabled={!leftbarCollapsed}>
+                  <Avatar 
+                    src={(user as any)?.profile_picture}
+                    name={user?.first_name}
+                    showFallback
+                    className="w-9 h-9 text-xs font-bold ring-2 ring-gray-50 flex-shrink-0"
+                    style={{ minWidth: "36px", minHeight: "36px" }}
+                  />
+                </Tooltip>
+              </motion.div>
 
-          {/* --- User Profile & Settings Section --- */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              {/* Avatar Circle */}
-              <Avatar 
-                src={(user as any)?.profile_picture}
-                name={user?.first_name}
-                showFallback
-                className="w-10 h-10 text-xs font-bold"
-              />
-
-              {/* Name & Plan */}
-              <div className="flex flex-col">
-                <span className="font-semibold text-sm leading-tight text-gray-800">
-                  {fullName}
-                </span>
-                <span className="text-[#2C798C] text-xs mt-0.5">Free Plan</span>
-              </div>
+              <AnimatePresence mode="popLayout">
+                {!leftbarCollapsed && (
+                  <motion.div 
+                    layout
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -10 }}
+                    className="flex flex-col min-w-0 whitespace-nowrap"
+                  >
+                    <span className="font-bold text-sm leading-tight text-gray-800 truncate">
+                      {fullName}
+                    </span>
+                    <span className="text-[#2C798C] text-[10px] font-bold uppercase tracking-tighter mt-0.5">Free Plan</span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
-            {/* Dropdown Gear Icon */}
-            <Dropdown placement="bottom-end">
-              <DropdownTrigger>
-                <button
-                  className="p-1.5 rounded-md text-red-500 hover:text-red-600 hover:bg-gray-100 transition-colors outline-none cursor-pointer"
-                  aria-label="Settings"
-                >
-                  <IoSettingsOutline size={18} strokeWidth={2} />
-                </button>
-              </DropdownTrigger>
-              <DropdownMenu aria-label="User Actions" variant="flat">
-                {/* <DropdownItem
-                  key="profile"
-                  startContent={<IoPersonOutline />}
-                  onPress={() => navigate("/profile")}
-                >
-                  My Profile
-                </DropdownItem> */}
-                <DropdownItem
-                  key="logout"
-                  className="text-danger"
-                  color="danger"
-                  startContent={<FaSignOutAlt />}
-                  onPress={handleLogoutClick}
-                >
-                  Logout
-                </DropdownItem>
-              </DropdownMenu>
-            </Dropdown>
-          </div>
-        </>
+            <motion.div layout>
+              {userActionDropdown}
+            </motion.div>
+          </motion.div>
+        </div>
       )}
 
-      {/* Logout Confirmation Modal */}
       <ConfirmationModal
         isOpen={isLogoutModalOpen}
         onClose={cancelLogout}

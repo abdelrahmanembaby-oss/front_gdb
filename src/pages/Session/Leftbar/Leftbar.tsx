@@ -20,6 +20,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
 import LeftbarHeader from "./Header";
 import LeftbarBody from "./LeftbarBody";
 import UserCard from "./UserCard";
@@ -176,19 +177,17 @@ const Leftbar = () => {
   };
 
   return (
-    <aside
-      className={`
-        ${leftbarCollapsed ? "w-16" : "w-64"}
-        relative h-full bg-white border-r border-gray-200
-        transition-[width] duration-300 ease-in-out flex flex-col overflow-hidden
-      `}
+    <motion.aside
+      initial={false}
+      animate={{ width: leftbarCollapsed ? 72 : 280 }}
+      transition={{ type: "spring", stiffness: 300, damping: 30 }}
+      className="relative h-full bg-white border-r border-gray-100 flex flex-col overflow-hidden z-20"
     >
       <LeftbarHeader toggleCollapse={toggleCollapse} />
 
-      <div
-        className={`flex-1 flex flex-col transition-opacity duration-200 ${
-          leftbarCollapsed ? "opacity-0 pointer-events-none" : "opacity-100"
-        }`}
+      <motion.div
+        className="flex-1 flex flex-col min-w-0"
+        animate={{ opacity: 1 }}
       >
         <LeftbarBody
           handleSessionClick={handleSessionClick}
@@ -198,7 +197,7 @@ const Leftbar = () => {
           isCreatingSession={createSession.isPending}
         />
         <UserCard />
-      </div>
+      </motion.div>
 
       {/* Rename Session Modal */}
       <Modal
@@ -258,7 +257,7 @@ const Leftbar = () => {
           </ModalFooter>
         </ModalContent>
       </Modal>
-    </aside>
+    </motion.aside>
   );
 };
 
