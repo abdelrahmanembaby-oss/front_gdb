@@ -12,16 +12,10 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
   const { id: sessionId } = useParams<{ id: string }>();
 
   useEffect(() => {
-    console.log(`[useLogicalLayerData] Hook called for ${assetId}`, { hasMap: !!map, metadataCount: metadata?.length });
     if (!map || !assetId || !metadata || metadata.length === 0) return;
 
     const layerMeta = metadata[0];
-    console.log(`[useLogicalLayerData] Layer metadata for ${assetId}:`, layerMeta);
-    
-    if (!layerMeta.is_logical) {
-      console.log(`[useLogicalLayerData] Skipping: ${assetId} is not a logical layer`);
-      return;
-    }
+    if (!layerMeta.is_logical) return;
 
     // Identify which columns we need to fetch
     const virtualCols = layerMeta.virtual_columns || [];
