@@ -1,5 +1,7 @@
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
 import React, { useEffect } from "react";
+import { useSelector } from "react-redux";
+import { selectLayerStyles } from "../../../../../../redux/slices/mapSlice";
 import { getColorForLayer } from "../../../../../../utils/colors";
 
 interface VectorLayerMetadata {
@@ -29,26 +31,32 @@ const getLayerType = (geomType: string): "fill" | "line" | "circle" => {
   return "circle";
 };
 
-const getLayerPaint = (geomType: string, color: string) => {
+const getLayerPaint = (geomType: string, defaultColor: string, customStyle?: any) => {
   const type = getLayerType(geomType);
+  const color = customStyle?.fillColor || defaultColor;
+  const strokeColor = customStyle?.strokeColor || color;
+  const opacity = customStyle?.fillOpacity !== undefined ? customStyle.fillOpacity : 0.4;
+  const strokeWidth = customStyle?.strokeWidth !== undefined ? customStyle.strokeWidth : (type === "line" ? 2 : 1);
+  const circleRadius = customStyle?.circleRadius !== undefined ? customStyle.circleRadius : 5;
+
   switch (type) {
     case "fill":
       return {
         "fill-color": color,
-        "fill-opacity": 0.4,
-        "fill-outline-color": color,
+        "fill-opacity": opacity,
+        "fill-outline-color": strokeColor,
       };
     case "line":
       return {
-        "line-color": color,
-        "line-width": 2,
+        "line-color": strokeColor,
+        "line-width": strokeWidth,
       };
     case "circle":
       return {
         "circle-color": color,
-        "circle-radius": 5,
-        "circle-stroke-width": 1,
-        "circle-stroke-color": "#ffffff",
+        "circle-radius": circleRadius,
+        "circle-stroke-width": strokeWidth,
+        "circle-stroke-color": strokeColor,
       };
   }
 };
@@ -58,7 +66,10 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   layerIndex,
   metadata,
 }) => {
-  const color = getColorForLayer(layerIndex);
+  const defaultColor = getColorForLayer(layerIndex);
+  const layerStyles = useSelector(selectLayerStyles);
+  const customStyle = layerData.assetId ? layerStyles[layerData.assetId] : undefined;
+  
   const sourceId = `${layerData.name}`;
   const { current: map } = useMap();
 
@@ -118,7 +129,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
       {metadata.length > 0 ? (
         metadata.map((layerMeta) => {
           const layerId = `${sourceId}-${layerMeta.id}`;
-          const geomType = layerMeta.geometry || "Polygon";
+          const geomType = layerMeta.id.toLowerCase().includes("point") ? "Point" : (layerMeta.geometry || "Polygon");
           const sourceLayer = layerMeta.id;
 
           return (
@@ -130,7 +141,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
               type={getLayerType(geomType)}
               source={sourceId}
               source-layer={sourceLayer}
-              paint={getLayerPaint(geomType, color)}
+              paint={getLayerPaint(geomType, defaultColor, customStyle)}
             />
           );
         })
@@ -142,11 +153,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           maxzoom={24}
           source={sourceId}
           source-layer={layerData.assetId || sourceId}
-          paint={{
-            "fill-color": color,
-            "fill-opacity": 0.4,
-            "fill-outline-color": color,
-          }}
+          paint={getLayerPaint("Polygon", defaultColor, customStyle)}
         />
       )}
     </Source>

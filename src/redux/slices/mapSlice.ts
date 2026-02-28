@@ -23,6 +23,14 @@ interface VectorLayerMetadata {
   [key: string]: any;
 }
 
+export interface LayerStyle {
+  fillColor?: string;
+  fillOpacity?: number;
+  strokeColor?: string;
+  strokeWidth?: number;
+  circleRadius?: number;
+}
+
 interface ZoomRequest {
   id: string;
   layerType: LayerType;
@@ -37,6 +45,9 @@ interface MapSlice {
   layerProgress: LayerProgress;
   vectorLayersMetadata: {
     [assetId: string]: VectorLayerMetadata[];
+  };
+  layerStyles: {
+    [assetId: string]: LayerStyle;
   };
   zoomRequest: ZoomRequest | null;
   lastManualZoomAt: number;
@@ -55,6 +66,7 @@ const initialState: MapSlice = {
   isExpanded: false,
   layerProgress: {},
   vectorLayersMetadata: {},
+  layerStyles: {},
   zoomRequest: null,
   lastManualZoomAt: 0,
   hasInitialLocationZoom: false,
@@ -114,6 +126,7 @@ const mapSlice = createSlice({
       state.isExpanded = false;
       state.layerProgress = {};
       state.vectorLayersMetadata = {};
+      state.layerStyles = {};
     },
     setLayerProgress: (state, action: PayloadAction<LayerProgress>) => {
       state.layerProgress = action.payload;
@@ -144,6 +157,19 @@ const mapSlice = createSlice({
     ) => {
       state.vectorLayersMetadata[action.payload.assetId] =
         action.payload.metadata;
+    },
+    updateLayerStyle: (
+      state,
+      action: PayloadAction<{
+        assetId: string;
+        style: Partial<LayerStyle>;
+      }>
+    ) => {
+      const { assetId, style } = action.payload;
+      state.layerStyles[assetId] = {
+        ...(state.layerStyles[assetId] || {}),
+        ...style,
+      };
     },
     clearVectorLayerMetadata: (state) => {
       state.vectorLayersMetadata = {};
@@ -177,6 +203,7 @@ export const {
   updateLayerProgress,
   removeLayerProgress,
   setVectorLayerMetadata,
+  updateLayerStyle,
   clearVectorLayerMetadata,
   requestZoomToLayer,
   setHasInitialLocationZoom,
@@ -220,6 +247,11 @@ export const selectLayerProgress = createSelector(
 export const selectVectorLayersMetadata = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.vectorLayersMetadata
+);
+
+export const selectLayerStyles = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.layerStyles
 );
 
 export const selectZoomRequest = createSelector(
