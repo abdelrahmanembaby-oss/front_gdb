@@ -23,15 +23,12 @@ export const useMapResizer = (containerRef: React.RefObject<HTMLDivElement | nul
     }
   }, [containerRef]);
 
-  // Sync shouldRenderMap with isMapExpanded but with a delay for closing animation
+  // Mount MapDrawer once and keep it mounted — CSS height:0 handles visual hiding.
+  // Unmounting destroys tile cache, map effects, and pending zoom listeners,
+  // which breaks zoom-to-layer when triggered while the drawer is closed.
   useEffect(() => {
     if (isMapExpanded) {
       setShouldRenderMap(true);
-    } else {
-      const timer = setTimeout(() => {
-        setShouldRenderMap(false);
-      }, 300); // Wait for 0.2s transition plus buffer
-      return () => clearTimeout(timer);
     }
   }, [isMapExpanded]);
 

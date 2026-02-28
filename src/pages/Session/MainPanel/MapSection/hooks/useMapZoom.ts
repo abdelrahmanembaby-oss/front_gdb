@@ -34,73 +34,83 @@ export const useMapZoom = () => {
 
     const requestId = zoomRequest.id;
     const finish = () => dispatch(clearZoomRequest(requestId));
-    const fitBounds = (bounds: maplibregl.LngLatBoundsLike) =>
-      map.fitBounds(bounds, { padding: 40, duration: 500 });
+
+    const fitBounds = (bounds: maplibregl.LngLatBoundsLike) => {
+      let fired = false;
+      const doFit = () => {
+        if (fired) return;
+        fired = true;
+        map.fitBounds(bounds, { padding: 40, duration: 500 });
+        finish();
+      };
+      
+      const c = map.getContainer();
+      const ready = map.isStyleLoaded() && c.clientWidth > 0 && c.clientHeight > 0;
+
+      if (ready) {
+        doFit();
+      } else {
+        // Wait for style initialization or drawer expansion
+        map.once("styledata", doFit);
+        map.once("load", doFit);
+        map.once("resize", doFit);
+        setTimeout(doFit, 500); // Absolute safety fallback
+      }
+    };
 
     // ─── THEMATIC ───────────────────────────────────────────────────────────
     if (zoomRequest.layerType === LayerType.THEMATIC) {
       const bounds = parseBounds(zoomRequest.bounds);
-      if (map.loaded()) {
-        if (bounds) fitBounds(bounds);
-        finish();
-      } else {
-        map.once("load", () => {
-          if (bounds) fitBounds(bounds);
-          finish();
-        });
-      }
+      if (bounds) fitBounds(bounds);
+      else finish();
       return;
     }
 
     // ─── VECTOR ─────────────────────────────────────────────────────────────
-    // Bounds come from Redux metadata (populated by useVectorTileSource after
-    // the access endpoint returns). If metadata isn't in Redux yet (layer still
-    // loading), we bail here — this effect re-runs automatically when
-    // vectorLayersMetadata updates, at which point bounds will be available.
-    // No map.getSource() polling, no setTimeout loops.
     if (zoomRequest.layerType === LayerType.VECTOR && (zoomRequest.assetId || zoomRequest.name)) {
       const assetId = zoomRequest.assetId || zoomRequest.name!;
       const meta = vectorLayersMetadata[assetId];
-      if (!meta) return; // metadata not fetched yet — effect re-runs when it arrives
-      const bounds = parseBounds(meta?.[0]?.bounds);
-      if (!bounds) { finish(); return; } // metadata loaded but no bounds — clear and give up
-
-      if (map.loaded()) {
-        fitBounds(bounds);
-        finish();
-      } else {
-        map.once("load", () => { fitBounds(bounds); finish(); });
+      if (!meta) return; 
+      
+      const boundsArr = meta?.[0]?.bounds || meta?.[0]?.wgs84_bounds || meta?.[0]?.bbox;
+      const bounds = parseBounds(boundsArr);
+      
+      if (!bounds) { 
+        finish(); 
+        return; 
       }
+
+      fitBounds(bounds);
       return;
     }
 
     // ─── RASTER ─────────────────────────────────────────────────────────────
     if (zoomRequest.layerType === LayerType.RASTER && (zoomRequest.assetId || zoomRequest.name)) {
       const performRasterZoom = async () => {
-        if (!map.loaded()) {
-          await new Promise<void>((resolve) => map.once("load", resolve));
-        }
-
-        // Fast path: bounds already pre-resolved in the zoom request from cache
         const fastBounds = parseBounds(zoomRequest.bounds);
         if (fastBounds) {
           fitBounds(fastBounds);
-          finish();
           return;
         }
 
-        // Cache-first: getRasterAccess checks React Query cache before fetching
         const handle = zoomRequest.assetId || zoomRequest.name!;
         const access = await getRasterAccess(handle);
-        if (!access) { finish(); return; }
+        if (!access) { 
+          finish(); 
+          return; 
+        }
 
-        const wgs84 = parseBounds(access.metadata?.wgs84_bounds);
-        if (wgs84) { fitBounds(wgs84); finish(); return; }
+        const wgs84 = parseBounds(access.metadata?.wgs84_bounds || access.metadata?.bounds);
+        if (wgs84) { 
+          fitBounds(wgs84); 
+          return; 
+        }
 
-        // External layers without wgs84_bounds — no bounds available
-        if (access.metadata?.is_external) { finish(); return; }
+        if (access.metadata?.is_external) { 
+          finish(); 
+          return; 
+        }
 
-        // Last resort for internal COGs: /cog/info.geojson
         const baseUrl = access.tileBaseUrl.replace(/\/$/, "");
         const buildUrl = (token: string) =>
           `${baseUrl}/cog/info.geojson?${new URLSearchParams({ token, crs: "EPSG:4326" })}`;
@@ -113,7 +123,10 @@ export const useMapZoom = () => {
         if (res.ok) {
           const payload = await res.json();
           const bbox = parseBounds(payload?.bbox ?? payload?.properties?.bounds);
-          if (bbox) fitBounds(bbox);
+          if (bbox) {
+            fitBounds(bbox);
+            return;
+          }
         }
         finish();
       };

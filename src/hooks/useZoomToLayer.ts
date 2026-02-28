@@ -6,6 +6,7 @@ import type { MapConfig } from "@/types/map.types";
 import { LayerType } from "@/constants/layerTypes";
 import {
   addLayer,
+  clearZoomRequest,
   requestZoomToLayer,
   selectSelectedLayers,
   selectVectorLayersMetadata,
@@ -43,7 +44,6 @@ export const useZoomToLayer = () => {
               mapConfig: target.mapConfig,
             })
           );
-          dispatch(setIsExpanded(true));
         }
         return;
       }
@@ -55,7 +55,6 @@ export const useZoomToLayer = () => {
       );
       if (!isSelected) {
         dispatch(addLayer({ name: target.name, assetId: target.assetId, layerType: target.layerType }));
-        dispatch(setIsExpanded(true));
       }
     },
     [dispatch, selectedLayers]
@@ -64,6 +63,10 @@ export const useZoomToLayer = () => {
   const zoomToLayer = useCallback(
     (target: ZoomTarget) => {
       ensureVisible(target);
+
+      // Always clear first to ensure Redux registers a fresh change even if ID is same
+      dispatch(clearZoomRequest());
+      dispatch(setIsExpanded(true));
 
       if (target.layerType === LayerType.THEMATIC) {
         dispatch(
@@ -77,33 +80,33 @@ export const useZoomToLayer = () => {
       }
 
       if (target.layerType === LayerType.VECTOR) {
-        const metadata = target.assetId ? vectorLayersMetadata[target.assetId] : null;
+        const assetId = target.assetId || target.name;
+        const metadata = assetId ? vectorLayersMetadata[assetId] : null;
+        
         dispatch(
           requestZoomToLayer({
-            id: buildZoomId(target.assetId || target.name),
+            id: buildZoomId(assetId),
             layerType: target.layerType,
             assetId: target.assetId,
             name: target.name,
-            bounds: metadata?.[0]?.bounds,
+            bounds: metadata?.[0]?.bounds || metadata?.[0]?.wgs84_bounds,
           })
         );
         return;
       }
 
       // RASTER: pre-resolve bounds from React Query cache if the layer is already loaded.
-      // If cached, zoom is immediate (no async getRasterAccess in useMapZoom needed).
-      // If not cached, useMapZoom handles the async fetch as a fallback.
       const cachedAccess = target.assetId
         ? queryClient.getQueryData<RasterAccess>(["raster", target.assetId, sessionId])
         : null;
-
+      
       dispatch(
         requestZoomToLayer({
           id: buildZoomId(target.assetId || target.name),
           layerType: target.layerType,
           assetId: target.assetId,
           name: target.name,
-          bounds: cachedAccess?.metadata?.wgs84_bounds,
+          bounds: cachedAccess?.metadata?.wgs84_bounds || cachedAccess?.metadata?.bounds,
         })
       );
     },

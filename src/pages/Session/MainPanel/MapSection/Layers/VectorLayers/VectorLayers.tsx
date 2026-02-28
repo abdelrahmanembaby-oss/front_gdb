@@ -1,9 +1,10 @@
 import {
   selectSelectedLayers,
   selectVectorLayersMetadata,
+  setVectorLayerMetadata,
 } from "@/redux/slices/mapSlice";
-import React from "react";
-import { useSelector } from "react-redux";
+import React, { useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import VectorLayer from "./VectorLayer";
 import { LayerType } from "@/constants/layerTypes";
@@ -16,13 +17,22 @@ interface VectorLayerWrapperProps {
 
 const VectorLayerWrapper: React.FC<VectorLayerWrapperProps> = ({ assetId, layerIndex }) => {
   const { id: sessionId } = useParams<{ id: string }>();
+  const dispatch = useDispatch();
   const vectorLayersMetadata = useSelector(selectVectorLayersMetadata);
-  
+
   const { url, metadata, isLoading } = useVectorTileSource(assetId, sessionId);
+
+  // Sync metadata to Redux whenever the hook returns data — including React Query
+  // cache hits where the queryFn doesn't re-run and the dispatch inside it is skipped.
+  // This ensures vectorLayersMetadata is always populated for zoom-to-layer to work.
+  useEffect(() => {
+    if (metadata.length > 0 && !vectorLayersMetadata[assetId]) {
+      dispatch(setVectorLayerMetadata({ assetId, metadata }));
+    }
+  }, [assetId, metadata, vectorLayersMetadata, dispatch]);
 
   if (isLoading || !url) return null;
 
-  // Use the merged metadata from Redux (hook handles the dispatch)
   const finalMetadata = vectorLayersMetadata[assetId] || metadata || [];
 
   return (
