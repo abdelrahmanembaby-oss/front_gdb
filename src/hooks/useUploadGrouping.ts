@@ -4,7 +4,8 @@ import {
   buildGroupsByRawBasename, 
   validateGroupsPerRaw, 
   getMissingExts, 
-  rawBasename 
+  rawBasename,
+  normalizeFileExtensions
 } from "../utils/uploadUtils";
 import type { FormatConfig } from "../types/upload.types";
 import { UploadTaskManager } from "../services/UploadTaskManager";
@@ -41,7 +42,8 @@ export const useUploadGrouping = (
   }, []);
 
   const validateAndPrepare = useCallback(() => {
-    const realFiles = files;
+    // 🔹 Normalization: Rename .tiff to .tif before any further logic
+    const realFiles = normalizeFileExtensions(files);
     if (!realFiles.length) return null;
 
     // Filter out existing files that are part of the current active upload

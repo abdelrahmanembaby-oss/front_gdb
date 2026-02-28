@@ -31,6 +31,23 @@ export const extOf = (name: string): string => {
   return lastDot === -1 ? "" : name.slice(lastDot).toLowerCase();
 };
 
+/**
+ * Normalizes file extensions before processing (e.g., .tiff -> .tif)
+ * This is fast as it only creates a new File reference, no data is copied.
+ */
+export const normalizeFileExtensions = (files: File[]): File[] => {
+  return files.map((f) => {
+    if (f.name.toLowerCase().endsWith(".tiff")) {
+      const newName = f.name.replace(/\.tiff$/i, ".tif");
+      return new File([f], newName, {
+        type: f.type,
+        lastModified: f.lastModified,
+      });
+    }
+    return f;
+  });
+};
+
 export type UploadGroup = {
   files: File[];
   exts: Set<string>;

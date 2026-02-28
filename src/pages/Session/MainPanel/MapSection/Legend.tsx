@@ -4,10 +4,12 @@ import {
   selectIsExpanded,
   selectLayerStyles,
   selectSelectedLayers,
+  selectVectorLayersMetadata,
 } from "@/redux/slices/mapSlice";
 import { getColorForLayer } from "@/utils/colors";
 import { getBasename } from "@/utils/files";
 import { parseGdbLayerName } from "@/utils/gdb";
+import { resolveGeometryType } from "@/utils/mapUtils";
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaChevronDown, FaChevronUp } from "react-icons/fa";
@@ -25,6 +27,7 @@ const Legend: React.FC = () => {
 
   const vectorLayers = selectedLayers.filter((l) => l.layerType === LayerType.VECTOR);
   const rasterLayers = selectedLayers.filter((l) => l.layerType === LayerType.RASTER);
+  const vectorLayersMetadata = useSelector(selectVectorLayersMetadata);
 
   // Vector queries (Pure UI display, no task triggers)
   const vectorQueries = useQueries({
@@ -141,7 +144,11 @@ const Legend: React.FC = () => {
                 </div>
               </div>
               <div className="flex-shrink-0">
-                <SymbologyEditor assetId={v.assetId} defaultColor={defaultColor} />
+                <SymbologyEditor
+                  assetId={v.assetId}
+                  defaultColor={defaultColor}
+                  geometryTypes={(vectorLayersMetadata[v.assetId] || []).map(resolveGeometryType)}
+                />
               </div>
             </div>
           );

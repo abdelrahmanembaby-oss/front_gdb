@@ -3,6 +3,7 @@ import React, { useEffect } from "react";
 import { useSelector } from "react-redux";
 import { selectLayerStyles } from "../../../../../../redux/slices/mapSlice";
 import { getColorForLayer } from "../../../../../../utils/colors";
+import { resolveGeometryType } from "../../../../../../utils/mapUtils";
 
 interface VectorLayerMetadata {
   id: string;
@@ -31,45 +32,6 @@ const getLayerType = (geomType: string): "fill" | "line" | "circle" => {
   return "circle";
 };
 
-const getLayerPaint = (geomType: string, defaultColor: string, customStyle?: any) => {
-  const type = getLayerType(geomType);
-  const color = customStyle?.fillColor || defaultColor;
-  const strokeColor = customStyle?.strokeColor || color;
-  
-  const showFill = customStyle?.showFill !== undefined ? customStyle.showFill : true;
-  const fillOpacity = showFill ? (customStyle?.fillOpacity !== undefined ? customStyle.fillOpacity : 0.4) : 0;
-  
-  const showStroke = customStyle?.showStroke !== undefined ? customStyle.showStroke : true;
-  const strokeWidth = customStyle?.strokeWidth !== undefined ? customStyle.strokeWidth : (type === "line" ? 2 : 1);
-  const strokeOpacity = showStroke ? 1 : 0;
-
-  const circleRadius = customStyle?.circleRadius !== undefined ? customStyle.circleRadius : 5;
-
-  switch (type) {
-    case "fill":
-      return {
-        "fill-color": color,
-        "fill-opacity": fillOpacity,
-        "fill-outline-color": strokeOpacity > 0 ? strokeColor : "transparent",
-      };
-    case "line":
-      return {
-        "line-color": strokeColor,
-        "line-width": strokeWidth,
-        "line-opacity": strokeOpacity,
-      };
-    case "circle":
-      return {
-        "circle-color": color,
-        "circle-opacity": fillOpacity > 0 ? 1 : 0, // Using fill toggle for circle body
-        "circle-radius": circleRadius,
-        "circle-stroke-width": strokeWidth,
-        "circle-stroke-color": strokeColor,
-        "circle-stroke-opacity": strokeOpacity,
-      };
-  }
-};
-
 const VectorLayer: React.FC<VectorLayerProps> = ({
   layerData,
   layerIndex,
@@ -78,7 +40,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   const defaultColor = getColorForLayer(layerIndex);
   const layerStyles = useSelector(selectLayerStyles);
   const customStyle = layerData.assetId ? layerStyles[layerData.assetId] : undefined;
-  
+
   const sourceId = `${layerData.name}`;
   const { current: map } = useMap();
 
@@ -99,15 +61,15 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
 
   // Get min/max zoom and bounds from metadata (use first layer's values or defaults)
   const sourceMinZoom = metadata[0]?.minzoom !== undefined ? Number(metadata[0].minzoom) : 0;
-  
-  // 🔹 Overzooming Strategy: 
+
+  // 🔹 Overzooming Strategy:
   // We cap the source's maxzoom (where it stops requesting data) at a reasonable limit (14).
   // But we allow the layers to go much higher (24) so MapLibre "overzooms" the tiles.
-  const DEFAULT_MAX_DATA_ZOOM = 14; 
-  const sourceMaxZoom = metadata[0]?.maxzoom !== undefined 
-    ? Math.min(Number(metadata[0].maxzoom), DEFAULT_MAX_DATA_ZOOM) 
+  const DEFAULT_MAX_DATA_ZOOM = 14;
+  const sourceMaxZoom = metadata[0]?.maxzoom !== undefined
+    ? Math.min(Number(metadata[0].maxzoom), DEFAULT_MAX_DATA_ZOOM)
     : DEFAULT_MAX_DATA_ZOOM;
-  
+
   let sourceBounds: any = metadata[0]?.bounds;
   if (typeof sourceBounds === "string") {
     sourceBounds = sourceBounds.split(",").map(Number);
@@ -115,7 +77,6 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
     sourceBounds = sourceBounds.map(Number);
   }
 
-  // Use the URL from VectorLayers.tsx directly
   const mvtUrl = layerData.url;
   const isTileJson = mvtUrl.toLowerCase().endsWith(".json");
 
@@ -123,7 +84,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
     id: sourceId,
     type: "vector",
     url: mvtUrl,
-    // Only provide these if it's a raw tile template. 
+    // Only provide these if it's a raw tile template.
     // If it's a TileJSON (.json), MapLibre handles this internally from the JSON content.
     ...(!isTileJson ? {
       minzoom: isNaN(sourceMinZoom) ? 0 : sourceMinZoom,
@@ -133,26 +94,105 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
     scheme: "xyz",
   };
 
+  // Resolve shared style values once
+  const color = customStyle?.fillColor || defaultColor;
+  const strokeColor = customStyle?.strokeColor || color;
+  const showFill = customStyle?.showFill !== undefined ? customStyle.showFill : true;
+  const fillOpacity = showFill
+    ? (customStyle?.fillOpacity !== undefined ? customStyle.fillOpacity : 0.4)
+    : 0;
+  const showStroke = customStyle?.showStroke !== undefined ? customStyle.showStroke : true;
+  const strokeOpacity = showStroke ? 1 : 0;
+  const circleRadius = customStyle?.circleRadius !== undefined ? customStyle.circleRadius : 5;
+
   return (
     <Source {...sourceProps}>
       {metadata.length > 0 ? (
-        metadata.map((layerMeta) => {
+        metadata.flatMap((layerMeta) => {
           const layerId = `${sourceId}-${layerMeta.id}`;
-          const geomType = layerMeta.id.toLowerCase().includes("point") ? "Point" : (layerMeta.geometry || "Polygon");
+          const geomType = resolveGeometryType(layerMeta);
+          const type = getLayerType(geomType);
           const sourceLayer = layerMeta.id;
+          // Default stroke width differs per geometry type
+          const strokeWidth = customStyle?.strokeWidth !== undefined
+            ? customStyle.strokeWidth
+            : (type === "line" ? 2 : 1);
 
-          return (
+          if (type === "fill") {
+            // Polygons: use a fill layer + a separate line layer for the stroke.
+            // MapLibre's fill-outline-color has no width property (always 1px),
+            // so a dedicated line layer is required for configurable border width.
+            // This also makes fill and stroke toggles fully independent.
+            return [
+              <Layer
+                key={`${layerId}-fill`}
+                id={`${layerId}-fill`}
+                minzoom={0}
+                maxzoom={24}
+                type="fill"
+                source={sourceId}
+                source-layer={sourceLayer}
+                paint={{
+                  "fill-color": color,
+                  "fill-opacity": fillOpacity,
+                }}
+              />,
+              <Layer
+                key={`${layerId}-stroke`}
+                id={`${layerId}-stroke`}
+                minzoom={0}
+                maxzoom={24}
+                type="line"
+                source={sourceId}
+                source-layer={sourceLayer}
+                paint={{
+                  "line-color": strokeColor,
+                  "line-width": strokeWidth,
+                  "line-opacity": strokeOpacity,
+                }}
+              />,
+            ];
+          }
+
+          if (type === "line") {
+            return [
+              <Layer
+                key={layerId}
+                id={layerId}
+                minzoom={0}
+                maxzoom={24}
+                type="line"
+                source={sourceId}
+                source-layer={sourceLayer}
+                paint={{
+                  "line-color": strokeColor,
+                  "line-width": strokeWidth,
+                  "line-opacity": strokeOpacity,
+                }}
+              />,
+            ];
+          }
+
+          // circle / point
+          return [
             <Layer
               key={layerId}
               id={layerId}
               minzoom={0}
               maxzoom={24}
-              type={getLayerType(geomType)}
+              type="circle"
               source={sourceId}
               source-layer={sourceLayer}
-              paint={getLayerPaint(geomType, defaultColor, customStyle)}
-            />
-          );
+              paint={{
+                "circle-color": color,
+                "circle-opacity": fillOpacity > 0 ? 1 : 0,
+                "circle-radius": circleRadius,
+                "circle-stroke-width": strokeWidth,
+                "circle-stroke-color": strokeColor,
+                "circle-stroke-opacity": strokeOpacity,
+              }}
+            />,
+          ];
         })
       ) : (
         <Layer
@@ -162,7 +202,10 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           maxzoom={24}
           source={sourceId}
           source-layer={layerData.assetId || sourceId}
-          paint={getLayerPaint("Polygon", defaultColor, customStyle)}
+          paint={{
+            "fill-color": color,
+            "fill-opacity": fillOpacity,
+          }}
         />
       )}
     </Source>
