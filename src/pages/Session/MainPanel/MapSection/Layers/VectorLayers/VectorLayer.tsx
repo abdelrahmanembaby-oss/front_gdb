@@ -113,16 +113,30 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           const geomType = resolveGeometryType(layerMeta);
           const type = getLayerType(geomType);
           const sourceLayer = layerMeta.id;
+          
+          // 🔹 Smart Filter Logic 🔹
+          const rawFilter = Array.isArray(layerMeta.maplibre_filter) ? layerMeta.maplibre_filter : null;
+          
+          // MapLibre 'filter' only supports data from tiles (Top 15).
+          // If the filter uses 'feature-state', we must apply it via opacity instead.
+          const isFeatureStateFilter = JSON.stringify(rawFilter || "").includes("feature-state");
+          
+          const mapFilter = isFeatureStateFilter ? undefined : (rawFilter || undefined);
+          const stateFilter = isFeatureStateFilter ? rawFilter : null;
+
           // Default stroke width differs per geometry type
           const strokeWidth = customStyle?.strokeWidth !== undefined
             ? customStyle.strokeWidth
             : (type === "line" ? 2 : 1);
 
+          // Helper to wrap opacity with state filter if needed
+          const getOpacity = (baseOpacity: number) => {
+            if (!stateFilter) return baseOpacity;
+            // If stateFilter is true, show (baseOpacity), else hide (0)
+            return ["case", stateFilter, baseOpacity, 0];
+          };
+
           if (type === "fill") {
-            // Polygons: use a fill layer + a separate line layer for the stroke.
-            // MapLibre's fill-outline-color has no width property (always 1px),
-            // so a dedicated line layer is required for configurable border width.
-            // This also makes fill and stroke toggles fully independent.
             return [
               <Layer
                 key={`${layerId}-fill`}
@@ -132,9 +146,10 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
                 type="fill"
                 source={sourceId}
                 source-layer={sourceLayer}
+                {...(mapFilter ? { filter: mapFilter } : {})}
                 paint={{
                   "fill-color": color,
-                  "fill-opacity": fillOpacity,
+                  "fill-opacity": getOpacity(fillOpacity),
                 }}
               />,
               <Layer
@@ -145,10 +160,11 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
                 type="line"
                 source={sourceId}
                 source-layer={sourceLayer}
+                {...(mapFilter ? { filter: mapFilter } : {})}
                 paint={{
                   "line-color": strokeColor,
                   "line-width": strokeWidth,
-                  "line-opacity": strokeOpacity,
+                  "line-opacity": getOpacity(strokeOpacity),
                 }}
               />,
             ];
@@ -164,10 +180,11 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
                 type="line"
                 source={sourceId}
                 source-layer={sourceLayer}
+                {...(mapFilter ? { filter: mapFilter } : {})}
                 paint={{
                   "line-color": strokeColor,
                   "line-width": strokeWidth,
-                  "line-opacity": strokeOpacity,
+                  "line-opacity": getOpacity(strokeOpacity),
                 }}
               />,
             ];
@@ -183,13 +200,14 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
               type="circle"
               source={sourceId}
               source-layer={sourceLayer}
+              {...(mapFilter ? { filter: mapFilter } : {})}
               paint={{
                 "circle-color": color,
-                "circle-opacity": fillOpacity > 0 ? 1 : 0,
+                "circle-opacity": getOpacity(fillOpacity > 0 ? 1 : 0),
                 "circle-radius": circleRadius,
                 "circle-stroke-width": strokeWidth,
                 "circle-stroke-color": strokeColor,
-                "circle-stroke-opacity": strokeOpacity,
+                "circle-stroke-opacity": getOpacity(strokeOpacity),
               }}
             />,
           ];

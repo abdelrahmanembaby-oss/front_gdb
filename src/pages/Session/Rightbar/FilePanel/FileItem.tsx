@@ -136,9 +136,16 @@ export const FileItem: React.FC<FileItemProps> = ({
           <div className="flex-shrink-0">{getFileTypeIcon()}</div>
 
           <div className="flex flex-col min-w-0">
-            <span className="text-xs font-medium text-gray-800 truncate" title={file.name}>
-              {getBasename(file.name)}
-            </span>
+            <div className="flex items-center gap-1 min-w-0">
+              <span className="text-xs font-medium text-gray-800 truncate" title={file.name}>
+                {getBasename(file.name)} {file.metadata?.is_logical && "🔗"}
+              </span>
+              {file.status === "ready" && file.metadata?.is_logical && (
+                <span className="inline-flex items-center px-1 py-0.5 rounded text-[8px] font-bold bg-blue-100 text-blue-700 uppercase tracking-wider">
+                  Virtual
+                </span>
+              )}
+            </div>
             <div className="flex items-center text-[10px] text-gray-500 gap-1">
               <span>{file.size}</span>
               <span className="w-0.5 h-0.5 rounded-full bg-gray-400" />

@@ -81,7 +81,13 @@ export const useZoomToLayer = () => {
 
       if (target.layerType === LayerType.VECTOR) {
         const assetId = target.assetId || target.name;
-        const metadata = assetId ? vectorLayersMetadata[assetId] : null;
+        
+        // Resolve logical parent if applicable for metadata lookup
+        const file = (queryClient.getQueryData<{ files: any[] }>(["files", sessionId])?.files || [])
+          .find(f => f.asset_id === target.assetId);
+        
+        const effectiveId = file?.metadata?.parent_asset_id || assetId;
+        const metadata = vectorLayersMetadata[effectiveId];
         
         dispatch(
           requestZoomToLayer({

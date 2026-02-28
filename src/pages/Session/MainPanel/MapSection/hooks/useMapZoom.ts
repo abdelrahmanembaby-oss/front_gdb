@@ -68,6 +68,13 @@ export const useMapZoom = () => {
 
     // ─── VECTOR ─────────────────────────────────────────────────────────────
     if (zoomRequest.layerType === LayerType.VECTOR && (zoomRequest.assetId || zoomRequest.name)) {
+      // 🔹 FIX: Prefer bounds from the request (pre-resolved by useZoomToLayer)
+      const fastBounds = parseBounds(zoomRequest.bounds);
+      if (fastBounds) {
+        fitBounds(fastBounds);
+        return;
+      }
+
       const assetId = zoomRequest.assetId || zoomRequest.name!;
       const meta = vectorLayersMetadata[assetId];
       if (!meta) return; 

@@ -54,6 +54,13 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
       let minzoom = rawMetadata.minzoom;
       let maxzoom = rawMetadata.maxzoom;
 
+      // Fallback for rich layers array (like ports.geojson)
+      if (Array.isArray(rawMetadata.layers) && rawMetadata.layers.length > 0) {
+        if (rawMetadata.layers[0].geometry_type) {
+          detectedGeometry = rawMetadata.layers[0].geometry_type;
+        }
+      }
+
       if (rawMetadata.json) {
         try {
           const parsedJson = JSON.parse(rawMetadata.json);
@@ -73,21 +80,29 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
         }
       }
 
+      // 🔹 Overzooming Protection 🔹
+      // Ensure maxzoom is at least 14 so tiles don't disappear when zooming in.
+      const safeMaxZoom = (maxzoom !== undefined && maxzoom !== null) ? Math.max(Number(maxzoom), 14) : 14;
+
       const meta = [{ 
         id: layerName, 
         geometry: detectedGeometry, 
-        minzoom: minzoom !== undefined ? Number(minzoom) : undefined,
-        maxzoom: maxzoom !== undefined ? Number(maxzoom) : undefined,
+        minzoom: minzoom !== undefined ? Number(minzoom) : 0,
+        maxzoom: safeMaxZoom,
         ...rawMetadata 
       }];
 
+      // 🔹 PoC Integration: Merge rich metadata from access response 
+      // (This carries logical view properties like 'maplibre_filter')
+      const finalMeta = meta.map(m => ({ ...m, ...tokenData.metadata }));
+
       // Sync to Redux for global features (Zoom, etc.)
-      dispatch(setVectorLayerMetadata({ assetId: targetId, metadata: meta }));
+      dispatch(setVectorLayerMetadata({ assetId: targetId, metadata: finalMeta }));
 
       return {
         url: vectorUrl,
         token: tokenData.token,
-        metadata: meta
+        metadata: finalMeta
       };
     },
     enabled: (!!assetId || !!filename) && !!sessionId,
