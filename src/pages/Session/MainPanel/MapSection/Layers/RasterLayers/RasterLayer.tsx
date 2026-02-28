@@ -7,11 +7,12 @@ interface RasterLayerProps {
   name: string;
   assetId: string;
   token: string;
+  internalToken: string;
   tileBaseUrl: string;
   internalTileUrl: string;
   fitOnLoad?: boolean;
-  colormap?: string; // optional colormap name or custom JSON colormap
-  rescale?: string; // optional rescale values e.g., "0,100"
+  colormap?: string;
+  rescale?: string;
   metadata?: any;
 }
 

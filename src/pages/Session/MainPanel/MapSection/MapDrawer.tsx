@@ -1,14 +1,14 @@
 import { config } from "@/config/config";
-import { 
-  setIsExpanded, 
-  setSelectedLayers, 
-  selectViewState, 
-  setViewState 
+import {
+  setIsExpanded,
+  setSelectedLayers,
+  selectViewState,
+  setViewState,
 } from "@/redux/slices/mapSlice";
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 import { isMapboxURL, transformMapboxUrl } from "maplibregl-mapbox-request-transformer";
-import React, { useCallback, useEffect, useMemo } from "react";
+import React, { useCallback, useMemo, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import BasemapToggle from "./BasemapToggle";
@@ -31,13 +31,12 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
 
   const { popupInfo, selectedFeatures, handleFeatureClick, handleClosePopup } = useMapClick();
 
-  // 🔹 Use persisted state if available, otherwise default to US center
-  const initialViewState = useMemo(() => {
-    if (persistedViewState) return persistedViewState;
-    return { longitude: -98.5795, latitude: 39.8283, zoom: 3 };
-  }, [persistedViewState]);
+  // Snapshot once on mount — initialViewState is only read by MapLibre on first render.
+  // useRef prevents recomputing on every moveEnd (persistedViewState changes frequently).
+  const initialViewState = useRef(
+    persistedViewState ?? { longitude: -98.5795, latitude: 39.8283, zoom: 3 }
+  ).current;
 
-  // 🔹 Only update Redux when movement ends to avoid performance lag
   const handleMoveEnd = useCallback((evt: any) => {
     const vs = evt.viewState;
     dispatch(setViewState({
@@ -45,7 +44,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       latitude: vs.latitude,
       zoom: vs.zoom,
       pitch: vs.pitch,
-      bearing: vs.bearing
+      bearing: vs.bearing,
     }));
   }, [dispatch]);
 
@@ -58,29 +57,24 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       return transformMapboxUrl(url, resourceType, config.mapboxApiKey);
     }
 
-    // 2. External Tile Server (devvtiles or devrtiles or local dev)
+    // 2. External Tile Server — per-domain keys prevent vector/raster token collision
     if (
-      url.includes("devvtiles.griidai.com") || 
+      url.includes("devvtiles.griidai.com") ||
       url.includes("devrtiles.griidai.com") ||
       url.includes("localhost:8002")
     ) {
-      const apiKey = sessionStorage.getItem("ext_tile_key");
+      const host = new URL(url).host;
+      const apiKey = sessionStorage.getItem(`ext_tile_key_${host}`);
       if (apiKey) {
-        return {
-          url,
-          headers: { "x-api-key": apiKey }
-        };
+        return { url, headers: { "x-api-key": apiKey } };
       }
     }
 
     // 3. Internal API Authentication
-    if (url.includes(config.apiBaseUrl) || url.startsWith('/api/v1/')) {
+    if (url.includes(config.apiBaseUrl) || url.startsWith("/api/v1/")) {
       const token = localStorage.getItem("access_token");
       if (token) {
-        return {
-          url,
-          headers: { 'Authorization': `Bearer ${token}` }
-        };
+        return { url, headers: { Authorization: `Bearer ${token}` } };
       }
     }
 
@@ -88,7 +82,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   }, []);
 
   const handleMapError = useCallback((evt: any) => {
-    console.error('[MapLibre Error]', evt.error);
+    if (evt.error) console.error("[MapLibre]", evt.error);
   }, []);
 
   const mapStyle = useMemo(() => ({ width: "100%", height: "100%" }), []);
@@ -104,6 +98,16 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         validateStyle={false}
         transformRequest={transformRequest}
         onError={handleMapError}
+        // Disable MapLibre's built-in ResizeObserver — MapEffects attaches its own
+        // ResizeObserver so the container and map stay in sync without double-firing.
+        trackResize={false}
+        // Faster tile fade-in (default 300ms feels sluggish on rapid layer toggles)
+        fadeDuration={100}
+        // Cap tile cache to avoid unbounded memory growth in long sessions
+        maxTileCacheSize={200}
+        // Disable MSAA antialiasing — no visual benefit for raster/vector tile maps,
+        // meaningful GPU memory savings especially on high-DPI screens
+        antialias={false}
       >
         <MapEffects isExpanded={isExpanded} />
         <NavigationControl position="top-right" />
@@ -114,7 +118,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         <RasterLayers />
         <Popup popupInfo={popupInfo} onClose={handleClosePopup} />
       </ReactMap>
-
     </div>
   );
 });

@@ -1,13 +1,13 @@
-import { FC, useEffect, useRef } from "react";
+import { FC, useEffect } from "react";
 import { useMap } from "@vis.gl/react-maplibre";
 import { useDispatch, useSelector } from "react-redux";
 import { useMapZoom } from "./hooks/useMapZoom";
 import { useUserLocation } from "./hooks/useUserLocation";
-import { 
-  selectHasInitialLocationZoom, 
-  selectZoomRequest, 
+import {
+  selectHasInitialLocationZoom,
+  selectZoomRequest,
   selectViewState,
-  setHasInitialLocationZoom 
+  setHasInitialLocationZoom,
 } from "@/redux/slices/mapSlice";
 
 interface MapEffectsProps {
@@ -20,7 +20,7 @@ const USER_LOCATION_ANIMATION_MS = 1000;
 const MapEffects: FC<MapEffectsProps> = ({ isExpanded }) => {
   const { current: map } = useMap();
   const dispatch = useDispatch();
-  
+
   // 1. Passive Hooks
   useMapZoom();
   const userLocation = useUserLocation();
@@ -30,39 +30,47 @@ const MapEffects: FC<MapEffectsProps> = ({ isExpanded }) => {
   const zoomRequest = useSelector(selectZoomRequest);
   const persistedViewState = useSelector(selectViewState);
 
-  // 3. Centralized "Initial Fly-to" Effect
+  // 3. ResizeObserver — call map.resize() whenever the container changes size.
+  // Handles drawer expand/collapse, window resize, and any layout changes.
+  // trackResize={false} on the Map component disables MapLibre's own observer
+  // so these don't double-fire.
   useEffect(() => {
-    // 🔹 Industrial Priority Rules:
+    if (!map) return;
+    let timer = 0;
+    const observer = new ResizeObserver(() => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => map.resize(), 150);
+    });
+    observer.observe(map.getContainer());
+    return () => { observer.disconnect(); clearTimeout(timer); };
+  }, [map]);
+
+  // 4. Centralized "Initial Fly-to" Effect
+  useEffect(() => {
     // Rule 1: Only move if map is ready and drawer is expanded
     if (!map || !isExpanded) return;
 
-    // Rule 2: Only move if we haven't already performed an initial zoom
+    // Rule 2: Only run once per session
     if (hasInitialZoomed) return;
 
     // Rule 3: STOP if an explicit zoom request is already pending (Priority 1)
     if (zoomRequest) return;
 
-    // Rule 4: STOP if we have a persisted ViewState (Priority 2: User's last look)
+    // Rule 4: STOP if we have a persisted ViewState — map already shows user's last position
     if (persistedViewState) {
       dispatch(setHasInitialLocationZoom(true));
       return;
     }
 
-    // Rule 5: Fly to user location if detected (Priority 3: One-time welcome)
+    // Rule 5: Fly to user location if detected (one-time welcome)
     if (userLocation) {
       const triggerFlyTo = () => {
-        // 🚀 Industrial Fix: Small delay to ensure container transition has started
-        // and dimensions are stable for the animation.
-        setTimeout(() => {
-          if (!map) return;
-          console.log("[MapEffects] Performing one-time initial fly to user:", userLocation);
-          map.flyTo({
-            center: [userLocation.lng, userLocation.lat],
-            zoom: USER_LOCATION_ZOOM,
-            duration: USER_LOCATION_ANIMATION_MS,
-          });
-          dispatch(setHasInitialLocationZoom(true));
-        }, 300);
+        map.flyTo({
+          center: [userLocation.lng, userLocation.lat],
+          zoom: USER_LOCATION_ZOOM,
+          duration: USER_LOCATION_ANIMATION_MS,
+        });
+        dispatch(setHasInitialLocationZoom(true));
       };
 
       if (map.loaded()) {
