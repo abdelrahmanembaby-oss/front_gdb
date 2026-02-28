@@ -38,7 +38,8 @@ export const useRasterTileAccess = (sessionId?: string) => {
         });
         const isExternal = !!res.data.metadata?.is_external;
         if (isExternal && res.data.token) {
-          sessionStorage.setItem("ext_tile_key", res.data.token);
+          const host = new URL(res.data.url || getTileBaseUrl()).host;
+          sessionStorage.setItem(`ext_tile_key_${host}`, res.data.token);
         }
 
         const access: RasterAccess = {

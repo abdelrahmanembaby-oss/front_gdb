@@ -42,7 +42,8 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
       // If external, use standard vector. If internal, use pmtiles:// range-proxy
       let vectorUrl = tokenData.url;
       if (isExternal) {
-        sessionStorage.setItem("ext_tile_key", tokenData.token);
+        const host = new URL(tokenData.url).host;
+        sessionStorage.setItem(`ext_tile_key_${host}`, tokenData.token);
       } else {
         const base = vectorUrl || `${config.apiBaseUrl.replace(/\/$/, "")}/tiles/pmtiles`;
         vectorUrl = `pmtiles://${base.replace(/\/$/, "")}?token=${tokenData.token}`;
