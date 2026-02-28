@@ -161,7 +161,7 @@ export const getMissingExts = (
 
 export const handleFileRenaming = (
   files: File[],
-  existingFiles: { name: string; kind: string; role: string }[]
+  existingFiles: { name: string; kind: string; file_format: string }[]
 ): { renamedFiles: File[]; renameMessages: string[]; renameMap?: Record<string, string> } => {
   // 1. Map existing files for fast lookup
   const existingByFullName = new Set(existingFiles.map(f => f.name.toLowerCase()));
@@ -169,7 +169,13 @@ export const handleFileRenaming = (
   // Stems of existing primary files grouped by kind
   const primaryStemsByKind: Record<string, Set<string>> = {};
   existingFiles.forEach(f => {
-    if (f.role === "primary" || f.role === "cog" || f.role === "geoparquet") {
+    // Primary files are identified by being cog, geoparquet, or NOT a sidecar
+    // In the new model, file_format represents the format.
+    // For now we keep the logic of identifying 'important' files to avoid stem collisions.
+    const isPrimary = f.file_format === "cog" || f.file_format === "geoparquet" || f.file_format === "shp" || f.file_format === "csv"; 
+    // Actually, any existing file with a name is a collision candidate for 'existingByFullName'.
+    // primaryStemsByKind is used for a more specific 'stem' collision.
+    if (isPrimary) {
       if (!primaryStemsByKind[f.kind]) primaryStemsByKind[f.kind] = new Set();
       primaryStemsByKind[f.kind].add(rawBasename(f.name).toLowerCase());
     }

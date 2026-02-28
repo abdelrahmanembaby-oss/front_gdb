@@ -13,7 +13,7 @@ import { setSessionState, clearSession } from "../redux/slices/uploadSlice";
 interface UploadInstruction {
   upload_id: string;
   filename: string;
-  role: string;             // "primary" | "sidecar"
+  file_format: string;      // "shp", "tif", etc.
   upload_url: string;       // GCS resumable session URI
   upload_type: string;
   resume_offset?: number;   // Bytes already received by GCS
@@ -347,22 +347,10 @@ export class UploadTaskManager {
         }
 
         // Process each basename group as a separate asset
-        const allInstructions: Array<{ file: File; instruction: UploadInstruction; assetId: string }> = [];
+        const allInstructions: Array<{ file: File; instruction: UploadInstruction; assetId: string; isPrimary: boolean }> = [];
 
         for (const [basename, groupFiles] of groupsByBasename) {
-          const filesMeta = groupFiles.map(f => {
-            const ext = "." + f.name.split(".").pop()?.toLowerCase();
-            let role = "primary";
-
-            // Determine role for proper backend handling
-            if (selectedFormat.includes("shapefile")) {
-              role = ext === ".shp" ? "primary" : "sidecar";
-            } else if (cfg && !primaryExts.includes(ext)) {
-              role = "sidecar";
-            }
-
-            return { role, filename: f.name, size_bytes: f.size };
-          });
+          const filesMeta = groupFiles.map(f => ({ filename: f.name, size_bytes: f.size }));
 
           const initRes = await api.post<{
             asset_id: string;
@@ -375,10 +363,22 @@ export class UploadTaskManager {
 
           // Map instructions back to files WITH asset_id
           initRes.data.files.forEach((instr, idx) => {
+            const file = groupFiles[idx];
+            const ext = "." + file.name.split(".").pop()?.toLowerCase();
+            let isPrimary = true;
+
+            // Determine if this is the primary file for weighting
+            if (selectedFormat.includes("shapefile")) {
+              isPrimary = ext === ".shp";
+            } else if (cfg && !primaryExts.includes(ext)) {
+              isPrimary = false;
+            }
+
             allInstructions.push({
-              file: groupFiles[idx],
+              file,
               instruction: instr,
-              assetId: initRes.data.asset_id  // Store asset_id for each file
+              assetId: initRes.data.asset_id,  // Store asset_id for each file
+              isPrimary
             });
           });
         }
@@ -394,13 +394,9 @@ export class UploadTaskManager {
             this.fileProgressMaps.set(sessionId, fileMap);
         }
 
-        allInstructions.forEach(({ file, instruction: instr, assetId }) => {
-          const lowerName = file.name.toLowerCase();
-
+        allInstructions.forEach(({ file, instruction: instr, assetId, isPrimary }) => {
           // Apply weighting (70/30) to all primary files since they all undergo preprocessing now.
-          // Note: Sidecar files (like .shx, .dbf) don't get their own preprocessing tasks,
-          // they are consumed by the primary file's task.
-          const isWeighted = preprocessingEnabled && instr.role === "primary";
+          const isWeighted = preprocessingEnabled && isPrimary;
 
           // Use resume_offset directly — bytes already received by GCS
           let initialLoaded = instr.resume_offset || 0;
@@ -415,7 +411,7 @@ export class UploadTaskManager {
             assetId: assetId,  // Store asset_id for task tracking
             isResumed: (instr.resume_offset != null && instr.resume_offset > 0),
             isWeighted,
-            role: instr.role as any || "primary"
+            file_format: instr.file_format as any || "raw"
           };
 
           fileMap!.set(file.name, progress);

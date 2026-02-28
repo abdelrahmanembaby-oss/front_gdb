@@ -391,7 +391,7 @@ export interface JobPerformanceReportItem {
   file_count?: number | null;
   io_metrics?: {
     inputs: { id?: string; name: string; size_bytes: number }[];
-    outputs: { id?: string; name: string; size_bytes: number; role?: string; purpose?: string }[];
+    outputs: { id?: string; name: string; size_bytes: number; file_format?: string; purpose?: string }[];
     total_bytes: number;
     file_count: number;
   } | null;

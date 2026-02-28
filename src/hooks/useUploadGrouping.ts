@@ -57,7 +57,7 @@ export const useUploadGrouping = (
       .map(f => ({
         name: f.name,
         kind: f.kind,
-        role: f.role || "primary"
+        file_format: f.file_format || "raw"
       }));
 
     const { renamedFiles, renameMessages, renameMap } = handleFileRenaming(realFiles, trulyExistingMetadata);

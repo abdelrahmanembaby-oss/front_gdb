@@ -79,16 +79,16 @@ import {
     const layerProgress = useSelector(selectLayerProgress);
 
     // Helper function to get file type icon
-    const getFileTypeIcon = (filename: string, kind?: string) => {
-        const classification = classifyFile(filename, { kind });
+    const getFileTypeIcon = (filename: string, kind?: string, file_format?: string) => {
+        const classification = classifyFile(filename, { kind, file_format });
         const IconComponent = classification.icon.icon;
         const config = classification.icon;
         return <IconComponent size={config.size} className={config.className} title={config.title} />;
     };
 
     // Get type text for display (keeping from new version)
-    const getTypeText = (filename: string, kind?: string) => {
-        return classifyFile(filename, { kind }).label;
+    const getTypeText = (filename: string, kind?: string, file_format?: string) => {
+        return classifyFile(filename, { kind, file_format }).label;
     };
 
     const { data: allFiles = [], isLoading: loadingTempFiles } = useQuery({
@@ -159,7 +159,7 @@ import {
     );
 
     const handleToggleFile = async (file: SessionFile) => {
-        const layerType = classifyFile(file.name, { kind: file.kind }).isRaster
+        const layerType = classifyFile(file.name, { kind: file.kind, file_format: file.file_format }).isRaster
             ? LayerType.RASTER
             : LayerType.VECTOR;
         const isCurrentlySelected = selectedLayers.some(
@@ -218,7 +218,7 @@ import {
     };
 
     const handleZoomFile = (file: SessionFile) => {
-        const isRaster = classifyFile(file.name, { kind: file.kind }).isRaster;
+        const isRaster = classifyFile(file.name, { kind: file.kind, file_format: file.file_format }).isRaster;
         zoomToLayer({
             layerType: isRaster ? LayerType.RASTER : LayerType.VECTOR,
             assetId: file.asset_id,
@@ -328,7 +328,7 @@ import {
                                                     </button>
                                                 )}
                                                 <div className="flex-shrink-0">
-                                                    {getFileTypeIcon(file.name, file.kind)}
+                                                    {getFileTypeIcon(file.name, file.kind, file.file_format)}
                                                 </div>
                                                 <div className="flex flex-col min-w-0">
                                                     <span className="text-xs font-semibold text-gray-800 truncate">
@@ -337,7 +337,7 @@ import {
                                                     <div className="flex items-center text-[10px] text-gray-500 gap-1">
                                                         <span>{file.size}</span>
                                                         <span className="w-0.5 h-0.5 rounded-full bg-gray-400" />
-                                                        <span>{getTypeText(file.name, file.kind)}</span>
+                                                        <span>{getTypeText(file.name, file.kind, file.file_format)}</span>
                                                     </div>
                                                 </div>
                                             </div>

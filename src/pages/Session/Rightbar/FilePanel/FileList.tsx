@@ -57,7 +57,7 @@ export const FileList: React.FC<FileListProps> = ({
   return (
     <ul className="space-y-1.5">
       {files.map((file) => (
-        classifyFile(file.name, { kind: file.kind }).isGdb ? (
+        classifyFile(file.name, { kind: file.kind, file_format: file.file_format }).isGdb ? (
           <GdbFileItem
             key={file.asset_id}
             file={file}

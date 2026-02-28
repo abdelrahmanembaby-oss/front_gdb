@@ -31,7 +31,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   onDownload,
   onDelete,
 }) => {
-  const classification = classifyFile(file.name, { kind: file.kind });
+  const classification = classifyFile(file.name, { kind: file.kind, file_format: file.file_format });
   const isTableFile = classification.isTable;
   const isMapFile = classification.isMap;
   const isRasterFile = classification.isRaster;

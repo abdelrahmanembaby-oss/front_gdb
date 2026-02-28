@@ -15,6 +15,6 @@ export type SessionFile = {
   last_modified?: string;
   created_at?: string;
   is_temp: boolean;
-  role?: string;                 // primary | sidecar | cog | geoparquet | visualization
+  file_format?: string;          // geoparquet | cog | shapefile | csv | etc.
   status?: string;               // uploading | processing | ready | failed
 };

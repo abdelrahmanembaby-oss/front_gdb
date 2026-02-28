@@ -485,12 +485,11 @@ export default function DevPerformance() {
                                               </div>
                                             </div>
                                             <div className="flex items-center gap-3 mt-2.5 w-full">
-                                              <div className="flex items-center gap-1.5">
-                                                <div className="w-1 h-1 rounded-full bg-slate-300" />
-                                                <span className="text-[9px] font-black text-slate-400 uppercase">{f.role || 'data'}</span>
-                                              </div>
-                                              <div className="flex items-center gap-1.5">
-                                                <div className="w-1 h-1 rounded-full bg-slate-300" />
+                                            <div className="flex items-center gap-1.5">
+                                              <div className="w-1 h-1 rounded-full bg-slate-300" />
+                                              <span className="text-[9px] font-black text-slate-400 uppercase">{f.file_format || 'data'}</span>
+                                            </div>
+                                            <div className="flex items-center gap-1.5">                                                <div className="w-1 h-1 rounded-full bg-slate-300" />
                                                 <span className="text-[9px] text-slate-400 italic font-medium">{f.purpose}</span>
                                               </div>
                                             </div>

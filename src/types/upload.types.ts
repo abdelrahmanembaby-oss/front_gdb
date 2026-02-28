@@ -23,7 +23,7 @@ export interface FileProgress {
   isResumed?: boolean; // Added: To accurately show "Resuming" UI without flicker
   error?: string;
   isWeighted?: boolean; // Track if file uses 70/30 weighted progress
-  role?: string; // File role: "primary", "sidecar", or specific extension for shapefiles
+  file_format?: string; // File format: "geoparquet", "cog", etc.
 }
 
 export interface PersistedUploadState {
