@@ -5,7 +5,7 @@ import {
   selectLayerStyles,
   type LayerStyle 
 } from "../../../../../../redux/slices/mapSlice";
-import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "@heroui/react";
+import { Button, Input, Popover, PopoverContent, PopoverTrigger, Checkbox } from "@heroui/react";
 import { FaPalette } from "react-icons/fa";
 
 interface SymbologyEditorProps {
@@ -20,8 +20,12 @@ const SymbologyEditor: React.FC<SymbologyEditorProps> = ({ assetId, defaultColor
 
   const fillColor = currentStyle.fillColor || defaultColor;
   const fillOpacity = currentStyle.fillOpacity !== undefined ? currentStyle.fillOpacity : 0.4;
+  const showFill = currentStyle.showFill !== undefined ? currentStyle.showFill : true;
+  
   const strokeColor = currentStyle.strokeColor || fillColor;
   const strokeWidth = currentStyle.strokeWidth !== undefined ? currentStyle.strokeWidth : 1;
+  const showStroke = currentStyle.showStroke !== undefined ? currentStyle.showStroke : true;
+  
   const circleRadius = currentStyle.circleRadius !== undefined ? currentStyle.circleRadius : 5;
 
   const handleChange = (style: Partial<LayerStyle>) => {
@@ -42,81 +46,107 @@ const SymbologyEditor: React.FC<SymbologyEditorProps> = ({ assetId, defaultColor
         <div className="p-3 w-64 flex flex-col gap-4 bg-white">
           <h3 className="text-sm font-bold border-b pb-2 mb-1">Symbology Editor</h3>
           
-          {/* Fill Color */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Fill Color</label>
-            <div className="flex items-center gap-3">
-              <input 
-                type="color" 
-                value={fillColor}
-                onChange={(e) => handleChange({ fillColor: e.target.value })}
-                className="w-8 h-8 rounded cursor-pointer border-none p-0 bg-transparent"
-              />
-              <Input 
-                size="sm"
-                variant="bordered"
-                className="flex-1"
-                value={fillColor}
-                onChange={(e) => handleChange({ fillColor: e.target.value })}
-              />
-            </div>
-          </div>
-
-          {/* Fill Opacity */}
-          <div className="flex flex-col gap-1.5">
+          {/* Fill Section */}
+          <div className="flex flex-col gap-3">
             <div className="flex justify-between items-center">
-              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Opacity</label>
-              <span className="text-xs font-medium bg-gray-100 px-1.5 py-0.5 rounded text-gray-600">{Math.round(fillOpacity * 100)}%</span>
+              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Fill</label>
+              <Checkbox 
+                size="sm" 
+                isSelected={showFill} 
+                onValueChange={(val) => handleChange({ showFill: val })}
+              >
+                <span className="text-[10px] text-gray-400">Show</span>
+              </Checkbox>
             </div>
-            <input 
-              type="range" 
-              min="0" 
-              max="1" 
-              step="0.01" 
-              value={fillOpacity}
-              onChange={(e) => handleChange({ fillOpacity: parseFloat(e.target.value) })}
-              className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
-            />
+            
+            {showFill && (
+              <>
+                <div className="flex items-center gap-3">
+                  <input 
+                    type="color" 
+                    value={fillColor}
+                    onChange={(e) => handleChange({ fillColor: e.target.value })}
+                    className="w-8 h-8 rounded cursor-pointer border-none p-0 bg-transparent"
+                  />
+                  <Input 
+                    size="sm"
+                    variant="bordered"
+                    className="flex-1"
+                    value={fillColor}
+                    onChange={(e) => handleChange({ fillColor: e.target.value })}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex justify-between items-center">
+                    <span className="text-[10px] font-medium text-gray-400 uppercase">Opacity</span>
+                    <span className="text-xs font-medium bg-gray-100 px-1.5 py-0.5 rounded text-gray-600">{Math.round(fillOpacity * 100)}%</span>
+                  </div>
+                  <input 
+                    type="range" 
+                    min="0" 
+                    max="1" 
+                    step="0.01" 
+                    value={fillOpacity}
+                    onChange={(e) => handleChange({ fillOpacity: parseFloat(e.target.value) })}
+                    className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                  />
+                </div>
+              </>
+            )}
           </div>
 
-          {/* Stroke Color */}
-          <div className="flex flex-col gap-1.5 border-t pt-3">
-            <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Border Color</label>
-            <div className="flex items-center gap-3">
-              <input 
-                type="color" 
-                value={strokeColor}
-                onChange={(e) => handleChange({ strokeColor: e.target.value })}
-                className="w-8 h-8 rounded cursor-pointer border-none p-0 bg-transparent"
-              />
-              <Input 
-                size="sm"
-                variant="bordered"
-                className="flex-1"
-                value={strokeColor}
-                onChange={(e) => handleChange({ strokeColor: e.target.value })}
-              />
-            </div>
-          </div>
-
-          {/* Stroke Width */}
-          <div className="flex flex-col gap-1.5">
+          {/* Border Section */}
+          <div className="flex flex-col gap-3 border-t pt-3">
             <div className="flex justify-between items-center">
-              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Border Width</label>
-              <span className="text-xs font-medium bg-gray-100 px-1.5 py-0.5 rounded text-gray-600">{strokeWidth}px</span>
+              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Border</label>
+              <Checkbox 
+                size="sm" 
+                isSelected={showStroke} 
+                onValueChange={(val) => handleChange({ showStroke: val })}
+              >
+                <span className="text-[10px] text-gray-400">Show</span>
+              </Checkbox>
             </div>
-            <input 
-              type="range" 
-              min="0" 
-              max="10" 
-              step="0.5" 
-              value={strokeWidth}
-              onChange={(e) => handleChange({ strokeWidth: parseFloat(e.target.value) })}
-              className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
-            />
+
+            {showStroke && (
+              <>
+                <div className="flex items-center gap-3">
+                  <input 
+                    type="color" 
+                    value={strokeColor}
+                    onChange={(e) => handleChange({ strokeColor: e.target.value })}
+                    className="w-8 h-8 rounded cursor-pointer border-none p-0 bg-transparent"
+                  />
+                  <Input 
+                    size="sm"
+                    variant="bordered"
+                    className="flex-1"
+                    value={strokeColor}
+                    onChange={(e) => handleChange({ strokeColor: e.target.value })}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex justify-between items-center">
+                    <span className="text-[10px] font-medium text-gray-400 uppercase">Width</span>
+                    <span className="text-xs font-medium bg-gray-100 px-1.5 py-0.5 rounded text-gray-600">{strokeWidth}px</span>
+                  </div>
+                  <input 
+                    type="range" 
+                    min="0" 
+                    max="10" 
+                    step="0.5" 
+                    value={strokeWidth}
+                    onChange={(e) => handleChange({ strokeWidth: parseFloat(e.target.value) })}
+                    className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                  />
+                </div>
+              </>
+            )}
           </div>
 
-          {/* Circle Radius (for Points) */}
+          {/* Point Section (Always visible if applicable) */}
           <div className="flex flex-col gap-1.5 border-t pt-3">
             <div className="flex justify-between items-center">
               <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Point Radius</label>
@@ -143,8 +173,10 @@ const SymbologyEditor: React.FC<SymbologyEditorProps> = ({ assetId, defaultColor
                 style: {
                   fillColor: undefined,
                   fillOpacity: undefined,
+                  showFill: undefined,
                   strokeColor: undefined,
                   strokeWidth: undefined,
+                  showStroke: undefined,
                   circleRadius: undefined
                 } 
               }))}

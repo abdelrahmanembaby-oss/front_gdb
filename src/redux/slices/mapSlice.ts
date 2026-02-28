@@ -26,8 +26,10 @@ interface VectorLayerMetadata {
 export interface LayerStyle {
   fillColor?: string;
   fillOpacity?: number;
+  showFill?: boolean;
   strokeColor?: string;
   strokeWidth?: number;
+  showStroke?: boolean;
   circleRadius?: number;
 }
 

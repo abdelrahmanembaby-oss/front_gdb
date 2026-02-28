@@ -140,7 +140,7 @@ const Legend: React.FC = () => {
                   {v.displayName}
                 </div>
               </div>
-              <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="flex-shrink-0">
                 <SymbologyEditor assetId={v.assetId} defaultColor={defaultColor} />
               </div>
             </div>

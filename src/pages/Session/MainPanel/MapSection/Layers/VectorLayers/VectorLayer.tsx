@@ -35,28 +35,37 @@ const getLayerPaint = (geomType: string, defaultColor: string, customStyle?: any
   const type = getLayerType(geomType);
   const color = customStyle?.fillColor || defaultColor;
   const strokeColor = customStyle?.strokeColor || color;
-  const opacity = customStyle?.fillOpacity !== undefined ? customStyle.fillOpacity : 0.4;
+  
+  const showFill = customStyle?.showFill !== undefined ? customStyle.showFill : true;
+  const fillOpacity = showFill ? (customStyle?.fillOpacity !== undefined ? customStyle.fillOpacity : 0.4) : 0;
+  
+  const showStroke = customStyle?.showStroke !== undefined ? customStyle.showStroke : true;
   const strokeWidth = customStyle?.strokeWidth !== undefined ? customStyle.strokeWidth : (type === "line" ? 2 : 1);
+  const strokeOpacity = showStroke ? 1 : 0;
+
   const circleRadius = customStyle?.circleRadius !== undefined ? customStyle.circleRadius : 5;
 
   switch (type) {
     case "fill":
       return {
         "fill-color": color,
-        "fill-opacity": opacity,
-        "fill-outline-color": strokeColor,
+        "fill-opacity": fillOpacity,
+        "fill-outline-color": strokeOpacity > 0 ? strokeColor : "transparent",
       };
     case "line":
       return {
         "line-color": strokeColor,
         "line-width": strokeWidth,
+        "line-opacity": strokeOpacity,
       };
     case "circle":
       return {
         "circle-color": color,
+        "circle-opacity": fillOpacity > 0 ? 1 : 0, // Using fill toggle for circle body
         "circle-radius": circleRadius,
         "circle-stroke-width": strokeWidth,
         "circle-stroke-color": strokeColor,
+        "circle-stroke-opacity": strokeOpacity,
       };
   }
 };
