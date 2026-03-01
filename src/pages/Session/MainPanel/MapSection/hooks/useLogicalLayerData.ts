@@ -14,6 +14,7 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
   const { current: map } = useMap();
   const { id: sessionId } = useParams<{ id: string }>();
   const abortRef = useRef<AbortController | null>(null);
+  const visibilityCache = useRef<Record<string, boolean> | null>(null);
 
   useEffect(() => {
     if (!map || !assetId || !metadata || metadata.length === 0) return;
@@ -25,6 +26,28 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+
+    // Re-inject cached visibility into feature-state (called after style reloads).
+    // Chunked via requestAnimationFrame to avoid blocking the main thread on large datasets.
+    const CHUNK = 1000;
+    const injectFromCache = (data: Record<string, boolean>) => {
+      if (!map.getSource(sourceId)) return;
+      const fids = Object.keys(data);
+      let i = 0;
+      const injectChunk = () => {
+        for (let end = Math.min(i + CHUNK, fids.length); i < end; i++) {
+          const numericId = Number(fids[i]);
+          if (isNaN(numericId)) continue;
+          map.setFeatureState(
+            { source: sourceId, sourceLayer: targetLayerId, id: numericId },
+            { _isVisible: true }
+          );
+        }
+        if (i < fids.length) requestAnimationFrame(injectChunk);
+        else map.triggerRepaint();
+      };
+      requestAnimationFrame(injectChunk);
+    };
 
     const fetchAndInject = async () => {
       try {
@@ -38,21 +61,21 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
         const { data } = response.data;
         if (!data || Object.keys(data).length === 0) return;
 
-        Object.keys(data).forEach((fid) => {
-          const numericId = Number(fid);
-          if (isNaN(numericId)) return;
-          map.setFeatureState(
-            { source: sourceId, sourceLayer: targetLayerId, id: numericId },
-            { _isVisible: true }
-          );
-        });
-
-        map.triggerRepaint();
+        visibilityCache.current = data;
+        injectFromCache(data);
       } catch (err: any) {
         if (err?.name === "AbortError" || err?.code === "ERR_CANCELED") return;
         console.error(`[useLogicalLayerData] Failed to fetch visibility for ${assetId}:`, err);
       }
     };
+
+    // Re-inject from cache on basemap/style switches — no API call.
+    const onStyleLoad = () => {
+      if (visibilityCache.current) {
+        injectFromCache(visibilityCache.current);
+      }
+    };
+    map.on("style.load", onStyleLoad);
 
     const tryInject = () => {
       if (controller.signal.aborted) return;
@@ -82,6 +105,7 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
 
     return () => {
       abortRef.current?.abort();
+      map.off("style.load", onStyleLoad);
     };
   }, [map, assetId, metadata, sessionId]);
 };
