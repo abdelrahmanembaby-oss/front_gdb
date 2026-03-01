@@ -132,8 +132,13 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           // Helper to wrap opacity with state filter if needed
           const getOpacity = (baseOpacity: number) => {
             if (!stateFilter) return baseOpacity;
-            const expr = ["case", stateFilter, baseOpacity, 0];
-            return expr;
+            // 💡 Use the simple flag injected by useLogicalLayerData
+            return [
+              "case",
+              ["==", ["feature-state", "_isVisible"], false],
+              0,
+              baseOpacity
+            ];
           };
 
           if (type === "fill") {

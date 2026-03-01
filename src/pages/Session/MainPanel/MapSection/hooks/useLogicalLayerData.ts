@@ -68,17 +68,36 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
 const sample = Object.entries(data).slice(0, 5);
 console.log(`[useLogicalLayerData] Sample data for '${col}':`, sample);
 
+// 🔹 Evaluator for simple binary conditions 🔹
+const evaluateFilter = (val: any) => {
+  if (!rawFilter || !Array.isArray(rawFilter)) return true;
+  const [op, getter, filterVal] = rawFilter;
+
+  // If it's not a state-based filter, we don't need to evaluate it here
+  if (!JSON.stringify(getter).includes("feature-state")) return true;
+
+  if (op === ">") return val > filterVal;
+  if (op === "<") return val < filterVal;
+  if (op === ">=") return val >= filterVal;
+  if (op === "<=") return val <= filterVal;
+  if (op === "==" || op === "=") return val == filterVal;
+  if (op === "!=") return val != filterVal;
+  return true;
+};
+
 // Inject into feature state
 Object.entries(data).forEach(([fid, value]) => {
   const numericId = Number(fid);
   if (!isNaN(numericId)) {
     map.setFeatureState(
       { source: sourceId, sourceLayer: targetLayerId, id: numericId },
-      { [col]: value }
+      { 
+        [col]: value,
+        _isVisible: evaluateFilter(value) // 💉 SIMPLE VISIBILITY FLAG
+      }
     );
   }
 });
-
 console.log(`[useLogicalLayerData] Injected ${dataCount} values successfully for '${col}' using numeric IDs.`);
 
           // 🔹 DEBUG: Add a one-time hover listener to check live state 🔹

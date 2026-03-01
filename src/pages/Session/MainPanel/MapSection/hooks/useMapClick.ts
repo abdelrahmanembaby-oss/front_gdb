@@ -176,6 +176,23 @@ export const useMapClick = () => {
             (l) => l.assetId === layerSource || l.name === layerSource
           );
 
+          // 🔹 Ghost Click Prevention 🔹
+          if (vectorMatch?.metadata?.is_logical) {
+            const rawFilter = vectorMatch.metadata.maplibre_filter;
+            const isStateBased = JSON.stringify(rawFilter || "").includes("feature-state");
+            
+            if (isStateBased) {
+              const state = map.getFeatureState({
+                source: feature.source,
+                sourceLayer: feature.sourceLayer,
+                id: feature.id
+              });
+
+              // Simple and robust check:
+              if (state._isVisible === false) return; // 👻 SKIP GHOST CLICK
+            }
+          }
+
           if (thematicMatch) {
             const valueField =
               thematicMatch.mapConfig?.column || Object.keys(properties)[0];
