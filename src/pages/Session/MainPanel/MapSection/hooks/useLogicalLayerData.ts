@@ -64,17 +64,42 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
 
           const targetLayerId = layerMeta.id || "default";
           console.log(`[useLogicalLayerData] Injecting into sourceLayer: '${targetLayerId}'`);
+// 🔹 DEBUG: Log sample of the data we are about to inject 🔹
+const sample = Object.entries(data).slice(0, 5);
+console.log(`[useLogicalLayerData] Sample data for '${col}':`, sample);
 
-          // Inject into feature state
-          Object.entries(data).forEach(([fid, value]) => {
-            map.setFeatureState(
-              { source: sourceId, sourceLayer: targetLayerId, id: fid },
-              { [col]: value }
-            );
+// Inject into feature state
+Object.entries(data).forEach(([fid, value]) => {
+  const numericId = Number(fid);
+  if (!isNaN(numericId)) {
+    map.setFeatureState(
+      { source: sourceId, sourceLayer: targetLayerId, id: numericId },
+      { [col]: value }
+    );
+  }
+});
+
+console.log(`[useLogicalLayerData] Injected ${dataCount} values successfully for '${col}' using numeric IDs.`);
+
+          // 🔹 DEBUG: Add a one-time hover listener to check live state 🔹
+          map.on("mousemove", (e) => {
+            const features = map.queryRenderedFeatures(e.point);
+            const myFeature = features.find(f => f.source === sourceId);
+            
+            if (myFeature) {
+              const state = map.getFeatureState({ 
+                source: myFeature.source, 
+                sourceLayer: myFeature.sourceLayer, 
+                id: myFeature.id 
+              });
+              console.log("[useLogicalLayerData] Hovered Feature:", { 
+                id: myFeature.id, 
+                source: myFeature.source, 
+                sourceLayer: myFeature.sourceLayer, 
+                state 
+              });
+            }
           });
-
-          console.log(`[useLogicalLayerData] Injected ${dataCount} values successfully for '${col}'`);
-
           // Force a repaint to ensure the filter applies
           map.triggerRepaint();
         } catch (err) {

@@ -124,6 +124,13 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           const mapFilter = isFeatureStateFilter ? undefined : (rawFilter || undefined);
           const stateFilter = isFeatureStateFilter ? rawFilter : null;
 
+          console.log(`[VectorLayer:${layerId}] Filter Logic:`, { 
+            hasRaw: !!rawFilter, 
+            isStateBased: isFeatureStateFilter,
+            mapFilter,
+            stateFilter 
+          });
+
           // Default stroke width differs per geometry type
           const strokeWidth = customStyle?.strokeWidth !== undefined
             ? customStyle.strokeWidth
@@ -132,8 +139,9 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           // Helper to wrap opacity with state filter if needed
           const getOpacity = (baseOpacity: number) => {
             if (!stateFilter) return baseOpacity;
-            // If stateFilter is true, show (baseOpacity), else hide (0)
-            return ["case", stateFilter, baseOpacity, 0];
+            const expr = ["case", stateFilter, baseOpacity, 0];
+            console.log(`[VectorLayer:${layerId}] Applied opacity expression:`, expr);
+            return expr;
           };
 
           if (type === "fill") {

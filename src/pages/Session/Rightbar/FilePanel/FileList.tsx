@@ -1,8 +1,9 @@
 import { Skeleton } from "@heroui/react";
-import React from "react";
+import React, { useMemo, useState } from "react";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
 import { classifyFile } from "../../../../utils/files";
+import { buildFileTree, type FileTreeNode } from "../../../../utils/tree";
 import { FileItem } from "./FileItem";
 import { GdbFileItem } from "./GdbFileItem";
 import { MapConfigItem } from "./MapConfigItem";
@@ -32,6 +33,19 @@ export const FileList: React.FC<FileListProps> = ({
   exportProgress,
   onCancelExport,
 }) => {
+  // 🔹 Tree Expansion State
+  const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
+
+  const toggleNode = (assetId: string) => {
+    setExpandedNodes(prev => {
+      const next = new Set(prev);
+      if (next.has(assetId)) next.delete(assetId);
+      else next.add(assetId);
+      return next;
+    });
+  };
+
+  const fileTree = useMemo(() => buildFileTree(files), [files]);
 
   if (isLoading) {
     return (
@@ -54,13 +68,21 @@ export const FileList: React.FC<FileListProps> = ({
       </p>
     );
   }
-  return (
-    <ul className="space-y-1.5">
-      {files.map((file) => (
-        classifyFile(file.name, { kind: file.kind, file_format: file.file_format }).isGdb ? (
+
+  const renderTree = (nodes: FileTreeNode[]) => {
+    return nodes.flatMap((node) => {
+      const isGdb = classifyFile(node.name, { kind: node.kind, file_format: node.file_format }).isGdb;
+      const hasChildren = node.children.length > 0;
+      const isExpanded = expandedNodes.has(node.asset_id) || searchQuery.trim() !== "";
+
+      const elements = [];
+
+      // 1. Render the Node itself
+      if (isGdb) {
+        elements.push(
           <GdbFileItem
-            key={file.asset_id}
-            file={file}
+            key={node.asset_id}
+            file={node}
             onViewTable={onViewTable}
             onDownload={onDownload}
             onDelete={onDelete}
@@ -68,16 +90,35 @@ export const FileList: React.FC<FileListProps> = ({
             exportProgress={exportProgress}
             onCancelExport={onCancelExport}
           />
-        ) : (
+        );
+      } else {
+        elements.push(
           <FileItem
-            key={file.asset_id}
-            file={file}
-            onViewTable={() => onViewTable(file)}
-            onDownload={() => onDownload(file)}
-            onDelete={() => onDelete(file)}
+            key={node.asset_id}
+            file={node}
+            onViewTable={() => onViewTable(node)}
+            onDownload={() => onDownload(node)}
+            onDelete={() => onDelete(node)}
+            depth={node.depth}
+            hasChildren={hasChildren}
+            isExpanded={isExpanded}
+            onToggleExpand={() => toggleNode(node.asset_id)}
           />
-        )
-      ))}
+        );
+      }
+
+      // 2. Recursively render children if expanded
+      if (hasChildren && isExpanded) {
+        elements.push(...renderTree(node.children));
+      }
+
+      return elements;
+    });
+  };
+
+  return (
+    <ul className="space-y-1.5">
+      {renderTree(fileTree)}
       {mapConfigs.map((mapConfig) => (
         <MapConfigItem
           key={`map-${mapConfig.id}`}
