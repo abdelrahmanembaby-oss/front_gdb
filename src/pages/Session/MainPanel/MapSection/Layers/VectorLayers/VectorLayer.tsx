@@ -112,17 +112,34 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           const layerId = `${sourceId}-${layerMeta.id}`;
           const geomType = resolveGeometryType(layerMeta);
           const type = getLayerType(geomType);
-          const sourceLayer = layerMeta.id;
           
-          // 🔹 Smart Filter Logic 🔹
+          // 🚀 The Fix: Use the physical layer_name from tiles
+          const sourceLayer = layerMeta.layer_name || layerMeta.id;
+          const isLogical = !!layerMeta.is_logical;
+          
+          // 🔹 Smart Filter Migration 🔹
+          // If it's a logical layer, we MUST use the Opacity approach to avoid "Tile Shadowing"
+          // where the map hides features based on missing/zeroed tile attributes.
           const rawFilter = Array.isArray(layerMeta.maplibre_filter) ? layerMeta.maplibre_filter : null;
           
-          // MapLibre 'filter' only supports data from tiles (Top 15).
-          // If the filter uses 'feature-state', we must apply it via opacity instead.
-          const isFeatureStateFilter = JSON.stringify(rawFilter || "").includes("feature-state");
+          // Convert all 'get' to 'feature-state' for logical layers to ensure we use injected data
+          const migrateToState = (expr: any): any => {
+            if (!Array.isArray(expr)) return expr;
+            if (expr[0] === "get") return ["feature-state", expr[1]];
+            return expr.map(migrateToState);
+          };
+
+          const stateFilter = isLogical && rawFilter ? migrateToState(rawFilter) : null;
           
-          const mapFilter = isFeatureStateFilter ? undefined : (rawFilter || undefined);
-          const stateFilter = isFeatureStateFilter ? rawFilter : null;
+          // Only use native filter for non-logical layers
+          const mapFilter = !isLogical ? (rawFilter || undefined) : undefined;
+
+          console.log(`[VectorLayer:${layerId}] Rendering Config:`, {
+            isLogical,
+            rawFilter,
+            stateFilter,
+            mapFilter
+          });
 
           // Default stroke width differs per geometry type
           const strokeWidth = customStyle?.strokeWidth !== undefined
@@ -132,7 +149,9 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           // Helper to wrap opacity with state filter if needed
           const getOpacity = (baseOpacity: number) => {
             if (!stateFilter) return baseOpacity;
-            const expr = ["case", stateFilter, baseOpacity, 0];
+            // 🚀 The Fix: Use an explicit equality check to ensure the GPU evaluates the boolean correctly.
+            const expr = ["case", ["==", stateFilter, true], baseOpacity, 0];
+            console.log(`[VectorLayer:${layerId}] Final Opacity Expr:`, expr);
             return expr;
           };
 

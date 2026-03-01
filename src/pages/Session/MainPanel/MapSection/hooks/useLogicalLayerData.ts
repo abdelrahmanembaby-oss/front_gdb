@@ -60,15 +60,23 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
             return;
           }
 
-          const targetLayerId = layerMeta.id || "default";
+          // 🚀 The Fix: Use the physical layer_name (e.g. 'NRI_Florida_CensusTracts') 
+          // instead of the logical asset ID to ensure the state reaches the tiles.
+          const targetLayerId = layerMeta.layer_name || layerMeta.id || "default";
           
           // Inject into feature state
           Object.entries(data).forEach(([fid, value]) => {
             const numericId = Number(fid);
             if (!isNaN(numericId)) {
+              // 🚀 Type Casting: Ensure MapLibre gets Numbers for numeric data
+              let finalVal = value;
+              if (typeof value === "string" && value.trim() !== "" && !isNaN(Number(value))) {
+                finalVal = Number(value);
+              }
+
               map.setFeatureState(
                 { source: sourceId, sourceLayer: targetLayerId, id: numericId },
-                { [col]: value }
+                { [col]: finalVal }
               );
             }
           });
