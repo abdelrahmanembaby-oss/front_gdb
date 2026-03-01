@@ -134,25 +134,16 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           // Only use native filter for non-logical layers
           const mapFilter = !isLogical ? (rawFilter || undefined) : undefined;
 
-          console.log(`[VectorLayer:${layerId}] Rendering Config:`, {
-            isLogical,
-            rawFilter,
-            stateFilter,
-            mapFilter
-          });
-
           // Default stroke width differs per geometry type
           const strokeWidth = customStyle?.strokeWidth !== undefined
             ? customStyle.strokeWidth
             : (type === "line" ? 2 : 1);
 
-          // Helper to wrap opacity with state filter if needed
+          // For logical layers, stateFilter is the EXCLUSION condition (true = hide this feature).
+          // case: stateFilter=true → opacity 0 (hidden), stateFilter=false/null → baseOpacity (shown).
           const getOpacity = (baseOpacity: number) => {
             if (!stateFilter) return baseOpacity;
-            // 🚀 The Fix: Use an explicit equality check to ensure the GPU evaluates the boolean correctly.
-            const expr = ["case", ["==", stateFilter, true], baseOpacity, 0];
-            console.log(`[VectorLayer:${layerId}] Final Opacity Expr:`, expr);
-            return expr;
+            return ["case", stateFilter, 0, baseOpacity];
           };
 
           if (type === "fill") {

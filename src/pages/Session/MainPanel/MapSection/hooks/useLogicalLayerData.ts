@@ -1,15 +1,20 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useMap } from "@vis.gl/react-maplibre";
 import api from "@/axios/Axios";
 import { useParams } from "react-router-dom";
 
 /**
- * Hook to automatically fetch and inject column data into MapLibre feature-state
- * for logical layers. This allows MapLibre expressions to access virtual columns.
+ * Fetches virtual column data for logical (zero-materialization) layers and
+ * injects it into MapLibre feature-state so GPU opacity expressions can
+ * hide/show features without re-tiling.
+ *
+ * The maplibre_filter stored on logical layers is an EXCLUSION condition:
+ * features where the filter evaluates to true are hidden (opacity 0).
  */
 export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
   const { current: map } = useMap();
   const { id: sessionId } = useParams<{ id: string }>();
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!map || !assetId || !metadata || metadata.length === 0) return;
@@ -17,85 +22,100 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
     const layerMeta = metadata[0];
     if (!layerMeta.is_logical) return;
 
-    // Identify which columns we need to fetch
-    const virtualCols = layerMeta.virtual_columns || [];
-    
-    // Also parse the filter string to find any other feature-state references
+    // Collect columns to fetch: explicitly listed + any referenced via ["get", col] in the filter.
+    // Note: the stored maplibre_filter uses ["get", "col"] expressions, not ["feature-state", ...].
+    const virtualCols: string[] = layerMeta.virtual_columns || [];
     const filterStr = JSON.stringify(layerMeta.maplibre_filter || "");
-    const regex = /\["feature-state",\s*"([^"]+)"\]/g;
+    const getRegex = /\["get",\s*"([^"]+)"\]/g;
+    const cols = new Set<string>(virtualCols);
     let match;
-    const inferredCols = new Set<string>(virtualCols);
-    
-    while ((match = regex.exec(filterStr)) !== null) {
-      inferredCols.add(match[1]);
+    while ((match = getRegex.exec(filterStr)) !== null) {
+      cols.add(match[1]);
     }
 
-    if (inferredCols.size === 0) return;
+    if (cols.size === 0) return;
 
     const sourceId = assetId;
+    // Must match the source-layer used in VectorLayer.tsx
+    const targetLayerId = layerMeta.layer_name || layerMeta.id || "default";
+
+    // Cancel any in-flight requests from a previous run of this effect
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     const fetchAndInject = async () => {
-      console.log(`[useLogicalLayerData] fetchAndInject starting for ${assetId}. Cols:`, Array.from(inferredCols));
-      for (const col of inferredCols) {
-        try {
-          console.log(`[useLogicalLayerData] Requesting column data for '${col}'...`);
+      for (const col of cols) {
+        if (controller.signal.aborted) return;
 
-          const response = await api.get(`/visualizations/asset/${assetId}/column/${col}`, {
-            params: { session_id: sessionId }
-          });
+        try {
+          const response = await api.get(
+            `/visualizations/asset/${assetId}/column/${col}`,
+            { params: { session_id: sessionId }, signal: controller.signal }
+          );
+
+          if (controller.signal.aborted) return;
 
           const { data } = response.data;
-          const dataCount = Object.keys(data || {}).length;
-          console.log(`[useLogicalLayerData] Received ${dataCount} values for '${col}'`);
+          if (!data || Object.keys(data).length === 0) continue;
 
-          if (dataCount === 0) {
-            console.warn(`[useLogicalLayerData] No data returned for column ${col}`);
-            continue;
-          }
-
-          // MapLibre requires source to be loaded before setting state
-          const source = map.getSource(sourceId);
-          if (!source) {
-            console.warn(`[useLogicalLayerData] Source ${sourceId} not found, retrying on next idle`);
-            return;
-          }
-
-          // 🚀 The Fix: Use the physical layer_name (e.g. 'NRI_Florida_CensusTracts') 
-          // instead of the logical asset ID to ensure the state reaches the tiles.
-          const targetLayerId = layerMeta.layer_name || layerMeta.id || "default";
-          
-          // Inject into feature state
           Object.entries(data).forEach(([fid, value]) => {
             const numericId = Number(fid);
-            if (!isNaN(numericId)) {
-              // 🚀 Type Casting: Ensure MapLibre gets Numbers for numeric data
-              let finalVal = value;
-              if (typeof value === "string" && value.trim() !== "" && !isNaN(Number(value))) {
-                finalVal = Number(value);
-              }
+            if (isNaN(numericId)) return;
 
-              map.setFeatureState(
-                { source: sourceId, sourceLayer: targetLayerId, id: numericId },
-                { [col]: finalVal }
-              );
+            // Coerce numeric strings to numbers so MapLibre comparisons work correctly
+            let finalVal = value;
+            if (
+              typeof value === "string" &&
+              value.trim() !== "" &&
+              !isNaN(Number(value))
+            ) {
+              finalVal = Number(value);
             }
+
+            map.setFeatureState(
+              { source: sourceId, sourceLayer: targetLayerId, id: numericId },
+              { [col]: finalVal }
+            );
           });
 
-          console.log(`[useLogicalLayerData] Injected ${dataCount} values successfully for '${col}' using numeric IDs.`);
-          
-          // Force a repaint to ensure the filter applies
           map.triggerRepaint();
-        } catch (err) {
-          console.error(`[useLogicalLayerData] Failed to handle column ${col}:`, err);
+        } catch (err: any) {
+          if (err?.name === "AbortError" || err?.code === "ERR_CANCELED") return;
+          console.error(`[useLogicalLayerData] Failed to inject "${col}":`, err);
         }
       }
     };
 
-    if (map.isStyleLoaded()) {
-        fetchAndInject();
-    } else {
-        map.once("idle", fetchAndInject);
-    }
+    // If the source is not yet registered, wait for it via sourcedata events before injecting.
+    const tryInject = () => {
+      if (controller.signal.aborted) return;
 
+      if (!map.getSource(sourceId)) {
+        const onSourceData = () => {
+          if (map.getSource(sourceId)) {
+            map.off("sourcedata", onSourceData);
+            tryInject();
+          }
+        };
+        map.on("sourcedata", onSourceData);
+        controller.signal.addEventListener("abort", () =>
+          map.off("sourcedata", onSourceData)
+        );
+        return;
+      }
+
+      if (map.isStyleLoaded()) {
+        fetchAndInject();
+      } else {
+        map.once("idle", fetchAndInject);
+      }
+    };
+
+    tryInject();
+
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [map, assetId, metadata, sessionId]);
 };

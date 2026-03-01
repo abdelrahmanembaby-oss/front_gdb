@@ -84,25 +84,22 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
       // Ensure maxzoom is at least 14 so tiles don't disappear when zooming in.
       const safeMaxZoom = (maxzoom !== undefined && maxzoom !== null) ? Math.max(Number(maxzoom), 14) : 14;
 
-      const meta = [{ 
-        id: layerName, 
-        geometry: detectedGeometry, 
+      // rawMetadata first so our computed values (geometry, zoom bounds) take precedence.
+      const meta = [{
+        ...rawMetadata,
+        id: layerName,
+        geometry: detectedGeometry,
         minzoom: minzoom !== undefined ? Number(minzoom) : 0,
         maxzoom: safeMaxZoom,
-        ...rawMetadata 
       }];
 
-      // 🔹 PoC Integration: Merge rich metadata from access response 
-      // (This carries logical view properties like 'maplibre_filter')
-      const finalMeta = meta.map(m => ({ ...m, ...tokenData.metadata }));
-
       // Sync to Redux for global features (Zoom, etc.)
-      dispatch(setVectorLayerMetadata({ assetId: targetId, metadata: finalMeta }));
+      dispatch(setVectorLayerMetadata({ assetId: targetId, metadata: meta }));
 
       return {
         url: vectorUrl,
         token: tokenData.token,
-        metadata: finalMeta
+        metadata: meta
       };
     },
     enabled: (!!assetId || !!filename) && !!sessionId,

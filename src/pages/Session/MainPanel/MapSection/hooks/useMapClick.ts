@@ -186,13 +186,6 @@ export const useMapClick = () => {
           const isLogical = !!(rawMetadata?.is_logical || layerMetadata?.is_logical);
           const rawFilter = rawMetadata?.maplibre_filter || layerMetadata?.maplibre_filter;
 
-          console.log("[useMapClick] Processing Click:", { 
-            id: feature.id, 
-            source: feature.source, 
-            isLogical,
-            layerName: vectorMatch?.name
-          });
-
           if (isLogical && rawFilter) {
             const state = map.getFeatureState({
               source: feature.source,
@@ -200,41 +193,35 @@ export const useMapClick = () => {
               id: feature.id
             });
 
-            console.log("[useMapClick] Eval Start:", { rawFilter, state });
-
-            // Evaluator for simple binary conditions [op, getter, val]
+            // Evaluator for simple binary conditions [op, getter, val].
+            // maplibre_filter is the EXCLUSION condition: pass=true means the feature
+            // is excluded (hidden) — block the click.
             if (Array.isArray(rawFilter) && rawFilter.length === 3) {
               const [op, getter, val] = rawFilter;
-              
+
               if (Array.isArray(getter)) {
-                const getterType = getter[0];
                 const colName = getter[1];
-                
-                // 🔹 Map-Perfect Data Discovery 🔹
-                const actualVal = (getterType === "feature-state") 
-                  ? state[colName] 
-                  : properties[colName];
-                
-                console.log(`[useMapClick] Eval (${getterType}): ${colName}=${actualVal} ${op} ${val}`);
+
+                // Virtual columns live in feature-state, not tile properties.
+                // Prefer state, fall back to tile properties for real columns.
+                const actualVal = state[colName] ?? properties[colName];
 
                 if (actualVal === undefined || actualVal === null) {
-                  console.log(`[useMapClick] Result: MISSING ${getterType} DATA -> BLOCK`);
-                  return; // BLOCK CLICK
+                  return; // missing state = feature not yet injected, treat as hidden
                 }
 
-                let pass = false;
+                let excluded = false;
                 const numActual = typeof actualVal === "number" ? actualVal : Number(actualVal);
                 const numTarget = typeof val === "number" ? val : Number(val);
 
-                if (op === ">") pass = numActual > numTarget;
-                else if (op === "<") pass = numActual < numTarget;
-                else if (op === ">=") pass = numActual >= numTarget;
-                else if (op === "<=") pass = numActual <= numTarget;
-                else if (op === "==" || op === "=") pass = actualVal == val;
-                else if (op === "!=") pass = actualVal != val;
+                if (op === ">") excluded = numActual > numTarget;
+                else if (op === "<") excluded = numActual < numTarget;
+                else if (op === ">=") excluded = numActual >= numTarget;
+                else if (op === "<=") excluded = numActual <= numTarget;
+                else if (op === "==") excluded = actualVal == val;
+                else if (op === "!=") excluded = actualVal != val;
 
-                console.log(`[useMapClick] Result: ${pass ? "PASS" : "BLOCK"}`);
-                if (!pass) return; // 👻 BLOCK GHOST CLICK
+                if (excluded) return; // block ghost click on hidden feature
               }
             }
           }
@@ -313,7 +300,7 @@ export const useMapClick = () => {
         });
       }
     },
-    [APP_SOURCE_IDS, fetchRasterValues, rasterLayers, thematicLayers]
+    [APP_SOURCE_IDS, fetchRasterValues, rasterLayers, thematicLayers, vectorLayers, vectorMetadataMap]
   );
 
   const handleClosePopup = useCallback(() => {
