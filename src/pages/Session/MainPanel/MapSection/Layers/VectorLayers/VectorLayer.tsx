@@ -117,20 +117,35 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           const sourceLayer = layerMeta.layer_name || layerMeta.id;
           const isLogical = !!layerMeta.is_logical;
           
-          // 🔹 Smart Filter Migration 🔹
+          // 🔹 Logical Layer Opacity Filter 🔹
           // If it's a logical layer, we MUST use the Opacity approach to avoid "Tile Shadowing"
           // where the map hides features based on missing/zeroed tile attributes.
+          // The backend already stores the filter correctly:
+          //   - ["feature-state", col] for virtual columns (injected at runtime)
+          //   - ["get", col]           for real tile properties (already in tile data)
+          // We must NOT convert ["get"] to ["feature-state"] — that breaks real tile property refs.
+          // We only add null guards for numeric operators so MapLibre doesn't throw when
+          // feature-state hasn't been injected yet (defaults to hidden until data arrives).
           const rawFilter = Array.isArray(layerMeta.maplibre_filter) ? layerMeta.maplibre_filter : null;
-          
-          // Convert all 'get' to 'feature-state' for logical layers to ensure we use injected data
-          const migrateToState = (expr: any): any => {
+
+          const NUMERIC_OPS = new Set([">", "<", ">=", "<="]);
+          const addNullGuards = (expr: any): any => {
             if (!Array.isArray(expr)) return expr;
-            if (expr[0] === "get") return ["feature-state", expr[1]];
-            return expr.map(migrateToState);
+            const processed: any[] = [expr[0], ...expr.slice(1).map(addNullGuards)];
+            if (NUMERIC_OPS.has(expr[0])) {
+              const stateRef = processed.slice(1).find(
+                (a: any) => Array.isArray(a) && a[0] === "feature-state"
+              );
+              if (stateRef) {
+                // When state is null: return false (feature hidden until state is loaded)
+                return ["case", ["!=", stateRef, null], processed, false];
+              }
+            }
+            return processed;
           };
 
-          const stateFilter = isLogical && rawFilter ? migrateToState(rawFilter) : null;
-          
+          const stateFilter = isLogical && rawFilter ? addNullGuards(rawFilter) : null;
+
           // Only use native filter for non-logical layers
           const mapFilter = !isLogical ? (rawFilter || undefined) : undefined;
 
@@ -139,11 +154,11 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
             ? customStyle.strokeWidth
             : (type === "line" ? 2 : 1);
 
-          // For logical layers, stateFilter is the EXCLUSION condition (true = hide this feature).
-          // case: stateFilter=true → opacity 0 (hidden), stateFilter=false/null → baseOpacity (shown).
+          // stateFilter is the INCLUSION condition (true = feature is in this view = show it).
+          // case: stateFilter=true → baseOpacity (shown), stateFilter=false → 0 (hidden).
           const getOpacity = (baseOpacity: number) => {
             if (!stateFilter) return baseOpacity;
-            return ["case", stateFilter, 0, baseOpacity];
+            return ["case", stateFilter, baseOpacity, 0];
           };
 
           if (type === "fill") {

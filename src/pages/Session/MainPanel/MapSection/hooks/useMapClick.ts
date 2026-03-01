@@ -193,37 +193,55 @@ export const useMapClick = () => {
               id: feature.id
             });
 
-            // Evaluator for simple binary conditions [op, getter, val].
-            // maplibre_filter is the EXCLUSION condition: pass=true means the feature
-            // is excluded (hidden) — block the click.
-            if (Array.isArray(rawFilter) && rawFilter.length === 3) {
-              const [op, getter, val] = rawFilter;
+            // Recursive evaluator for maplibre_filter (INCLUSION condition: true = in view).
+            // Handles ["all",...], ["any",...], and binary comparison operators.
+            // Returns true (show), false (block), or null (unknown = state not yet injected → block).
+            const evalFilter = (expr: any): boolean | null => {
+              if (!Array.isArray(expr)) return null;
+              const [op, ...args] = expr;
 
-              if (Array.isArray(getter)) {
-                const colName = getter[1];
+              if (op === "all") {
+                const results = args.map(evalFilter);
+                if (results.some((r) => r === false)) return false;
+                if (results.some((r) => r === null)) return null;
+                return true;
+              }
+              if (op === "any") {
+                const results = args.map(evalFilter);
+                if (results.some((r) => r === true)) return true;
+                if (results.some((r) => r === null)) return null;
+                return false;
+              }
 
-                // Virtual columns live in feature-state, not tile properties.
-                // Prefer state, fall back to tile properties for real columns.
-                const actualVal = state[colName] ?? properties[colName];
+              if (args.length === 2) {
+                const [getter, val] = args;
+                if (!Array.isArray(getter)) return null;
 
-                if (actualVal === undefined || actualVal === null) {
-                  return; // missing state = feature not yet injected, treat as hidden
+                let actualVal: any;
+                if (getter[0] === "feature-state") {
+                  actualVal = state[getter[1]];
+                  if (actualVal === undefined || actualVal === null) return null; // not yet injected
+                } else if (getter[0] === "get") {
+                  actualVal = properties[getter[1]];
+                  if (actualVal === undefined || actualVal === null) return false;
+                } else {
+                  return null;
                 }
 
-                let excluded = false;
                 const numActual = typeof actualVal === "number" ? actualVal : Number(actualVal);
                 const numTarget = typeof val === "number" ? val : Number(val);
-
-                if (op === ">") excluded = numActual > numTarget;
-                else if (op === "<") excluded = numActual < numTarget;
-                else if (op === ">=") excluded = numActual >= numTarget;
-                else if (op === "<=") excluded = numActual <= numTarget;
-                else if (op === "==") excluded = actualVal == val;
-                else if (op === "!=") excluded = actualVal != val;
-
-                if (excluded) return; // block ghost click on hidden feature
+                if (op === "==") return actualVal == val;
+                if (op === "!=") return actualVal != val;
+                if (op === ">") return numActual > numTarget;
+                if (op === "<") return numActual < numTarget;
+                if (op === ">=") return numActual >= numTarget;
+                if (op === "<=") return numActual <= numTarget;
               }
-            }
+              return null;
+            };
+
+            // result !== true means either feature is invisible or state not yet loaded — block click
+            if (evalFilter(rawFilter) !== true) return;
           }
 
           if (thematicMatch) {

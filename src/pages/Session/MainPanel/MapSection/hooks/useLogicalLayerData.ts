@@ -8,8 +8,8 @@ import { useParams } from "react-router-dom";
  * injects it into MapLibre feature-state so GPU opacity expressions can
  * hide/show features without re-tiling.
  *
- * The maplibre_filter stored on logical layers is an EXCLUSION condition:
- * features where the filter evaluates to true are hidden (opacity 0).
+ * The maplibre_filter stored on logical layers is an INCLUSION condition:
+ * features where the filter evaluates to true are shown (opacity > 0).
  */
 export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
   const { current: map } = useMap();
@@ -22,14 +22,15 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
     const layerMeta = metadata[0];
     if (!layerMeta.is_logical) return;
 
-    // Collect columns to fetch: explicitly listed + any referenced via ["get", col] in the filter.
-    // Note: the stored maplibre_filter uses ["get", "col"] expressions, not ["feature-state", ...].
+    // Collect columns to fetch: explicitly listed virtual_columns + any col referenced
+    // as ["feature-state", col] in the stored filter (backend already uses feature-state
+    // refs for virtual columns, so this is the reliable signal for what needs injection).
     const virtualCols: string[] = layerMeta.virtual_columns || [];
     const filterStr = JSON.stringify(layerMeta.maplibre_filter || "");
-    const getRegex = /\["get",\s*"([^"]+)"\]/g;
+    const fsRegex = /\["feature-state",\s*"([^"]+)"\]/g;
     const cols = new Set<string>(virtualCols);
     let match;
-    while ((match = getRegex.exec(filterStr)) !== null) {
+    while ((match = fsRegex.exec(filterStr)) !== null) {
       cols.add(match[1]);
     }
 
