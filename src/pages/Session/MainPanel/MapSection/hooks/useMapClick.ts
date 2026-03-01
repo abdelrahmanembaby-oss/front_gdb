@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import { selectSelectedLayers } from "@/redux/slices/mapSlice";
+import { selectSelectedLayers, selectVectorLayersMetadata } from "@/redux/slices/mapSlice";
 import { useRasterTileAccess } from "@/hooks/useRasterTileAccess";
 import maplibregl from "maplibre-gl";
 import { extractBandValues } from "@/utils/mapUtils";
@@ -14,6 +14,7 @@ export const useMapClick = () => {
     useState<GeoJSON.FeatureCollection | null>(null);
 
   const selectedLayers = useSelector(selectSelectedLayers);
+  const vectorMetadataMap = useSelector(selectVectorLayersMetadata);
   const { id: sessionId } = useParams<{ id: string }>();
   const clickRequestIdRef = useRef(0);
   const popupInfoRef = useRef<PopupInfo | null>(null);
@@ -169,7 +170,7 @@ export const useMapClick = () => {
           const thematicMatch = thematicLayers.find(
             (l) =>
               layerId.includes(l.name) ||
-              (l.mapConfig?.id && layerId.includes(l.mapConfig.id))
+              (l.mapConfig?.id && (layerId.includes(l.mapConfig.id) || layerSource === l.mapConfig.id))
           );
 
           const vectorMatch = vectorLayers.find(
@@ -177,19 +178,64 @@ export const useMapClick = () => {
           );
 
           // 🔹 Ghost Click Prevention 🔹
-          if (vectorMatch?.metadata?.is_logical) {
-            const rawFilter = vectorMatch.metadata.maplibre_filter;
-            const isStateBased = JSON.stringify(rawFilter || "").includes("feature-state");
-            
-            if (isStateBased) {
-              const state = map.getFeatureState({
-                source: feature.source,
-                sourceLayer: feature.sourceLayer,
-                id: feature.id
-              });
+          // Discovery: Logical flags can be at the root or inside the first layer
+          const rawMetadata: any = vectorMatch?.assetId ? vectorMetadataMap[vectorMatch.assetId] : null;
+          const layerMetadata = Array.isArray(rawMetadata) ? rawMetadata[0] : rawMetadata;
+          
+          // Check for logical flag at root OR in the layer object
+          const isLogical = !!(rawMetadata?.is_logical || layerMetadata?.is_logical);
+          const rawFilter = rawMetadata?.maplibre_filter || layerMetadata?.maplibre_filter;
 
-              // Simple and robust check:
-              if (state._isVisible === false) return; // 👻 SKIP GHOST CLICK
+          console.log("[useMapClick] Processing Click:", { 
+            id: feature.id, 
+            source: feature.source, 
+            isLogical,
+            layerName: vectorMatch?.name
+          });
+
+          if (isLogical && rawFilter) {
+            const state = map.getFeatureState({
+              source: feature.source,
+              sourceLayer: feature.sourceLayer,
+              id: feature.id
+            });
+
+            console.log("[useMapClick] Eval Start:", { rawFilter, state });
+
+            // Evaluator for simple binary conditions [op, getter, val]
+            if (Array.isArray(rawFilter) && rawFilter.length === 3) {
+              const [op, getter, val] = rawFilter;
+              
+              if (Array.isArray(getter)) {
+                const getterType = getter[0];
+                const colName = getter[1];
+                
+                // 🔹 Map-Perfect Data Discovery 🔹
+                const actualVal = (getterType === "feature-state") 
+                  ? state[colName] 
+                  : properties[colName];
+                
+                console.log(`[useMapClick] Eval (${getterType}): ${colName}=${actualVal} ${op} ${val}`);
+
+                if (actualVal === undefined || actualVal === null) {
+                  console.log(`[useMapClick] Result: MISSING ${getterType} DATA -> BLOCK`);
+                  return; // BLOCK CLICK
+                }
+
+                let pass = false;
+                const numActual = typeof actualVal === "number" ? actualVal : Number(actualVal);
+                const numTarget = typeof val === "number" ? val : Number(val);
+
+                if (op === ">") pass = numActual > numTarget;
+                else if (op === "<") pass = numActual < numTarget;
+                else if (op === ">=") pass = numActual >= numTarget;
+                else if (op === "<=") pass = numActual <= numTarget;
+                else if (op === "==" || op === "=") pass = actualVal == val;
+                else if (op === "!=") pass = actualVal != val;
+
+                console.log(`[useMapClick] Result: ${pass ? "PASS" : "BLOCK"}`);
+                if (!pass) return; // 👻 BLOCK GHOST CLICK
+              }
             }
           }
 

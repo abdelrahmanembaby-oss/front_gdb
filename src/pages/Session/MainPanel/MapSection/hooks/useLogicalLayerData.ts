@@ -55,70 +55,26 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
 
           // MapLibre requires source to be loaded before setting state
           const source = map.getSource(sourceId);
-          console.log(`[useLogicalLayerData] Checking source '${sourceId}':`, source ? "FOUND" : "NOT FOUND");
-
           if (!source) {
             console.warn(`[useLogicalLayerData] Source ${sourceId} not found, retrying on next idle`);
             return;
           }
 
           const targetLayerId = layerMeta.id || "default";
-          console.log(`[useLogicalLayerData] Injecting into sourceLayer: '${targetLayerId}'`);
-// 🔹 DEBUG: Log sample of the data we are about to inject 🔹
-const sample = Object.entries(data).slice(0, 5);
-console.log(`[useLogicalLayerData] Sample data for '${col}':`, sample);
-
-// 🔹 Evaluator for simple binary conditions 🔹
-const evaluateFilter = (val: any) => {
-  if (!rawFilter || !Array.isArray(rawFilter)) return true;
-  const [op, getter, filterVal] = rawFilter;
-
-  // If it's not a state-based filter, we don't need to evaluate it here
-  if (!JSON.stringify(getter).includes("feature-state")) return true;
-
-  if (op === ">") return val > filterVal;
-  if (op === "<") return val < filterVal;
-  if (op === ">=") return val >= filterVal;
-  if (op === "<=") return val <= filterVal;
-  if (op === "==" || op === "=") return val == filterVal;
-  if (op === "!=") return val != filterVal;
-  return true;
-};
-
-// Inject into feature state
-Object.entries(data).forEach(([fid, value]) => {
-  const numericId = Number(fid);
-  if (!isNaN(numericId)) {
-    map.setFeatureState(
-      { source: sourceId, sourceLayer: targetLayerId, id: numericId },
-      { 
-        [col]: value,
-        _isVisible: evaluateFilter(value) // 💉 SIMPLE VISIBILITY FLAG
-      }
-    );
-  }
-});
-console.log(`[useLogicalLayerData] Injected ${dataCount} values successfully for '${col}' using numeric IDs.`);
-
-          // 🔹 DEBUG: Add a one-time hover listener to check live state 🔹
-          map.on("mousemove", (e) => {
-            const features = map.queryRenderedFeatures(e.point);
-            const myFeature = features.find(f => f.source === sourceId);
-            
-            if (myFeature) {
-              const state = map.getFeatureState({ 
-                source: myFeature.source, 
-                sourceLayer: myFeature.sourceLayer, 
-                id: myFeature.id 
-              });
-              console.log("[useLogicalLayerData] Hovered Feature:", { 
-                id: myFeature.id, 
-                source: myFeature.source, 
-                sourceLayer: myFeature.sourceLayer, 
-                state 
-              });
+          
+          // Inject into feature state
+          Object.entries(data).forEach(([fid, value]) => {
+            const numericId = Number(fid);
+            if (!isNaN(numericId)) {
+              map.setFeatureState(
+                { source: sourceId, sourceLayer: targetLayerId, id: numericId },
+                { [col]: value }
+              );
             }
           });
+
+          console.log(`[useLogicalLayerData] Injected ${dataCount} values successfully for '${col}' using numeric IDs.`);
+          
           // Force a repaint to ensure the filter applies
           map.triggerRepaint();
         } catch (err) {
