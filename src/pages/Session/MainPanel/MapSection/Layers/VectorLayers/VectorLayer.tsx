@@ -117,37 +117,12 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           const sourceLayer = layerMeta.layer_name || layerMeta.id;
           const isLogical = !!layerMeta.is_logical;
           
-          // 🔹 Logical Layer Opacity Filter 🔹
-          // If it's a logical layer, we MUST use the Opacity approach to avoid "Tile Shadowing"
-          // where the map hides features based on missing/zeroed tile attributes.
-          // The backend already stores the filter correctly:
-          //   - ["feature-state", col] for virtual columns (injected at runtime)
-          //   - ["get", col]           for real tile properties (already in tile data)
-          // We must NOT convert ["get"] to ["feature-state"] — that breaks real tile property refs.
-          // We only add null guards for numeric operators so MapLibre doesn't throw when
-          // feature-state hasn't been injected yet (defaults to hidden until data arrives).
+          // For logical layers: opacity is driven by _isVisible feature-state injected
+          // by useLogicalLayerData. Features without _isVisible default to hidden (null != true).
+          // For non-logical layers: apply the stored maplibre_filter natively.
           const rawFilter = Array.isArray(layerMeta.maplibre_filter) ? layerMeta.maplibre_filter : null;
-
-          const NUMERIC_OPS = new Set([">", "<", ">=", "<="]);
-          const addNullGuards = (expr: any): any => {
-            if (!Array.isArray(expr)) return expr;
-            const processed: any[] = [expr[0], ...expr.slice(1).map(addNullGuards)];
-            if (NUMERIC_OPS.has(expr[0])) {
-              const stateRef = processed.slice(1).find(
-                (a: any) => Array.isArray(a) && a[0] === "feature-state"
-              );
-              if (stateRef) {
-                // When state is null: return false (feature hidden until state is loaded)
-                return ["case", ["!=", stateRef, null], processed, false];
-              }
-            }
-            return processed;
-          };
-
-          const stateFilter = isLogical && rawFilter ? addNullGuards(rawFilter) : null;
-
-          // Only use native filter for non-logical layers
           const mapFilter = !isLogical ? (rawFilter || undefined) : undefined;
+          const stateFilter = isLogical ? ["==", ["feature-state", "_isVisible"], true] : null;
 
           // Default stroke width differs per geometry type
           const strokeWidth = customStyle?.strokeWidth !== undefined

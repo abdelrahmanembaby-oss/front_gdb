@@ -182,66 +182,17 @@ export const useMapClick = () => {
           const rawMetadata: any = vectorMatch?.assetId ? vectorMetadataMap[vectorMatch.assetId] : null;
           const layerMetadata = Array.isArray(rawMetadata) ? rawMetadata[0] : rawMetadata;
           
-          // Check for logical flag at root OR in the layer object
           const isLogical = !!(rawMetadata?.is_logical || layerMetadata?.is_logical);
-          const rawFilter = rawMetadata?.maplibre_filter || layerMetadata?.maplibre_filter;
 
-          if (isLogical && rawFilter) {
+          if (isLogical) {
             const state = map.getFeatureState({
               source: feature.source,
               sourceLayer: feature.sourceLayer,
               id: feature.id
             });
-
-            // Recursive evaluator for maplibre_filter (INCLUSION condition: true = in view).
-            // Handles ["all",...], ["any",...], and binary comparison operators.
-            // Returns true (show), false (block), or null (unknown = state not yet injected → block).
-            const evalFilter = (expr: any): boolean | null => {
-              if (!Array.isArray(expr)) return null;
-              const [op, ...args] = expr;
-
-              if (op === "all") {
-                const results = args.map(evalFilter);
-                if (results.some((r) => r === false)) return false;
-                if (results.some((r) => r === null)) return null;
-                return true;
-              }
-              if (op === "any") {
-                const results = args.map(evalFilter);
-                if (results.some((r) => r === true)) return true;
-                if (results.some((r) => r === null)) return null;
-                return false;
-              }
-
-              if (args.length === 2) {
-                const [getter, val] = args;
-                if (!Array.isArray(getter)) return null;
-
-                let actualVal: any;
-                if (getter[0] === "feature-state") {
-                  actualVal = state[getter[1]];
-                  if (actualVal === undefined || actualVal === null) return null; // not yet injected
-                } else if (getter[0] === "get") {
-                  actualVal = properties[getter[1]];
-                  if (actualVal === undefined || actualVal === null) return false;
-                } else {
-                  return null;
-                }
-
-                const numActual = typeof actualVal === "number" ? actualVal : Number(actualVal);
-                const numTarget = typeof val === "number" ? val : Number(val);
-                if (op === "==") return actualVal == val;
-                if (op === "!=") return actualVal != val;
-                if (op === ">") return numActual > numTarget;
-                if (op === "<") return numActual < numTarget;
-                if (op === ">=") return numActual >= numTarget;
-                if (op === "<=") return numActual <= numTarget;
-              }
-              return null;
-            };
-
-            // result !== true means either feature is invisible or state not yet loaded — block click
-            if (evalFilter(rawFilter) !== true) return;
+            // _isVisible is injected by useLogicalLayerData for features that pass the filter.
+            // Block clicks on invisible features or features not yet loaded.
+            if (state._isVisible !== true) return;
           }
 
           if (thematicMatch) {
