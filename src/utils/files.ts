@@ -54,14 +54,14 @@ export const classifyFile = (
     const knownKind = options.kind?.toLowerCase() || formatInfo?.kind;
     const format = options.file_format?.toLowerCase();
 
-    let isRaster = knownKind === "raster" || format === "cog" || format === "geotiff";
+    let isRaster = knownKind === "raster" || format === "cog" || format === "geotiff" || (format === "logical" && knownKind === "raster");
     let isVector = 
         knownKind === "vector" || 
         format === "geoparquet" || 
         format === "pmtiles" || 
         format === "pbf" || 
         format === "shp" || 
-        format === "logical";
+        (format === "logical" && knownKind === "vector");
     
     // Vector and tabular files both have tables (attribute tables for vector, data tables for tabular)
     let isTable = 
@@ -69,7 +69,7 @@ export const classifyFile = (
         knownKind === "vector" || 
         format === "csv" || 
         format === "parquet" || 
-        format === "logical";
+        (format === "logical" && knownKind !== "raster");
     
     const isPdf = (knownKind === "document" || knownKind === "other" || format === "pdf") && lowerName.endsWith(".pdf");
     const isWord = (knownKind === "document" || knownKind === "other" || format === "docx" || format === "doc") && (lowerName.endsWith(".doc") || lowerName.endsWith(".docx"));

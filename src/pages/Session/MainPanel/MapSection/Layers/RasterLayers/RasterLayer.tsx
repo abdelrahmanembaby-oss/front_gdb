@@ -165,95 +165,138 @@ const RasterLayer: FC<RasterLayerProps> = ({
       params.set("nodata", String(cogInfo.nodata_value));
     }
 
-    // Helper to get stats for a band index (supports both 'b1' and '1' keys)
-    const getBandStats = (idx: number) => {
-      if (!cogStats) return null;
-      return (cogStats as any)[`b${idx}`] || (cogStats as any)[String(idx)];
-    };
+    let queryString = "";
 
-    // 🔹 Industrial Stretch Calculation: 
-    // Uses mean +/- 2 standard deviations for a balanced "2% cut" look
-    const calculateSmartStretch = (idx: number): string | null => {
-      const stats = getBandStats(idx);
-      if (!stats || stats.min == null || stats.max == null) return null;
-      
-      // If we have mean/std, use them for a better stretch than pure min/max
-      if (stats.mean != null && stats.std != null) {
-        const min = Math.max(stats.min, stats.mean - (2 * stats.std));
-        const max = Math.min(stats.max, stats.mean + (2 * stats.std));
-        return `${min.toFixed(3)},${max.toFixed(3)}`;
-      }
-      
-      // Fallback to percentiles or pure min/max
-      return `${stats.percentile_2 ?? stats.min},${stats.percentile_98 ?? stats.max}`;
-    };
+    if (metadata?.titiler_params) {
+      // 🔹 PRE-BUILT BACKEND PARAMS (The professional path)
+      // This handles complex colormaps (JSON), expressions, and algorithms reliably.
+      const baseParams = params.toString();
+      const titilerParams = metadata.titiler_params;
+      queryString = baseParams ? `${baseParams}&${titilerParams}` : titilerParams;
+    } else {
+      // 🔹 DYNAMIC FRONTEND PARAMS (Fallback/Original logic)
 
-    if (isRGB) {
-      params.set("bidx", "1");
-      params.append("bidx", "2");
-      params.append("bidx", "3");
+      // Helper to get stats for a band index (supports both 'b1' and '1' keys)
+      const getBandStats = (idx: number) => {
+        if (!cogStats) return null;
+        return (cogStats as any)[`b${idx}`] || (cogStats as any)[String(idx)];
+      };
 
-      if (cogInfo.dtype !== "uint8") {
+      // 🔹 Industrial Stretch Calculation: 
+      // Uses mean +/- 2 standard deviations for a balanced "2% cut" look
+      const calculateSmartStretch = (idx: number): string | null => {
+        const stats = getBandStats(idx);
+        if (!stats || stats.min == null || stats.max == null) return null;
+
+        // If we have mean/std, use them for a better stretch than pure min/max
+        if (stats.mean != null && stats.std != null) {
+          const min = Math.max(stats.min, stats.mean - (2 * stats.std));
+          const max = Math.min(stats.max, stats.mean + (2 * stats.std));
+          return `${min.toFixed(3)},${max.toFixed(3)}`;
+        }
+
+        // Fallback to percentiles or pure min/max
+        return `${stats.percentile_2 ?? stats.min},${stats.percentile_98 ?? stats.max}`;
+      };
+
+      if (metadata?.definition) {
+        const def = metadata.definition;
+        if (def.expression) params.set("expression", def.expression);
+        if (def.algorithm) params.set("algorithm", def.algorithm);
+        if (def.algorithm_params) {
+          params.set("algorithm_params", typeof def.algorithm_params === "string" ? def.algorithm_params : JSON.stringify(def.algorithm_params));
+        }
+        if (def.colormap) {
+          if (typeof def.colormap === "string") {
+            params.set("colormap_name", def.colormap);
+          } else {
+            // Custom JSON Colormap (e.g. {"1": "#FF0000"} or [[min,max], [r,g,b,a]])
+            params.set("colormap", JSON.stringify(def.colormap));
+          }
+        } else if (colormap) {
+          params.set("colormap_name", colormap);
+        }
+
+        if (def.rescale) {
+          params.set("rescale", Array.isArray(def.rescale) ? def.rescale.join(",") : String(def.rescale));
+        } else if (rescale) {
+          params.set("rescale", rescale);
+        }
+
+        if (def.bidx) {
+          if (Array.isArray(def.bidx)) {
+            def.bidx.forEach((b: number | string) => params.append("bidx", String(b)));
+          } else {
+            params.set("bidx", String(def.bidx));
+          }
+        }
+      } else if (isRGB) {
+        params.set("bidx", "1");
+        params.append("bidx", "2");
+        params.append("bidx", "3");
+
+        if (cogInfo.dtype !== "uint8") {
+          if (rescale) {
+            params.set("rescale", rescale);
+          } else {
+            // Use smart stretch for each RGB band
+            const rStretch = calculateSmartStretch(1);
+            const gStretch = calculateSmartStretch(2);
+            const bStretch = calculateSmartStretch(3);
+
+            if (rStretch && gStretch && bStretch) {
+              params.append("rescale", rStretch);
+              params.append("rescale", gStretch);
+              params.append("rescale", bStretch);
+            }
+          }
+        }
+      } else if (isPalette) {
+        // 🎨 Palette-indexed image (Thematic/Classified)
+        params.set("bidx", "1");
+        params.set("resampling", "nearest");
+
+        if (colormap) params.set("colormap_name", colormap);
+        if (rescale) params.set("rescale", rescale);
+      } else if (isSingleBand) {
+        params.set("bidx", "1");
+        const selectedColormap = colormap || "gray";
+        params.set("colormap_name", selectedColormap);
+
         if (rescale) {
           params.set("rescale", rescale);
         } else {
-          // Use smart stretch for each RGB band
-          const rStretch = calculateSmartStretch(1);
-          const gStretch = calculateSmartStretch(2);
-          const bStretch = calculateSmartStretch(3);
+          const stretch = calculateSmartStretch(1);
+          if (stretch) params.set("rescale", stretch);
+        }
+      } else {
+        // Multiband Data — render first 3 as RGB composite
+        const numBands = Math.min(cogInfo.count, 3);
+        const rescaleParts: string[] = [];
 
-          if (rStretch && gStretch && bStretch) {
-            params.append("rescale", rStretch);
-            params.append("rescale", gStretch);
-            params.append("rescale", bStretch);
+        for (let i = 1; i <= numBands; i++) {
+          params.append("bidx", String(i));
+
+          if (rescale) {
+            rescaleParts.push(rescale);
+          } else {
+            const stretch = calculateSmartStretch(i);
+            if (stretch) rescaleParts.push(stretch);
           }
         }
-      }
-    } else if (isPalette) {
-      // 🎨 Palette-indexed image (Thematic/Classified)
-      params.set("bidx", "1");
-      params.set("resampling", "nearest"); 
-      
-      if (colormap) params.set("colormap_name", colormap);
-      if (rescale) params.set("rescale", rescale);
-    } else if (isSingleBand) {
-      params.set("bidx", "1");
-      const selectedColormap = colormap || "gray";
-      params.set("colormap_name", selectedColormap);
 
-      if (rescale) {
-        params.set("rescale", rescale);
-      } else {
-        const stretch = calculateSmartStretch(1);
-        if (stretch) params.set("rescale", stretch);
-      }
-    } else {
-      // Multiband Data — render first 3 as RGB composite
-      const numBands = Math.min(cogInfo.count, 3);
-      const rescaleParts: string[] = [];
-
-      for (let i = 1; i <= numBands; i++) {
-        params.append("bidx", String(i));
-
-        if (rescale) {
-          rescaleParts.push(rescale);
-        } else {
-          const stretch = calculateSmartStretch(i);
-          if (stretch) rescaleParts.push(stretch);
+        if (rescaleParts.length === numBands) {
+          rescaleParts.forEach(val => params.append("rescale", val));
         }
       }
 
-      if (rescaleParts.length === numBands) {
-        rescaleParts.forEach(val => params.append("rescale", val));
+      // 🔹 Legacy Expression support
+      if (!metadata?.definition && metadata?.expression) {
+        params.set("expression", metadata.expression);
       }
-    }
 
-    // 🔹 Expression support (Band Math / Indices)
-    if (metadata?.expression) {
-      params.set("expression", metadata.expression);
+      queryString = params.toString();
     }
-
-    const queryString = params.toString();
     if (isExternal) {
       // 🔹 External Gateway Pattern: RESTful path + query params
       return `${baseUrl}/{z}/{x}/{y}.png${queryString ? `?${queryString}` : ""}`;
