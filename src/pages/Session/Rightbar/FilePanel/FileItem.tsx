@@ -25,9 +25,6 @@ interface FileItemProps {
   onDownload: () => void;
   onDelete: () => void;
   depth?: number;
-  hasChildren?: boolean;
-  isExpanded?: boolean;
-  onToggleExpand?: () => void;
 }
 
 export const FileItem: React.FC<FileItemProps> = ({
@@ -36,9 +33,6 @@ export const FileItem: React.FC<FileItemProps> = ({
   onDownload,
   onDelete,
   depth = 0,
-  hasChildren = false,
-  isExpanded = true,
-  onToggleExpand,
 }) => {
   const classification = classifyFile(file.name, { kind: file.kind, file_format: file.file_format });
   const isTableFile = classification.isTable;
@@ -122,6 +116,11 @@ export const FileItem: React.FC<FileItemProps> = ({
   };
 
   const isLogical = !!file.metadata?.is_logical;
+  const capabilities = file.metadata?.capabilities;
+  
+  // A file can be mapped if it's a map-friendly format AND (it's physical OR explicitly marked as can_map)
+  const canMap = isMapFile && (!isLogical || (capabilities?.can_map ?? true));
+  const isAggregate = capabilities?.is_aggregate === true;
 
   return (
     <li 
@@ -137,27 +136,20 @@ export const FileItem: React.FC<FileItemProps> = ({
 
       <div className="flex justify-between items-center">
         <div className="flex items-center space-x-1.5 min-w-0">
-          <div className="w-4 flex items-center justify-center">
-            {hasChildren && (
-              <button 
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onToggleExpand?.();
-                }}
-                className="text-gray-400 hover:text-gray-600 transition-colors p-0.5"
-              >
-                {isExpanded ? <FaChevronDown size={8} /> : <FaChevronRight size={8} />}
-              </button>
-            )}
-          </div>
+          {/* Subtle spacer for flat alignment */}
+          <div className="w-1" />
 
-          {isMapFile && (
+          {canMap && (
             <button
               onClick={() => toggleSelection(file)}
               className="flex-shrink-0 cursor-pointer text-gray-500 hover:text-blue-600"
             >
               {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
             </button>
+          )}
+
+          {!canMap && isLogical && (
+            <div className="w-[13px] h-[13px]" /> // Placeholder to maintain alignment
           )}
 
           <div className="flex-shrink-0 ml-0.5">{getFileTypeIcon()}</div>
@@ -167,6 +159,11 @@ export const FileItem: React.FC<FileItemProps> = ({
               <span className="text-xs font-medium text-gray-800 truncate" title={file.name}>
                 {getBasename(file.name)} {isLogical && "🔗"}
               </span>
+              {isAggregate && (
+                <span className="px-1 py-0 text-[8px] font-bold bg-blue-100 text-blue-700 rounded-sm uppercase tracking-wider">
+                  Summary
+                </span>
+              )}
             </div>
             <div className="flex items-center text-[10px] text-gray-500 gap-1">
               <span>{isLogical ? "Virtual" : file.size}</span>
@@ -179,7 +176,7 @@ export const FileItem: React.FC<FileItemProps> = ({
         <FileItemActions
           file={file}
           isTableFile={isTableFile}
-          canZoom={isMapFile}
+          canZoom={canMap}
           onViewTable={onViewTable}
           onDownload={onDownload}
           onDelete={onDelete}
