@@ -99,7 +99,6 @@ const RasterLayer: FC<RasterLayerProps> = ({
   const isSingleBand = cogInfo?.count === 1;
   const isRGB = cogInfo ? isRGBImage(cogInfo.colorinterp) : false;
   const isPalette = cogInfo ? isPaletteImage(cogInfo.colorinterp) : false;
-  const isExternal = metadata?.is_external ?? true;
 
   // Transform slim bands[] stats → TiTiler format { b1: {min, max, mean, std} }
   const precalcStats = useMemo(() => {
@@ -122,11 +121,6 @@ const RasterLayer: FC<RasterLayerProps> = ({
 
     const params = new URLSearchParams();
     
-    // Only add token to query string for INTERNAL backend tiles
-    if (!isExternal) {
-      params.set("token", token);
-    }
-
     if (cogInfo?.nodata_value !== undefined && cogInfo.nodata_value !== null) {
       params.set("nodata", String(cogInfo.nodata_value));
     }
@@ -266,7 +260,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
     
     // 🔹 ALWAYS External Gateway Pattern: RESTful path + query params
     return `${baseUrl}/{z}/{x}/{y}.png${queryString ? `?${queryString}` : ""}`;
-  }, [cogInfo, cogStats, baseUrl, token, isRGB, isSingleBand, colormap, rescale, metadata, isExternal]);
+  }, [cogInfo, cogStats, baseUrl, token, isRGB, isSingleBand, colormap, rescale, metadata]);
 
   // 🗺️ Fit map on load safely (now using lon/lat bounds)
   useEffect(() => {

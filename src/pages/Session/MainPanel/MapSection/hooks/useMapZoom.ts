@@ -124,8 +124,6 @@ export const useMapZoom = () => {
         const wgs84 = parseBounds(access.metadata?.wgs84_bounds || access.metadata?.bounds);
         if (wgs84) { fitBounds(wgs84); return; }
 
-        if (access.metadata?.is_external) { finish(); return; }
-
         const baseUrl = access.tileBaseUrl.replace(/\/$/, "");
         const buildUrl = (token: string) =>
           `${baseUrl}/cog/info.geojson?${new URLSearchParams({ token, crs: "EPSG:4326" })}`;
