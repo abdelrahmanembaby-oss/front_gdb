@@ -59,17 +59,6 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
         if (firstLayer.geometry_type) detectedGeometry = firstLayer.geometry_type;
         if (minzoom === undefined) minzoom = firstLayer.minzoom;
         if (maxzoom === undefined) maxzoom = firstLayer.maxzoom;
-      } else if (rawMetadata.json) {
-        // Safety Fallback: Parse PMTiles tilestats if layers array is missing
-        try {
-          const parsed = JSON.parse(rawMetadata.json);
-          const firstLayer = parsed.tilestats?.layers?.[0];
-          if (firstLayer?.geometry) detectedGeometry = firstLayer.geometry;
-          if (minzoom === undefined) minzoom = parsed.minzoom;
-          if (maxzoom === undefined) maxzoom = parsed.maxzoom;
-        } catch (e) {
-          console.warn("[useVectorTileSource] Failed to parse fallback JSON metadata", e);
-        }
       }
 
       const safeMinZoom = minzoom !== undefined ? Number(minzoom) : 0;
