@@ -107,13 +107,13 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
 
   return (
     <Source {...sourceProps}>
-      {metadata.length > 0 ? (
+      {metadata.length > 0 &&
         metadata.flatMap((layerMeta) => {
           const layerId = `${sourceId}-${layerMeta.id}`;
           const geomType = resolveGeometryType(layerMeta);
           const type = getLayerType(geomType);
           
-          // 🚀 The Fix: Use the physical layer_name from tiles
+          // 🚀 The physical layer_name from tiles
           const sourceLayer = layerMeta.layer_name || layerMeta.id;
           const isLogical = !!layerMeta.is_logical;
           
@@ -211,21 +211,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
               }}
             />,
           ];
-        })
-      ) : (
-        <Layer
-          id={`${sourceId}-default`}
-          type="fill"
-          minzoom={0}
-          maxzoom={24}
-          source={sourceId}
-          source-layer={layerData.assetId || sourceId}
-          paint={{
-            "fill-color": color,
-            "fill-opacity": fillOpacity,
-          }}
-        />
-      )}
+        })}
     </Source>
   );
 };

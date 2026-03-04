@@ -30,70 +30,60 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
         params.filename = filename;
       }
 
-      // 1. Get Access Data
+      // 🔹 Get Access Data
       const { data: tokenData } = await api.get("/visualizations/tiles/access", { params });
 
       const rawMetadata = tokenData.metadata || {};
-      const isExternal = !!rawMetadata.is_external;
       const targetId = assetId || filename || "";
+      
+      // Trust the backend layer_name or fallback to the ID
       const layerName = rawMetadata.layer_name || targetId;
 
       // 2. Resolve URL
-      // If external, use standard vector. If internal, use pmtiles:// range-proxy
-      let vectorUrl = tokenData.url;
-      if (isExternal) {
+      // Always store token for host if provided
+      if (tokenData.token && tokenData.url) {
         const host = new URL(tokenData.url).host;
         sessionStorage.setItem(`ext_tile_key_${host}`, tokenData.token);
-      } else {
-        const base = vectorUrl || `${config.apiBaseUrl.replace(/\/$/, "")}/tiles/pmtiles`;
-        vectorUrl = `pmtiles://${base.replace(/\/$/, "")}?token=${tokenData.token}`;
       }
 
-      // 3. Process metadata
-      let detectedGeometry = 'Polygon';
+      const vectorUrl = tokenData.url;
+
+      // 3. Extract metadata directly from response
+      let detectedGeometry = rawMetadata.geometry_type || rawMetadata.kind || "Polygon";
       let minzoom = rawMetadata.minzoom;
       let maxzoom = rawMetadata.maxzoom;
 
-      // Fallback for rich layers array (like ports.geojson)
+      // Fallback for rich layers array (common in vector metadata)
       if (Array.isArray(rawMetadata.layers) && rawMetadata.layers.length > 0) {
-        if (rawMetadata.layers[0].geometry_type) {
-          detectedGeometry = rawMetadata.layers[0].geometry_type;
-        }
-      }
-
-      if (rawMetadata.json) {
+        const firstLayer = rawMetadata.layers[0];
+        if (firstLayer.geometry_type) detectedGeometry = firstLayer.geometry_type;
+        if (minzoom === undefined) minzoom = firstLayer.minzoom;
+        if (maxzoom === undefined) maxzoom = firstLayer.maxzoom;
+      } else if (rawMetadata.json) {
+        // Safety Fallback: Parse PMTiles tilestats if layers array is missing
         try {
-          const parsedJson = JSON.parse(rawMetadata.json);
-          
-          // 🔹 Try to find the specific layer stats
-          const layerStats = parsedJson.tilestats?.layers?.find((l: any) => l.layer === layerName) || parsedJson.tilestats?.layers?.[0];
-          
-          if (layerStats) {
-            if (layerStats.geometry) detectedGeometry = layerStats.geometry;
-          }
-
-          // Tippecanoe usually puts min/max zoom at the top level of the inner JSON
-          if (parsedJson.minzoom !== undefined) minzoom = Number(parsedJson.minzoom);
-          if (parsedJson.maxzoom !== undefined) maxzoom = Number(parsedJson.maxzoom);
+          const parsed = JSON.parse(rawMetadata.json);
+          const firstLayer = parsed.tilestats?.layers?.[0];
+          if (firstLayer?.geometry) detectedGeometry = firstLayer.geometry;
+          if (minzoom === undefined) minzoom = parsed.minzoom;
+          if (maxzoom === undefined) maxzoom = parsed.maxzoom;
         } catch (e) {
-          console.warn("[useVectorTileSource] Metadata parse failed", e);
+          console.warn("[useVectorTileSource] Failed to parse fallback JSON metadata", e);
         }
       }
 
-      // 🔹 Overzooming Protection 🔹
-      // Ensure maxzoom is at least 14 so tiles don't disappear when zooming in.
-      const safeMaxZoom = (maxzoom !== undefined && maxzoom !== null) ? Math.max(Number(maxzoom), 14) : 14;
+      const safeMinZoom = minzoom !== undefined ? Number(minzoom) : 0;
+      const safeMaxZoom = Math.max(maxzoom !== undefined ? Number(maxzoom) : 14, 14);
 
-      // rawMetadata first so our computed values (geometry, zoom bounds) take precedence.
       const meta = [{
         ...rawMetadata,
         id: layerName,
         geometry: detectedGeometry,
-        minzoom: minzoom !== undefined ? Number(minzoom) : 0,
+        minzoom: safeMinZoom,
         maxzoom: safeMaxZoom,
       }];
 
-      // Sync to Redux for global features (Zoom, etc.)
+      // Sync to Redux
       dispatch(setVectorLayerMetadata({ assetId: targetId, metadata: meta }));
 
       return {

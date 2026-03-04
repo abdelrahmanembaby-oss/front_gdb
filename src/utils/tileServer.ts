@@ -48,6 +48,3 @@ export const getTileServerUnavailableToast = () => ({
   description: "Please try again later.",
   color: "danger" as const,
 });
-
-export const getTileBaseUrl = (): string =>
-  `${config.apiBaseUrl.replace(/\/$/, "")}/tiles`;

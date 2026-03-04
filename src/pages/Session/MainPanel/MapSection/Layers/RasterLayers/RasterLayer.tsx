@@ -7,9 +7,7 @@ interface RasterLayerProps {
   name: string;
   assetId: string;
   token: string;
-  internalToken: string;
   tileBaseUrl: string;
-  internalTileUrl: string;
   fitOnLoad?: boolean;
   colormap?: string;
   rescale?: string;
@@ -54,9 +52,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
   name,
   assetId,
   token,
-  internalToken,
   tileBaseUrl,
-  internalTileUrl,
   fitOnLoad = false,
   colormap,
   rescale,
@@ -65,12 +61,9 @@ const RasterLayer: FC<RasterLayerProps> = ({
   const { id: sessionId } = useParams<{ id: string }>();
   const safeId = useMemo(() => assetId.replace(/[^a-zA-Z0-9_-]/g, "_"), [assetId]);
   const baseUrl = useMemo(() => tileBaseUrl.replace(/\/$/, ""), [tileBaseUrl]);
-  const queryBaseUrl = useMemo(() => internalTileUrl.replace(/\/$/, ""), [internalTileUrl]);
 
   const { current: map } = useMap();
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  const isExternal = useMemo(() => !!metadata?.is_external, [metadata]);
 
   // 🧩 Transform slim backend metadata → CogInfoGeoJSON shape
   const precalcInfo = useMemo(() => {
@@ -98,22 +91,8 @@ const RasterLayer: FC<RasterLayerProps> = ({
     };
   }, [metadata]);
 
-  // 🧠 Fetch COG info ONLY if precalcInfo is missing.
-  // Note: We ALWAYS use queryBaseUrl (Internal) for this utility call.
-  const { data: networkInfo, isLoading, isError } = useQuery({
-    queryKey: ["cog-info-geojson", sessionId, assetId, internalToken],
-    queryFn: async () => {
-      const params = new URLSearchParams({ token: internalToken, crs: "EPSG:4326" });
-      const res = await fetch(`${queryBaseUrl}/cog/info.geojson?${params.toString()}`);
-      if (!res.ok) throw new Error("Failed to load COG info");
-      return (await res.json()) as CogInfoGeoJSON;
-    },
-    enabled: !precalcInfo && !!internalToken && !!queryBaseUrl,
-    staleTime: 10 * 60 * 1000,
-  });
-
   // Combine sources: Local always wins
-  const cogInfoGeo = precalcInfo || networkInfo;
+  const cogInfoGeo = precalcInfo;
   const cogInfo = cogInfoGeo?.properties;
   const bounds = cogInfoGeo?.bbox;
 
@@ -134,21 +113,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
     return Object.keys(stats).length > 0 ? stats : null;
   }, [metadata]);
 
-  // 🧮 Fetch statistics ONLY if precalcStats is missing.
-  // Note: We ALWAYS use queryBaseUrl (Internal) for this utility call.
-  const { data: networkStats } = useQuery({
-    queryKey: ["cog-statistics", sessionId, assetId, internalToken],
-    queryFn: async () => {
-      const params = new URLSearchParams({ token: internalToken });
-      const res = await fetch(`${queryBaseUrl}/cog/statistics?${params.toString()}`);
-      if (!res.ok) throw new Error("Failed to load COG statistics");
-      return (await res.json()) as CogStatistics;
-    },
-    enabled: !precalcStats && !!internalToken && !!queryBaseUrl && (!isRGB || cogInfo?.dtype !== "uint8") && !isPalette,
-    staleTime: 10 * 60 * 1000,
-  });
-
-  const cogStats = precalcStats || networkStats;
+  const cogStats = precalcStats;
 
   // 🧩 Build tile URL dynamically
   const tileUrl = useMemo(() => {
@@ -297,13 +262,10 @@ const RasterLayer: FC<RasterLayerProps> = ({
 
       queryString = params.toString();
     }
-    if (isExternal) {
-      // 🔹 External Gateway Pattern: RESTful path + query params
-      return `${baseUrl}/{z}/{x}/{y}.png${queryString ? `?${queryString}` : ""}`;
-    }
-
-    return `${baseUrl}/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?${queryString}`;
-  }, [cogInfo, cogStats, baseUrl, token, isRGB, isSingleBand, colormap, rescale, isExternal, metadata]);
+    
+    // 🔹 ALWAYS External Gateway Pattern: RESTful path + query params
+    return `${baseUrl}/{z}/{x}/{y}.png${queryString ? `?${queryString}` : ""}`;
+  }, [cogInfo, cogStats, baseUrl, token, isRGB, isSingleBand, colormap, rescale, metadata]);
 
   // 🗺️ Fit map on load safely (now using lon/lat bounds)
   useEffect(() => {
