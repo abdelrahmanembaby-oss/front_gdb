@@ -1,6 +1,18 @@
 import type { FormatConfig } from "../types/upload.types";
 import { getBasename } from "./files";
 
+/**
+ * Mirror of the backend sanitize_filename + normalize_filename logic.
+ * Applied to incoming filenames BEFORE collision checking so that
+ * "my file.tiff" is compared as "my_file.tif" (matching what the server stored).
+ */
+export const sanitizeFilename = (name: string): string => {
+  // Replace spaces and non-alphanumeric chars (except dot, hyphen, underscore) with underscores
+  const clean = name.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "");
+  // Normalize .tiff → .tif
+  return clean.replace(/\.tiff$/i, ".tif");
+};
+
 export const formatMs = (ms: number): string => {
   const s = ms / 1000;
   if (s < 60) return `${s.toFixed(2)} s`;
@@ -240,7 +252,7 @@ export const handleFileRenaming = (
     const renameMap: Record<string, string> = {};
 
     for (const [folder] of byFolder.entries()) {
-      let newFolder = folder;
+      let newFolder = sanitizeFilename(folder);
       let n = 1;
       while (existingByFullName.has(newFolder.toLowerCase())) {
         const baseWithoutExt = folder.replace(/\.gdb$/i, "");
@@ -278,10 +290,10 @@ export const handleFileRenaming = (
     const renameMap: Record<string, string> = {};
 
     for (const [store] of byStore.entries()) {
-      let newStore = store;
+      let newStore = sanitizeFilename(store);
       let n = 1;
-      
-      const stem = rawBasename(store).toLowerCase();
+
+      const stem = rawBasename(newStore).toLowerCase();
       while (existingByFullName.has(newStore.toLowerCase()) || (primaryStemsByKind["raster"]?.has(stem))) {
         const baseWithoutExt = store.replace(/\.zarr$/i, "");
         newStore = `${baseWithoutExt} (${n++}).zarr`;
@@ -310,9 +322,10 @@ export const handleFileRenaming = (
   }
 
   // 2. Standard File Logic
+  // Group by sanitized basename so "my file" and "my_file" share the same group
   const fileGroups: Record<string, File[]> = {};
   files.forEach((file) => {
-    const base = rawBasename(file.name);
+    const base = rawBasename(sanitizeFilename(file.name));
     if (!fileGroups[base]) fileGroups[base] = [];
     fileGroups[base].push(file);
   });
@@ -321,16 +334,17 @@ export const handleFileRenaming = (
   const renameMessages: string[] = [];
 
   Object.entries(fileGroups).forEach(([base, fileList]) => {
-    // A conflict occurs ONLY if:
-    // 1. Any file in the current list has an EXACT filename match in the session.
-    const hasLiteralConflict = fileList.some(f => existingByFullName.has(f.name.toLowerCase()));
-    
+    // Collision check: compare sanitized filename against server-stored (already sanitized) names
+    const hasLiteralConflict = fileList.some(f =>
+      existingByFullName.has(sanitizeFilename(f.name).toLowerCase())
+    );
+
     if (hasLiteralConflict) {
       let count = 1;
       let newBase = `${base} (${count})`;
-      
+
       while (fileList.some(f => {
-               const ext = extOf(f.name);
+               const ext = extOf(sanitizeFilename(f.name));
                return existingByFullName.has(`${newBase}${ext}`.toLowerCase());
              })) {
         count++;
@@ -338,7 +352,7 @@ export const handleFileRenaming = (
       }
 
       fileList.forEach((f) => {
-        const ext = extOf(f.name);
+        const ext = extOf(sanitizeFilename(f.name));
         const newFileName = `${newBase}${ext}`;
         renameMessages.push(`${f.name} ➜ ${newFileName}`);
         renamedFiles.push(new File([f], newFileName, { type: f.type }));
@@ -347,7 +361,7 @@ export const handleFileRenaming = (
     } else {
       renamedFiles.push(...fileList);
       fileList.forEach((f) => {
-        existingByFullName.add(f.name.toLowerCase());
+        existingByFullName.add(sanitizeFilename(f.name).toLowerCase());
       });
     }
   });
