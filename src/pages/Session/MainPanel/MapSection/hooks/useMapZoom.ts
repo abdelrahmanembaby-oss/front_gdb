@@ -78,7 +78,6 @@ export const useMapZoom = () => {
       // 1. Request Path: Bounds are in the request payload
       const rb = parseBounds(zoomRequest.bounds);
       if (rb) { 
-        console.log("[useMapZoom] VECTOR Path A (Request Bounds):", rb);
         fitBounds(rb); 
         return; 
       }
@@ -91,7 +90,6 @@ export const useMapZoom = () => {
       if (!meta) return; // Wait for Redux update
 
       const m0 = meta[0];
-      console.log("[useMapZoom] VECTOR Raw Metadata from Redux:", JSON.parse(JSON.stringify(m0)));
 
       // 🔹 Robust Fallback: check all possible bounds locations
       const b_top = m0?.bounds;
@@ -100,22 +98,12 @@ export const useMapZoom = () => {
       const b_layer_wgs = m0?.layers?.[0]?.bounds_wgs84;
       const b_layer_top = m0?.layers?.[0]?.bounds;
 
-      console.log("[useMapZoom] VECTOR Bounds Discovery:", {
-        top: b_top,
-        wgs84: b_wgs,
-        bbox: b_bbox,
-        layer_wgs84: b_layer_wgs,
-        layer_top: b_layer_top
-      });
-
       const boundsArr = b_top || b_wgs || b_bbox || b_layer_wgs || b_layer_top;
       const bounds = parseBounds(boundsArr);
       
       if (bounds) {
-        console.log("[useMapZoom] VECTOR Path B (Resolved Bounds):", bounds);
         fitBounds(bounds);
       } else {
-        console.warn("[useMapZoom] VECTOR No valid bounds found in metadata");
         finish(); 
       }
       return;

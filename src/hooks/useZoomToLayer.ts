@@ -61,7 +61,6 @@ export const useZoomToLayer = () => {
   );
 const zoomToLayer = useCallback(
   (target: ZoomTarget) => {
-    console.log("[useZoomToLayer] Triggered for:", target);
     ensureVisible(target);
 
     // Always clear first to ensure Redux registers a fresh change even if ID is same
@@ -69,7 +68,6 @@ const zoomToLayer = useCallback(
     dispatch(setIsExpanded(true));
 
     if (target.layerType === LayerType.THEMATIC) {
-      console.log("[useZoomToLayer] THEMATIC bounds:", target.mapConfig.bounds);
       dispatch(
         requestZoomToLayer({
           id: buildZoomId(target.mapConfig.id),
@@ -83,9 +81,7 @@ const zoomToLayer = useCallback(
     if (target.layerType === LayerType.VECTOR) {
       const assetId = target.assetId || target.name;
       const metadata = assetId ? vectorLayersMetadata[assetId] : null;
-      console.log("[useZoomToLayer] VECTOR metadata in Redux:", metadata);
       const bounds = metadata?.[0]?.bounds || metadata?.[0]?.wgs84_bounds;
-      console.log("[useZoomToLayer] VECTOR resolved bounds:", bounds);
 
       dispatch(
         requestZoomToLayer({
@@ -105,7 +101,6 @@ const zoomToLayer = useCallback(
       : null;
 
     const bounds = cachedAccess?.metadata?.wgs84_bounds || cachedAccess?.metadata?.bounds;
-    console.log("[useZoomToLayer] RASTER resolved bounds:", bounds);
 
     dispatch(
       requestZoomToLayer({
