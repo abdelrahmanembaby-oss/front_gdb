@@ -46,7 +46,14 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
         sessionStorage.setItem(`ext_tile_key_${host}`, tokenData.token);
       }
 
-      const vectorUrl = tokenData.url;
+      let vectorUrl = tokenData.url;
+
+      // 🚀 DYNAMIC MVT ENHANCEMENT
+      // If the URL points to our internal dynamic tile server, we need to append
+      // the asset ID and the tile coordinate template.
+      if (vectorUrl.includes("/tiles/dynamic")) {
+        vectorUrl = `${vectorUrl.replace(/\/$/, "")}/${targetId}/{z}/{x}/{y}.pbf?session_id=${sessionId}`;
+      }
 
       // 3. Extract metadata directly from response
       let detectedGeometry = rawMetadata.geometry_type || rawMetadata.kind || "Polygon";
