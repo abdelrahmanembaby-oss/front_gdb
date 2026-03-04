@@ -336,21 +336,50 @@ export class UploadTaskManager {
         const cfg = SUPPORTED_FORMATS[selectedFormat];
         const primaryExts = [cfg?.primaryExt, ...(cfg?.alternatePrimaryExts || [])].map(e => e?.toLowerCase());
 
-        // Group files by basename - each basename = one asset
-        const groupsByBasename = new Map<string, File[]>();
+        // Group files by basename - each basename = one asset.
+        // Special case: GDB directories (files with "*.gdb/" in their webkitRelativePath)
+        // are grouped by their .gdb folder name, and their filenames preserve the directory path.
+        const groupsByBasename = new Map<string, { files: File[]; filenameOverrides: Map<File, string> }>();
+
+        const getGdbPrefix = (f: File): string | null => {
+          const rel = (f as any).webkitRelativePath as string | undefined;
+          if (!rel) return null;
+          const match = rel.match(/(^|\/)([^/]+\.gdb)\//i);
+          return match ? match[2] : null;
+        };
+
         for (const file of files) {
-          const basename = file.name.replace(/\.[^/.]+$/, ""); // Remove extension
-          if (!groupsByBasename.has(basename)) {
-            groupsByBasename.set(basename, []);
+          const gdbPrefix = getGdbPrefix(file);
+          if (gdbPrefix) {
+            const key = gdbPrefix.toLowerCase();
+            if (!groupsByBasename.has(key)) {
+              groupsByBasename.set(key, { files: [], filenameOverrides: new Map() });
+            }
+            const group = groupsByBasename.get(key)!;
+            group.files.push(file);
+            // Preserve the directory path so backend reconstructs the .gdb directory in GCS
+            const rel = (file as any).webkitRelativePath as string;
+            const gdbRelIdx = rel.toLowerCase().indexOf(gdbPrefix.toLowerCase());
+            group.filenameOverrides.set(file, rel.slice(gdbRelIdx));
+          } else {
+            const basename = file.name.replace(/\.[^/.]+$/, "");
+            const key = basename.toLowerCase();
+            if (!groupsByBasename.has(key)) {
+              groupsByBasename.set(key, { files: [], filenameOverrides: new Map() });
+            }
+            groupsByBasename.get(key)!.files.push(file);
           }
-          groupsByBasename.get(basename)!.push(file);
         }
 
         // Process each basename group as a separate asset
         const allInstructions: Array<{ file: File; instruction: UploadInstruction; assetId: string; isPrimary: boolean }> = [];
 
-        for (const [basename, groupFiles] of groupsByBasename) {
-          const filesMeta = groupFiles.map(f => ({ filename: f.name, size_bytes: f.size }));
+        for (const [basename, group] of groupsByBasename) {
+          const { files: groupFiles, filenameOverrides } = group;
+          const filesMeta = groupFiles.map(f => ({
+            filename: filenameOverrides.get(f) ?? f.name,
+            size_bytes: f.size,
+          }));
 
           const initRes = await api.post<{
             asset_id: string;

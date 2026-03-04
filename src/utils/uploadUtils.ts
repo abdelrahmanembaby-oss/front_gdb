@@ -55,6 +55,13 @@ export type UploadGroup = {
   isZarr: boolean;
 };
 
+const getGdbFolderName = (f: File): string | null => {
+  const rel = (f as any).webkitRelativePath as string | undefined;
+  if (!rel) return null;
+  const match = rel.match(/(^|\/)([^/]+\.gdb)\//i);
+  return match ? match[2] : null;
+};
+
 export const buildGroupsByRawBasename = (
   fileList: File[],
   renameMap?: Record<string, string>
@@ -63,6 +70,25 @@ export const buildGroupsByRawBasename = (
     (f) =>
       ((f as any).webkitRelativePath as string | undefined)?.includes(".zarr/")
   );
+
+  // GDB directory upload: group all files under the same .gdb folder
+  const hasGdb = fileList.some((f) => getGdbFolderName(f) !== null);
+
+  if (hasGdb) {
+    const groups: Record<string, UploadGroup> = {};
+    fileList.forEach((f) => {
+      const originalFolderName = getGdbFolderName(f) || "";
+      const folderName = renameMap?.[originalFolderName.toLowerCase()] || originalFolderName;
+      const key = folderName.toLowerCase();
+      if (!groups[key]) {
+        groups[key] = { files: [], exts: new Set(), displayNames: new Set(), isZarr: false };
+      }
+      groups[key].files.push(f);
+      groups[key].exts.add(".gdb");
+      groups[key].displayNames.add(folderName);
+    });
+    return groups;
+  }
 
   if (hasZarr) {
     const groups: Record<string, UploadGroup> = {};
@@ -198,8 +224,40 @@ export const handleFileRenaming = (
     }
   });
 
-  const hasZarr = files.some(f => 
-    ((f as any).webkitRelativePath as string | undefined)?.includes(".zarr/") || 
+  // GDB directory upload: detect and handle collision on folder name
+  const hasGdbUpload = files.some(f => getGdbFolderName(f) !== null);
+
+  if (hasGdbUpload) {
+    const byFolder = new Map<string, File[]>();
+    for (const f of files) {
+      const folder = getGdbFolderName(f) || "";
+      if (!folder) continue;
+      if (!byFolder.has(folder)) byFolder.set(folder, []);
+      byFolder.get(folder)!.push(f);
+    }
+
+    const renameMessages: string[] = [];
+    const renameMap: Record<string, string> = {};
+
+    for (const [folder] of byFolder.entries()) {
+      let newFolder = folder;
+      let n = 1;
+      while (existingByFullName.has(newFolder.toLowerCase())) {
+        const baseWithoutExt = folder.replace(/\.gdb$/i, "");
+        newFolder = `${baseWithoutExt} (${n++}).gdb`;
+      }
+      if (newFolder !== folder) {
+        renameMessages.push(`${folder} ➜ ${newFolder}`);
+        renameMap[folder.toLowerCase()] = newFolder;
+      }
+      existingByFullName.add(newFolder.toLowerCase());
+    }
+
+    return { renamedFiles: files, renameMessages, renameMap };
+  }
+
+  const hasZarr = files.some(f =>
+    ((f as any).webkitRelativePath as string | undefined)?.includes(".zarr/") ||
     f.name.toLowerCase().endsWith(".zarr")
   );
 
