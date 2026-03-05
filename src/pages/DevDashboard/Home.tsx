@@ -199,6 +199,37 @@ export default function DevDashboardHome() {
             </CardBody>
           </Card>
 
+          {/* System Settings Card - Only for Super Admins */}
+          {hasRole("super_admin") && (
+            <Card
+              className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
+              onClick={() => navigate("/devdashboard/settings")}
+            >
+              <CardBody className="p-8 text-center flex flex-col items-center">
+                <div className="mb-4">
+                  <div className="bg-slate-100 p-4 rounded-2xl">
+                    <FaCog size={40} className="text-slate-600" />
+                  </div>
+                </div>
+                <h2 className="text-xl font-bold text-slate-800 mb-2">
+                  System Settings
+                </h2>
+                <p className="text-slate-500 text-sm mb-6 flex-1">
+                  Manage dynamic config and rate limits
+                </p>
+                <Button
+                  color="default"
+                  variant="flat"
+                  size="sm"
+                  className="w-full font-bold"
+                  onPress={() => navigate("/devdashboard/settings")}
+                >
+                  Configure System
+                </Button>
+              </CardBody>
+            </Card>
+          )}
+
           {/* User Management Card - Only for Super Admins */}
           {hasRole("super_admin") && (
             <Card

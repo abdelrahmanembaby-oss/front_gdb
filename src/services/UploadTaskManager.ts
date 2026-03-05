@@ -459,6 +459,15 @@ export class UploadTaskManager {
         const uploadFile = async (file: File, instr: UploadInstruction) => {
           const fp = fileMap!.get(file.name)!;
           const isWeighted = fp.isWeighted || false;
+
+          // 🔹 INDUSTRIAL RESUMPTION: If the file is already promoted to AssetFile,
+          // we mark it as finished immediately and skip the upload process.
+          if (instr.already_completed) {
+            console.info(`[Upload] Skipping already completed file: ${file.name}`);
+            fileMap!.set(file.name, { ...fp, status: "completed", loaded: fp.size });
+            this.syncProgressToRedux(sessionId, true);
+            return;
+          }
           
           // Create per-file AbortController
           const fileController = new AbortController();
