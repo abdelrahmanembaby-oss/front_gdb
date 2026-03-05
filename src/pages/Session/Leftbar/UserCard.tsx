@@ -22,7 +22,7 @@ import { useStorageStatus } from "@/hooks/useStorageStatus";
 
 const UserCard = () => {
   const { isAuthenticated, user, logout, openLogin } = useAuth();
-  const { storageUsed, storageQuota, storageFull } = useStorageStatus(isAuthenticated);
+  const { storageFull, storageUsed, storageQuota } = useStorageStatus(isAuthenticated);
   const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const navigate = useNavigate();
