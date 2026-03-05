@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
   updateLayerStyle,
@@ -6,7 +6,7 @@ import {
   type LayerStyle
 } from "../../../../../../redux/slices/mapSlice";
 import { Button, Input, Popover, PopoverContent, PopoverTrigger, Checkbox } from "@heroui/react";
-import { FaPalette } from "react-icons/fa";
+import { FaPalette, FaTimes } from "react-icons/fa";
 
 interface SymbologyEditorProps {
   assetId: string;
@@ -23,6 +23,7 @@ const SymbologyEditor: React.FC<SymbologyEditorProps> = ({
   const dispatch = useDispatch();
   const layerStyles = useSelector(selectLayerStyles);
   const currentStyle = layerStyles[assetId] || {};
+  const [isOpen, setIsOpen] = useState(false);
 
   const fillColor = currentStyle.fillColor || defaultColor;
   const fillOpacity = currentStyle.fillOpacity !== undefined ? currentStyle.fillOpacity : 0.4;
@@ -34,19 +35,14 @@ const SymbologyEditor: React.FC<SymbologyEditorProps> = ({
 
   const circleRadius = currentStyle.circleRadius !== undefined ? currentStyle.circleRadius : 5;
 
-  // Identify which geometry families are present in this layer's sub-layers.
-  // `.includes()` naturally handles Multi* variants (MultiPolygon → has "polygon", etc.)
   const hasPolygon = geometryTypes.some(g => g.toLowerCase().includes("polygon"));
   const hasLine = geometryTypes.some(g => g.toLowerCase().includes("line"));
   const hasPoint = geometryTypes.some(g => g.toLowerCase().includes("point"));
 
-  // Show all controls when metadata isn't loaded yet OR when the type is unrecognized
-  // (e.g. GeometryCollection, future unknowns). Better to show too much than too little.
   const showAll = geometryTypes.length === 0 || (!hasPolygon && !hasLine && !hasPoint);
 
   const showFillSection = showAll || hasPolygon || hasPoint;
   const showRadiusSection = showAll || hasPoint;
-  // Label the border section "Stroke" only for pure line layers
   const borderLabel = !showAll && !hasPolygon && !hasPoint && hasLine ? "Stroke" : "Border";
 
   const handleChange = (style: Partial<LayerStyle>) => {
@@ -54,7 +50,7 @@ const SymbologyEditor: React.FC<SymbologyEditorProps> = ({
   };
 
   return (
-    <Popover placement="right">
+    <Popover placement="right" isOpen={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger>
         <button
           className="p-1 hover:bg-gray-200 rounded-full transition-colors text-gray-500 hover:text-blue-600"
@@ -65,9 +61,16 @@ const SymbologyEditor: React.FC<SymbologyEditorProps> = ({
       </PopoverTrigger>
       <PopoverContent>
         <div className="p-3 w-64 flex flex-col gap-4 bg-white">
-          <h3 className="text-sm font-bold border-b pb-2 mb-1">Symbology Editor</h3>
+          <div className="flex justify-between items-center border-b pb-2 mb-1">
+            <h3 className="text-sm font-bold">Symbology Editor</h3>
+            <button 
+              onClick={() => setIsOpen(false)}
+              className="text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              <FaTimes size={12} />
+            </button>
+          </div>
 
-          {/* Fill — polygon and point only */}
           {showFillSection && (
             <div className="flex flex-col gap-3">
               <div className="flex justify-between items-center">
@@ -121,7 +124,6 @@ const SymbologyEditor: React.FC<SymbologyEditorProps> = ({
             </div>
           )}
 
-          {/* Border / Stroke — always shown */}
           <div className={`flex flex-col gap-3 ${showFillSection ? "border-t pt-3" : ""}`}>
             <div className="flex justify-between items-center">
               <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
@@ -175,7 +177,6 @@ const SymbologyEditor: React.FC<SymbologyEditorProps> = ({
             )}
           </div>
 
-          {/* Point Radius — point layers only */}
           {showRadiusSection && (
             <div className="flex flex-col gap-1.5 border-t pt-3">
               <div className="flex justify-between items-center">

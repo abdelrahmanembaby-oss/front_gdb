@@ -8,7 +8,7 @@ import { config } from "@/config/config";
 
 export const toolCallArgsToHide = ["session_id", "toolcall_id", "user_id"];
 
-export const TABLE_HIDDEN_COLUMNS = ["geometry_bbox"];
+export const TABLE_HIDDEN_COLUMNS = ["geometry_bbox", "fid", "generated_fid"];
 
 export const genericStreamErrorMessage =
   "Sorry, I'm having trouble generating a response right now. Please try again in a moment.";

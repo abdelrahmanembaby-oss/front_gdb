@@ -1,6 +1,31 @@
 import type { FormatConfig } from "../types/upload.types";
 import { getBasename } from "./files";
 
+/**
+ * Mirror of the backend sanitize_filename + normalize_filename logic.
+ * Applied to incoming filenames BEFORE collision checking so that
+ * "my file.tiff" is compared as "my_file.tif" (matching what the server stored).
+ */
+export const sanitizeFilename = (name: string): string => {
+  // Replace spaces and non-alphanumeric chars (except dot, hyphen, underscore) with underscores
+  const clean = name.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "");
+  // Normalize .tiff → .tif
+  return clean.replace(/\.tiff$/i, ".tif");
+};
+
+/**
+ * Returns the normalized stem of a filename, mirroring exactly what the backend
+ * stores as asset.name: sanitize_filename(stem).
+ *
+ * Why stems? The /files API returns asset.name which is the stem (no extension).
+ * Applying sanitizeFilename to the stem — not the full filename — means
+ * `.strip("_")` correctly removes trailing underscores (e.g. "district (1)" → "district_1").
+ * Applying it to the full filename would not strip the stem-trailing-underscore
+ * because the string ends with ".geojson", not "_".
+ */
+const normalizeToStem = (filename: string): string =>
+  sanitizeFilename(rawBasename(filename));
+
 export const formatMs = (ms: number): string => {
   const s = ms / 1000;
   if (s < 60) return `${s.toFixed(2)} s`;
@@ -55,6 +80,13 @@ export type UploadGroup = {
   isZarr: boolean;
 };
 
+const getGdbFolderName = (f: File): string | null => {
+  const rel = (f as any).webkitRelativePath as string | undefined;
+  if (!rel) return null;
+  const match = rel.match(/(^|\/)([^/]+\.gdb)\//i);
+  return match ? match[2] : null;
+};
+
 export const buildGroupsByRawBasename = (
   fileList: File[],
   renameMap?: Record<string, string>
@@ -63,6 +95,25 @@ export const buildGroupsByRawBasename = (
     (f) =>
       ((f as any).webkitRelativePath as string | undefined)?.includes(".zarr/")
   );
+
+  // GDB directory upload: group all files under the same .gdb folder
+  const hasGdb = fileList.some((f) => getGdbFolderName(f) !== null);
+
+  if (hasGdb) {
+    const groups: Record<string, UploadGroup> = {};
+    fileList.forEach((f) => {
+      const originalFolderName = getGdbFolderName(f) || "";
+      const folderName = renameMap?.[originalFolderName.toLowerCase()] || originalFolderName;
+      const key = folderName.toLowerCase();
+      if (!groups[key]) {
+        groups[key] = { files: [], exts: new Set(), displayNames: new Set(), isZarr: false };
+      }
+      groups[key].files.push(f);
+      groups[key].exts.add(".gdb");
+      groups[key].displayNames.add(folderName);
+    });
+    return groups;
+  }
 
   if (hasZarr) {
     const groups: Record<string, UploadGroup> = {};
@@ -180,26 +231,48 @@ export const handleFileRenaming = (
   files: File[],
   existingFiles: { name: string; kind: string; file_format: string }[]
 ): { renamedFiles: File[]; renameMessages: string[]; renameMap?: Record<string, string> } => {
-  // 1. Map existing files for fast lookup
-  const existingByFullName = new Set(existingFiles.map(f => f.name.toLowerCase()));
-  
-  // Stems of existing primary files grouped by kind
-  const primaryStemsByKind: Record<string, Set<string>> = {};
-  existingFiles.forEach(f => {
-    // Primary files are identified by being cog, geoparquet, or NOT a sidecar
-    // In the new model, file_format represents the format.
-    // For now we keep the logic of identifying 'important' files to avoid stem collisions.
-    const isPrimary = f.file_format === "cog" || f.file_format === "geoparquet" || f.file_format === "shp" || f.file_format === "csv"; 
-    // Actually, any existing file with a name is a collision candidate for 'existingByFullName'.
-    // primaryStemsByKind is used for a more specific 'stem' collision.
-    if (isPrimary) {
-      if (!primaryStemsByKind[f.kind]) primaryStemsByKind[f.kind] = new Set();
-      primaryStemsByKind[f.kind].add(rawBasename(f.name).toLowerCase());
-    }
-  });
+  // The /files API returns asset.name which is the STEM (no extension).
+  // The backend sets asset.name = sanitize_filename(stem_of_uploaded_file).
+  // We mirror that with normalizeToStem so both sides are in the same key space.
+  const existingStems = new Set(existingFiles.map(f => normalizeToStem(f.name).toLowerCase()));
 
-  const hasZarr = files.some(f => 
-    ((f as any).webkitRelativePath as string | undefined)?.includes(".zarr/") || 
+  // GDB directory upload: asset name = sanitize_filename(stem of .gdb folder)
+  const hasGdbUpload = files.some(f => getGdbFolderName(f) !== null);
+
+  if (hasGdbUpload) {
+    const byFolder = new Map<string, File[]>();
+    for (const f of files) {
+      const folder = getGdbFolderName(f) || "";
+      if (!folder) continue;
+      if (!byFolder.has(folder)) byFolder.set(folder, []);
+      byFolder.get(folder)!.push(f);
+    }
+
+    const renameMessages: string[] = [];
+    const renameMap: Record<string, string> = {};
+
+    for (const [folder] of byFolder.entries()) {
+      const baseStem = sanitizeFilename(folder.replace(/\.gdb$/i, ""));
+      let newStem = baseStem;
+      let n = 1;
+      while (existingStems.has(newStem.toLowerCase())) {
+        newStem = `${baseStem} (${n++})`;
+      }
+      const newFolder = newStem !== baseStem
+        ? `${newStem}.gdb`
+        : sanitizeFilename(folder);
+      if (newFolder !== folder) {
+        renameMessages.push(`${folder} ➜ ${newFolder}`);
+        renameMap[folder.toLowerCase()] = newFolder;
+      }
+      existingStems.add(newStem.toLowerCase());
+    }
+
+    return { renamedFiles: files, renameMessages, renameMap };
+  }
+
+  const hasZarr = files.some(f =>
+    ((f as any).webkitRelativePath as string | undefined)?.includes(".zarr/") ||
     f.name.toLowerCase().endsWith(".zarr")
   );
 
@@ -220,20 +293,20 @@ export const handleFileRenaming = (
     const renameMap: Record<string, string> = {};
 
     for (const [store] of byStore.entries()) {
-      let newStore = store;
+      const baseStem = sanitizeFilename(store.replace(/\.zarr$/i, ""));
+      let newStem = baseStem;
       let n = 1;
-      
-      const stem = rawBasename(store).toLowerCase();
-      while (existingByFullName.has(newStore.toLowerCase()) || (primaryStemsByKind["raster"]?.has(stem))) {
-        const baseWithoutExt = store.replace(/\.zarr$/i, "");
-        newStore = `${baseWithoutExt} (${n++}).zarr`;
+      while (existingStems.has(newStem.toLowerCase())) {
+        newStem = `${baseStem} (${n++})`;
       }
-      
+      const newStore = newStem !== baseStem
+        ? `${newStem}.zarr`
+        : sanitizeFilename(store);
       if (newStore !== store) {
         renameMessages.push(`${store} ➜ ${newStore}`);
         renameMap[store.toLowerCase()] = newStore;
       }
-      existingByFullName.add(newStore.toLowerCase());
+      existingStems.add(newStem.toLowerCase());
     }
 
     files.forEach((f) => {
@@ -251,46 +324,35 @@ export const handleFileRenaming = (
     return { renamedFiles: files, renameMessages, renameMap };
   }
 
-  // 2. Standard File Logic
+  // Standard file upload.
+  // Group by normalized stem — mirrors backend: asset.name = sanitize_filename(stem).
   const fileGroups: Record<string, File[]> = {};
   files.forEach((file) => {
-    const base = rawBasename(file.name);
-    if (!fileGroups[base]) fileGroups[base] = [];
-    fileGroups[base].push(file);
+    const stem = normalizeToStem(file.name);
+    if (!fileGroups[stem]) fileGroups[stem] = [];
+    fileGroups[stem].push(file);
   });
 
   const renamedFiles: File[] = [];
   const renameMessages: string[] = [];
 
-  Object.entries(fileGroups).forEach(([base, fileList]) => {
-    // A conflict occurs ONLY if:
-    // 1. Any file in the current list has an EXACT filename match in the session.
-    const hasLiteralConflict = fileList.some(f => existingByFullName.has(f.name.toLowerCase()));
-    
-    if (hasLiteralConflict) {
+  Object.entries(fileGroups).forEach(([stem, fileList]) => {
+    if (existingStems.has(stem.toLowerCase())) {
       let count = 1;
-      let newBase = `${base} (${count})`;
-      
-      while (fileList.some(f => {
-               const ext = extOf(f.name);
-               return existingByFullName.has(`${newBase}${ext}`.toLowerCase());
-             })) {
+      let newStem = `${stem} (${count})`;
+      while (existingStems.has(newStem.toLowerCase())) {
         count++;
-        newBase = `${base} (${count})`;
+        newStem = `${stem} (${count})`;
       }
-
       fileList.forEach((f) => {
-        const ext = extOf(f.name);
-        const newFileName = `${newBase}${ext}`;
+        const newFileName = `${newStem}${extOf(f.name)}`;
         renameMessages.push(`${f.name} ➜ ${newFileName}`);
         renamedFiles.push(new File([f], newFileName, { type: f.type }));
-        existingByFullName.add(newFileName.toLowerCase());
       });
+      existingStems.add(newStem.toLowerCase());
     } else {
       renamedFiles.push(...fileList);
-      fileList.forEach((f) => {
-        existingByFullName.add(f.name.toLowerCase());
-      });
+      existingStems.add(stem.toLowerCase());
     }
   });
 

@@ -27,12 +27,15 @@ export const FileInput: React.FC<FileInputProps> = ({
   const requiredFiles = primaryLabel ? [primaryLabel, ...config.required] : [...config.required];
 
   const isZarr = config.primaryExt?.toLowerCase() === ".zarr";
+  // GDB directories need the folder picker (same mechanism as Zarr)
+  const isDirectoryFormat = isZarr || (config as any).isDirectory === true;
+  const dirLabel = isZarr ? ".zarr" : config.primaryExt ?? ".gdb";
 
   return (
     <div>
       {/* Requirements info */}
       <div className="mb-3 p-2.5 bg-gray-50 border border-gray-200 rounded-lg">
-        {!isZarr ? (
+        {!isDirectoryFormat ? (
           <div className="text-xs text-gray-600">
             <span className="text-gray-500">Required:</span>{" "}
             <span className="font-medium text-gray-700">{requiredFiles.join(", ")}</span>
@@ -40,8 +43,8 @@ export const FileInput: React.FC<FileInputProps> = ({
         ) : (
           <div className="text-xs text-gray-600">
             <span className="text-gray-500">Select a</span>{" "}
-            <span className="font-medium text-gray-700">.zarr</span>{" "}
-            <span className="text-gray-500">folder</span>
+            <span className="font-medium text-gray-700">{dirLabel}</span>{" "}
+            <span className="text-gray-500">folder or a <strong>.zip</strong> archive containing it</span>
           </div>
         )}
       </div>
@@ -51,7 +54,7 @@ export const FileInput: React.FC<FileInputProps> = ({
         onClick={handleButtonClick}
         className="w-full flex items-center justify-center gap-2 px-4 py-2.5 border-2 border-dashed border-gray-300 rounded-lg text-sm font-medium text-gray-600 hover:border-gray-400 hover:text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
       >
-        {isZarr ? (
+        {isDirectoryFormat ? (
           <>
             <FiFolder size={16} />
             <span>Select Folder</span>
@@ -64,7 +67,7 @@ export const FileInput: React.FC<FileInputProps> = ({
         )}
       </button>
 
-      {!isZarr && (
+      {!isDirectoryFormat && (
         <input
           ref={fileInputRef}
           type="file"
@@ -75,7 +78,7 @@ export const FileInput: React.FC<FileInputProps> = ({
         />
       )}
 
-      {isZarr && (
+      {isDirectoryFormat && (
         <input
           ref={fileInputRef}
           type="file"

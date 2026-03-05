@@ -30,58 +30,59 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
         params.filename = filename;
       }
 
-      // 1. Get Access Data
+      // 🔹 Get Access Data
       const { data: tokenData } = await api.get("/visualizations/tiles/access", { params });
 
       const rawMetadata = tokenData.metadata || {};
-      const isExternal = !!rawMetadata.is_external;
       const targetId = assetId || filename || "";
+      
+      // Trust the backend layer_name or fallback to the ID
       const layerName = rawMetadata.layer_name || targetId;
 
       // 2. Resolve URL
-      // If external, use standard vector. If internal, use pmtiles:// range-proxy
-      let vectorUrl = tokenData.url;
-      if (isExternal) {
+      // Always store token for host if provided
+      if (tokenData.token && tokenData.url) {
         const host = new URL(tokenData.url).host;
         sessionStorage.setItem(`ext_tile_key_${host}`, tokenData.token);
-      } else {
-        const base = vectorUrl || `${config.apiBaseUrl.replace(/\/$/, "")}/tiles/pmtiles`;
-        vectorUrl = `pmtiles://${base.replace(/\/$/, "")}?token=${tokenData.token}`;
       }
 
-      // 3. Process metadata
-      let detectedGeometry = 'Polygon';
+      let vectorUrl = tokenData.url;
+
+      // 🚀 DYNAMIC MVT ENHANCEMENT
+      // If the URL points to our internal dynamic tile server, we need to append
+      // the asset ID and the tile coordinate template.
+      if (vectorUrl.includes("/tiles/dynamic")) {
+        vectorUrl = `${vectorUrl.replace(/\/$/, "")}/${targetId}/{z}/{x}/{y}.pbf?session_id=${sessionId}`;
+      }
+
+      // 3. Extract metadata directly from response
+      let detectedGeometry = rawMetadata.geometry_type || rawMetadata.kind || "Polygon";
       let minzoom = rawMetadata.minzoom;
       let maxzoom = rawMetadata.maxzoom;
 
-      if (rawMetadata.json) {
-        try {
-          const parsedJson = JSON.parse(rawMetadata.json);
-          
-          // 🔹 Try to find the specific layer stats
-          const layerStats = parsedJson.tilestats?.layers?.find((l: any) => l.layer === layerName) || parsedJson.tilestats?.layers?.[0];
-          
-          if (layerStats) {
-            if (layerStats.geometry) detectedGeometry = layerStats.geometry;
-          }
-
-          // Tippecanoe usually puts min/max zoom at the top level of the inner JSON
-          if (parsedJson.minzoom !== undefined) minzoom = Number(parsedJson.minzoom);
-          if (parsedJson.maxzoom !== undefined) maxzoom = Number(parsedJson.maxzoom);
-        } catch (e) {
-          console.warn("[useVectorTileSource] Metadata parse failed", e);
-        }
+      // Fallback for rich layers array (common in vector metadata).
+      // Only use layers[0].geometry_type if the top-level geometry_type is absent —
+      // logical/derived views set geometry_type at the top level and the layers array
+      // still reflects the physical root (e.g. Polygon source for a centroid view).
+      if (Array.isArray(rawMetadata.layers) && rawMetadata.layers.length > 0) {
+        const firstLayer = rawMetadata.layers[0];
+        if (!rawMetadata.geometry_type && firstLayer.geometry_type) detectedGeometry = firstLayer.geometry_type;
+        if (minzoom === undefined) minzoom = firstLayer.minzoom;
+        if (maxzoom === undefined) maxzoom = firstLayer.maxzoom;
       }
 
-      const meta = [{ 
-        id: layerName, 
-        geometry: detectedGeometry, 
-        minzoom: minzoom !== undefined ? Number(minzoom) : undefined,
-        maxzoom: maxzoom !== undefined ? Number(maxzoom) : undefined,
-        ...rawMetadata 
+      const safeMinZoom = minzoom !== undefined ? Number(minzoom) : 0;
+      const safeMaxZoom = Math.max(maxzoom !== undefined ? Number(maxzoom) : 14, 14);
+
+      const meta = [{
+        ...rawMetadata,
+        id: layerName,
+        geometry: detectedGeometry,
+        minzoom: safeMinZoom,
+        maxzoom: safeMaxZoom,
       }];
 
-      // Sync to Redux for global features (Zoom, etc.)
+      // Sync to Redux
       dispatch(setVectorLayerMetadata({ assetId: targetId, metadata: meta }));
 
       return {

@@ -177,7 +177,6 @@ export class UploadTaskManager {
                             task.escalated_from_id != null;
 
         if (isEscalating) {
-           console.log(`[UploadTaskManager] Escalation detected for task ${taskId}. Resetting ${fp.filename} to 70%...`);
            const baseLoaded = UploadProgressCalculator.calculateLoaded(fp, 0, true);
            updatedFp = { ...fp, status: "processing" as const, loaded: baseLoaded };
         } else {
@@ -336,21 +335,50 @@ export class UploadTaskManager {
         const cfg = SUPPORTED_FORMATS[selectedFormat];
         const primaryExts = [cfg?.primaryExt, ...(cfg?.alternatePrimaryExts || [])].map(e => e?.toLowerCase());
 
-        // Group files by basename - each basename = one asset
-        const groupsByBasename = new Map<string, File[]>();
+        // Group files by basename - each basename = one asset.
+        // Special case: GDB directories (files with "*.gdb/" in their webkitRelativePath)
+        // are grouped by their .gdb folder name, and their filenames preserve the directory path.
+        const groupsByBasename = new Map<string, { files: File[]; filenameOverrides: Map<File, string> }>();
+
+        const getGdbPrefix = (f: File): string | null => {
+          const rel = (f as any).webkitRelativePath as string | undefined;
+          if (!rel) return null;
+          const match = rel.match(/(^|\/)([^/]+\.gdb)\//i);
+          return match ? match[2] : null;
+        };
+
         for (const file of files) {
-          const basename = file.name.replace(/\.[^/.]+$/, ""); // Remove extension
-          if (!groupsByBasename.has(basename)) {
-            groupsByBasename.set(basename, []);
+          const gdbPrefix = getGdbPrefix(file);
+          if (gdbPrefix) {
+            const key = gdbPrefix.toLowerCase();
+            if (!groupsByBasename.has(key)) {
+              groupsByBasename.set(key, { files: [], filenameOverrides: new Map() });
+            }
+            const group = groupsByBasename.get(key)!;
+            group.files.push(file);
+            // Preserve the directory path so backend reconstructs the .gdb directory in GCS
+            const rel = (file as any).webkitRelativePath as string;
+            const gdbRelIdx = rel.toLowerCase().indexOf(gdbPrefix.toLowerCase());
+            group.filenameOverrides.set(file, rel.slice(gdbRelIdx));
+          } else {
+            const basename = file.name.replace(/\.[^/.]+$/, "");
+            const key = basename.toLowerCase();
+            if (!groupsByBasename.has(key)) {
+              groupsByBasename.set(key, { files: [], filenameOverrides: new Map() });
+            }
+            groupsByBasename.get(key)!.files.push(file);
           }
-          groupsByBasename.get(basename)!.push(file);
         }
 
         // Process each basename group as a separate asset
         const allInstructions: Array<{ file: File; instruction: UploadInstruction; assetId: string; isPrimary: boolean }> = [];
 
-        for (const [basename, groupFiles] of groupsByBasename) {
-          const filesMeta = groupFiles.map(f => ({ filename: f.name, size_bytes: f.size }));
+        for (const [basename, group] of groupsByBasename) {
+          const { files: groupFiles, filenameOverrides } = group;
+          const filesMeta = groupFiles.map(f => ({
+            filename: filenameOverrides.get(f) ?? f.name,
+            size_bytes: f.size,
+          }));
 
           const initRes = await api.post<{
             asset_id: string;
@@ -431,7 +459,15 @@ export class UploadTaskManager {
         const uploadFile = async (file: File, instr: UploadInstruction) => {
           const fp = fileMap!.get(file.name)!;
           const isWeighted = fp.isWeighted || false;
-          console.log(`[UploadTaskManager] Starting upload for ${file.name}`, { instr, isWeighted });
+
+          // 🔹 INDUSTRIAL RESUMPTION: If the file is already promoted to AssetFile,
+          // we mark it as finished immediately and skip the upload process.
+          if (instr.already_completed) {
+            console.info(`[Upload] Skipping already completed file: ${file.name}`);
+            fileMap!.set(file.name, { ...fp, status: "completed", loaded: fp.size });
+            this.syncProgressToRedux(sessionId, true);
+            return;
+          }
           
           // Create per-file AbortController
           const fileController = new AbortController();
@@ -456,16 +492,14 @@ export class UploadTaskManager {
             resumeOffset: instr.resume_offset || 0,
             onProgress: (loaded) => onProgress(loaded),
           });
+          
           await engine.run();
-          console.log(`[UploadTaskManager] Engine finished for ${file.name}`);
 
-          console.log(`[UploadTaskManager] Calling /complete for ${file.name} (upload_id: ${instr.upload_id})`);
           const res = await api.post<UploadCompleteResponse>(
             `/uploads/${instr.upload_id}/complete`,
             {},
             { signal: fileController.signal }
           );
-          console.log(`[UploadTaskManager] /complete response for ${file.name}:`, res.data);
 
           if (res.data.processing_tasks?.length) {
             const current = this.getState(sessionId).processingTasks;
@@ -482,11 +516,9 @@ export class UploadTaskManager {
             const assetReady = res.data.asset_status === "ready";
 
             if (isWeighted && !assetReady) {
-              console.log(`[UploadTaskManager] File ${file.name} waiting for processing.`);
               fileMap!.set(file.name, { ...currentFp, status: "processing" });
               this.setState(sessionId, { phase: "processing" });
             } else {
-              console.log(`[UploadTaskManager] File ${file.name} completed immediately.`);
               fileMap!.set(file.name, { ...currentFp, status: "completed", loaded: currentFp.size });
             }
           }
@@ -502,7 +534,6 @@ export class UploadTaskManager {
             const file = pool.shift()!;
             const instr = fileToInstructionMap.get(file.name);
             if (!instr) {
-              console.error(`[UploadTaskManager] No instruction found for file ${file.name}`);
               continue;
             }
             try {
@@ -512,7 +543,6 @@ export class UploadTaskManager {
               }
               await uploadFile(file, instr);
             } catch (err: any) {
-              console.error(`[UploadTaskManager] Error uploading ${file.name}:`, err);
               const fp = fileMap!.get(file.name);
               if (!fp) continue;
 
@@ -533,7 +563,6 @@ export class UploadTaskManager {
 
         const state = this.getState(sessionId);
         const currentFileProgresses = Array.from(fileMap!.values());
-        console.log(`[UploadTaskManager] Final check. Files:`, currentFileProgresses);
 
         // Determine final phase based on file completion status
         const completedCount = currentFileProgresses.filter(f => f.status === "completed").length;
@@ -544,10 +573,9 @@ export class UploadTaskManager {
         const allDoneOrCanceled = totalCount > 0 && currentFileProgresses.every(f => ["completed", "cancelled", "failed"].includes(f.status));
 
         if (state.phase === "processing") {
-          console.log(`[UploadTaskManager] Still in processing phase. Done count: ${completedCount}/${totalCount}`);
+          // processing continues
         } else if (allDoneOrCanceled) {
           let finalPhase: PersistedUploadState["phase"] = "done";
-          console.log(`[UploadTaskManager] All files terminal. Success: ${completedCount}, Failed: ${failedCount}`);
 
           if (completedCount === totalCount) {
             finalPhase = "done";
@@ -566,7 +594,6 @@ export class UploadTaskManager {
         }
 
       } catch (err: any) {
-        console.error("[UploadTaskManager] Fatal session error:", err);
         this.setState(sessionId, { phase: "failed" });
       } finally {
         this.inFlight.delete(sessionId);
@@ -595,7 +622,6 @@ export class UploadTaskManager {
           try {
               await api.delete(`/uploads/${uploadId}`);
           } catch (e) {
-              console.warn("Failed to delete upload on server", e);
           }
       }
       
@@ -648,7 +674,6 @@ export class UploadTaskManager {
           try {
             await api.delete(`/uploads/${fp.uploadId}`);
           } catch (e) {
-            console.warn(`Failed to cancel upload ${fp.uploadId} on server:`, e);
           }
         }
 
@@ -673,10 +698,8 @@ export class UploadTaskManager {
       for (const fp of state.fileProgresses) {
         if (fp.uploadId) {
           try {
-            console.log(`[UploadTaskManager] Purging upload ${fp.uploadId} (${fp.filename})`);
             await api.delete(`/uploads/${fp.uploadId}`);
           } catch (e) {
-            console.warn(`Failed to purge upload ${fp.uploadId} on server:`, e);
           }
         }
       }

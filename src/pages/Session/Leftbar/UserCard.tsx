@@ -79,13 +79,13 @@ const UserCard = () => {
         </button>
       </DropdownTrigger>
       <DropdownMenu aria-label="User Actions" variant="flat">
-        {/* <DropdownItem
+        <DropdownItem
           key="profile"
           startContent={<IoPersonOutline />}
           onPress={() => navigate("/profile")}
         >
           My Profile
-        </DropdownItem> */}
+        </DropdownItem>
         <DropdownItem
           key="logout"
           className="text-danger"

@@ -1,14 +1,11 @@
 import api from "@/axios/Axios";
-import { getTileBaseUrl } from "@/utils/tileServer";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 
 export interface RasterAccess {
   assetId: string;
   token: string;
-  internalToken: string;
   tileBaseUrl: string;
-  internalTileUrl: string;
   expiresAt?: string;
   metadata?: any;
 }
@@ -36,18 +33,17 @@ export const useRasterTileAccess = (sessionId?: string) => {
         const res = await api.get("/visualizations/tiles/access", {
           params: { asset_id: assetId, session_id: sessionId, type: "cog" },
         });
-        const isExternal = !!res.data.metadata?.is_external;
-        if (isExternal && res.data.token) {
-          const host = new URL(res.data.url || getTileBaseUrl()).host;
+        
+        // 🔹 Always handle as external (store key for host)
+        if (res.data.token && res.data.url) {
+          const host = new URL(res.data.url).host;
           sessionStorage.setItem(`ext_tile_key_${host}`, res.data.token);
         }
 
         const access: RasterAccess = {
           assetId: assetId,
           token: res.data.token as string,
-          internalToken: (res.data.internal_token as string) || (res.data.token as string),
-          tileBaseUrl: (res.data.url as string) || getTileBaseUrl(),
-          internalTileUrl: getTileBaseUrl(),
+          tileBaseUrl: res.data.url as string,
           expiresAt: res.data.expires_at as string,
           metadata: res.data.metadata,
         };

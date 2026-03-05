@@ -61,13 +61,16 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           </DropdownItem>
         )}
 
-        <DropdownItem
-          key={`${file.name}-download`}
-          startContent={<FaDownload />}
-          onClick={onDownload}
-        >
-          Download
-        </DropdownItem>
+        {/* Hide download for logical assets until materialization is implemented */}
+        {!file.metadata?.is_logical && (
+          <DropdownItem
+            key={`${file.name}-download`}
+            startContent={<FaDownload />}
+            onClick={onDownload}
+          >
+            Download
+          </DropdownItem>
+        )}
 
         <DropdownItem
           key={`${file.name}-delete`}

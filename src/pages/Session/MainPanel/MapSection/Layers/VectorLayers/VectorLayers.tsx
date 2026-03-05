@@ -9,6 +9,7 @@ import { useParams } from "react-router-dom";
 import VectorLayer from "./VectorLayer";
 import { LayerType } from "@/constants/layerTypes";
 import { useVectorTileSource } from "@/hooks/useVectorTileSource";
+import { useLogicalLayerData } from "../../hooks/useLogicalLayerData";
 
 interface VectorLayerWrapperProps {
   assetId: string;
@@ -21,6 +22,9 @@ const VectorLayerWrapper: React.FC<VectorLayerWrapperProps> = ({ assetId, layerI
   const vectorLayersMetadata = useSelector(selectVectorLayersMetadata);
 
   const { url, metadata, isLoading } = useVectorTileSource(assetId, sessionId);
+
+  // 🔹 PoC: Inject virtual column data into feature-state for logical views 🔹
+  useLogicalLayerData(assetId, metadata);
 
   // Sync metadata to Redux whenever the hook returns data — including React Query
   // cache hits where the queryFn doesn't re-run and the dispatch inside it is skipped.

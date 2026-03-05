@@ -1,5 +1,5 @@
 import React, { useCallback } from "react";
-import { FaEye, FaEyeSlash } from "react-icons/fa";
+import { FaEye, FaEyeSlash, FaChevronDown, FaChevronRight } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -18,11 +18,13 @@ import api from "../../../../axios/Axios";
 import { useParams } from "react-router-dom";
 import { addToast } from "@heroui/react";
 import { LayerType } from "@/constants/layerTypes";
+
 interface FileItemProps {
   file: SessionFile;
   onViewTable: () => void;
   onDownload: () => void;
   onDelete: () => void;
+  depth?: number;
 }
 
 export const FileItem: React.FC<FileItemProps> = ({
@@ -30,6 +32,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   onViewTable,
   onDownload,
   onDelete,
+  depth = 0,
 }) => {
   const classification = classifyFile(file.name, { kind: file.kind, file_format: file.file_format });
   const isTableFile = classification.isTable;
@@ -49,7 +52,6 @@ export const FileItem: React.FC<FileItemProps> = ({
     (f) => f.assetId === file.asset_id && f.layerType === layerType
   );
 
-  // Determine which icon to show (from original version)
   const getFileTypeIcon = () => {
     const IconComponent = classification.icon.icon;
     const config = classification.icon;
@@ -62,7 +64,6 @@ export const FileItem: React.FC<FileItemProps> = ({
     );
   };
 
-  // Get type text for display (keeping from new version)
   const getTypeText = () => {
     return classification.label;
   };
@@ -73,15 +74,9 @@ export const FileItem: React.FC<FileItemProps> = ({
       if (!taskId || !sessionId) return;
       try {
         await api.post(`/tasks/${taskId}/stop`, {}, { params: { session_id: sessionId } });
-        addToast({
-          title: `Cancelled task`,
-          color: "default",
-        });
+        addToast({ title: `Cancelled task`, color: "default" });
       } catch (err) {
-        addToast({
-          title: `Failed to cancel task`,
-          color: "danger",
-        });
+        addToast({ title: `Failed to cancel task`, color: "danger" });
       }
     },
     [layerProgress, sessionId]
@@ -120,11 +115,31 @@ export const FileItem: React.FC<FileItemProps> = ({
     zoomToLayer({ layerType, assetId: file.asset_id, name: file.name });
   };
 
+  const isLogical = !!file.metadata?.is_logical;
+  const capabilities = file.metadata?.capabilities;
+  
+  // A file can be mapped if it's a map-friendly format AND (it's physical OR explicitly marked as can_map)
+  const canMap = isMapFile && (!isLogical || (capabilities?.can_map ?? true));
+  const isAggregate = capabilities?.is_aggregate === true;
+
   return (
-    <li className="bg-gray-50 p-1.5 rounded-md">
+    <li 
+      className="bg-gray-50 p-1.5 rounded-md relative"
+      style={{ marginLeft: `${depth * 12}px` }}
+    >
+      {depth > 0 && (
+        <div 
+          className="absolute -left-2 top-1/2 w-2 h-px bg-gray-300"
+          style={{ width: '8px' }}
+        />
+      )}
+
       <div className="flex justify-between items-center">
         <div className="flex items-center space-x-1.5 min-w-0">
-          {isMapFile && (
+          {/* Subtle spacer for flat alignment */}
+          <div className="w-1" />
+
+          {canMap && (
             <button
               onClick={() => toggleSelection(file)}
               className="flex-shrink-0 cursor-pointer text-gray-500 hover:text-blue-600"
@@ -133,14 +148,25 @@ export const FileItem: React.FC<FileItemProps> = ({
             </button>
           )}
 
-          <div className="flex-shrink-0">{getFileTypeIcon()}</div>
+          {!canMap && isLogical && (
+            <div className="w-[13px] h-[13px]" /> // Placeholder to maintain alignment
+          )}
+
+          <div className="flex-shrink-0 ml-0.5">{getFileTypeIcon()}</div>
 
           <div className="flex flex-col min-w-0">
-            <span className="text-xs font-medium text-gray-800 truncate" title={file.name}>
-              {getBasename(file.name)}
-            </span>
+            <div className="flex items-center gap-1 min-w-0">
+              <span className="text-xs font-medium text-gray-800 truncate" title={file.name}>
+                {getBasename(file.name)} {isLogical && "🔗"}
+              </span>
+              {isAggregate && (
+                <span className="px-1 py-0 text-[8px] font-bold bg-blue-100 text-blue-700 rounded-sm uppercase tracking-wider">
+                  Summary
+                </span>
+              )}
+            </div>
             <div className="flex items-center text-[10px] text-gray-500 gap-1">
-              <span>{file.size}</span>
+              <span>{isLogical ? "Virtual" : file.size}</span>
               <span className="w-0.5 h-0.5 rounded-full bg-gray-400" />
               <span>{getTypeText()}</span>
             </div>
@@ -150,7 +176,7 @@ export const FileItem: React.FC<FileItemProps> = ({
         <FileItemActions
           file={file}
           isTableFile={isTableFile}
-          canZoom={isMapFile}
+          canZoom={canMap}
           onViewTable={onViewTable}
           onDownload={onDownload}
           onDelete={onDelete}
