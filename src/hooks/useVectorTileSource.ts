@@ -60,10 +60,13 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
       let minzoom = rawMetadata.minzoom;
       let maxzoom = rawMetadata.maxzoom;
 
-      // Fallback for rich layers array (common in vector metadata)
+      // Fallback for rich layers array (common in vector metadata).
+      // Only use layers[0].geometry_type if the top-level geometry_type is absent —
+      // logical/derived views set geometry_type at the top level and the layers array
+      // still reflects the physical root (e.g. Polygon source for a centroid view).
       if (Array.isArray(rawMetadata.layers) && rawMetadata.layers.length > 0) {
         const firstLayer = rawMetadata.layers[0];
-        if (firstLayer.geometry_type) detectedGeometry = firstLayer.geometry_type;
+        if (!rawMetadata.geometry_type && firstLayer.geometry_type) detectedGeometry = firstLayer.geometry_type;
         if (minzoom === undefined) minzoom = firstLayer.minzoom;
         if (maxzoom === undefined) maxzoom = firstLayer.maxzoom;
       }
