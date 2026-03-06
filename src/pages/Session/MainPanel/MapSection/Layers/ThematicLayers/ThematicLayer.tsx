@@ -15,24 +15,22 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   const { current: map } = useMap();
   const appliedRef = useRef<string | null>(null);
 
-  if (!mapConfig?.dataset) return null;
+  if (!mapConfig?.id) return null;
 
-  const { id, maplibre, data_url, join_field = "fid" } = mapConfig;
-  const assetId = mapConfig.assetId || mapConfig.asset_id;
-  const filename = mapConfig.dataset;
+  const { id, maplibre, data_url, join_field = "fid", asset_id } = mapConfig;
 
   // 1. Get Access and Tile URL
-  const { url, isLoading: loadingTiles } = useVectorTileSource(assetId, sessionId, filename);
+  const { url, isLoading: loadingTiles } = useVectorTileSource(asset_id, sessionId);
 
   // 2. Fetch Analytical Data for Join (if using Feature State)
   const { data: joinData, isLoading: loadingData } = useQuery({
-    queryKey: ["join-data", assetId, mapConfig.column],
+    queryKey: ["join-data", asset_id, mapConfig.column],
     queryFn: async () => {
       if (!data_url) return null;
       const { data } = await api.get(data_url);
       return data;
     },
-    enabled: !!data_url && !!assetId,
+    enabled: !!data_url && !!asset_id,
     staleTime: 10 * 60 * 1000,
   });
 
@@ -48,12 +46,33 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
       const sourceId = id;
       const sourceLayer = maplibre?.layers?.[0]?.["source-layer"] || "default";
       
-      console.log(`[ThematicLayer] Applying feature state for ${sourceId} / ${sourceLayer}`);
+      const dataEntries = Object.entries(joinData.data);
+      console.log(`[ThematicLayer] Debug: mapConfig for ${mapConfig.name}:`, mapConfig);
       
-      // MapLibre's setFeatureState is synchronous but needs the source to exist
-      Object.entries(joinData.data).forEach(([fid, value]) => {
+      // 🕵️ ADVANCED DIAGNOSTIC
+      const features = map.querySourceFeatures(sourceId, { sourceLayer });
+      if (features.length > 0) {
+        const sample = features[0];
+        console.log(`[ThematicLayer] Tile Inspection for '${sourceLayer}':`, {
+          totalFeaturesInView: features.length,
+          firstFeatureId: sample.id,
+          idType: typeof sample.id,
+          hasJoinFieldInProps: join_field in sample.properties,
+          sampleProperties: sample.properties
+        });
+
+        const tileIds = new Set(features.map(f => String(f.id)));
+        const matchCount = dataEntries.filter(([fid]) => tileIds.has(String(fid))).length;
+        console.log(`[ThematicLayer] Join Match Rate: ${matchCount}/${features.length} features in view matched.`);
+      }
+
+      // Apply the states
+      dataEntries.forEach(([fid, value]) => {
+        const numericId = Number(fid);
+        const finalId = isNaN(numericId) ? fid : numericId;
+
         map.setFeatureState(
-          { source: sourceId, sourceLayer: sourceLayer, id: fid },
+          { source: sourceId, sourceLayer: sourceLayer, id: finalId },
           { value: value }
         );
       });
@@ -61,12 +80,19 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
       appliedRef.current = applyKey;
     };
 
-    // If map is already idling, apply immediately. Otherwise wait for load.
-    if (map.isStyleLoaded()) {
-      applyState();
-    } else {
-      map.once('idle', applyState);
-    }
+    // Use a persistent listener to handle tiles loading as the user pans/zooms
+    const onData = (e: any) => {
+      if (e.sourceId === id && e.isSourceLoaded) {
+        applyState();
+      }
+    };
+
+    map.on('sourcedata', onData);
+    if (map.isSourceLoaded(id)) applyState();
+
+    return () => {
+      map.off('sourcedata', onData);
+    };
   }, [map, joinData, id, url, maplibre]);
 
   if (loadingTiles || !url) return null;

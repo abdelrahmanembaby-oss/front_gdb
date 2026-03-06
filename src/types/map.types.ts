@@ -7,8 +7,7 @@ import type { LayerType } from "../constants/layerTypes";
 export interface MapConfig {
   id: string;
   name: string;
-  assetId?: string;
-  dataset: string;
+  asset_id: string;
   pmtiles_url?: string | null;
   pmtiles_asset?: string;
   is_permanent: boolean;

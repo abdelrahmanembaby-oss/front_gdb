@@ -38,8 +38,8 @@ export const useZoomToLayer = () => {
         if (!isSelected) {
           dispatch(
             addLayer({
-              name: target.mapConfig.dataset,
-              assetId: target.mapConfig.assetId,
+              name: target.mapConfig.name,
+              assetId: target.mapConfig.asset_id,
               layerType: LayerType.THEMATIC,
               mapConfig: target.mapConfig,
             })
