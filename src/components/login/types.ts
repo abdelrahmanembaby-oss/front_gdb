@@ -9,11 +9,16 @@ export interface LoginFormData {
 
 export interface ActiveSession {
     id: string;
-    ip_address?: string;
-    user_agent?: string;
-    device_name?: string;
-    location_city?: string;
-    location_country?: string;
     last_active_at: string;
+    details: {
+        ip?: string;
+        user_agent?: string;
+        device_name?: string;
+        location?: {
+            city?: string;
+            region?: string;
+            country?: string;
+        };
+    };
 }
 

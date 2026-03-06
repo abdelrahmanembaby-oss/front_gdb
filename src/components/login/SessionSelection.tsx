@@ -60,19 +60,22 @@ export const SessionSelection: React.FC<SessionSelectionProps> = ({
             <CardBody className="p-3">
               <div className="flex items-center gap-4">
                 <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm border border-slate-100">
-                  {getDeviceIcon(session.user_agent)}
+                  {getDeviceIcon(session.details.user_agent)}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-bold text-slate-800 truncate">
-                      {session.device_name || "Unknown Device"}
+                      {session.details.device_name || "Unknown Device"}
                     </p>
                     <span className="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full font-medium">Active</span>
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1">
                     <div className="flex items-center gap-1 text-[10px] text-slate-500">
                       <FaGlobe size={10} />
-                      <span>{session.location_city || "Unknown City"}, {session.location_country || "Unknown"}</span>
+                      <span>
+                        {session.details.location?.city || "Unknown City"},{" "}
+                        {session.details.location?.country || "Unknown"}
+                      </span>
                     </div>
                     <div className="flex items-center gap-1 text-[10px] text-slate-500">
                       <FaClock size={10} />

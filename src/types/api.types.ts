@@ -109,8 +109,16 @@ export interface RoleCreateRequest {
 
 export interface UserAuthSession {
   id: string;
-  ip_address: string | null;
-  user_agent: string | null;
+  details: {
+    ip?: string;
+    user_agent?: string;
+    device_name?: string;
+    location?: {
+      city?: string;
+      region?: string;
+      country?: string;
+    };
+  };
   is_revoked: boolean;
   created_at: string;
   last_active_at: string;
@@ -403,6 +411,36 @@ export interface JobPerformanceReportItem {
 
 export interface PaginatedJobPerformanceResponse {
   items: JobPerformanceReportItem[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+// ------------------------------------------------------------------
+// Dependency Registry Types
+// ------------------------------------------------------------------
+
+export interface Dependency {
+  id: number;
+  name: string;
+  category: "package" | "api" | "system" | "static";
+  status: "native" | "pending" | "approved" | "rejected";
+  license?: string | null;
+  citation?: string | null;
+  first_seen_at: string;
+  last_reported_at: string;
+  version_hint?: string | null;
+}
+
+export interface DependencyUpdateRequest {
+  category?: string;
+  status?: string;
+  license?: string;
+  citation?: string;
+}
+
+export interface PaginatedDependencyResponse {
+  items: Dependency[];
   total: number;
   page: number;
   page_size: number;
