@@ -30,7 +30,8 @@ import {
   FaKey,
   FaUserCheck,
   FaUserSlash,
-  FaTags
+  FaTags,
+  FaTrash
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
@@ -62,6 +63,16 @@ export default function UserManagement() {
     action: null,
     userName: null,
   });
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    isOpen: boolean;
+    roleId: number | null;
+    roleName: string | null;
+  }>({
+    isOpen: false,
+    roleId: null,
+    roleName: null,
+  });
+
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
@@ -106,6 +117,20 @@ export default function UserManagement() {
       queryClient.invalidateQueries({ queryKey: ["roles"] });
       setNewRoleName("");
     },
+  });
+
+  const deleteRoleMutation = useMutation({
+    mutationFn: async (roleId: number) => {
+      await api.delete(`/dev/roles/${roleId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["roles"] });
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      setDeleteConfirm({ isOpen: false, roleId: null, roleName: null });
+    },
+    onError: (error: any) => {
+      alert(error.response?.data?.detail || "Failed to delete role");
+    }
   });
 
   const { data, isLoading, isError } = useQuery({
@@ -627,6 +652,19 @@ export default function UserManagement() {
         cancelLabel="Cancel"
       />
 
+      {/* Role Deletion Confirmation */}
+      <ConfirmationModal
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, roleId: null, roleName: null })}
+        onConfirm={() => deleteConfirm.roleId && deleteRoleMutation.mutate(deleteConfirm.roleId)}
+        title="Delete System Role"
+        message="Are you sure you want to permanently delete this role? This will also remove the role from all users currently assigned to it."
+        itemName={deleteConfirm.roleName || ""}
+        confirmLabel="Delete Role"
+        confirmColor="danger"
+        cancelLabel="Cancel"
+      />
+
       {/* Add User Modal */}
       <Modal isOpen={addModal.isOpen} onClose={addModal.onClose}>
         <ModalContent>
@@ -833,19 +871,23 @@ export default function UserManagement() {
               <div className="flex flex-col gap-2">
                 <h3 className="text-sm font-semibold text-slate-700">Existing Roles</h3>
                 <div className="flex flex-wrap gap-2">
-                  {(roles || []).map((role) => (
-                    <Chip 
-                      key={role.id} 
-                      variant="flat"
-                      color={
-                        role.name === "super_admin" ? "warning" :
-                        role.name === "admin" ? "success" : 
-                        role.name === "developer" ? "secondary" : "default"
-                      }
-                    >
-                      {role.name}
-                    </Chip>
-                  ))}
+                  {(roles || []).map((role) => {
+                    const isSystemRole = ["super_admin", "admin", "developer", "user"].includes(role.name.toLowerCase());
+                    return (
+                      <Chip 
+                        key={role.id} 
+                        variant="flat"
+                        color={
+                          role.name === "super_admin" ? "warning" :
+                          role.name === "admin" ? "success" : 
+                          role.name === "developer" ? "secondary" : "default"
+                        }
+                        onClose={!isSystemRole ? () => setDeleteConfirm({ isOpen: true, roleId: role.id, roleName: role.name }) : undefined}
+                      >
+                        {role.name}
+                      </Chip>
+                    );
+                  })}
                 </div>
               </div>
               <p className="text-xs text-slate-500 italic border-t pt-2 mt-2">

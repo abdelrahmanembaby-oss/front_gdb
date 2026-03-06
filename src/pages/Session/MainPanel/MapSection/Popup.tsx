@@ -1,3 +1,4 @@
+import { TABLE_HIDDEN_COLUMNS } from "@/utils/data";
 import { getBasename } from "@/utils/files";
 import { Popup as MapPopup } from "@vis.gl/react-maplibre";
 import React from "react";
@@ -29,7 +30,13 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
         {showVector && (
           <div className="space-y-4">
             {vectorFeatures.map((vFeature, index) => {
-              const vectorEntries = Object.entries(vFeature.properties ?? {}).slice(0, 5);
+              // 🚀 Filter out internal technical columns (fid, bbox, etc.)
+              const properties = vFeature.properties ?? {};
+              const filteredEntries = Object.entries(properties).filter(
+                ([k]) => !TABLE_HIDDEN_COLUMNS.includes(k)
+              );
+              const vectorEntries = filteredEntries.slice(0, 10); // Show up to 10 instead of 5
+
               return (
                 <div key={index} className={index > 0 ? "pt-2 border-t border-gray-100" : ""}>
                   {vFeature.layer && (
@@ -44,8 +51,8 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
                         <span className="text-gray-800">{String(v)}</span>
                       </div>
                     ))}
-                    {Object.keys(vFeature.properties ?? {}).length > 5 && (
-                      <div className="text-sm text-gray-500">…and more</div>
+                    {filteredEntries.length > 10 && (
+                      <div className="text-sm text-gray-500 pt-1 italic">…and more</div>
                     )}
                   </div>
                 </div>

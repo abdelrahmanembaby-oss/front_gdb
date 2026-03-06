@@ -33,16 +33,12 @@ export const useLogicalLayerData = (assetId: string, sourceLayer: string, metada
     const injectFromCache = (data: Record<string, boolean>) => {
       if (!map.getSource(sourceId)) return;
       const fids = Object.keys(data);
-      console.log(`[useLogicalLayerData] Injecting visibility for ${sourceId}. Total visible: ${fids.length}. Sample FIDs:`, fids.slice(0, 5));
       
       let i = 0;
       const injectChunk = () => {
         for (let end = Math.min(i + CHUNK, fids.length); i < end; i++) {
           const numericId = Number(fids[i]);
-          if (isNaN(numericId)) {
-            console.warn(`[useLogicalLayerData] Non-numeric FID: ${fids[i]}`);
-            continue;
-          }
+          if (isNaN(numericId)) continue;
           map.setFeatureState(
             { source: sourceId, sourceLayer: targetLayerId, id: numericId },
             { _isVisible: true }
@@ -50,7 +46,6 @@ export const useLogicalLayerData = (assetId: string, sourceLayer: string, metada
         }
         if (i < fids.length) requestAnimationFrame(injectChunk);
         else {
-          console.log(`[useLogicalLayerData] Repaint triggered for ${sourceId}`);
           map.triggerRepaint();
         }
       };

@@ -126,14 +126,6 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           const sourceLayer = isDynamic ? "default" : (resolvedSourceLayer || layerMeta.layer_name || layerMeta.id);
           const isLogical = !!layerMeta.is_logical;
 
-          console.log(`[VectorLayer] Rendering ${layerData.name}:`, {
-            isLogical,
-            isDynamic,
-            sourceLayer,
-            rootAssetId: layerMeta.root_asset_id,
-            parentAssetId: layerMeta.parent_asset_id
-          });
-          
           // For logical layers: opacity is driven by _isVisible feature-state injected
           // by useLogicalLayerData. Features without _isVisible default to hidden (null != true).
           // 🛡️ DYNAMIC OVERRIDE: If the layer is a dynamic geometric view, we do NOT use 

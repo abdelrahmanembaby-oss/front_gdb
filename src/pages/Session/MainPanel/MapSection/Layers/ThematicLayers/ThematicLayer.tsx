@@ -47,24 +47,6 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
       const sourceLayer = maplibre?.layers?.[0]?.["source-layer"] || "default";
       
       const dataEntries = Object.entries(joinData.data);
-      console.log(`[ThematicLayer] Debug: mapConfig for ${mapConfig.name}:`, mapConfig);
-      
-      // 🕵️ ADVANCED DIAGNOSTIC
-      const features = map.querySourceFeatures(sourceId, { sourceLayer });
-      if (features.length > 0) {
-        const sample = features[0];
-        console.log(`[ThematicLayer] Tile Inspection for '${sourceLayer}':`, {
-          totalFeaturesInView: features.length,
-          firstFeatureId: sample.id,
-          idType: typeof sample.id,
-          hasJoinFieldInProps: join_field in sample.properties,
-          sampleProperties: sample.properties
-        });
-
-        const tileIds = new Set(features.map(f => String(f.id)));
-        const matchCount = dataEntries.filter(([fid]) => tileIds.has(String(fid))).length;
-        console.log(`[ThematicLayer] Join Match Rate: ${matchCount}/${features.length} features in view matched.`);
-      }
 
       // Apply the states
       dataEntries.forEach(([fid, value]) => {

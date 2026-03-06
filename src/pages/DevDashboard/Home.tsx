@@ -1,6 +1,6 @@
 import { Button, Card, CardBody, Link } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
-import { FaCode, FaCog, FaHome, FaChartLine, FaUserShield, FaServer, FaArchive } from "react-icons/fa";
+import { FaCode, FaCog, FaHome, FaChartLine, FaUserShield, FaServer, FaArchive, FaShieldAlt } from "react-icons/fa";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function DevDashboardHome() {
@@ -170,29 +170,29 @@ export default function DevDashboardHome() {
             </CardBody>
           </Card>
 
-          {/* Packages Registry Card */}
+          {/* Dependency Registry Card */}
           <Card
             className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-            onClick={() => navigate("/devdashboard/packages")}
+            onClick={() => navigate("/devdashboard/dependencies")}
           >
             <CardBody className="p-8 text-center flex flex-col items-center">
               <div className="mb-4">
                 <div className="bg-orange-100 p-4 rounded-2xl">
-                  <FaArchive size={40} className="text-orange-600" />
+                  <FaShieldAlt size={40} className="text-orange-600" />
                 </div>
               </div>
               <h2 className="text-xl font-bold text-slate-800 mb-2">
-                Packages
+                Dependencies
               </h2>
               <p className="text-slate-500 text-sm mb-6 flex-1">
-                Audit dependencies and licenses
+                Audit packages, APIs, and tools
               </p>
               <Button
                 color="warning"
                 variant="flat"
                 size="sm"
                 className="w-full font-bold"
-                onPress={() => navigate("/devdashboard/packages")}
+                onPress={() => navigate("/devdashboard/dependencies")}
               >
                 Manage Registry
               </Button>

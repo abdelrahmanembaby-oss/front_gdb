@@ -24,7 +24,7 @@ import {
   addToast,
 } from "@heroui/react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { 
   FaArrowLeft, 
   FaFilter, 
@@ -34,13 +34,16 @@ import {
   FaExclamationCircle, 
   FaShieldAlt, 
   FaEdit, 
-  FaCopy 
+  FaCopy,
+  FaGlobe,
+  FaTerminal,
+  FaCode
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
-import type { PackageResponse, PaginatedPackageResponse, PackageUpdateRequest } from "../../types/api.types";
+import type { Dependency, PaginatedDependencyResponse, DependencyUpdateRequest } from "../../types/api.types";
 
-export default function DevPackages() {
+export default function DevDependencies() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { isOpen, onOpen, onClose } = useDisclosure();
@@ -49,38 +52,40 @@ export default function DevPackages() {
   const [page, setPage] = useState(1);
   const [pageSize] = useState(20);
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
 
   // Edit State
-  const [selectedPackage, setSelectedPackage] = useState<PackageResponse | null>(null);
-  const [editForm, setEditState] = useState<PackageUpdateRequest>({});
+  const [selectedDep, setSelectedDep] = useState<Dependency | null>(null);
+  const [editForm, setEditState] = useState<DependencyUpdateRequest>({});
 
-  // Fetch Packages
+  // Fetch Dependencies
   const { data: reportData, isFetching } = useQuery({
-    queryKey: ["package-registry", statusFilter, searchTerm, page, pageSize],
+    queryKey: ["dependency-registry", categoryFilter, statusFilter, searchTerm, page, pageSize],
     queryFn: async () => {
       const params: any = {
         page,
         page_size: pageSize,
       };
+      if (categoryFilter !== "all") params.category = categoryFilter;
       if (statusFilter !== "all") params.status = statusFilter;
       if (searchTerm) params.q = searchTerm;
 
-      const res = await api.get<PaginatedPackageResponse>("/dev/packages", { params });
+      const res = await api.get<PaginatedDependencyResponse>("/dev/dependencies", { params });
       return res.data;
     },
   });
 
-  // Mutation: Update Package
+  // Mutation: Update Dependency
   const updateMutation = useMutation({
-    mutationFn: async (payload: { id: number; data: PackageUpdateRequest }) => {
-      const res = await api.patch<PackageResponse>(`/dev/packages/${payload.id}`, payload.data);
+    mutationFn: async (payload: { id: number; data: DependencyUpdateRequest }) => {
+      const res = await api.patch<Dependency>(`/dev/dependencies/${payload.id}`, payload.data);
       return res.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["package-registry"] });
-      addToast({ title: "Success", description: "Package updated successfully", color: "success" });
+      queryClient.invalidateQueries({ queryKey: ["dependency-registry"] });
+      addToast({ title: "Success", description: "Dependency updated successfully", color: "success" });
       onClose();
     },
     onError: (err: any) => {
@@ -93,19 +98,20 @@ export default function DevPackages() {
     setPage(1);
   };
 
-  const openEditModal = (pkg: PackageResponse) => {
-    setSelectedPackage(pkg);
+  const openEditModal = (dep: Dependency) => {
+    setSelectedDep(dep);
     setEditState({
-      status: pkg.status,
-      license: pkg.license || "",
-      citation: pkg.citation || ""
+      status: dep.status,
+      category: dep.category,
+      license: dep.license || "",
+      citation: dep.citation || ""
     });
     onOpen();
   };
 
   const handleSave = () => {
-    if (selectedPackage) {
-      updateMutation.mutate({ id: selectedPackage.id, data: editForm });
+    if (selectedDep) {
+      updateMutation.mutate({ id: selectedDep.id, data: editForm });
     }
   };
 
@@ -113,7 +119,7 @@ export default function DevPackages() {
     const approved = reportData?.items.filter(p => p.status === 'approved' || p.status === 'native') || [];
     const text = approved.map(p => `"${p.name}"`).join(",\n");
     navigator.clipboard.writeText(text);
-    addToast({ title: "Copied!", description: "Dependency list copied to clipboard", color: "primary" });
+    addToast({ title: "Copied!", description: "List copied to clipboard", color: "primary" });
   };
 
   const getStatusColor = (status: string) => {
@@ -126,9 +132,18 @@ export default function DevPackages() {
     }
   };
 
+  const getCategoryIcon = (category: string) => {
+    switch (category) {
+      case "package": return <FaBox size={14} />;
+      case "api": return <FaGlobe size={14} />;
+      case "system": return <FaTerminal size={14} />;
+      case "static": return <FaCode size={14} />;
+      default: return <FaBox size={14} />;
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 p-8 font-sans">
-      <title>Package Registry - GriidAI</title>
       <div className="max-w-7xl mx-auto space-y-6">
         
         {/* Header */}
@@ -136,8 +151,8 @@ export default function DevPackages() {
           <div className="flex items-center gap-4">
             <Button startContent={<FaArrowLeft />} variant="flat" onPress={() => navigate("/devdashboard")}>Back</Button>
             <div>
-              <h1 className="text-3xl font-bold text-slate-800">Package Registry</h1>
-              <p className="text-slate-600">Audit dependencies, verify licenses, and manage citations.</p>
+              <h1 className="text-3xl font-bold text-slate-800">Dependency Registry</h1>
+              <p className="text-slate-600">Audit packages, APIs, and system tools for security and compliance.</p>
             </div>
           </div>
           <Button 
@@ -157,8 +172,8 @@ export default function DevPackages() {
             <div className="flex flex-wrap items-end gap-4">
               <div className="flex-1 min-w-[250px]">
                 <Input
-                  label="Search Packages"
-                  placeholder="Package name..."
+                  label="Search Dependencies"
+                  placeholder="Name..."
                   labelPlacement="outside"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
@@ -170,16 +185,30 @@ export default function DevPackages() {
                 />
               </div>
               <Select 
+                label="Category" 
+                labelPlacement="outside" 
+                className="w-48"
+                selectedKeys={new Set([categoryFilter])}
+                onSelectionChange={(keys) => setCategoryFilter(Array.from(keys)[0] as string)}
+                classNames={{label: "text-xs font-semibold uppercase text-slate-500"}}
+              >
+                <SelectItem key="all">All Categories</SelectItem>
+                <SelectItem key="package">Python Packages</SelectItem>
+                <SelectItem key="api">External APIs</SelectItem>
+                <SelectItem key="system">System Tools</SelectItem>
+                <SelectItem key="static">Frontend Assets</SelectItem>
+              </Select>
+              <Select 
                 label="Status" 
                 labelPlacement="outside" 
                 className="w-48"
-                selectedKeys={[statusFilter]}
+                selectedKeys={new Set([statusFilter])}
                 onSelectionChange={(keys) => setStatusFilter(Array.from(keys)[0] as string)}
                 classNames={{label: "text-xs font-semibold uppercase text-slate-500"}}
               >
-                <SelectItem key="all">All Packages</SelectItem>
+                <SelectItem key="all">All Statuses</SelectItem>
                 <SelectItem key="pending">Pending Review</SelectItem>
-                <SelectItem key="native">Platform Native</SelectItem>
+                <SelectItem key="native">Native / Built-in</SelectItem>
                 <SelectItem key="approved">Approved</SelectItem>
                 <SelectItem key="rejected">Rejected</SelectItem>
               </Select>
@@ -190,22 +219,22 @@ export default function DevPackages() {
 
         {/* Table */}
         <Card className="border border-slate-200 shadow-sm overflow-hidden">
-          <Table aria-label="Package table" removeWrapper classNames={{ th: "bg-slate-800 text-white font-bold uppercase text-[11px]", td: "py-4 text-slate-700" }}>
+          <Table aria-label="Dependency table" removeWrapper classNames={{ th: "bg-slate-800 text-white font-bold uppercase text-[11px]", td: "py-4 text-slate-700" }}>
             <TableHeader>
-              <TableColumn>Package Name</TableColumn>
+              <TableColumn>Dependency Name</TableColumn>
+              <TableColumn>Category</TableColumn>
               <TableColumn>Status</TableColumn>
               <TableColumn>License</TableColumn>
-              <TableColumn>Citation</TableColumn>
               <TableColumn>First Seen</TableColumn>
               <TableColumn className="text-right">Actions</TableColumn>
             </TableHeader>
-            <TableBody items={reportData?.items || []} emptyContent="No packages found in registry.">
+            <TableBody items={reportData?.items || []} emptyContent="No dependencies found in registry.">
               {(item) => (
                 <TableRow key={item.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/30">
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <div className="bg-slate-100 p-2 rounded-lg text-slate-500">
-                        <FaBox size={14} />
+                        {getCategoryIcon(item.category)}
                       </div>
                       <div className="flex flex-col">
                         <span className="font-bold text-slate-900">{item.name}</span>
@@ -214,19 +243,15 @@ export default function DevPackages() {
                     </div>
                   </TableCell>
                   <TableCell>
+                    <span className="text-xs font-semibold text-slate-500 uppercase">{item.category}</span>
+                  </TableCell>
+                  <TableCell>
                     <Chip size="sm" variant="flat" color={getStatusColor(item.status)} className="font-black uppercase text-[10px]">
                       {item.status}
                     </Chip>
                   </TableCell>
                   <TableCell>
                     <span className="text-sm font-medium text-slate-600">{item.license || "—"}</span>
-                  </TableCell>
-                  <TableCell>
-                    <div className="max-w-[250px]">
-                      <p className="text-xs text-slate-500 italic line-clamp-2" title={item.citation || ""}>
-                        {item.citation || "No citation provided"}
-                      </p>
-                    </div>
                   </TableCell>
                   <TableCell>
                     <span className="text-[10px] text-slate-400">
@@ -259,33 +284,47 @@ export default function DevPackages() {
           <ModalHeader className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
               <FaShieldAlt className="text-primary" />
-              <span>Audit Package: {selectedPackage?.name}</span>
+              <span>Audit Dependency: {selectedDep?.name}</span>
             </div>
           </ModalHeader>
           <ModalBody className="space-y-4">
-            <Select 
-              label="Audit Status" 
-              variant="bordered"
-              selectedKeys={editForm.status ? [editForm.status] : []}
-              onSelectionChange={(keys) => setEditState({ ...editForm, status: Array.from(keys)[0] as string })}
-            >
-              <SelectItem key="native" startContent={<FaCheckCircle className="text-success" />}>Platform Native</SelectItem>
-              <SelectItem key="approved" startContent={<FaCheckCircle className="text-primary" />}>Approved</SelectItem>
-              <SelectItem key="pending" startContent={<FaExclamationCircle className="text-warning" />}>Pending Review</SelectItem>
-              <SelectItem key="rejected" startContent={<FaShieldAlt className="text-danger" />}>Rejected</SelectItem>
-            </Select>
+            <div className="grid grid-cols-2 gap-4">
+              <Select 
+                label="Category" 
+                variant="bordered"
+                selectedKeys={new Set(editForm.category ? [editForm.category] : [])}
+                onSelectionChange={(keys) => setEditState({ ...editForm, category: Array.from(keys)[0] as string })}
+              >
+                <SelectItem key="package">Python Package</SelectItem>
+                <SelectItem key="api">External API</SelectItem>
+                <SelectItem key="system">System Tool</SelectItem>
+                <SelectItem key="static">Frontend Asset</SelectItem>
+              </Select>
+
+              <Select 
+                label="Audit Status" 
+                variant="bordered"
+                selectedKeys={new Set(editForm.status ? [editForm.status] : [])}
+                onSelectionChange={(keys) => setEditState({ ...editForm, status: Array.from(keys)[0] as string })}
+              >
+                <SelectItem key="native" startContent={<FaCheckCircle className="text-success" />}>Native / Built-in</SelectItem>
+                <SelectItem key="approved" startContent={<FaCheckCircle className="text-primary" />}>Approved</SelectItem>
+                <SelectItem key="pending" startContent={<FaExclamationCircle className="text-warning" />}>Pending Review</SelectItem>
+                <SelectItem key="rejected" startContent={<FaShieldAlt className="text-danger" />}>Rejected</SelectItem>
+              </Select>
+            </div>
 
             <Input 
               label="License" 
-              placeholder="e.g. MIT, Apache-2.0" 
+              placeholder="e.g. MIT, Apache-2.0, Proprietary" 
               variant="bordered"
               value={editForm.license}
               onChange={(e) => setEditState({ ...editForm, license: e.target.value })}
             />
 
             <Textarea 
-              label="Citation / Attribution" 
-              placeholder="Full citation text for legal compliance..." 
+              label="Citation / Attribution / Legal Notes" 
+              placeholder="Internal notes or required attribution text..." 
               variant="bordered"
               minRows={3}
               value={editForm.citation}
