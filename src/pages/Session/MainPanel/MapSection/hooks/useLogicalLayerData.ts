@@ -10,7 +10,7 @@ import { useParams } from "react-router-dom";
  * Features NOT in the response default to hidden via the opacity expression
  * ["==", ["feature-state", "_isVisible"], true] in VectorLayer.
  */
-export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
+export const useLogicalLayerData = (assetId: string, sourceLayer: string, metadata: any[]) => {
   const { current: map } = useMap();
   const { id: sessionId } = useParams<{ id: string }>();
   const abortRef = useRef<AbortController | null>(null);
@@ -21,7 +21,7 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
     if (!metadata[0].is_logical) return;
 
     const sourceId = assetId;
-    const targetLayerId = metadata[0].layer_name || metadata[0].id || "default";
+    const targetLayerId = sourceLayer;
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -33,18 +33,26 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
     const injectFromCache = (data: Record<string, boolean>) => {
       if (!map.getSource(sourceId)) return;
       const fids = Object.keys(data);
+      console.log(`[useLogicalLayerData] Injecting visibility for ${sourceId}. Total visible: ${fids.length}. Sample FIDs:`, fids.slice(0, 5));
+      
       let i = 0;
       const injectChunk = () => {
         for (let end = Math.min(i + CHUNK, fids.length); i < end; i++) {
           const numericId = Number(fids[i]);
-          if (isNaN(numericId)) continue;
+          if (isNaN(numericId)) {
+            console.warn(`[useLogicalLayerData] Non-numeric FID: ${fids[i]}`);
+            continue;
+          }
           map.setFeatureState(
             { source: sourceId, sourceLayer: targetLayerId, id: numericId },
             { _isVisible: true }
           );
         }
         if (i < fids.length) requestAnimationFrame(injectChunk);
-        else map.triggerRepaint();
+        else {
+          console.log(`[useLogicalLayerData] Repaint triggered for ${sourceId}`);
+          map.triggerRepaint();
+        }
       };
       requestAnimationFrame(injectChunk);
     };
@@ -107,5 +115,5 @@ export const useLogicalLayerData = (assetId: string, metadata: any[]) => {
       abortRef.current?.abort();
       map.off("style.load", onStyleLoad);
     };
-  }, [map, assetId, metadata, sessionId]);
+  }, [map, assetId, sourceLayer, metadata, sessionId]);
 };

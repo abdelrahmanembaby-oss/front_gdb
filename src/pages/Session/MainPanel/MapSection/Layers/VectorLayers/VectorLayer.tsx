@@ -23,6 +23,7 @@ interface VectorLayerProps {
   layerData: VectorData;
   layerIndex: number;
   metadata: VectorLayerMetadata[];
+  sourceLayer?: string;
 }
 
 const getLayerType = (geomType: string): "fill" | "line" | "circle" => {
@@ -36,6 +37,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   layerData,
   layerIndex,
   metadata,
+  sourceLayer: resolvedSourceLayer,
 }) => {
   const defaultColor = getColorForLayer(layerIndex);
   const layerStyles = useSelector(selectLayerStyles);
@@ -118,10 +120,19 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           const geomType = resolveGeometryType(layerMeta);
           const type = getLayerType(geomType);
           
-          // 🚀 The physical layer_name from tiles
+          // Use the resolved sourceLayer from VectorLayerWrapper (single source of truth).
+          // Falls back to per-meta derivation only when rendered standalone (e.g. in tests).
           const isDynamic = !!layerMeta.has_custom_geometry;
-          const sourceLayer = isDynamic ? "default" : (layerMeta.layer_name || layerMeta.id);
+          const sourceLayer = isDynamic ? "default" : (resolvedSourceLayer || layerMeta.layer_name || layerMeta.id);
           const isLogical = !!layerMeta.is_logical;
+
+          console.log(`[VectorLayer] Rendering ${layerData.name}:`, {
+            isLogical,
+            isDynamic,
+            sourceLayer,
+            rootAssetId: layerMeta.root_asset_id,
+            parentAssetId: layerMeta.parent_asset_id
+          });
           
           // For logical layers: opacity is driven by _isVisible feature-state injected
           // by useLogicalLayerData. Features without _isVisible default to hidden (null != true).

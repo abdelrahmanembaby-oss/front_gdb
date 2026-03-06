@@ -8,6 +8,7 @@ export interface MapConfig {
   id: string;
   name: string;
   asset_id: string;
+  bounds?: [number, number, number, number];
   pmtiles_url?: string | null;
   pmtiles_asset?: string;
   is_permanent: boolean;
