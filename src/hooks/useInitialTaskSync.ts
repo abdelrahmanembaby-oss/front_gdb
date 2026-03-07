@@ -8,7 +8,7 @@ import { TaskStatus } from "@/constants/taskStatus";
 import { UploadTaskManager } from "@/services/UploadTaskManager";
 
 interface TaskDetails {
-  task_id: number;
+  task_id: string;
   name: string;
   status: string;
   progress_percent?: number;

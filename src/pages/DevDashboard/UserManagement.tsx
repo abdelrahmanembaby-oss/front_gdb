@@ -52,7 +52,7 @@ export default function UserManagement() {
   const [searchQuery, setSearch] = useState("");
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
-    userId: number | null;
+    userId: string | null;
     role: string | null;
     action: "add" | "remove" | null;
     userName: string | null;
@@ -153,7 +153,7 @@ export default function UserManagement() {
       role,
       action,
     }: {
-      userId: number;
+      userId: string;
       role: string;
       action: "add" | "remove";
     }) => {
@@ -180,7 +180,7 @@ export default function UserManagement() {
   });
 
   const updateUserMutation = useMutation({
-    mutationFn: async ({ userId, data }: { userId: number; data: UserUpdateRequest }) => {
+    mutationFn: async ({ userId, data }: { userId: string; data: UserUpdateRequest }) => {
       await api.put(`/dev/users/${userId}`, data);
     },
     onSuccess: () => {
@@ -190,7 +190,7 @@ export default function UserManagement() {
   });
 
   const resetPasswordMutation = useMutation({
-    mutationFn: async ({ userId, password }: { userId: number; password: UserResetPasswordRequest }) => {
+    mutationFn: async ({ userId, password }: { userId: string; password: UserResetPasswordRequest }) => {
       await api.post(`/dev/users/${userId}/reset-password`, password);
     },
     onSuccess: () => {
@@ -212,7 +212,7 @@ export default function UserManagement() {
   });
 
   const handleRoleToggle = (
-    userId: number,
+    userId: string,
     role: string,
     currentlyHas: boolean,
     userName: string

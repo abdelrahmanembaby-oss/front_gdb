@@ -69,7 +69,7 @@ export interface PaginatedToolResponse {
 }
 
 export interface DevUser {
-  id: number;
+  id: string; // Changed from number to string (UUIDv7)
   email: string;
   first_name: string;
   last_name?: string | null;
@@ -99,7 +99,7 @@ export interface UserResetPasswordRequest {
 }
 
 export interface Role {
-  id: number;
+  id: number; // Internal ID remains number
   name: string;
 }
 
@@ -163,8 +163,20 @@ export interface LLMUsagePromptItem {
   prompt_truncated?: boolean;
 }
 
+export interface LLMUsageRangeReportRequest {
+  start_date: string;
+  end_date: string;
+  user_id?: string | null; // Changed from number to string
+  users?: string[]; // Changed from number[] to string[]
+  models?: string[];
+  providers?: string[];
+  prompt_page?: number;
+  include_prompts?: boolean;
+  top_level_only?: boolean;
+}
+
 export interface LLMUsageRangeReportItem {
-  user_id?: number | null;
+  user_id?: string | null; // Changed from number to string
   input_tokens: number;
   output_tokens: number;
   cached_tokens: number;
@@ -230,7 +242,7 @@ export interface LLMUsageSessionPromptsResponse {
 }
 
 export type TaskDetails = {
-  task_id: number;
+  task_id: string; // Changed from number to string (UUIDv7)
   name: string;
   description: string;
   status: string;
@@ -244,7 +256,7 @@ export type TaskDetails = {
   progress_message?: string | null;
   progress_percent?: number | null;
   toolcall_id?: string;
-  parent_id?: number | null;
+  parent_id?: string | null; // Changed from number to string
   tool_type?: 'tool' | 'workflow';
 };
 
@@ -276,7 +288,7 @@ export interface UploadCompleteResponse {
   upload_status: string;
   asset_status: string;
   final_path: string;
-  processing_tasks: number[];
+  processing_tasks: string[]; // Changed from number[] to string[]
 }
 
 export interface MapConfig {
@@ -296,7 +308,7 @@ export interface MapConfigResponse {
 }
 
 export interface Job {
-  id: number;
+  id: number; // Internal template remains number
   name: string;
   executor: string;
   identifier: string;
@@ -352,8 +364,8 @@ export interface JobPerformanceReportRequest {
 }
 
 export interface JobPerformanceReportItem {
-  task_id: number;
-  parent_id?: number | null;
+  task_id: string; // Changed from number to string
+  parent_id?: string | null; // Changed from number to string
   external_id: string;
   tool_name: string;
   intent?: string | null;
@@ -364,7 +376,7 @@ export interface JobPerformanceReportItem {
   
   // User Context
   user?: {
-    id: number;
+    id: string; // Changed from number to string
     full_name: string;
     email: string;
   } | null;
@@ -374,7 +386,7 @@ export interface JobPerformanceReportItem {
   total_tree_cost: number;
 
   // Escalation tracking
-  escalated_from_id?: number | null;
+  escalated_from_id?: string | null; // Changed from number to string
   retry_count: number;
 
   // Allocation
@@ -421,7 +433,7 @@ export interface PaginatedJobPerformanceResponse {
 // ------------------------------------------------------------------
 
 export interface Dependency {
-  id: number;
+  id: number; // Internal remains number
   name: string;
   category: "package" | "api" | "system" | "static";
   status: "native" | "pending" | "approved" | "rejected";

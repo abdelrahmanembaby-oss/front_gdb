@@ -111,7 +111,7 @@ export default function DevUsage() {
     return {
       start_date: startLocal.toISOString(),
       end_date: endLocal.toISOString(),
-      users: selectedUser === "all" ? undefined : [Number(selectedUser)],
+      users: selectedUser === "all" ? undefined : [selectedUser],
       models: selectedModel === "all" ? undefined : [selectedModel.replace(/^.*:/, "")], // Remove provider prefix if present
       providers: selectedProvider === "all" ? undefined : [selectedProvider],
       include_prompts: false,

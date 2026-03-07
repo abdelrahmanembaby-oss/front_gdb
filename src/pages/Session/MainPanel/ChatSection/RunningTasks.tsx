@@ -21,7 +21,7 @@ import type { TaskDetails } from "../../../../types/api.types";
 import TaskCard from "./TaskCard";
 import { useSession } from "../../context/SessionContext";
 
-type StepMap = Record<number, Record<string, TaskStep>>;
+type StepMap = Record<string, Record<string, TaskStep>>;
 
 interface RunningTasksProps {
 }
@@ -33,7 +33,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
   const processingTasksRef = useRef(processingTasks);
   const [inlineSteps, setInlineSteps] = useState<StepMap>({});
   const inlineStepsRef = useRef<StepMap>({});
-  const fallbackTimersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
+  const fallbackTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
   // Keep ref in sync so SSE callbacks always see current state without re-subscribing
   useEffect(() => {
@@ -44,7 +44,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
 
-  const clearFallback = (taskId: number) => {
+  const clearFallback = (taskId: string) => {
     if (fallbackTimersRef.current[taskId]) {
       clearTimeout(fallbackTimersRef.current[taskId]);
       delete fallbackTimersRef.current[taskId];
@@ -58,8 +58,8 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
         // First token of the agent response — kill any summarizing cards instantly
         Object.entries(processingTasksRef.current).forEach(([id, state]) => {
           if (state === "summarizing") {
-            clearFallback(Number(id));
-            dispatch(finishProcessing(Number(id)));
+            clearFallback(id);
+            dispatch(finishProcessing(id));
           }
         });
         return;
@@ -161,6 +161,8 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
     tasks
       .filter(t => !t.parent_id && (ACTIVE_TASK_STATUSES.has(t.status) || processingTasks[t.task_id]))
       .reduce((acc, t) => {
+        // Since task_id is now UUIDv7 (string), we compare lexicographically 
+        // which works for UUIDv7 because they are sequential in time.
         if (!acc[t.name] || t.task_id > acc[t.name].task_id) acc[t.name] = t;
         return acc;
       }, {} as Record<string, TaskDetails>)
@@ -172,7 +174,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
   return (
     <div className="flex flex-col gap-4">
       {rootTasks.map((parent) => {
-        const dbChildren = allSubTasks.filter(st => Number(st.parent_id) === Number(parent.task_id));
+        const dbChildren = allSubTasks.filter(st => st.parent_id === parent.task_id);
         const stepChildren = Object.values(inlineSteps[parent.task_id] ?? {});
         const isSummarizing = processingTasks[parent.task_id] === "summarizing";
 

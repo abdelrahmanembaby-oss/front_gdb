@@ -65,9 +65,9 @@ export default function DevPerformance() {
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
-  const [expandedTasks, setExpandedTasks] = useState<Set<number>>(new Set());
-  const [subtasksCache, setSubtasksCache] = useState<Record<number, JobPerformanceReportItem[]>>({});
-  const [loadingSubtasks, setLoadingSubtasks] = useState<Set<number>>(new Set());
+  const [expandedTasks, setExpandedTasks] = useState<Set<string>>(new Set());
+  const [subtasksCache, setSubtasksCache] = useState<Record<string, JobPerformanceReportItem[]>>({});
+  const [loadingSubtasks, setLoadingSubtasks] = useState<Set<string>>(new Set());
   
   // Date State (Defaults to last 7 days)
   const [startDate, setStartDate] = useState(() => {
@@ -120,7 +120,7 @@ export default function DevPerformance() {
   });
 
   // 🔹 Subtask Fetching Logic
-  const fetchSubtasks = async (parentId: number) => {
+  const fetchSubtasks = async (parentId: string) => {
     if (subtasksCache[parentId] || loadingSubtasks.has(parentId)) return;
 
     setLoadingSubtasks(prev => new Set(prev).add(parentId));
@@ -145,7 +145,7 @@ export default function DevPerformance() {
     }
   };
 
-  const toggleTask = (taskId: number) => {
+  const toggleTask = (taskId: string) => {
     setExpandedTasks(prev => {
       const next = new Set(prev);
       if (next.has(taskId)) {
@@ -164,7 +164,7 @@ export default function DevPerformance() {
     
     // 1. Identify "Retries" (tasks that are escalations of others in the same list)
     const escalatedIds = new Set(rawItems.filter(i => i.escalated_from_id).map(i => i.task_id));
-    const retriesBySource: Record<number, JobPerformanceReportItem[]> = {};
+    const retriesBySource: Record<string, JobPerformanceReportItem[]> = {};
     
     rawItems.forEach(item => {
       if (item.escalated_from_id) {

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import { config } from "../../config/config";
@@ -29,7 +29,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       try {
         // Validate token and get user with roles from backend
-        const { data } = await api.get<{ id: number; email: string; first_name: string; last_name?: string; roles: string[] }>("/auth/me");
+        const { data } = await api.get<{ id: string; email: string; first_name: string; last_name?: string; roles: string[] }>("/auth/me");
 
         const refreshToken = localStorage.getItem("refresh_token") || "";
         const tokens: TokenPair = {
@@ -54,9 +54,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           setUser(null);
         } else {
           console.warn("Backend unavailable or network error. Keeping session state.", err);
-          // Optimistically keep the user "logged in" with cached data if available, 
-          // or just fail silently but don't wipe tokens.
-          // Ideally we could load user from localStorage cache if we had it.
         }
       } finally {
         setIsLoading(false);
@@ -66,7 +63,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     validateSession();
   }, []);
 
-  const persist = (tokens: TokenPair | null, user: User | null) => {
+  const persist = useCallback((tokens: TokenPair | null, user: User | null) => {
     setTokens(tokens);
     setUser(user);
     if (tokens && user) {
@@ -78,9 +75,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       localStorage.removeItem("access_token");
       localStorage.removeItem("refresh_token");
     }
-  };
+  }, []);
 
-  const login = async (email: string, password: string, revokeSessionId?: string) => {
+  const login = useCallback(async (email: string, password: string, revokeSessionId?: string) => {
     const body = new URLSearchParams({
       username: email,
       password,
@@ -98,23 +95,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     );
     persist(data.tokens, data.user);
     setIsLoginOpen(false);
-  };
+  }, [persist]);
 
-  const loginWithGoogle = (revokeSessionId?: string) => {
+  const loginWithGoogle = useCallback((revokeSessionId?: string) => {
     const baseUrl = config.apiBaseUrl.replace(/\/$/, "");
     let url = `${baseUrl}/auth/google/login`;
     
-    // If we need to revoke a session during Google login, pass it as a query param
-    // The backend google_login endpoint will need to preserve this through the flow
     if (revokeSessionId) {
       url += `?revoke_session_id=${revokeSessionId}`;
     }
     
     console.log("[Auth] Redirecting to Google Login:", url);
     window.location.href = url;
-  };
+  }, []);
 
-  const handleExternalAuth = async (tokenPair: TokenPair) => {
+  const handleExternalAuth = useCallback(async (tokenPair: TokenPair) => {
     setIsLoading(true);
     try {
       // 🔹 Bootstrap Fetch: Pass token explicitly to avoid relying on interceptor/localStorage
@@ -131,13 +126,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [persist]);
 
-  const requestOtp = async (email: string, purpose: "register") => {
+  const requestOtp = useCallback(async (email: string, purpose: "register") => {
     await api.post("/auth/otp/request", { email, purpose });
-  };
+  }, []);
 
-  const register = async (
+  const register = useCallback(async (
     email: string,
     password: string,
     first_name: string,
@@ -157,12 +152,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
     persist(data.tokens, data.user);
     setIsLoginOpen(false);
-  };
+  }, [persist]);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       // 🔹 Server-side logout: Inform backend to revoke the session
-      // This is crucial for the 3-device concurrency limit
       await api.post("/auth/logout");
     } catch (err) {
       console.warn("Backend logout failed (session may already be expired):", err);
@@ -172,14 +166,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       queryClient.clear();
       navigate("/", { replace: true });
     }
-  };
+  }, [persist, queryClient, navigate]);
 
-  const hasRole = useMemo(() => {
-    return (role: string | string[]): boolean => {
-      if (!user || !user.roles) return false;
-      const roles = Array.isArray(role) ? role : [role];
-      return roles.some((r) => user.roles.includes(r));
-    };
+  const hasRole = useCallback((role: string | string[]): boolean => {
+    if (!user || !user.roles) return false;
+    const roles = Array.isArray(role) ? role : [role];
+    return roles.some((r) => user.roles.includes(r));
   }, [user]);
 
   const value = useMemo(
@@ -199,7 +191,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       register,
       logout,
     }),
-    [tokens, user, isLoading, isLoginOpen, hasRole]
+    [
+      tokens, 
+      user, 
+      isLoading, 
+      isLoginOpen, 
+      hasRole, 
+      login, 
+      loginWithGoogle, 
+      handleExternalAuth, 
+      requestOtp, 
+      register, 
+      logout
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

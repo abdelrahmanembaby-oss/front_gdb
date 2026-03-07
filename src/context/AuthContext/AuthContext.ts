@@ -1,7 +1,7 @@
 import { createContext } from "react";
 
 export type User = {
-  id: number;
+  id: string; // Changed from number to string (UUIDv7)
   email: string;
   first_name: string;
   last_name?: string;
