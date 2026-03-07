@@ -1,6 +1,6 @@
 import api from "../axios/Axios";
 import { SSEEventType } from "../constants/sseEvents";
-import { type PersistedUploadState, type FileProgress } from "../types/upload.types";
+import { type UploadSessionState, type FileProgress } from "../types/upload.types";
 import { ResumableUploadEngine } from "./ResumableUploadEngine";
 import type { UploadCompleteResponse } from "../types/api.types";
 import { SUPPORTED_FORMATS } from "../utils/data";
@@ -22,8 +22,8 @@ interface UploadInstruction {
 export class UploadTaskManager {
   private static _instance: UploadTaskManager;
   
-  // Up to 2 files upload in parallel; chunks within each file are sequential (resumable protocol)
-  private static readonly MAX_PARALLEL_FILES = 2;
+  // Up to 4 files upload in parallel; chunks within each file are sequential (resumable protocol)
+  private static readonly MAX_PARALLEL_FILES = 4;
 
   static get instance() {
     if (!this._instance) this._instance = new UploadTaskManager();
@@ -35,7 +35,7 @@ export class UploadTaskManager {
   private controllers = new Map<string, Map<string, AbortController>>();
   private fileProgressMaps = new Map<string, Map<string, FileProgress>>(); // Temp storage during upload
 
-  private defaultState: PersistedUploadState = {
+  private defaultState: UploadSessionState = {
     phase: "idle",
     uploadPct: 0,
     processingPct: 0,
@@ -49,7 +49,7 @@ export class UploadTaskManager {
     duration: null,
   };
 
-  getState(sessionId: string): PersistedUploadState {
+  getState(sessionId: string): UploadSessionState {
     return store.getState().upload.sessions[sessionId] ?? { ...this.defaultState };
   }
 
@@ -58,15 +58,15 @@ export class UploadTaskManager {
     return this.inFlight.has(sessionId);
   }
 
-  private setState(sessionId: string, patch: Partial<PersistedUploadState>) {
+  private setState(sessionId: string, patch: Partial<UploadSessionState>) {
     store.dispatch(setSessionState({ sessionId, patch }));
   }
 
-  subscribe(sessionId: string, fn: (state: PersistedUploadState) => void) {
+  subscribe(sessionId: string, fn: (state: UploadSessionState) => void) {
     return () => {};
   }
 
-  subscribeGlobal(fn: (sessionId: string, state: PersistedUploadState) => void) {
+  subscribeGlobal(fn: (sessionId: string, state: UploadSessionState) => void) {
     return () => {};
   }
 
@@ -240,7 +240,7 @@ export class UploadTaskManager {
     const allTerminal = fileProgresses.every(f => ["completed", "failed", "cancelled"].includes(f.status));
     
     if (allTerminal || !hasTasks) {
-      let finalPhase: PersistedUploadState["phase"] = "done";
+      let finalPhase: UploadSessionState["phase"] = "done";
       if (completedCount === totalCount) {
         finalPhase = "done";
       } else if (completedCount > 0 && failedCount > 0) {
@@ -509,7 +509,7 @@ export class UploadTaskManager {
             });
             // weighted file stays at 70% until SSE finishes it
           } else {
-            // Create new object instead of mutating (redux-persist freezes objects)
+            // Create new object instead of mutating (best practice for state updates)
             const currentFp = fileMap!.get(file.name)!;
 
             // Check if backend explicitly says asset is ready (preprocessing done/skipped)
@@ -548,7 +548,7 @@ export class UploadTaskManager {
 
               const isCancel = err.name === "CanceledError" || err.message === "canceled" || err.message === "Upload canceled" || err.message === "Part upload canceled";
 
-              // Create new object instead of mutating (redux-persist freezes objects)
+              // Create new object instead of mutating (best practice for state updates)
               const updatedFp: FileProgress = isCancel
                 ? { ...fp, status: "cancelled", error: "Canceled" }
                 : { ...fp, status: "failed", error: err.message || "Failed" };
@@ -575,7 +575,7 @@ export class UploadTaskManager {
         if (state.phase === "processing") {
           // processing continues
         } else if (allDoneOrCanceled) {
-          let finalPhase: PersistedUploadState["phase"] = "done";
+          let finalPhase: UploadSessionState["phase"] = "done";
 
           if (completedCount === totalCount) {
             finalPhase = "done";
@@ -628,7 +628,7 @@ export class UploadTaskManager {
       // Update State
       const fileMap = this.fileProgressMaps.get(sessionId);
       if (fp && fileMap) {
-          // Create new object instead of mutating (redux-persist freezes objects)
+          // Create new object instead of mutating (best practice for state updates)
           fileMap.set(filename, { ...fp, status: "cancelled", error: "Canceled", loaded: 0 });
           this.syncProgressToRedux(sessionId, true);
       }
@@ -681,7 +681,7 @@ export class UploadTaskManager {
         const fileMap = this.fileProgressMaps.get(sessionId);
         const localFp = fileMap?.get(file.name);
         if (localFp && fileMap) {
-          // Create new object instead of mutating (redux-persist freezes objects)
+          // Create new object instead of mutating (best practice for state updates)
           fileMap.set(file.name, { ...localFp, status: "cancelled", error: "Cancelled by user", loaded: 0 });
         }
       }

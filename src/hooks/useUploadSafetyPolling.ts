@@ -4,13 +4,13 @@ import { useLocation, matchPath } from "react-router-dom";
 import api from "../axios/Axios";
 import { UploadTaskManager } from "../services/UploadTaskManager";
 import type { TaskDetails } from "../types/api.types";
-import type { PersistedUploadState } from "../types/upload.types";
+import type { UploadSessionState } from "../types/upload.types";
 
 /**
  * Safety polling hook that checks for task completion when SSE is unavailable or slow.
  * Only active during the 'processing' phase.
  */
-export const useUploadSafetyPolling = (sessionId: string | undefined, uploadState: PersistedUploadState) => {
+export const useUploadSafetyPolling = (sessionId: string | undefined, uploadState: UploadSessionState) => {
   const { pathname } = useLocation();
   
   // Extract session ID from path manually since hook is used outside <Routes>

@@ -26,7 +26,7 @@ export interface FileProgress {
   file_format?: string; // File format: "geoparquet", "cog", etc.
 }
 
-export interface PersistedUploadState {
+export interface UploadSessionState {
   phase: UploadPhase;
   uploadPct: number;
   processingPct: number; // Added: 0-100 for background tasks

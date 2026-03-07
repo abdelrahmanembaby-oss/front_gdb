@@ -2,9 +2,9 @@ import React from "react";
 import { useSelector } from "react-redux";
 import type { RootState } from "../redux/store";
 import { useUploadSafetyPolling } from "../hooks/useUploadSafetyPolling";
-import type { PersistedUploadState } from "../types/upload.types";
+import type { UploadSessionState } from "../types/upload.types";
 
-const SessionPoller: React.FC<{ sessionId: string; state: PersistedUploadState }> = ({ sessionId, state }) => {
+const SessionPoller: React.FC<{ sessionId: string; state: UploadSessionState }> = ({ sessionId, state }) => {
   useUploadSafetyPolling(sessionId, state);
   return null;
 };
