@@ -37,7 +37,8 @@ import {
   FaCopy,
   FaGlobe,
   FaTerminal,
-  FaCode
+  FaCode,
+  FaPlus
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
@@ -46,19 +47,22 @@ import type { Dependency, PaginatedDependencyResponse, DependencyUpdateRequest }
 export default function DevDependencies() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { isOpen, onOpen, onClose } = useDisclosure();
+  
+  // Modals
+  const { isOpen: isEditOpen, onOpen: onEditOpen, onClose: onEditClose } = useDisclosure();
+  const { isOpen: isCreateOpen, onOpen: onCreateOpen, onClose: onCreateClose } = useDisclosure();
 
   // Filter State
   const [page, setPage] = useState(1);
-  const [pageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(20);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [searchInput, setSearchInput] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Edit State
+  // Form State
   const [selectedDep, setSelectedDep] = useState<Dependency | null>(null);
-  const [editForm, setEditState] = useState<DependencyUpdateRequest>({});
+  const [formState, setFormState] = useState<DependencyUpdateRequest & { name?: string, version_hint?: string }>({});
 
   // Fetch Dependencies
   const { data: reportData, isFetching } = useQuery({
@@ -77,42 +81,55 @@ export default function DevDependencies() {
     },
   });
 
-  // Mutation: Update Dependency
-  const updateMutation = useMutation({
-    mutationFn: async (payload: { id: number; data: DependencyUpdateRequest }) => {
-      const res = await api.patch<Dependency>(`/dev/dependencies/${payload.id}`, payload.data);
-      return res.data;
+  // Mutation: Create/Update Dependency
+  const saveMutation = useMutation({
+    mutationFn: async ({ id, data }: { id?: number; data: any }) => {
+      if (id) {
+        return api.patch(`/dev/dependencies/${id}`, data);
+      }
+      return api.post("/dev/dependencies", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["dependency-registry"] });
-      addToast({ title: "Success", description: "Dependency updated successfully", color: "success" });
-      onClose();
+      addToast({ title: "Success", description: "Dependency saved successfully", color: "success" });
+      onEditClose();
+      onCreateClose();
     },
     onError: (err: any) => {
-      addToast({ title: "Error", description: err.response?.data?.detail || "Update failed", color: "danger" });
+      addToast({ title: "Error", description: err.response?.data?.detail || "Action failed", color: "danger" });
     }
   });
 
   const handleSearch = () => {
     setSearchTerm(searchInput);
-    setPage(1);
+    setPage(page);
   };
 
   const openEditModal = (dep: Dependency) => {
     setSelectedDep(dep);
-    setEditState({
+    setFormState({
       status: dep.status,
       category: dep.category,
       license: dep.license || "",
       citation: dep.citation || ""
     });
-    onOpen();
+    onEditOpen();
   };
 
-  const handleSave = () => {
-    if (selectedDep) {
-      updateMutation.mutate({ id: selectedDep.id, data: editForm });
-    }
+  const openCreateModal = () => {
+    setFormState({
+      name: "",
+      category: "package",
+      status: "pending",
+      license: "",
+      citation: "",
+      version_hint: ""
+    });
+    onCreateOpen();
+  };
+
+  const handleSave = (id?: number) => {
+    saveMutation.mutate({ id, data: formState });
   };
 
   const copyApprovedToClipboard = () => {
@@ -155,15 +172,26 @@ export default function DevDependencies() {
               <p className="text-slate-600">Audit packages, APIs, and system tools for security and compliance.</p>
             </div>
           </div>
-          <Button 
-            color="primary" 
-            variant="shadow" 
-            startContent={<FaCopy />} 
-            onPress={copyApprovedToClipboard}
-            className="font-bold"
-          >
-            Export Approved
-          </Button>
+          <div className="flex items-center gap-3">
+            <Button 
+                color="primary" 
+                variant="flat"
+                startContent={<FaPlus />} 
+                onPress={openCreateModal}
+                className="font-bold"
+            >
+                Register New
+            </Button>
+            <Button 
+                color="secondary" 
+                variant="shadow" 
+                startContent={<FaCopy />} 
+                onPress={copyApprovedToClipboard}
+                className="font-bold"
+            >
+                Export Approved
+            </Button>
+          </div>
         </div>
 
         {/* Filters */}
@@ -278,8 +306,84 @@ export default function DevDependencies() {
         )}
       </div>
 
+      {/* Create Modal */}
+      <Modal isOpen={isCreateOpen} onClose={onCreateClose} size="lg">
+        <ModalContent>
+          <ModalHeader className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <FaPlus className="text-primary" />
+              <span>Register New Dependency</span>
+            </div>
+          </ModalHeader>
+          <ModalBody className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+                <Input 
+                    label="Dependency Name" 
+                    placeholder="e.g. gdal, openai, numpy" 
+                    variant="bordered"
+                    value={formState.name}
+                    onChange={(e) => setFormState({ ...formState, name: e.target.value })}
+                />
+                <Select 
+                    label="Category" 
+                    variant="bordered"
+                    selectedKeys={new Set(formState.category ? [formState.category] : [])}
+                    onSelectionChange={(keys) => setFormState({ ...formState, category: Array.from(keys)[0] as string })}
+                >
+                    <SelectItem key="package">Python Package</SelectItem>
+                    <SelectItem key="api">External API</SelectItem>
+                    <SelectItem key="system">System Tool</SelectItem>
+                    <SelectItem key="static">Frontend Asset</SelectItem>
+                </Select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+                <Select 
+                    label="Initial Status" 
+                    variant="bordered"
+                    selectedKeys={new Set(formState.status ? [formState.status] : [])}
+                    onSelectionChange={(keys) => setFormState({ ...formState, status: Array.from(keys)[0] as string })}
+                >
+                    <SelectItem key="native" startContent={<FaCheckCircle className="text-success" />}>Native / Built-in</SelectItem>
+                    <SelectItem key="approved" startContent={<FaCheckCircle className="text-primary" />}>Approved</SelectItem>
+                    <SelectItem key="pending" startContent={<FaExclamationCircle className="text-warning" />}>Pending Review</SelectItem>
+                    <SelectItem key="rejected" startContent={<FaShieldAlt className="text-danger" />}>Rejected</SelectItem>
+                </Select>
+                <Input 
+                    label="Version Hint" 
+                    placeholder="e.g. >= 3.8" 
+                    variant="bordered"
+                    value={formState.version_hint}
+                    onChange={(e) => setFormState({ ...formState, version_hint: e.target.value })}
+                />
+            </div>
+
+            <Input 
+              label="License" 
+              placeholder="e.g. MIT, Apache-2.0, Proprietary" 
+              variant="bordered"
+              value={formState.license}
+              onChange={(e) => setFormState({ ...formState, license: e.target.value })}
+            />
+
+            <Textarea 
+              label="Citation / Legal Notes" 
+              placeholder="Internal notes or required attribution text..." 
+              variant="bordered"
+              minRows={3}
+              value={formState.citation}
+              onChange={(e) => setFormState({ ...formState, citation: e.target.value })}
+            />
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="flat" onPress={onCreateClose}>Cancel</Button>
+            <Button color="primary" onPress={() => handleSave()} isLoading={saveMutation.isPending}>Register Dependency</Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+
       {/* Edit Modal */}
-      <Modal isOpen={isOpen} onClose={onClose} size="lg">
+      <Modal isOpen={isEditOpen} onClose={onEditClose} size="lg">
         <ModalContent>
           <ModalHeader className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
@@ -292,8 +396,8 @@ export default function DevDependencies() {
               <Select 
                 label="Category" 
                 variant="bordered"
-                selectedKeys={new Set(editForm.category ? [editForm.category] : [])}
-                onSelectionChange={(keys) => setEditState({ ...editForm, category: Array.from(keys)[0] as string })}
+                selectedKeys={new Set(formState.category ? [formState.category] : [])}
+                onSelectionChange={(keys) => setFormState({ ...formState, category: Array.from(keys)[0] as string })}
               >
                 <SelectItem key="package">Python Package</SelectItem>
                 <SelectItem key="api">External API</SelectItem>
@@ -304,8 +408,8 @@ export default function DevDependencies() {
               <Select 
                 label="Audit Status" 
                 variant="bordered"
-                selectedKeys={new Set(editForm.status ? [editForm.status] : [])}
-                onSelectionChange={(keys) => setEditState({ ...editForm, status: Array.from(keys)[0] as string })}
+                selectedKeys={new Set(formState.status ? [formState.status] : [])}
+                onSelectionChange={(keys) => setFormState({ ...formState, status: Array.from(keys)[0] as string })}
               >
                 <SelectItem key="native" startContent={<FaCheckCircle className="text-success" />}>Native / Built-in</SelectItem>
                 <SelectItem key="approved" startContent={<FaCheckCircle className="text-primary" />}>Approved</SelectItem>
@@ -318,8 +422,8 @@ export default function DevDependencies() {
               label="License" 
               placeholder="e.g. MIT, Apache-2.0, Proprietary" 
               variant="bordered"
-              value={editForm.license}
-              onChange={(e) => setEditState({ ...editForm, license: e.target.value })}
+              value={formState.license}
+              onChange={(e) => setFormState({ ...formState, license: e.target.value })}
             />
 
             <Textarea 
@@ -327,13 +431,13 @@ export default function DevDependencies() {
               placeholder="Internal notes or required attribution text..." 
               variant="bordered"
               minRows={3}
-              value={editForm.citation}
-              onChange={(e) => setEditState({ ...editForm, citation: e.target.value })}
+              value={formState.citation}
+              onChange={(e) => setFormState({ ...formState, citation: e.target.value })}
             />
           </ModalBody>
           <ModalFooter>
-            <Button variant="flat" onPress={onClose}>Cancel</Button>
-            <Button color="primary" onPress={handleSave} isLoading={updateMutation.isPending}>Save Changes</Button>
+            <Button variant="flat" onPress={onEditClose}>Cancel</Button>
+            <Button color="primary" onPress={() => handleSave(selectedDep?.id)} isLoading={saveMutation.isPending}>Save Changes</Button>
           </ModalFooter>
         </ModalContent>
       </Modal>

@@ -1,12 +1,19 @@
 import { useMap } from "@vis.gl/react-maplibre";
 import React, { useEffect, useState } from "react";
 import { FaGlobeAmericas, FaMap } from "react-icons/fa";
+import { useDispatch, useSelector } from "react-redux";
+import { selectCurrentBasemapId, setCurrentBasemapId } from "../../../../redux/slices/mapSlice";
 import { basemaps } from "../../../../utils/data";
 
 const BasemapToggle: React.FC = () => {
+    const dispatch = useDispatch();
     const { current: mapRef } = useMap();
-    const [selected, setSelected] = useState(basemaps[0].id);
+    const selected = useSelector(selectCurrentBasemapId);
     const [open, setOpen] = useState(false);
+
+    const setSelected = (id: string) => {
+        dispatch(setCurrentBasemapId(id));
+    };
 
     useEffect(() => {
         if (!mapRef) return;

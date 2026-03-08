@@ -151,7 +151,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
               <Layer
                 key={`${layerId}-fill`}
                 id={`${layerId}-fill`}
-                minzoom={0}
+                minzoom={sourceMinZoom}
                 maxzoom={24}
                 type="fill"
                 source={sourceId}
@@ -165,7 +165,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
               <Layer
                 key={`${layerId}-stroke`}
                 id={`${layerId}-stroke`}
-                minzoom={0}
+                minzoom={sourceMinZoom}
                 maxzoom={24}
                 type="line"
                 source={sourceId}
@@ -185,7 +185,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
               <Layer
                 key={layerId}
                 id={layerId}
-                minzoom={0}
+                minzoom={sourceMinZoom}
                 maxzoom={24}
                 type="line"
                 source={sourceId}
@@ -205,7 +205,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
             <Layer
               key={layerId}
               id={layerId}
-              minzoom={0}
+              minzoom={sourceMinZoom}
               maxzoom={24}
               type="circle"
               source={sourceId}

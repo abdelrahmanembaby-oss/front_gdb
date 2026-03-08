@@ -4,6 +4,7 @@ import {
   setSelectedLayers,
   selectViewState,
   setViewState,
+  selectCurrentBasemapId,
 } from "@/redux/slices/mapSlice";
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
@@ -19,6 +20,7 @@ import Popup from "./Popup";
 import MapEffects from "./MapEffects";
 import SelectedFeatureLayer from "./SelectedFeatureLayer";
 import { useMapClick } from "./hooks/useMapClick";
+import { useMapUsageTracker } from "@/hooks/useMapUsageTracker";
 
 interface MapDrawerProps {
   isExpanded: boolean;
@@ -28,8 +30,10 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const dispatch = useDispatch();
   const { id: sessionId } = useParams<{ id: string }>();
   const persistedViewState = useSelector(selectViewState);
+  const currentBasemapId = useSelector(selectCurrentBasemapId);
 
   const { popupInfo, selectedFeatures, handleFeatureClick, handleClosePopup } = useMapClick();
+  const tracker = useMapUsageTracker(sessionId, currentBasemapId);
 
   // Snapshot once on mount — initialViewState is only read by MapLibre on first render.
   // useRef prevents recomputing on every moveEnd (persistedViewState changes frequently).
@@ -52,8 +56,12 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     url: string,
     resourceType: maplibregl.ResourceType | undefined
   ) => {
-    // 1. Mapbox Authentication
+    // 1. Mapbox Authentication & Usage Tracking
     if (isMapboxURL(url)) {
+      // Only track tiles and glyphs as they are the main usage metrics
+      if (resourceType === "Tile" || resourceType === "Glyphs") {
+        tracker.increment();
+      }
       return transformMapboxUrl(url, resourceType, config.mapboxApiKey);
     }
 
@@ -79,7 +87,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     }
 
     return { url };
-  }, []);
+  }, [tracker]);
 
   const handleMapError = useCallback((evt: any) => {
     if (evt.error) console.error("[MapLibre]", evt.error);
@@ -92,6 +100,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       <ReactMap
         initialViewState={initialViewState}
         onMoveEnd={handleMoveEnd}
+        onMove={(evt) => console.log("[MapLibre] Zoom:", evt.viewState.zoom)}
         style={mapStyle}
         mapStyle="mapbox://styles/mapbox/streets-v12"
         onClick={handleFeatureClick}

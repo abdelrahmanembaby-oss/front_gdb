@@ -3,7 +3,7 @@ import {
   Input,
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { FiSearch, FiX, FiFolder } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
@@ -15,10 +15,7 @@ import { setActivePanel } from "../../../../redux/slices/sessionSlice";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
 import { filterToPrimaryFiles, getBasename } from "../../../../utils/files";
-import { useSSE } from "@/hooks/useSSE";
-import { SSEEventType } from "@/constants/sseEvents";
-import { TaskStatus } from "@/constants/taskStatus";
-import { getTaskMetadata, getTaskProgress } from "@/utils/taskUtils";
+import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { FileSection } from "./FileSection";
 import { useFileDownload } from "./hooks/useFileDownload";
 import { useFileOperations } from "./hooks/useFileOperations";
@@ -32,6 +29,8 @@ const FilePanel = () => {
 
   const dispatch = useDispatch();
   const { isAuthenticated } = useAuth();
+  
+  const { data: supportedFormats = {} } = useSupportedFormats();
 
   const [selectedTableFile, setSelectedTableFile] =
     useState<SessionFile | null>(null);
@@ -43,18 +42,6 @@ const FilePanel = () => {
 
   // 🔹 Search state (shared for both sections)
   const [permanentSearchQuery, setPermanentSearchQuery] = useState("");
-  const { subscribe } = useSSE();
-  const [exportProgress, setExportProgress] = useState<Record<string, {
-    status: string;
-    progress: number | null;
-    format?: string;
-    taskId?: number;
-  }>>({});
-
-  const exportKeyFor = useCallback((assetId: string, layer: string) => {
-    return `${assetId}::${layer}`;
-  }, []);
-
   const queryClient = useQueryClient();
 
   const { triggerDownload } = useFileDownload();
@@ -114,9 +101,11 @@ const FilePanel = () => {
     const temporaryMaps = allMapConfigs.filter(m => !m.is_permanent);
 
     // 3. Apply search filter to permanent items
+    // 🚀 Pass dynamic formats to filter logic
+    const primaryOnly = filterToPrimaryFiles(permanentFiles, supportedFormats);
     const filteredFiles = query 
-      ? permanentFiles.filter(f => f.name.toLowerCase().includes(query) || getBasename(f.name).toLowerCase().includes(query))
-      : permanentFiles;
+      ? primaryOnly.filter(f => f.name.toLowerCase().includes(query) || getBasename(f.name).toLowerCase().includes(query))
+      : primaryOnly;
 
     const filteredMaps = query
       ? permanentMaps.filter(m => m.name.toLowerCase().includes(query) || m.dataset.toLowerCase().includes(query))
@@ -128,89 +117,7 @@ const FilePanel = () => {
       hasTemporaryItems: hasTempFiles || temporaryMaps.length > 0,
       tempMapConfigs: temporaryMaps
     };
-  }, [allFiles, allMapConfigs, permanentSearchQuery]);
-
-  useEffect(() => {
-    const handleSSEMessage = (msg: any) => {
-      if (msg.type !== SSEEventType.TASK_STATE) return;
-      
-      const task = msg.data;
-      // Maintain export UI tracking specifically for GDB exports
-      if (task.name !== "export_gdb_layer") return;
-
-      const assetId = getTaskMetadata(task, "asset_id");
-      const layer = getTaskMetadata(task, "layer");
-      if (!assetId || !layer) return;
-      
-      const key = exportKeyFor(assetId, layer);
-      const progress = getTaskProgress(task);
-      const format = getTaskMetadata(task, "format");
-
-      if (task.status === TaskStatus.SUCCESS) {
-        setExportProgress((prev) => ({
-          ...prev,
-          [key]: {
-            status: TaskStatus.SUCCESS,
-            progress: 100,
-            format: format,
-            taskId: task.task_id ?? prev[key]?.taskId,
-          },
-        }));
-        addToast({
-          title: "Export completed",
-          description: `${layer} → ${format || "file"}`,
-          color: "success",
-        });
-        // queryClient.invalidateQueries is now handled globally by useFileAutoRefresh
-        setTimeout(() => {
-          setExportProgress((prev) => {
-            const next = { ...prev };
-            delete next[key];
-            return next;
-          });
-        }, 2500);
-        return;
-      }
-
-      if (task.status === TaskStatus.FAILURE) {
-        setExportProgress((prev) => ({
-          ...prev,
-          [key]: {
-            status: TaskStatus.FAILURE,
-            progress: null,
-            format: format,
-            taskId: task.task_id ?? prev[key]?.taskId,
-          },
-        }));
-        addToast({
-          title: "Export failed",
-          description: `${layer} → ${format || "file"}`,
-          color: "danger",
-        });
-        setTimeout(() => {
-          setExportProgress((prev) => {
-            const next = { ...prev };
-            delete next[key];
-            return next;
-          });
-        }, 4000);
-        return;
-      }
-
-      setExportProgress((prev) => ({
-        ...prev,
-        [key]: {
-          status: task.status,
-          progress: progress ?? null,
-          format: format,
-          taskId: task.task_id ?? prev[key]?.taskId,
-        },
-      }));
-    };
-
-    const unsubscribe = subscribe(handleSSEMessage);
-    return unsubscribe;
-  }, [subscribe, exportKeyFor, sessionId]);
+  }, [allFiles, allMapConfigs, permanentSearchQuery, supportedFormats]);
 
   // 🔸 Open delete confirmation modal
   const openDeleteModal = (file: SessionFile) => {
@@ -285,68 +192,6 @@ const FilePanel = () => {
     }
   };
 
-  const handleExportGdbLayer = async (
-    assetId: string,
-    layer: string,
-    format: string
-  ) => {
-    if (!sessionId) return;
-    try {
-      const { data } = await api.post(
-        "/files/gdb/export",
-        {
-          asset_id: assetId,
-          layer,
-          format,
-        },
-        {
-          params: { session_id: sessionId },
-        }
-      );
-      const key = exportKeyFor(assetId, layer);
-      setExportProgress((prev) => ({
-        ...prev,
-        [key]: { status: TaskStatus.PENDING, progress: 0, format, taskId: data?.task_id },
-      }));
-      addToast({
-        title: "Export queued",
-        description: `${layer} → ${format}`,
-        color: "default",
-      });
-    } catch (err) {
-      console.error("Failed to export GDB layer:", err);
-      addToast({
-        title: `Failed to export ${layer}`,
-        color: "danger",
-      });
-    }
-  };
-
-  const handleCancelExport = async (assetId: string, layer: string) => {
-    if (!sessionId) return;
-    const key = exportKeyFor(assetId, layer);
-    const taskId = exportProgress[key]?.taskId;
-    if (!taskId) return;
-    try {
-      await api.post(`/tasks/${taskId}/stop`, null, {
-        params: { session_id: sessionId },
-      });
-    } catch (err) {
-      console.error("Failed to cancel export:", err);
-    }
-    setExportProgress((prev) => ({
-      ...prev,
-      [key]: { ...prev[key], status: TaskStatus.CANCELLED, progress: null },
-    }));
-    setTimeout(() => {
-      setExportProgress((prev) => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-    }, 3000);
-  };
-
   return (
     <>
       <div className="w-80 h-full bg-white shadow-sm flex flex-col font-sans">
@@ -398,9 +243,7 @@ const FilePanel = () => {
                 onViewTable={handleViewTable}
                 onDownload={(file) => triggerDownload(file.asset_id, sessionId)}
                 onDelete={openDeleteModal}
-                onExportGdbLayer={handleExportGdbLayer}
-                exportProgress={exportProgress}
-                onCancelExport={handleCancelExport}
+
               />
             </div>
           </div>

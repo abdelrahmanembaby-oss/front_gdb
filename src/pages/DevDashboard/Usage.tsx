@@ -85,13 +85,15 @@ export default function DevUsage() {
   // Unique Providers
   const providers = useMemo(() => {
     const unique = new Set<string>();
+    // Default system providers
     unique.add("openai");
     unique.add("google");
-    unique.add("anthropic");
-    unique.add("mistral");
-    unique.add("meta");
-    // Add from models if any
-    modelsData?.forEach(m => unique.add(m.provider));
+    unique.add("ollama");
+    // Extract from model values (e.g. openai:gpt-4 -> openai)
+    modelsData?.forEach(m => {
+      const p = m.value.includes(":") ? m.value.split(":")[0] : null;
+      if (p) unique.add(p);
+    });
     return ["all", ...Array.from(unique)];
   }, [modelsData]);
 
@@ -99,7 +101,10 @@ export default function DevUsage() {
   const filteredModels = useMemo(() => {
     if (!modelsData) return [];
     if (selectedProvider === "all") return modelsData;
-    return modelsData.filter(m => m.provider === selectedProvider);
+    return modelsData.filter(m => {
+      const p = m.value.includes(":") ? m.value.split(":")[0] : null;
+      return p === selectedProvider;
+    });
   }, [modelsData, selectedProvider]);
 
   // Report Query
@@ -259,7 +264,7 @@ export default function DevUsage() {
                 >
                   <option value="all">All Providers</option>
                   {providers.filter(p => p !== "all").map(p => (
-                    <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>
+                    <option key={p} value={p}>{p ? (p.charAt(0).toUpperCase() + p.slice(1)) : "Unknown"}</option>
                   ))}
                 </select>
               </div>

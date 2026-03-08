@@ -10,9 +10,10 @@ import {
   setIsExpanded,
 } from "../../../../redux/slices/mapSlice";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
+import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import type { MapLayer } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
-import { classifyFile, getBasename } from "../../../../utils/files";
+import { classifyFile, getStem } from "../../../../utils/files";
 import { FileItemActions } from "./FileItemActions";
 import api from "../../../../axios/Axios";
 import { useParams } from "react-router-dom";
@@ -34,7 +35,12 @@ export const FileItem: React.FC<FileItemProps> = ({
   onDelete,
   depth = 0,
 }) => {
-  const classification = classifyFile(file.name, { kind: file.kind, file_format: file.file_format });
+  const { data: supportedFormats = {} } = useSupportedFormats();
+  const classification = classifyFile(file.name, { 
+    kind: file.kind, 
+    file_format: file.file_format,
+    supportedFormats 
+  });
   const isTableFile = classification.isTable;
   const isMapFile = classification.isMap;
   const isRasterFile = classification.isRaster;
@@ -157,7 +163,7 @@ export const FileItem: React.FC<FileItemProps> = ({
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1 min-w-0">
               <span className="text-xs font-medium text-gray-800 truncate" title={file.name}>
-                {getBasename(file.name)} {isLogical && "🔗"}
+                {getStem(file.name)} {isLogical && "🔗"}
               </span>
               {isAggregate && (
                 <span className="px-1 py-0 text-[8px] font-bold bg-blue-100 text-blue-700 rounded-sm uppercase tracking-wider">

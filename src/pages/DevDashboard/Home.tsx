@@ -1,6 +1,6 @@
 import { Button, Card, CardBody, Link } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
-import { FaCode, FaCog, FaHome, FaChartLine, FaUserShield, FaServer, FaArchive, FaShieldAlt } from "react-icons/fa";
+import { FaCode, FaCog, FaHome, FaChartLine, FaUserShield, FaServer, FaArchive, FaShieldAlt, FaMap } from "react-icons/fa";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function DevDashboardHome() {
@@ -136,6 +136,36 @@ export default function DevDashboardHome() {
                   onPress={() => navigate("/devdashboard/usage")}
                 >
                   View Reports
+                </Button>
+              </CardBody>
+            </Card>
+          )}
+
+          {/* Map Usage Card - Only for Admins and Super Admins */}
+          {hasRole(["admin", "super_admin"]) && (
+            <Card
+              className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
+              onClick={() => navigate("/devdashboard/map-usage")}
+            >
+              <CardBody className="p-8 text-center flex flex-col items-center">
+                <div className="mb-4">
+                  <div className="bg-blue-100 p-4 rounded-2xl">
+                    <FaMap size={40} className="text-blue-600" />
+                  </div>
+                </div>
+                <h2 className="text-xl font-bold text-slate-800 mb-2">
+                  Map Usage
+                </h2>
+                <p className="text-slate-500 text-sm mb-6 flex-1">
+                  Trace Mapbox tile consumption and cost trends
+                </p>
+                <Button
+                  color="primary"
+                  size="sm"
+                  className="w-full font-bold text-white"
+                  onPress={() => navigate("/devdashboard/map-usage")}
+                >
+                  View Map Metrics
                 </Button>
               </CardBody>
             </Card>

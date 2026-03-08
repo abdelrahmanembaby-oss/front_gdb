@@ -48,6 +48,7 @@ export interface FormatConfig {
   optional?: string[];
   alternatePrimaryExts?: string[];
   isDirectory?: boolean;
+  supportsZip?: boolean;
   active?: boolean;
 }
 

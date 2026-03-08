@@ -11,7 +11,6 @@ import { useUploadGrouping } from "../../../../hooks/useUploadGrouping";
 import { UploadTaskManager } from "../../../../services/UploadTaskManager";
 import type { SessionFile } from "../../../../types/session.types";
 import { type UploadPanelProps, type FileProgress } from "../../../../types/upload.types";
-import { SUPPORTED_FORMATS } from "../../../../utils/data";
 import { formatMs } from "../../../../utils/uploadUtils";
 import { FileInput } from "./FileInput";
 import { FileList } from "./FileList";
@@ -26,7 +25,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   
   // 1. External Config & Data
   const supportedFormatsQuery = useSupportedFormats();
-  const supportedFormats = supportedFormatsQuery.data ?? SUPPORTED_FORMATS;
+  const supportedFormats = supportedFormatsQuery.data || {};
 
   const { data: existingFiles = [] } = useQuery<SessionFile[]>({
     queryKey: ["allFiles", sessionId],
@@ -82,6 +81,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     primaryExt,
     requiredFiles
   );
+
+  const [uploadValidationError, setUploadValidationError] = useState<string | null>(null);
 
   // 4. Derived upload state
   const phase = uploadState?.phase || "idle";
@@ -147,6 +148,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   };
 
   const handleFormatSelect = (format: string) => {
+    setUploadValidationError(null);
     setSelectedFormat(format);
     const cfg = supportedFormats[format];
     if (cfg) {
@@ -161,7 +163,11 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   };
 
   const handleUpload = () => {
-    startUploadProcess(onFilesUploaded);
+    setUploadValidationError(null);
+    const result = startUploadProcess(onFilesUploaded, supportedFormats);
+    if (result === "validation_failed") {
+      setUploadValidationError("Selected file(s) don't match the required format. Check the file type and try again.");
+    }
   };
 
   const hasFiles = files && files.length > 0;
@@ -378,7 +384,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
                 <FileInput
                   selectedFormat={selectedFormat}
                   supportedFormats={supportedFormats}
-                  onFileChange={setFiles}
+                  onFileChange={(f) => { setUploadValidationError(null); setFiles(f); }}
                 />
                 <FileList files={files} missingExts={missingExts} />
 
@@ -392,6 +398,14 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
                     >
                       {buttonConfig.label}
                     </Button>
+                  </div>
+                )}
+
+                {/* Validation error (e.g. file type mismatch) */}
+                {uploadValidationError && (
+                  <div className="mt-3 flex items-start gap-1.5 p-2.5 bg-red-50 border border-red-200 rounded-lg">
+                    <FiAlertCircle className="text-red-500 flex-shrink-0 mt-0.5" size={13} />
+                    <p className="text-xs text-red-700">{uploadValidationError}</p>
                   </div>
                 )}
 
@@ -496,7 +510,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             </Button>
             <Button
               color="primary"
-              onPress={() => confirmRenameUpload(onFilesUploaded)}
+              onPress={() => confirmRenameUpload(onFilesUploaded, supportedFormats)}
               className="bg-gray-900 hover:bg-gray-800"
             >
               Upload with new names

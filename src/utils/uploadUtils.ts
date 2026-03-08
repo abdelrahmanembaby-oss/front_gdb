@@ -156,7 +156,8 @@ export const validateGroupsPerRaw = (
   groups: Record<string, UploadGroup>,
   primaryExt: string,
   primaryExts: string[],
-  requiredFiles: string[]
+  requiredFiles: string[],
+  supportsZip: boolean = false
 ): {
   completed: string[];
   failed: string[];
@@ -164,7 +165,13 @@ export const validateGroupsPerRaw = (
   displayMap: Record<string, string[]>;
 } => {
   const required = (requiredFiles || []).map((r) => r.toLowerCase());
+  
+  // 🚀 Logic: If format supports zip, allow either original primary exts OR .zip
   const primarySet = (primaryExts || []).map((ext) => ext.toLowerCase());
+  if (supportsZip && !primarySet.includes(".zip")) {
+    primarySet.push(".zip");
+  }
+
   const completed: string[] = [];
   const failed: string[] = [];
   const details: Record<string, string[]> = {};
@@ -191,8 +198,15 @@ export const validateGroupsPerRaw = (
       }
     } else {
       const provided = Array.from(group.exts);
-      const missing = required.filter((ext) => !provided.includes(ext));
+      
+      // 🚀 ZIP Special Case: If we have a .zip and it's allowed, skip 'required' sub-file checks
+      // because the sub-files are inside the zip.
+      const hasZip = provided.includes(".zip");
+      const useZipValidation = supportsZip && hasZip;
+
+      const missing = useZipValidation ? [] : required.filter((ext) => !provided.includes(ext));
       const hasPrimary = primarySet.length === 0 || primarySet.some((ext) => provided.includes(ext));
+      
       if (hasPrimary && missing.length === 0) {
         completed.push(key);
       } else {
@@ -213,10 +227,13 @@ export const getMissingExts = (
   files: File[],
   requiredFiles: string[],
   selectedFormat: string,
-  primaryExts: string[]
+  primaryExts: string[],
+  supportsZip: boolean = false
 ): string[] => {
-  if (selectedFormat === "ZARR") return [];
+  if (selectedFormat === "raster_zarr") return [];
   const providedExts = files.map((f) => extOf(f.name));
+  // If this format supports ZIP and the user provided a ZIP, all sub-files are inside it — no missing exts
+  if (supportsZip && providedExts.includes(".zip")) return [];
   const missing = (requiredFiles || []).filter((ext) => !providedExts.includes(ext.toLowerCase()));
   if (primaryExts?.length) {
     const primaryOk = primaryExts.some((ext) => providedExts.includes(ext.toLowerCase()));

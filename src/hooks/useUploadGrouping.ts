@@ -72,14 +72,15 @@ export const useUploadGrouping = (
       groups,
       primaryExt,
       primaryExts,
-      requiredFiles
+      requiredFiles,
+      cfg?.supportsZip || false
     );
 
     setCompleteGroups(completed);
     setIncompleteGroups(failed);
     setFailedDetails(details);
     setCompletedGroupNames(displayMap);
-    setMissingExts(getMissingExts(renamedFiles, requiredFiles, selectedFormat, primaryExts));
+    setMissingExts(getMissingExts(renamedFiles, requiredFiles, selectedFormat, primaryExts, cfg?.supportsZip || false));
 
     const filesToUpload: File[] = [];
     const isDirectoryFormat = selectedFormat === "raster_zarr" || selectedFormat === "container_gdb";
@@ -115,11 +116,14 @@ export const useUploadGrouping = (
     };
   }, [files, existingFiles, selectedFormat, supportedFormats, primaryExt, requiredFiles]);
 
-  const startUploadProcess = useCallback((onFilesUploaded: () => void) => {
+  const startUploadProcess = useCallback((onFilesUploaded: () => void, currentFormats: Record<string, FormatConfig>): "validation_failed" | void => {
     const prepared = validateAndPrepare();
     if (!prepared) return;
 
     const { filesToUpload, completed, displayMap, renameMessages: msgs } = prepared;
+
+    // Guard: if nothing validated as complete, don't start upload (avoids stuck-at-0% phase)
+    if (filesToUpload.length === 0) return "validation_failed";
 
     if (msgs.length > 0) {
       setRenameMessages(msgs);
@@ -132,19 +136,21 @@ export const useUploadGrouping = (
           filesToUpload,
           primaryExt,
           selectedFormat,
+          currentFormats,
           onFilesUploaded
         );
       }
     }
   }, [validateAndPrepare, sessionId, primaryExt, selectedFormat]);
 
-  const confirmRenameUpload = useCallback((onFilesUploaded: () => void) => {
+  const confirmRenameUpload = useCallback((onFilesUploaded: () => void, currentFormats: Record<string, FormatConfig>) => {
     if (pendingUpload && sessionId) {
       UploadTaskManager.instance.startUpload(
         sessionId,
         pendingUpload.files,
         primaryExt,
         selectedFormat,
+        currentFormats,
         onFilesUploaded
       );
       setPendingUpload(null);

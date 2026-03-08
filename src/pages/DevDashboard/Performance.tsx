@@ -207,10 +207,17 @@ export default function DevPerformance() {
   const stats = useMemo(() => {
     const items = reportData?.items || [];
     if (items.length === 0) return null;
-    const validCpu = items.filter(i => i.cpu_efficiency !== null);
-    const avgCpuEff = validCpu.reduce((acc, i) => acc + (i.cpu_efficiency || 0), 0) / (validCpu.length || 1);
-    const validMem = items.filter(i => i.mem_efficiency !== null);
-    const avgMemEff = validMem.reduce((acc, i) => acc + (i.mem_efficiency || 0), 0) / (validMem.length || 1);
+    
+    const validCpu = items.filter(i => i.performance_metrics?.cpu_avg != null);
+    const avgCpuEff = validCpu.reduce((acc, i) => acc + (i.performance_metrics?.cpu_avg || 0), 0) / (validCpu.length || 1);
+    
+    const validMem = items.filter(i => i.performance_metrics?.mem_avg_mib != null);
+    const avgMemEff = validMem.reduce((acc, i) => {
+        const usage = i.performance_metrics?.mem_avg_mib || 0;
+        const efficiency = (usage / i.allocated_mem_mib) * 100;
+        return acc + efficiency;
+    }, 0) / (validMem.length || 1);
+
     const successCount = items.filter(i => i.status === "SUCCESS").length;
     return {
       avgCpuEff, avgMemEff,
@@ -262,7 +269,7 @@ export default function DevPerformance() {
                 if (selected) searchParams.set("jobId", selected);
                 else searchParams.delete("jobId");
                 setSearchParams(searchParams);
-                setPage(1);
+                setPage(page); // keep page
               }}>
                 {(jobs || []).map(j => <SelectItem key={j.id} textValue={j.name}>{j.name} ({j.cpu} vCPU, {j.memory_mib/1024}GB)</SelectItem>)}
               </Select>
@@ -393,6 +400,24 @@ export default function DevPerformance() {
                           </span>
                         )}
                         <span className="text-[10px] text-slate-400 font-mono mt-1">ID: {item.task_id}</span>
+                        {item.trace_id && (
+                          <div className="flex items-center gap-1.5 mt-0.5 group">
+                            <span className="text-[9px] text-slate-300 font-mono tracking-tighter">TRACE: {item.trace_id.slice(0, 8)}...</span>
+                            <Button 
+                              isIconOnly 
+                              size="sm" 
+                              variant="light" 
+                              className="w-4 h-4 min-w-0 p-0 text-slate-300 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity"
+                              onPress={() => {
+                                navigator.clipboard.writeText(item.trace_id || "");
+                                addToast({ title: "Trace ID Copied", color: "success", size: "sm" });
+                              }}
+                              title="Copy Full Trace ID"
+                            >
+                              <FaHistory size={8} />
+                            </Button>
+                          </div>
+                        )}
                         <span className="text-[10px] text-slate-500">{new Date(item.created_at).toLocaleString()}</span>
                       </div>
                     </div>
@@ -413,12 +438,12 @@ export default function DevPerformance() {
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center gap-2 text-slate-700">
                         <FaDatabase className="text-blue-500 w-3" />
-                        <span className="text-xs font-bold tracking-tight">{formatBytes(item.bytes_processed)}</span>
+                        <span className="text-xs font-bold tracking-tight">{formatBytes(item.performance_metrics?.bytes_processed)}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <FaFileAlt className="text-slate-400 w-3" />
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] uppercase font-bold text-slate-500">{item.file_count || 0} Files</span>
+                          <span className="text-[10px] uppercase font-bold text-slate-500">{item.performance_metrics?.files_processed || 0} Files</span>
                           {item.io_metrics && (
                             <Popover placement="bottom-end" showArrow offset={15}>
                               <PopoverTrigger>
@@ -445,7 +470,7 @@ export default function DevPerformance() {
                                   </div>
                                   <div className="text-right">
                                     <span className="block text-[9px] font-bold text-slate-500 uppercase tracking-tighter">Total Footprint</span>
-                                    <span className="text-blue-400 font-mono text-sm font-black">{formatBytes(item.bytes_processed)}</span>
+                                    <span className="text-blue-400 font-mono text-sm font-black">{formatBytes(item.performance_metrics?.bytes_processed)}</span>
                                   </div>
                                 </div>
 
@@ -519,15 +544,17 @@ export default function DevPerformance() {
                       {/* Technical CPU Row */}
                       <div className="flex items-center gap-2 text-[11px]">
                         <span className="text-slate-400 font-bold w-8 text-[9px] uppercase tracking-tighter">CPU</span>
-                        <span className="font-bold text-slate-700">{item.cpu_efficiency?.toFixed(1) || 0}%</span>
-                        <span className="text-slate-500 text-[10px]">({item.cpu_min?.toFixed(0) || 0} - {item.cpu_max?.toFixed(0) || 0}%)</span>
+                        <span className="font-bold text-slate-700">{(item.performance_metrics?.cpu_avg || 0).toFixed(1)}%</span>
+                        <span className="text-slate-500 text-[10px]">({(item.performance_metrics?.cpu_min || 0).toFixed(0)} - {(item.performance_metrics?.cpu_max || 0).toFixed(0)}%)</span>
                       </div>
                       {/* Technical RAM Row */}
                       <div className="flex items-center gap-2 text-[11px]">
                         <span className="text-slate-400 font-bold w-8 text-[9px] uppercase tracking-tighter">RAM</span>
-                        <span className="font-bold text-slate-700">{item.mem_efficiency?.toFixed(1) || 0}%</span>
+                        <span className="font-bold text-slate-700">
+                          {((item.performance_metrics?.mem_avg_mib || 0) / item.allocated_mem_mib * 100).toFixed(1)}%
+                        </span>
                         <span className="text-slate-500 text-[10px]">
-                          ({((item.mem_min_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)} - {((item.mem_max_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)}%)
+                          ({((item.performance_metrics?.mem_min_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)} - {((item.performance_metrics?.mem_max_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)}%)
                         </span>
                       </div>
                     </div>

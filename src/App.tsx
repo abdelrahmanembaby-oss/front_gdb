@@ -21,6 +21,9 @@ const DevDashboardUserUsage = lazy(
 const DevDashboardUserManagement = lazy(
   () => import("./pages/DevDashboard/UserManagement")
 );
+const DevDashboardMapUsage = lazy(
+  () => import("./pages/DevDashboard/MapUsageReport")
+);
 const GenerateTool = lazy(() => import("./pages/GenerateTool"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
@@ -95,6 +98,14 @@ const App = () => {
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
                 <DevDashboardUsage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/devdashboard/map-usage"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
+                <DevDashboardMapUsage />
               </ProtectedRoute>
             }
           />

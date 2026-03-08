@@ -35,15 +35,40 @@ export const FileList: React.FC<FileListProps> = ({ files, missingExts }) => {
       });
       return Array.from(zarrFolders.entries()).map(([folder, size]) => ({
         name: folder,
-        isZarr: true,
+        isFolder: true,
         size,
       }));
     }
 
-    // For non-ZARR files, show all files normally
+    // Check if any files are from a GDB folder (have webkitRelativePath with .gdb/)
+    const hasGdb = files.some(
+      (f) =>
+        ((f as any).webkitRelativePath as string | undefined)?.match(/(^|\/)([^/]+\.gdb)\//i)
+    );
+
+    if (hasGdb) {
+      const gdbFolders = new Map<string, number>();
+      files.forEach((f) => {
+        const rel = (f as any).webkitRelativePath as string | undefined;
+        if (rel) {
+          const match = rel.match(/(^|\/)([^/]+\.gdb)\//i);
+          if (match) {
+            const folderName = match[2] || "";
+            gdbFolders.set(folderName, (gdbFolders.get(folderName) || 0) + (f.size || 0));
+          }
+        }
+      });
+      return Array.from(gdbFolders.entries()).map(([folder, size]) => ({
+        name: folder,
+        isFolder: true,
+        size,
+      }));
+    }
+
+    // For non-directory files, show all files normally
     return files.map((file) => ({
       name: file.name,
-      isZarr: false,
+      isFolder: false,
       size: file.size || 0,
     }));
   }, [files]);
@@ -68,7 +93,7 @@ export const FileList: React.FC<FileListProps> = ({ files, missingExts }) => {
               key={idx}
               className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors w-full min-w-0"
             >
-              {item.isZarr ? (
+              {item.isFolder ? (
                 <FiFolder className="text-amber-500 flex-shrink-0" size={14} />
               ) : (
                 <FiFile className="text-gray-400 flex-shrink-0" size={14} />

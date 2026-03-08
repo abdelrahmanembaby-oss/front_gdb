@@ -5,9 +5,9 @@
 export interface LLMModel {
   value: string;
   display: string;
-  provider: string;
   isLocal?: boolean;
   disabled?: boolean;
+  internalOnly?: boolean;
 }
 
 export type Token = {
@@ -242,7 +242,7 @@ export interface LLMUsageSessionPromptsResponse {
 }
 
 export type TaskDetails = {
-  task_id: string; // Changed from number to string (UUIDv7)
+  task_id: string; // UUIDv7
   name: string;
   description: string;
   status: string;
@@ -256,8 +256,25 @@ export type TaskDetails = {
   progress_message?: string | null;
   progress_percent?: number | null;
   toolcall_id?: string;
-  parent_id?: string | null; // Changed from number to string
+  parent_id?: string | null;
   tool_type?: 'tool' | 'workflow';
+  trace_id?: string | null;
+
+  // Resource & Cost tracking (Keep as top-level for billing/summaries)
+  billable_duration_seconds?: number | null;
+  estimated_cost?: number | null;
+  
+  // Performance Metrics (Consolidated stats)
+  performance_metrics?: {
+    cpu_min?: number;
+    cpu_max?: number;
+    cpu_avg?: number;
+    mem_min_mib?: number;
+    mem_max_mib?: number;
+    mem_avg_mib?: number;
+    bytes_processed?: number;
+    files_processed?: number;
+  } | null;
 };
 
 export interface ToolGenerationRequest {
@@ -361,11 +378,15 @@ export interface JobPerformanceReportRequest {
   end_date: string;
   job_id?: number | null;
   status?: string | null;
+  search?: string;
+  page?: number;
+  page_size?: number;
+  parent_id?: string;
 }
 
 export interface JobPerformanceReportItem {
-  task_id: string; // Changed from number to string
-  parent_id?: string | null; // Changed from number to string
+  task_id: string;
+  parent_id?: string | null;
   external_id: string;
   tool_name: string;
   intent?: string | null;
@@ -376,7 +397,7 @@ export interface JobPerformanceReportItem {
   
   // User Context
   user?: {
-    id: string; // Changed from number to string
+    id: string;
     full_name: string;
     email: string;
   } | null;
@@ -386,27 +407,32 @@ export interface JobPerformanceReportItem {
   total_tree_cost: number;
 
   // Escalation tracking
-  escalated_from_id?: string | null; // Changed from number to string
+  escalated_from_id?: string | null;
   retry_count: number;
+  trace_id?: string | null;
 
   // Allocation
   tier_name: string;
   allocated_cpu: number;
   allocated_mem_mib: number;
   
-  // Utilization
-  cpu_min?: number | null;
-  cpu_max?: number | null;
-  cpu_avg?: number | null;
-  mem_min_mib?: number | null;
-  mem_max_mib?: number | null;
-  mem_avg_mib?: number | null;
-  
-  // Efficiency (%)
+  // Utilization & Efficiency (%) - derived from metrics
   cpu_efficiency?: number | null;
   mem_efficiency?: number | null;
 
-  // Data Footprint
+  // Consolidated Metrics
+  performance_metrics?: {
+    cpu_min?: number;
+    cpu_max?: number;
+    cpu_avg?: number;
+    mem_min_mib?: number;
+    mem_max_mib?: number;
+    mem_avg_mib?: number;
+    bytes_processed?: number;
+    files_processed?: number;
+  } | null;
+
+  // Data Footprint (Legacy compat / derived)
   bytes_processed?: number | null;
   file_count?: number | null;
   io_metrics?: {

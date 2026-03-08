@@ -3,6 +3,7 @@ import React, { useMemo } from "react";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
 import { classifyFile } from "../../../../utils/files";
+import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { FileItem } from "./FileItem";
 import { GdbFileItem } from "./GdbFileItem";
 import { MapConfigItem } from "./MapConfigItem";
@@ -15,9 +16,6 @@ interface FileListProps {
   onViewTable: (file: SessionFile) => void;
   onDownload: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
-  onExportGdbLayer?: (gdbPath: string, layer: string, format: string) => void;
-  exportProgress?: Record<string, { status: string; progress: number | null; format?: string; taskId?: number }>;
-  onCancelExport?: (gdbPath: string, layer: string) => void;
 }
 
 export const FileList: React.FC<FileListProps> = ({
@@ -28,17 +26,13 @@ export const FileList: React.FC<FileListProps> = ({
   onViewTable,
   onDownload,
   onDelete,
-  onExportGdbLayer,
-  exportProgress,
-  onCancelExport,
 }) => {
-  // 🔹 Flat Grouping Logic
-  // We group logical views under their physical roots, but render them as a flat list.
+  const { data: supportedFormats = {} } = useSupportedFormats();
+
   const groupedFiles = useMemo(() => {
     const physicalFiles = files.filter(f => !f.metadata?.is_logical);
     const logicalViews = files.filter(f => f.metadata?.is_logical);
 
-    // Sort physical files by creation date (newest first)
     const sortedPhysical = [...physicalFiles].sort((a, b) => {
       const dateA = new Date(a.created_at || 0).getTime();
       const dateB = new Date(b.created_at || 0).getTime();
@@ -46,12 +40,11 @@ export const FileList: React.FC<FileListProps> = ({
     });
 
     const result: SessionFile[] = [];
-    
+
     sortedPhysical.forEach(root => {
       result.push(root);
-      // Find logical views that belong to this root
-      const views = logicalViews.filter(v => 
-        v.metadata?.root_asset_id === root.asset_id || 
+      const views = logicalViews.filter(v =>
+        v.metadata?.root_asset_id === root.asset_id ||
         v.metadata?.parent_asset_id === root.asset_id
       ).sort((a, b) => {
         const dateA = new Date(a.created_at || 0).getTime();
@@ -61,7 +54,6 @@ export const FileList: React.FC<FileListProps> = ({
       result.push(...views);
     });
 
-    // Add any logical views that might have lost their root (defensive)
     const processedIds = new Set(result.map(f => f.asset_id));
     const orphanedViews = logicalViews.filter(v => !processedIds.has(v.asset_id));
     result.push(...orphanedViews);
@@ -94,7 +86,11 @@ export const FileList: React.FC<FileListProps> = ({
   return (
     <ul className="space-y-1.5">
       {groupedFiles.map((file) => {
-        const isGdb = classifyFile(file.name, { kind: file.kind, file_format: file.file_format }).isGdb;
+        const isGdb = classifyFile(file.name, {
+          kind: file.kind,
+          file_format: file.file_format,
+          supportedFormats,
+        }).isGdb;
         const isLogical = !!file.metadata?.is_logical;
 
         if (isGdb) {
@@ -105,9 +101,6 @@ export const FileList: React.FC<FileListProps> = ({
               onViewTable={onViewTable}
               onDownload={onDownload}
               onDelete={onDelete}
-              onExportLayer={onExportGdbLayer}
-              exportProgress={exportProgress}
-              onCancelExport={onCancelExport}
             />
           );
         }
