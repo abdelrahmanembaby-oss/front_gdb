@@ -21,11 +21,15 @@ import {
   ModalHeader,
   ModalBody,
   ModalFooter,
-  useDisclosure
+  useDisclosure,
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerBody
 } from "@heroui/react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { FaHome, FaArrowLeft, FaSave, FaSync, FaInfoCircle, FaTerminal, FaRobot, FaMicrochip, FaDatabase, FaPlus, FaTrash } from "react-icons/fa";
+import { useState, useMemo } from "react";
+import { FaHome, FaArrowLeft, FaSave, FaSync, FaInfoCircle, FaTerminal, FaRobot, FaMicrochip, FaDatabase, FaPlus, FaTrash, FaCog, FaSearch } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 
@@ -48,8 +52,11 @@ interface LLMModelEntry {
 export default function DevDashboardSettings() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { isOpen, onOpen, onOpenChange } = useDisclosure();
+  const { isOpen: isAddModalOpen, onOpen: onAddModalOpen, onOpenChange: onAddModalOpenChange } = useDisclosure();
+  const { isOpen: isDrawerOpen, onOpen: onDrawerOpen, onOpenChange: onDrawerOpenChange } = useDisclosure();
+  
   const [editingValues, setEditingValues] = useState<Record<string, any>>({});
+  const [searchTerm, setSearchTerm] = useState("");
   
   // New Model State for Modal
   const [newModel, setNewModel] = useState<Partial<LLMModelEntry>>({
@@ -66,6 +73,17 @@ export default function DevDashboardSettings() {
       return res.data;
     },
   });
+
+  const filteredConfigs = useMemo(() => {
+    if (!configs) return [];
+    if (!searchTerm.trim()) return configs;
+    const s = searchTerm.toLowerCase();
+    return configs.filter(c => 
+      c.key.toLowerCase().includes(s) || 
+      (c.description || "").toLowerCase().includes(s) ||
+      c.category.toLowerCase().includes(s)
+    );
+  }, [configs, searchTerm]);
 
   const updateMutation = useMutation({
     mutationFn: async ({ key, value }: { key: string; value: any }) => {
@@ -98,7 +116,7 @@ export default function DevDashboardSettings() {
     updateMutation.mutate({ key, value });
   };
 
-  // Specialized Render: AI Model Registry
+  // Specialized Render: AI Model Registry (Option 2: Drawer Management)
   const renderModelRegistry = (config: SystemConfig) => {
     const models = (editingValues[config.key] || config.value) as LLMModelEntry[];
     
@@ -123,97 +141,147 @@ export default function DevDashboardSettings() {
       handleValueChange(config.key, updatedModels);
     };
 
+    const activeCount = models.filter(m => !m.disabled).length;
+
     return (
-      <div className="space-y-4">
-        <div className="flex justify-between items-center mb-2">
-          <p className="text-xs text-slate-400 italic">Manage models available for the platform</p>
-          <Button 
-            size="sm" 
-            variant="solid" 
-            color="primary" 
-            startContent={<FaPlus />}
-            onPress={onOpen}
-          >
-            Add New Model
-          </Button>
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-4">
+           <Button 
+             variant="flat" 
+             color="primary" 
+             onPress={onDrawerOpen}
+             startContent={<FaCog />}
+             className="font-bold"
+           >
+             Manage Model Registry ({models.length} Models)
+           </Button>
+           <div className="flex items-center gap-2">
+             <Chip size="sm" color="success" variant="flat">{activeCount} Active</Chip>
+             <Chip size="sm" color="default" variant="flat">{models.length - activeCount} Disabled</Chip>
+           </div>
         </div>
 
-        <Table 
-          size="md" 
-          aria-label="LLM Model Registry"
-          classNames={{
-            th: "bg-slate-100 text-slate-700",
-            td: "py-3"
-          }}
+        {/* Side Drawer for Model Management */}
+        <Drawer 
+          isOpen={isDrawerOpen} 
+          onOpenChange={onDrawerOpenChange}
+          size="2xl"
+          backdrop="blur"
         >
-          <TableHeader>
-            <TableColumn width={300}>MODEL INFO (NAME & ID)</TableColumn>
-            <TableColumn width={200}>VISIBILITY</TableColumn>
-            <TableColumn width={120}>STATUS</TableColumn>
-            <TableColumn width={50}>ACTION</TableColumn>
-          </TableHeader>
-          <TableBody>
-            {models.map((model, index) => (
-              <TableRow key={`${model.value}-${index}`}>
-                <TableCell>
-                  <div className="flex flex-col gap-1">
-                    <Input 
-                      size="sm" 
-                      variant="bordered"
-                      value={model.display} 
-                      onChange={(e) => updateModelField(index, "display", e.target.value)}
-                      classNames={{ input: "font-bold" }}
-                    />
-                    <Input 
-                      size="sm" 
-                      variant="flat"
-                      value={model.value} 
-                      onChange={(e) => updateModelField(index, "value", e.target.value)}
-                      classNames={{ input: "font-mono text-[10px] text-slate-500" }}
-                    />
+          <DrawerContent>
+            {(onClose) => (
+              <>
+                <DrawerHeader className="border-b border-slate-100 flex items-center justify-between pr-8">
+                  <div className="flex items-center gap-2">
+                    <FaRobot className="text-blue-500" />
+                    <span className="text-xl font-bold">AI Model Registry</span>
                   </div>
-                </TableCell>
-                <TableCell>
-                  <Select 
-                    size="sm" 
-                    variant="bordered"
-                    selectedKeys={[model.internalOnly ? "internal" : "public"]}
-                    onSelectionChange={(keys) => updateModelField(index, "internalOnly", Array.from(keys)[0] === "internal")}
-                  >
-                    <SelectItem key="public" textValue="Public (Chat)">Public (Chat)</SelectItem>
-                    <SelectItem key="internal" textValue="Internal (Utility)">Internal (Utility)</SelectItem>
-                  </Select>
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-col items-center gap-1">
-                    <Switch 
-                      size="sm"
-                      isSelected={!model.disabled}
-                      onValueChange={(val) => updateModelField(index, "disabled", !val)}
-                    />
-                    <span className="text-[10px] text-slate-400 font-bold uppercase">
-                      {!model.disabled ? "Active" : "Off"}
-                    </span>
-                  </div>
-                </TableCell>
-                <TableCell>
                   <Button 
-                    isIconOnly 
                     size="sm" 
-                    color="danger" 
-                    variant="flat"
-                    onPress={() => removeModel(index)}
+                    color="primary" 
+                    startContent={<FaPlus />}
+                    onPress={onAddModalOpen}
                   >
-                    <FaTrash />
+                    Register New Model
                   </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                </DrawerHeader>
+                <DrawerBody className="p-0 overflow-hidden flex flex-col">
+                  <div className="flex-1 overflow-y-auto p-6">
+                    <div className="space-y-4">
+                      {models.map((model, index) => (
+                        <Card key={`${model.value}-${index}`} className="border border-slate-200 shadow-sm overflow-visible">
+                          <CardBody className="p-4 flex flex-row items-center gap-4">
+                            <div className="flex-1 grid grid-cols-2 gap-4">
+                              <div className="space-y-1">
+                                <span className="text-[10px] font-bold text-slate-400 uppercase">Display Name</span>
+                                <Input 
+                                  size="sm" 
+                                  variant="bordered"
+                                  value={model.display} 
+                                  onChange={(e) => updateModelField(index, "display", e.target.value)}
+                                  className="font-bold"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <span className="text-[10px] font-bold text-slate-400 uppercase">Provider ID</span>
+                                <Input 
+                                  size="sm" 
+                                  variant="flat"
+                                  value={model.value} 
+                                  onChange={(e) => updateModelField(index, "value", e.target.value)}
+                                  className="font-mono text-[11px]"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <span className="text-[10px] font-bold text-slate-400 uppercase">Visibility Role</span>
+                                <Select 
+                                  size="sm" 
+                                  variant="bordered"
+                                  selectedKeys={[model.internalOnly ? "internal" : "public"]}
+                                  onSelectionChange={(keys) => updateModelField(index, "internalOnly", Array.from(keys)[0] === "internal")}
+                                >
+                                  <SelectItem key="public">Public (Main Chat)</SelectItem>
+                                  <SelectItem key="internal">Internal (Utility Tasks)</SelectItem>
+                                </Select>
+                              </div>
+                              <div className="flex items-center justify-between pt-4">
+                                <div className="flex items-center gap-3">
+                                  <Switch 
+                                    size="sm"
+                                    isSelected={!model.disabled}
+                                    onValueChange={(val) => updateModelField(index, "disabled", !val)}
+                                  />
+                                  <span className={`text-[11px] font-bold uppercase ${!model.disabled ? "text-green-600" : "text-slate-400"}`}>
+                                    {!model.disabled ? "Online" : "Offline"}
+                                  </span>
+                                </div>
+                                <Button 
+                                  isIconOnly 
+                                  size="sm" 
+                                  color="danger" 
+                                  variant="light"
+                                  onPress={() => removeModel(index)}
+                                >
+                                  <FaTrash />
+                                </Button>
+                              </div>
+                            </div>
+                          </CardBody>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+                  
+                  <div className="p-6 border-t border-slate-100 bg-slate-50 flex justify-between items-center shrink-0">
+                    <p className="text-xs text-slate-500 italic max-w-sm">
+                      Note: Changes here must be saved to the system config to take effect globally.
+                    </p>
+                    <div className="flex gap-3">
+                      <Button variant="bordered" onPress={onClose}>
+                        Close Panel
+                      </Button>
+                      <Button 
+                        color="primary" 
+                        className="px-8 shadow-md"
+                        startContent={<FaSave />}
+                        isDisabled={editingValues[config.key] === undefined || updateMutation.isPending}
+                        onPress={() => {
+                          saveSetting(config.key);
+                          onClose();
+                        }}
+                      >
+                        Apply Registry
+                      </Button>
+                    </div>
+                  </div>
+                </DrawerBody>
+              </>
+            )}
+          </DrawerContent>
+        </Drawer>
 
         {/* Modal for Adding New Model */}
-        <Modal isOpen={isOpen} onOpenChange={onOpenChange} placement="center" backdrop="blur">
+        <Modal isOpen={isAddModalOpen} onOpenChange={onAddModalOpenChange} placement="center" backdrop="blur" className="z-[200]">
           <ModalContent>
             {(onClose) => (
               <>
@@ -256,28 +324,6 @@ export default function DevDashboardSettings() {
             )}
           </ModalContent>
         </Modal>
-
-        <div className="flex justify-end gap-3 pt-2">
-          {editingValues[config.key] && (
-            <Button size="sm" variant="bordered" onPress={() => setEditingValues(prev => {
-              const next = { ...prev };
-              delete next[config.key];
-              return next;
-            })}>
-              Reset
-            </Button>
-          )}
-          <Button 
-            size="md" 
-            color="primary" 
-            className="px-8 shadow-md"
-            startContent={<FaSave />}
-            isDisabled={editingValues[config.key] === undefined || updateMutation.isPending}
-            onPress={() => saveSetting(config.key)}
-          >
-            Save Registry Changes
-          </Button>
-        </div>
       </div>
     );
   };
@@ -368,50 +414,63 @@ export default function DevDashboardSettings() {
     }
   };
 
-  const categories = configs ? Array.from(new Set(configs.map(c => c.category))) : [];
+  const categories = useMemo(() => 
+    Array.from(new Set(filteredConfigs.map(c => c.category))),
+  [filteredConfigs]);
 
   return (
     <div className="min-h-screen bg-slate-50 p-8">
       <div className="max-w-7xl mx-auto">
         <div className="mb-8">
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-2">
-              <Button
-                startContent={<FaHome />}
-                onPress={() => navigate("/")}
-                variant="flat"
-                size="sm"
-              >
-                Home
-              </Button>
-              <Button
-                startContent={<FaArrowLeft />}
-                onPress={() => navigate("/devdashboard")}
-                variant="flat"
-                size="sm"
-                className="bg-white shadow-sm border border-slate-200"
-              >
-                Back
-              </Button>
-            </div>
+          <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-4xl font-bold text-slate-800 mb-2">
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <Button
+                    startContent={<FaHome />}
+                    onPress={() => navigate("/")}
+                    variant="flat"
+                    size="sm"
+                  >
+                    Home
+                  </Button>
+                  <Button
+                    startContent={<FaArrowLeft />}
+                    onPress={() => navigate("/devdashboard")}
+                    variant="flat"
+                    size="sm"
+                    className="bg-white shadow-sm border border-slate-200"
+                  >
+                    Back
+                  </Button>
+                </div>
+                <h1 className="text-4xl font-bold text-slate-800">
                   System Settings
                 </h1>
                 <p className="text-slate-600">
                   Manage dynamic application configurations and quotas
                 </p>
               </div>
-              <Button
-                startContent={<FaSync className={isFetching ? "animate-spin" : ""} />}
-                onPress={() => queryClient.invalidateQueries({ queryKey: ["admin-configs"] })}
-                variant="bordered"
-                size="md"
-                className="bg-white"
-              >
-                Refresh
-              </Button>
+              <div className="flex items-center gap-3">
+                <Input 
+                  placeholder="Search settings..."
+                  variant="bordered"
+                  className="w-72 bg-white rounded-xl shadow-sm"
+                  startContent={<FaSearch className="text-slate-400" />}
+                  value={searchTerm}
+                  onValueChange={setSearchTerm}
+                  isClearable
+                />
+                <Button
+                  startContent={<FaSync className={isFetching ? "animate-spin" : ""} />}
+                  onPress={() => queryClient.invalidateQueries({ queryKey: ["admin-configs"] })}
+                  variant="bordered"
+                  size="md"
+                  className="bg-white"
+                >
+                  Refresh
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -433,7 +492,7 @@ export default function DevDashboardSettings() {
                     {category.replace("_", " ")}
                   </h2>
                   <Chip size="sm" variant="flat" color="secondary">
-                    {configs?.filter(c => c.category === category).length} settings
+                    {filteredConfigs.filter(c => c.category === category).length} settings
                   </Chip>
                 </div>
 
@@ -453,7 +512,7 @@ export default function DevDashboardSettings() {
                         <TableColumn width="25%">DESCRIPTION</TableColumn>
                       </TableHeader>
                       <TableBody>
-                        {(configs || [])
+                        {filteredConfigs
                           .filter(c => c.category === category)
                           .map((config) => (
                             <TableRow key={config.key}>
