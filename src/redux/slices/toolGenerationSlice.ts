@@ -30,7 +30,7 @@ const initialState: ToolGenerationState = {
         function_name: "main",
         is_background: false,
         is_active: true,
-        category: "user",
+        visibility: "user",
         status: "approved"
     }
 };
@@ -80,7 +80,7 @@ const toolGenerationSlice = createSlice({
                     is_background: result.is_background,
                     code: result.code,
                     function_name: result.function_name || "main",
-                    category: result.category || "user",
+                    visibility: result.visibility || "user",
                     is_active: result.is_active
                 };
             }
@@ -96,10 +96,9 @@ const toolGenerationSlice = createSlice({
                 is_background: result.is_background,
                 code: result.code || state.manualForm.code,
                 function_name: result.function_name || "main",
-                category: result.category || "user",
+                visibility: result.visibility || "user",
                 is_active: result.is_active
             };
-            state.mode = "manual";
         },
         setLoading: (state, action: PayloadAction<boolean>) => {
             state.isLoading = action.payload;

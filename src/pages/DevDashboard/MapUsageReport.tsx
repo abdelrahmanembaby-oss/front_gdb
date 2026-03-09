@@ -2,6 +2,16 @@ import { Button, Card, CardBody, Skeleton, Table, TableHeader, TableColumn, Tabl
 import { useQuery } from "@tanstack/react-query";
 import { FaArrowLeft, FaHome, FaMap, FaCalculator, FaChartBar, FaUser } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
+import { 
+    BarChart, 
+    Bar, 
+    XAxis, 
+    YAxis, 
+    CartesianGrid, 
+    Tooltip, 
+    ResponsiveContainer,
+    Cell
+} from "recharts";
 import api from "../../axios/Axios";
 
 interface DailyUsage {
@@ -28,7 +38,8 @@ export default function MapUsageReport() {
             const res = await api.get<DailyUsage[]>("/metrics/summary/daily", {
                 params: { resource_type: "MAPBOX_TILE", days: 14 }
             });
-            return res.data;
+            // Chronological order for trend
+            return res.data.reverse();
         }
     });
 
@@ -42,13 +53,17 @@ export default function MapUsageReport() {
         }
     });
 
-    const totalTiles = userData?.reduce((acc, curr) => acc + curr.total_quantity, 0) || 0;
+    const totalTiles = userData?.reduce((acc, curr) => acc + Number(curr.total_quantity), 0) || 0;
     const estimatedCost = totalTiles * TILE_COST;
 
-    const maxDaily = dailyData ? Math.max(...dailyData.map(d => d.total_quantity)) : 0;
+    const chartData = dailyData?.map(d => ({
+        date: new Date(d.usage_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+        tiles: Number(d.total_quantity),
+        rawDate: d.usage_date
+    }));
 
     return (
-        <div className="min-h-screen bg-slate-50 p-8">
+        <div className="min-h-screen bg-slate-50 p-8 pb-24">
             <div className="max-w-7xl mx-auto">
                 {/* Header */}
                 <div className="mb-8">
@@ -120,40 +135,56 @@ export default function MapUsageReport() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                    {/* Daily Trend Chart */}
-                    <Card className="border border-slate-200 shadow-sm">
+                    {/* Daily Trend Chart with Recharts */}
+                    <Card className="border border-slate-200 shadow-sm overflow-hidden">
                         <CardBody className="p-6">
                             <h3 className="text-lg font-bold text-slate-800 mb-6">Last 14 Days Trend</h3>
-                            {dailyLoading ? (
-                                <div className="space-y-4">
-                                    <Skeleton className="h-40 w-full rounded-lg" />
-                                </div>
-                            ) : dailyData && dailyData.length > 0 ? (
-                                <div className="flex items-end justify-between h-48 gap-2 px-2">
-                                    {[...dailyData].reverse().map((day) => {
-                                        const heightPercent = maxDaily > 0 ? (day.total_quantity / maxDaily) * 100 : 0;
-                                        return (
-                                            <div key={day.usage_date} className="flex-1 flex flex-col items-center group">
-                                                <div 
-                                                    className="w-full bg-blue-500 rounded-t-sm group-hover:bg-blue-600 transition-all relative"
-                                                    style={{ height: `${Math.max(heightPercent, 2)}%` }}
-                                                >
-                                                    <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-[10px] px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
-                                                        {day.total_quantity.toLocaleString()} tiles
-                                                    </div>
-                                                </div>
-                                                <span className="text-[10px] text-slate-400 mt-2 rotate-45 origin-left">
-                                                    {new Date(day.usage_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                                                </span>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            ) : (
-                                <div className="h-48 flex items-center justify-center text-slate-400 border-2 border-dashed border-slate-100 rounded-lg">
-                                    No data recorded yet
-                                </div>
-                            )}
+                            {/* min-w-0 is critical for recharts inside grid/flex containers */}
+                            <div className="h-64 w-full min-w-0">
+                                {dailyLoading || userLoading ? (
+                                    <Skeleton className="h-full w-full rounded-lg" />
+                                ) : chartData && chartData.length > 0 ? (
+                                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                                        <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                            <XAxis 
+                                                dataKey="date" 
+                                                axisLine={false}
+                                                tickLine={false}
+                                                tick={{ fontSize: 10, fill: '#94a3b8' }}
+                                                dy={10}
+                                            />
+                                            <YAxis 
+                                                axisLine={false}
+                                                tickLine={false}
+                                                tick={{ fontSize: 10, fill: '#94a3b8' }}
+                                            />
+                                            <Tooltip 
+                                                cursor={{ fill: '#f8fafc' }}
+                                                contentStyle={{ 
+                                                    borderRadius: '8px', 
+                                                    border: 'none', 
+                                                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
+                                                    fontSize: '12px'
+                                                }}
+                                            />
+                                            <Bar 
+                                                dataKey="tiles" 
+                                                radius={[4, 4, 0, 0]}
+                                                animationDuration={1500}
+                                            >
+                                                {chartData.map((entry, index) => (
+                                                    <Cell key={`cell-${index}`} fill={index === (chartData.length - 1) ? '#3b82f6' : '#93c5fd'} />
+                                                ))}
+                                            </Bar>
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                ) : (
+                                    <div className="h-full flex items-center justify-center text-slate-400 border-2 border-dashed border-slate-100 rounded-lg">
+                                        No data recorded yet
+                                    </div>
+                                )}
+                            </div>
                         </CardBody>
                     </Card>
 
@@ -176,11 +207,11 @@ export default function MapUsageReport() {
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                <div className="text-slate-600">{user.total_quantity.toLocaleString()}</div>
+                                                <div className="text-slate-600">{Number(user.total_quantity).toLocaleString()}</div>
                                             </TableCell>
                                             <TableCell>
                                                 <Chip size="sm" variant="flat" color="success">
-                                                    ${(user.total_quantity * TILE_COST).toFixed(2)}
+                                                    ${(Number(user.total_quantity) * TILE_COST).toFixed(2)}
                                                 </Chip>
                                             </TableCell>
                                         </TableRow>

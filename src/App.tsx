@@ -13,7 +13,7 @@ const DevDashboardTools = lazy(() => import("./pages/DevDashboard/Tools"));
 const DevDashboardJobs = lazy(() => import("./pages/DevDashboard/Jobs"));
 const DevDashboardUsage = lazy(() => import("./pages/DevDashboard/Usage"));
 const DevDashboardPerformance = lazy(() => import("./pages/DevDashboard/Performance"));
-const DevDashboardDependencies = lazy(() => import("./pages/DevDashboard/Dependencies"));
+const DevDashboardThirdPartyGovernanceHub = lazy(() => import("./pages/DevDashboard/ThirdPartyGovernanceHub"));
 const DevDashboardSettings = lazy(() => import("./pages/DevDashboard/Settings"));
 const DevDashboardUserUsage = lazy(
   () => import("./pages/DevDashboard/UserUsageReport")
@@ -23,6 +23,9 @@ const DevDashboardUserManagement = lazy(
 );
 const DevDashboardMapUsage = lazy(
   () => import("./pages/DevDashboard/MapUsageReport")
+);
+const DevDashboardPrompts = lazy(
+  () => import("./pages/DevDashboard/Prompts")
 );
 const GenerateTool = lazy(() => import("./pages/GenerateTool"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
@@ -110,6 +113,14 @@ const App = () => {
             }
           />
           <Route
+            path="/devdashboard/prompts"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
+                <DevDashboardPrompts />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/devdashboard/performance"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
@@ -118,10 +129,10 @@ const App = () => {
             }
           />
           <Route
-            path="/devdashboard/dependencies"
+            path="/devdashboard/third-party-governance"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
-                <DevDashboardDependencies />
+                <DevDashboardThirdPartyGovernanceHub />
               </ProtectedRoute>
             }
           />

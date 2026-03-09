@@ -66,7 +66,7 @@ export default function DevUsage() {
     queryKey: ["dev-users-all"],
     queryFn: async () => {
       // Fetch a large number of users for the dropdown (simplified)
-      const res = await api.get<PaginatedDevUserResponse>("/dev/users", {
+      const res = await api.get<PaginatedDevUserResponse>("/admin/users", {
         params: { page: 1, page_size: 100 },
       });
       return res.data;

@@ -42,7 +42,8 @@ export interface Tool {
   function_name?: string;
   is_background?: boolean;
   is_active?: boolean;
-  category?: string;
+  visibility?: "user" | "system";
+  source?: "codebase" | "database";
   status?: "pending" | "approved" | "rejected";
   created_at: string | null;
   updated_at: string | null;
@@ -57,7 +58,7 @@ export interface ToolCreateRequest {
   function_name?: string;
   is_background?: boolean;
   is_active?: boolean;
-  category?: string;
+  visibility?: "user" | "system";
   status?: "pending" | "approved" | "rejected";
 }
 
@@ -291,7 +292,7 @@ export interface ToolGenerationResult {
   is_background: boolean;
   code?: string;
   function_name: string;
-  category?: string;
+  visibility?: string;
   message?: string;
   is_active: boolean;
 }

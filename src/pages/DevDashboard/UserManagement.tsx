@@ -104,14 +104,14 @@ export default function UserManagement() {
   const { data: roles } = useQuery({
     queryKey: ["roles"],
     queryFn: async () => {
-      const res = await api.get<Role[]>("/dev/roles");
+      const res = await api.get<Role[]>("/admin/roles");
       return res.data;
     },
   });
 
   const createRoleMutation = useMutation({
     mutationFn: async (data: RoleCreateRequest) => {
-      await api.post("/dev/roles", data);
+      await api.post("/admin/roles", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["roles"] });
@@ -121,7 +121,7 @@ export default function UserManagement() {
 
   const deleteRoleMutation = useMutation({
     mutationFn: async (roleId: number) => {
-      await api.delete(`/dev/roles/${roleId}`);
+      await api.delete(`/admin/roles/${roleId}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["roles"] });
@@ -136,7 +136,7 @@ export default function UserManagement() {
   const { data, isLoading, isError } = useQuery({
     queryKey: ["users", page, pageSize, searchQuery],
     queryFn: async () => {
-      const res = await api.get<PaginatedUsersResponse>("/dev/users", {
+      const res = await api.get<PaginatedUsersResponse>("/admin/users", {
         params: {
           page,
           page_size: pageSize,
@@ -157,7 +157,7 @@ export default function UserManagement() {
       role: string;
       action: "add" | "remove";
     }) => {
-      await api.post("/dev/users/roles", {
+      await api.post("/admin/users/roles", {
         user_id: userId,
         role,
         action,
@@ -170,7 +170,7 @@ export default function UserManagement() {
 
   const createUserMutation = useMutation({
     mutationFn: async (data: UserCreateRequest) => {
-      await api.post("/dev/users", data);
+      await api.post("/admin/users", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
@@ -181,7 +181,7 @@ export default function UserManagement() {
 
   const updateUserMutation = useMutation({
     mutationFn: async ({ userId, data }: { userId: string; data: UserUpdateRequest }) => {
-      await api.put(`/dev/users/${userId}`, data);
+      await api.put(`/admin/users/${userId}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
@@ -191,7 +191,7 @@ export default function UserManagement() {
 
   const resetPasswordMutation = useMutation({
     mutationFn: async ({ userId, password }: { userId: string; password: UserResetPasswordRequest }) => {
-      await api.post(`/dev/users/${userId}/reset-password`, password);
+      await api.post(`/admin/users/${userId}/reset-password`, password);
     },
     onSuccess: () => {
       resetPasswordModal.onClose();
@@ -202,11 +202,22 @@ export default function UserManagement() {
 
   const revokeSessionMutation = useMutation({
     mutationFn: async (sessionId: string) => {
-      await api.delete(`/dev/sessions/${sessionId}`);
+      await api.delete(`/admin/sessions/${sessionId}`);
     },
     onSuccess: (_, sessionId) => {
       setUserSessions((prev) =>
         prev.map((s) => (s.id === sessionId ? { ...s, is_revoked: true } : s))
+      );
+    },
+  });
+
+  const revokeAllSessionsMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      await api.delete(`/admin/users/${userId}/sessions`);
+    },
+    onSuccess: () => {
+      setUserSessions((prev) =>
+        prev.map((s) => ({ ...s, is_revoked: true }))
       );
     },
   });
@@ -310,7 +321,7 @@ export default function UserManagement() {
     setSelectedUser(user);
     sessionModal.onOpen();
     try {
-      const res = await api.get<UserAuthSession[]>(`/dev/users/${user.id}/sessions`);
+      const res = await api.get<UserAuthSession[]>(`/admin/users/${user.id}/sessions`);
       setUserSessions(res.data);
     } catch (error: any) {
       alert("Failed to fetch sessions");
@@ -836,6 +847,16 @@ export default function UserManagement() {
             </div>
           </ModalBody>
           <ModalFooter>
+            {userSessions.some(s => !s.is_revoked) && (
+              <Button 
+                color="danger" 
+                variant="flat" 
+                onPress={() => selectedUser && revokeAllSessionsMutation.mutate(selectedUser.id)}
+                isLoading={revokeAllSessionsMutation.isPending}
+              >
+                Logout from All Devices
+              </Button>
+            )}
             <Button variant="flat" onPress={sessionModal.onClose}>Close</Button>
           </ModalFooter>
         </ModalContent>

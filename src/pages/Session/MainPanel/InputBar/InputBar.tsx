@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
+import { usePublicConfig } from "../../../../hooks/usePublicConfig";
 import { useSSE } from "../../../../hooks/useSSE";
 import { useSessionTasks } from "../../../../hooks/useSessionTasks";
 import type { PaginatedToolResponse, TaskDetails } from "../../../../types/api.types";
@@ -29,6 +30,9 @@ const InputBar = React.memo(() => {
     cancelStream 
   } = useSession();
   
+  const { data: publicConfig } = usePublicConfig();
+  const maxChars = publicConfig?.max_input_chars || 16000;
+
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { streamStatus } = useSSE();
@@ -159,6 +163,7 @@ const InputBar = React.memo(() => {
             onKeyDown={onKeyDown}
             autoFocus
             minRows={1}
+            maxLength={maxChars}
             placeholder={`Enter your prompt ${
               !!sessionId ? "(type 'file:', 'workflow:' or 'tool:' to search)" : ""
             }`}
@@ -196,9 +201,18 @@ const InputBar = React.memo(() => {
           getFileIcon={getFileIcon}
         />
 
-        <p className="mt-2 w-fit mx-auto text-xs text-[#2C798C]">
-          GriidAI can make mistakes. Consider checking important information.
-        </p>
+        <div className="flex justify-between items-center mt-2 px-1">
+          {text.length > 100 && (
+            <span className={`text-[10px] font-mono font-bold ${
+              text.length > (maxChars - 1000) ? "text-red-500" : "text-gray-400"
+            }`}>
+              {text.length.toLocaleString()} / {maxChars.toLocaleString()} characters
+            </span>
+          )}
+          <p className="flex-1 text-center text-xs text-[#2C798C]">
+            GriidAI can make mistakes. Consider checking important information.
+          </p>
+        </div>
       </div>
     </div>
   );

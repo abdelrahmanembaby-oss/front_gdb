@@ -44,7 +44,7 @@ import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { Dependency, PaginatedDependencyResponse, DependencyUpdateRequest } from "../../types/api.types";
 
-export default function DevDependencies() {
+export default function ThirdPartyGovernanceHub() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   
@@ -66,7 +66,7 @@ export default function DevDependencies() {
 
   // Fetch Dependencies
   const { data: reportData, isFetching } = useQuery({
-    queryKey: ["dependency-registry", categoryFilter, statusFilter, searchTerm, page, pageSize],
+    queryKey: ["third-party-governance-registry", categoryFilter, statusFilter, searchTerm, page, pageSize],
     queryFn: async () => {
       const params: any = {
         page,
@@ -90,8 +90,8 @@ export default function DevDependencies() {
       return api.post("/dev/dependencies", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["dependency-registry"] });
-      addToast({ title: "Success", description: "Dependency saved successfully", color: "success" });
+      queryClient.invalidateQueries({ queryKey: ["third-party-governance-registry"] });
+      addToast({ title: "Success", description: "Entry saved successfully", color: "success" });
       onEditClose();
       onCreateClose();
     },
@@ -168,7 +168,7 @@ export default function DevDependencies() {
           <div className="flex items-center gap-4">
             <Button startContent={<FaArrowLeft />} variant="flat" onPress={() => navigate("/devdashboard")}>Back</Button>
             <div>
-              <h1 className="text-3xl font-bold text-slate-800">Dependency Registry</h1>
+              <h1 className="text-3xl font-bold text-slate-800">Third-Party Governance Hub</h1>
               <p className="text-slate-600">Audit packages, APIs, and system tools for security and compliance.</p>
             </div>
           </div>
@@ -200,7 +200,7 @@ export default function DevDependencies() {
             <div className="flex flex-wrap items-end gap-4">
               <div className="flex-1 min-w-[250px]">
                 <Input
-                  label="Search Dependencies"
+                  label="Search Governance Registry"
                   placeholder="Name..."
                   labelPlacement="outside"
                   value={searchInput}
@@ -247,16 +247,16 @@ export default function DevDependencies() {
 
         {/* Table */}
         <Card className="border border-slate-200 shadow-sm overflow-hidden">
-          <Table aria-label="Dependency table" removeWrapper classNames={{ th: "bg-slate-800 text-white font-bold uppercase text-[11px]", td: "py-4 text-slate-700" }}>
+          <Table aria-label="Governance table" removeWrapper classNames={{ th: "bg-slate-800 text-white font-bold uppercase text-[11px]", td: "py-4 text-slate-700" }}>
             <TableHeader>
-              <TableColumn>Dependency Name</TableColumn>
+              <TableColumn>Entity Name</TableColumn>
               <TableColumn>Category</TableColumn>
               <TableColumn>Status</TableColumn>
               <TableColumn>License</TableColumn>
               <TableColumn>First Seen</TableColumn>
               <TableColumn className="text-right">Actions</TableColumn>
             </TableHeader>
-            <TableBody items={reportData?.items || []} emptyContent="No dependencies found in registry.">
+            <TableBody items={reportData?.items || []} emptyContent="No entries found in governance registry.">
               {(item) => (
                 <TableRow key={item.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/30">
                   <TableCell>
@@ -312,13 +312,13 @@ export default function DevDependencies() {
           <ModalHeader className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
               <FaPlus className="text-primary" />
-              <span>Register New Dependency</span>
+              <span>Register New Entity</span>
             </div>
           </ModalHeader>
           <ModalBody className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
                 <Input 
-                    label="Dependency Name" 
+                    label="Entity Name" 
                     placeholder="e.g. gdal, openai, numpy" 
                     variant="bordered"
                     value={formState.name}
@@ -377,7 +377,7 @@ export default function DevDependencies() {
           </ModalBody>
           <ModalFooter>
             <Button variant="flat" onPress={onCreateClose}>Cancel</Button>
-            <Button color="primary" onPress={() => handleSave()} isLoading={saveMutation.isPending}>Register Dependency</Button>
+            <Button color="primary" onPress={() => handleSave()} isLoading={saveMutation.isPending}>Register Entity</Button>
           </ModalFooter>
         </ModalContent>
       </Modal>
@@ -388,7 +388,7 @@ export default function DevDependencies() {
           <ModalHeader className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
               <FaShieldAlt className="text-primary" />
-              <span>Audit Dependency: {selectedDep?.name}</span>
+              <span>Audit Entity: {selectedDep?.name}</span>
             </div>
           </ModalHeader>
           <ModalBody className="space-y-4">
