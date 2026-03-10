@@ -22,6 +22,8 @@ import TaskCard from "./TaskCard";
 import { useSession } from "../../context/SessionContext";
 
 type StepMap = Record<string, Record<string, TaskStep>>;
+// arrival order maps — monotonic counter per parent task
+type OrderMap = Record<string, Record<string, number>>; // parentId → itemKey → order
 
 interface RunningTasksProps {
 }
@@ -34,6 +36,10 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
   const [inlineSteps, setInlineSteps] = useState<StepMap>({});
   const inlineStepsRef = useRef<StepMap>({});
   const fallbackTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  // tracks arrival order of steps and child tasks per parent, for correct timeline ordering
+  const orderMapRef = useRef<OrderMap>({});
+  const [orderMap, setOrderMap] = useState<OrderMap>({});
+  const orderCounterRef = useRef<Record<string, number>>({});
 
   // Keep ref in sync so SSE callbacks always see current state without re-subscribing
   useEffect(() => {
@@ -72,6 +78,20 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
         case SSEEventType.TASK_STEP: {
           const { task_id, step_id, step_name, status, message } = data;
           if (!task_id || !step_id) break;
+
+          // Record arrival order for this step (first time only)
+          const prevOrder = orderMapRef.current;
+          if (!prevOrder[task_id]?.[step_id]) {
+            const counter = (orderCounterRef.current[task_id] ?? 0);
+            orderCounterRef.current[task_id] = counter + 1;
+            const updatedOrder: OrderMap = {
+              ...prevOrder,
+              [task_id]: { ...(prevOrder[task_id] ?? {}), [step_id]: counter },
+            };
+            orderMapRef.current = updatedOrder;
+            setOrderMap(updatedOrder);
+          }
+
           const prev = inlineStepsRef.current;
           const updated: StepMap = {
             ...prev,
@@ -88,6 +108,21 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
         case SSEEventType.TASK_STATE: {
           const task = data;
           if (!task.toolcall_id && !task.parent_id) return;
+
+          // Record arrival order for child tasks (PENDING = first time we see them)
+          if (task.parent_id && task.status === TaskStatus.PENDING) {
+            const prevOrder = orderMapRef.current;
+            if (!prevOrder[task.parent_id]?.[task.task_id]) {
+              const counter = (orderCounterRef.current[task.parent_id] ?? 0);
+              orderCounterRef.current[task.parent_id] = counter + 1;
+              const updatedOrder: OrderMap = {
+                ...prevOrder,
+                [task.parent_id]: { ...(prevOrder[task.parent_id] ?? {}), [task.task_id]: counter },
+              };
+              orderMapRef.current = updatedOrder;
+              setOrderMap(updatedOrder);
+            }
+          }
 
           if (![TaskStatus.PENDING, TaskStatus.PROGRESS, TaskStatus.CANCELLED].includes(task.status)) {
             dispatch(startProcessing(task.task_id));
@@ -185,6 +220,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
             dbChildren={dbChildren}
             stepChildren={stepChildren}
             isSummarizing={isSummarizing}
+            itemOrderMap={orderMap[parent.task_id] ?? {}}
           />
         );
       })}

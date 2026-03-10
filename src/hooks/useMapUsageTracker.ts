@@ -3,37 +3,46 @@ import api from "../axios/Axios";
 import { config } from "../config/config";
 
 /**
- * Hook for tracking Mapbox tile usage silently.
+ * Hook for tracking Mapbox and Tile Server usage silently.
  * 
  * Batches requests in memory and reports them to the backend every 60 seconds
  * or when the component unmounts/tab closes.
  */
 export const useMapUsageTracker = (sessionId: string | undefined, basemapId: string) => {
-    const pendingTiles = useRef(0);
+    const pendingUsage = useRef<Record<string, number>>({
+        "MAPBOX_TILE": 0,
+        "VECTOR_TILE": 0,
+        "RASTER_TILE": 0
+    });
     const lastBasemapId = useRef(basemapId);
     const lastSessionId = useRef(sessionId);
 
-    const increment = useCallback(() => {
-        pendingTiles.current += 1;
+    const increment = useCallback((resourceType: "MAPBOX_TILE" | "VECTOR_TILE" | "RASTER_TILE" = "MAPBOX_TILE") => {
+        pendingUsage.current[resourceType] = (pendingUsage.current[resourceType] || 0) + 1;
     }, []);
 
     const syncUsage = useCallback(async () => {
-        const quantity = pendingTiles.current;
-        if (quantity === 0) return;
+        const usage = { ...pendingUsage.current };
+        const typesToReport = Object.entries(usage).filter(([_, quantity]) => quantity > 0);
+        
+        if (typesToReport.length === 0) return;
 
         const currentBasemap = lastBasemapId.current;
         const currentSession = lastSessionId.current;
         
         // Reset counter IMMEDIATELY
-        pendingTiles.current = 0;
+        Object.keys(pendingUsage.current).forEach(k => pendingUsage.current[k] = 0);
 
         try {
-            await api.post("/metrics/usage/report", {
-                session_id: currentSession,
-                resource_type: "MAPBOX_TILE",
-                quantity: quantity,
-                metadata: { basemap_id: currentBasemap }
-            });
+            // Report each resource type
+            await Promise.all(typesToReport.map(([type, quantity]) => 
+                api.post("/metrics/usage/report", {
+                    session_id: currentSession,
+                    resource_type: type,
+                    quantity: quantity,
+                    metadata: { basemap_id: currentBasemap }
+                })
+            ));
         } catch (err) {
             console.error("[UsageTracker] Failed to report usage:", err);
         }
@@ -62,28 +71,34 @@ export const useMapUsageTracker = (sessionId: string | undefined, basemapId: str
 
         // HARD EXIT HANDLER: Tab closed / Browser killed
         const handleHardExit = () => {
-            const quantity = pendingTiles.current;
-            if (quantity === 0) return;
+            const usage = { ...pendingUsage.current };
+            const typesToReport = Object.entries(usage).filter(([_, quantity]) => quantity > 0);
+            if (typesToReport.length === 0) return;
             
             // Reset counter IMMEDIATELY
-            pendingTiles.current = 0;
+            Object.keys(pendingUsage.current).forEach(k => pendingUsage.current[k] = 0);
             
             const token = localStorage.getItem("access_token");
-            const body = JSON.stringify({
-                session_id: lastSessionId.current,
-                resource_type: "MAPBOX_TILE",
-                quantity: quantity,
-                metadata: { basemap_id: lastBasemapId.current }
-            });
+            const currentSession = lastSessionId.current;
+            const currentBasemap = lastBasemapId.current;
 
-            fetch(`${config.apiBaseUrl}/metrics/usage/report`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body,
-                keepalive: true
+            typesToReport.forEach(([type, quantity]) => {
+                const body = JSON.stringify({
+                    session_id: currentSession,
+                    resource_type: type,
+                    quantity: quantity,
+                    metadata: { basemap_id: currentBasemap }
+                });
+
+                fetch(`${config.apiBaseUrl}/metrics/usage/report`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body,
+                    keepalive: true
+                });
             });
         };
 

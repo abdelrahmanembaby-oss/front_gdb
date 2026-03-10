@@ -1,6 +1,7 @@
-import { Button, Card, CardBody, Skeleton, Table, TableHeader, TableColumn, TableBody, TableRow, TableCell, Chip } from "@heroui/react";
+import { Button, Card, CardBody, Skeleton, Table, TableHeader, TableColumn, TableBody, TableRow, TableCell, Chip, Tabs, Tab } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
-import { FaArrowLeft, FaHome, FaMap, FaCalculator, FaChartBar, FaUser } from "react-icons/fa";
+import { useState, useMemo } from "react";
+import { FaArrowLeft, FaHome, FaMap, FaCalculator, FaChartBar, FaUser, FaLayerGroup, FaThLarge } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { 
     BarChart, 
@@ -27,16 +28,54 @@ interface UserUsage {
     resource_type: string;
 }
 
-const TILE_COST = 0.00025; // Example: $0.25 per 1000 tiles
+const RESOURCE_CONFIG: Record<string, { 
+    label: string; 
+    icon: any; 
+    color: "primary" | "secondary" | "success" | "warning" | "danger" | "default";
+    chartColor: string;
+    chartBg: string;
+    costPerUnit: number;
+    description: string;
+}> = {
+    "MAPBOX_TILE": {
+        label: "Mapbox",
+        icon: <FaMap />,
+        color: "primary",
+        chartColor: "#3b82f6",
+        chartBg: "#93c5fd",
+        costPerUnit: 0.00025, // $0.25 per 1000
+        description: "Standard Mapbox base map tiles"
+    },
+    "VECTOR_TILE": {
+        label: "Vector Tiles",
+        icon: <FaLayerGroup />,
+        color: "secondary",
+        chartColor: "#9333ea",
+        chartBg: "#d8b4fe",
+        costPerUnit: 0.00010, // $0.10 per 1000 (Internal)
+        description: "Internal PMTiles and dynamic vector layers"
+    },
+    "RASTER_TILE": {
+        label: "Raster Tiles",
+        icon: <FaThLarge />,
+        color: "success",
+        chartColor: "#16a34a",
+        chartBg: "#86efac",
+        costPerUnit: 0.00050, // $0.50 per 1000 (Heavier compute)
+        description: "Cloud Optimized GeoTIFF (COG) serving"
+    }
+};
 
 export default function MapUsageReport() {
     const navigate = useNavigate();
+    const [activeType, setActiveType] = useState<string>("MAPBOX_TILE");
+    const config = RESOURCE_CONFIG[activeType];
 
     const { data: dailyData, isLoading: dailyLoading } = useQuery({
-        queryKey: ["usage-summary-daily"],
+        queryKey: ["usage-summary-daily", activeType],
         queryFn: async () => {
             const res = await api.get<DailyUsage[]>("/metrics/summary/daily", {
-                params: { resource_type: "MAPBOX_TILE", days: 14 }
+                params: { resource_type: activeType, days: 14 }
             });
             // Chronological order for trend
             return res.data.reverse();
@@ -44,55 +83,89 @@ export default function MapUsageReport() {
     });
 
     const { data: userData, isLoading: userLoading } = useQuery({
-        queryKey: ["usage-summary-users"],
+        queryKey: ["usage-summary-users", activeType],
         queryFn: async () => {
             const res = await api.get<UserUsage[]>("/metrics/summary/users", {
-                params: { resource_type: "MAPBOX_TILE" }
+                params: { resource_type: activeType }
             });
             return res.data;
         }
     });
 
-    const totalTiles = userData?.reduce((acc, curr) => acc + Number(curr.total_quantity), 0) || 0;
-    const estimatedCost = totalTiles * TILE_COST;
+    const totalUnits = useMemo(() => 
+        userData?.reduce((acc, curr) => acc + Number(curr.total_quantity), 0) || 0
+    , [userData]);
 
-    const chartData = dailyData?.map(d => ({
-        date: new Date(d.usage_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-        tiles: Number(d.total_quantity),
-        rawDate: d.usage_date
-    }));
+    const estimatedCost = useMemo(() => 
+        totalUnits * config.costPerUnit
+    , [totalUnits, config.costPerUnit]);
+
+    const chartData = useMemo(() => 
+        dailyData?.map(d => ({
+            date: new Date(d.usage_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+            quantity: Number(d.total_quantity),
+            rawDate: d.usage_date
+        }))
+    , [dailyData]);
 
     return (
         <div className="min-h-screen bg-slate-50 p-8 pb-24">
             <div className="max-w-7xl mx-auto">
                 {/* Header */}
                 <div className="mb-8">
-                    <div className="flex items-center gap-2 mb-4">
-                        <Button
-                            startContent={<FaHome />}
-                            onPress={() => navigate("/")}
-                            variant="flat"
-                            size="sm"
+                    <div className="flex items-center justify-between mb-6">
+                        <div className="flex items-center gap-2">
+                            <Button
+                                startContent={<FaHome />}
+                                onPress={() => navigate("/")}
+                                variant="flat"
+                                size="sm"
+                            >
+                                Home
+                            </Button>
+                            <Button
+                                startContent={<FaArrowLeft />}
+                                onPress={() => navigate("/devdashboard")}
+                                variant="flat"
+                                size="sm"
+                                className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+                            >
+                                Back to Dashboard
+                            </Button>
+                        </div>
+
+                        <Tabs 
+                            aria-label="Resource Types" 
+                            color={config.color} 
+                            variant="bordered"
+                            selectedKey={activeType}
+                            onSelectionChange={(key) => setActiveType(key as string)}
+                            classNames={{
+                                tabList: "bg-white shadow-sm border-slate-200",
+                                cursor: "shadow-none"
+                            }}
                         >
-                            Home
-                        </Button>
-                        <Button
-                            startContent={<FaArrowLeft />}
-                            onPress={() => navigate("/devdashboard")}
-                            variant="flat"
-                            size="sm"
-                            className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
-                        >
-                            Back to Dashboard
-                        </Button>
+                            {Object.entries(RESOURCE_CONFIG).map(([key, cfg]) => (
+                                <Tab
+                                    key={key}
+                                    title={
+                                        <div className="flex items-center gap-2">
+                                            {cfg.icon}
+                                            <span>{cfg.label}</span>
+                                        </div>
+                                    }
+                                />
+                            ))}
+                        </Tabs>
                     </div>
+
                     <div className="flex items-center gap-4">
-                        <div className="bg-blue-100 p-3 rounded-xl text-blue-600">
-                            <FaMap size={24} />
+                        <div className={`p-3 rounded-xl bg-${config.color}-50 text-${config.color}-600`}>
+                            {config.icon}
                         </div>
                         <div>
-                            <h1 className="text-4xl font-bold text-slate-800">Mapbox Usage Report</h1>
-                            <p className="text-slate-600">Track tile consumption and estimated costs by user and day</p>
+                            <h1 className="text-4xl font-bold text-slate-800">{config.label} Usage Report</h1>
+                            <p className="text-slate-600">{config.description}</p>
                         </div>
                     </div>
                 </div>
@@ -105,8 +178,8 @@ export default function MapUsageReport() {
                                 <FaChartBar size={20} />
                             </div>
                             <div>
-                                <p className="text-sm text-slate-500 font-medium">Total Tiles (All Time)</p>
-                                <h3 className="text-2xl font-bold text-slate-800">{totalTiles.toLocaleString()}</h3>
+                                <p className="text-sm text-slate-500 font-medium">Total Requests</p>
+                                <h3 className="text-2xl font-bold text-slate-800">{totalUnits.toLocaleString()}</h3>
                             </div>
                         </CardBody>
                     </Card>
@@ -127,7 +200,7 @@ export default function MapUsageReport() {
                                 <FaUser size={20} />
                             </div>
                             <div>
-                                <p className="text-sm text-slate-500 font-medium">Active Map Users</p>
+                                <p className="text-sm text-slate-500 font-medium">Active Users</p>
                                 <h3 className="text-2xl font-bold text-slate-800">{userData?.length || 0}</h3>
                             </div>
                         </CardBody>
@@ -135,13 +208,12 @@ export default function MapUsageReport() {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                    {/* Daily Trend Chart with Recharts */}
+                    {/* Daily Trend Chart */}
                     <Card className="border border-slate-200 shadow-sm overflow-hidden">
                         <CardBody className="p-6">
                             <h3 className="text-lg font-bold text-slate-800 mb-6">Last 14 Days Trend</h3>
-                            {/* min-w-0 is critical for recharts inside grid/flex containers */}
                             <div className="h-64 w-full min-w-0">
-                                {dailyLoading || userLoading ? (
+                                {dailyLoading ? (
                                     <Skeleton className="h-full w-full rounded-lg" />
                                 ) : chartData && chartData.length > 0 ? (
                                     <ResponsiveContainer width="100%" height="100%" minWidth={0}>
@@ -169,19 +241,22 @@ export default function MapUsageReport() {
                                                 }}
                                             />
                                             <Bar 
-                                                dataKey="tiles" 
+                                                dataKey="quantity" 
                                                 radius={[4, 4, 0, 0]}
                                                 animationDuration={1500}
                                             >
                                                 {chartData.map((entry, index) => (
-                                                    <Cell key={`cell-${index}`} fill={index === (chartData.length - 1) ? '#3b82f6' : '#93c5fd'} />
+                                                    <Cell 
+                                                        key={`cell-${index}`} 
+                                                        fill={index === (chartData.length - 1) ? config.chartColor : config.chartBg} 
+                                                    />
                                                 ))}
                                             </Bar>
                                         </BarChart>
                                     </ResponsiveContainer>
                                 ) : (
                                     <div className="h-full flex items-center justify-center text-slate-400 border-2 border-dashed border-slate-100 rounded-lg">
-                                        No data recorded yet
+                                        No data recorded for {config.label} yet
                                     </div>
                                 )}
                             </div>
@@ -195,10 +270,10 @@ export default function MapUsageReport() {
                             <Table aria-label="User usage table" removeWrapper className="max-h-[300px] overflow-y-auto">
                                 <TableHeader>
                                     <TableColumn>USER</TableColumn>
-                                    <TableColumn align="end">TILES</TableColumn>
+                                    <TableColumn align="end">REQUESTS</TableColumn>
                                     <TableColumn align="end">COST (EST)</TableColumn>
                                 </TableHeader>
-                                <TableBody emptyContent="No user data available">
+                                <TableBody emptyContent="No user data available" isLoading={userLoading} loadingContent={<Skeleton className="h-20 w-full" />}>
                                     {(userData || []).map((user) => (
                                         <TableRow key={user.user_id}>
                                             <TableCell>
@@ -210,8 +285,8 @@ export default function MapUsageReport() {
                                                 <div className="text-slate-600">{Number(user.total_quantity).toLocaleString()}</div>
                                             </TableCell>
                                             <TableCell>
-                                                <Chip size="sm" variant="flat" color="success">
-                                                    ${(Number(user.total_quantity) * TILE_COST).toFixed(2)}
+                                                <Chip size="sm" variant="flat" color={config.color}>
+                                                    ${(Number(user.total_quantity) * config.costPerUnit).toFixed(2)}
                                                 </Chip>
                                             </TableCell>
                                         </TableRow>
@@ -225,8 +300,8 @@ export default function MapUsageReport() {
                 {/* Info Footer */}
                 <div className="mt-8 p-4 bg-slate-100 rounded-lg border border-slate-200">
                    <p className="text-xs text-slate-500 italic">
-                       * Costs are estimated based on a rate of ${(TILE_COST * 1000).toFixed(4)} per 1,000 tiles. 
-                       Platform-level fixed costs (GCP, Mapbox base subscription) are not included in this per-user breakdown.
+                       * Costs are estimated based on a rate of ${(config.costPerUnit * 1000).toFixed(4)} per 1,000 requests for {config.label}. 
+                       This breakdown includes {config.description}.
                    </p>
                 </div>
             </div>
