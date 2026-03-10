@@ -61,7 +61,9 @@ export const useLogicalLayerData = (assetId: string, sourceLayer: string, metada
 
         if (controller.signal.aborted) return;
 
-        const { data } = response.data;
+        // 🚀 Compatibility Layer: handle both raw object (optimized) and legacy { data: ... } wrapped object
+        const data = response.data.data ? response.data.data : response.data;
+        
         if (!data || Object.keys(data).length === 0) return;
 
         visibilityCache.current = data;

@@ -32,6 +32,7 @@ import { useState, useMemo } from "react";
 import { FaHome, FaArrowLeft, FaSave, FaSync, FaInfoCircle, FaTerminal, FaRobot, FaMicrochip, FaDatabase, FaPlus, FaTrash, FaCog, FaSearch, FaMoneyBillWave } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
+import { usePublicConfig } from "../../hooks/usePublicConfig";
 
 interface SystemConfig {
   key: string;
@@ -52,6 +53,7 @@ interface LLMModelEntry {
 export default function DevDashboardSettings() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { data: publicConfig } = usePublicConfig();
   const { isOpen: isAddModalOpen, onOpen: onAddModalOpen, onOpenChange: onAddModalOpenChange } = useDisclosure();
   const { isOpen: isDrawerOpen, onOpen: onDrawerOpen, onOpenChange: onDrawerOpenChange } = useDisclosure();
   const { isOpen: isBillingDrawerOpen, onOpen: onBillingDrawerOpen, onOpenChange: onBillingDrawerOpenChange } = useDisclosure();
@@ -636,9 +638,10 @@ export default function DevDashboardSettings() {
                           <CardBody className="p-4 flex flex-row items-center justify-between gap-4">
                             <div className="flex flex-col">
                               <span className="text-xs font-bold text-slate-400 uppercase leading-none mb-1">{rateKey.replace(/_/g, ' ')}</span>
-                              <span className="text-[10px] font-mono text-slate-400">{rateKey}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-bold text-[#2C798C] uppercase">
+                                {publicConfig?.resource_units?.[rateKey] || "per unit"}
+                              </span>
+                            </div>                            <div className="flex items-center gap-2">
                               <span className="text-slate-400 font-bold">$</span>
                               <Input 
                                 size="sm" 

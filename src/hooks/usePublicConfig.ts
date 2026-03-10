@@ -6,6 +6,7 @@ export interface PublicConfig {
     vector_tile_server?: string;
     raster_tile_server?: string;
     pricing_rates?: Record<string, number>;
+    resource_units?: Record<string, string>;
 }
 
 export const usePublicConfig = () => {

@@ -28,6 +28,10 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
     queryFn: async () => {
       if (!data_url) return null;
       const { data } = await api.get(data_url);
+      // 🚀 Compatibility Layer: handle both raw object (optimized) and legacy { data: ... } wrapped object
+      if (data && typeof data === 'object' && !data.data) {
+        return { data: data };
+      }
       return data;
     },
     enabled: !!data_url && !!asset_id,
