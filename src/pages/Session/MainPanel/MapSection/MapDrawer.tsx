@@ -124,7 +124,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       <ReactMap
         initialViewState={initialViewState}
         onMoveEnd={handleMoveEnd}
-        onMove={(evt) => console.log("[MapLibre] Zoom:", evt.viewState.zoom)}
         style={mapStyle}
         mapStyle="mapbox://styles/mapbox/streets-v12"
         onClick={handleFeatureClick}

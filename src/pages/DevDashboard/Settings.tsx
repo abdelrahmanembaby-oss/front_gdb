@@ -58,6 +58,7 @@ export default function DevDashboardSettings() {
   
   const [editingValues, setEditingValues] = useState<Record<string, any>>({});
   const [searchTerm, setSearchTerm] = useState("");
+  const [activeBillingConfig, setActiveBillingConfig] = useState<SystemConfig | null>(null);
   
   // New Model State for Modal
   const [newModel, setNewModel] = useState<Partial<LLMModelEntry>>({
@@ -121,94 +122,20 @@ export default function DevDashboardSettings() {
     const data = (editingValues[config.key] || config.value) as Record<string, number>;
     const isInfra = config.key.includes("infra_fixed_costs");
     
-    const updateVal = (key: string, val: string) => {
-      const numVal = parseFloat(val);
-      if (!isNaN(numVal)) {
-        handleValueChange(config.key, { ...data, [key]: numVal });
-      }
-    };
-
     return (
       <div className="flex flex-col gap-3">
         <Button 
           variant="flat" 
           color={isInfra ? "primary" : "success"} 
-          onPress={onBillingDrawerOpen}
+          onPress={() => {
+            setActiveBillingConfig(config);
+            onBillingDrawerOpen();
+          }}
           startContent={<FaMoneyBillWave />}
           className="font-bold w-fit"
         >
           {isInfra ? "Manage Infra Costs" : "Adjust Pricing Rates"} ({Object.keys(data).length} items)
         </Button>
-
-        <Drawer 
-          isOpen={isBillingDrawerOpen} 
-          onOpenChange={onBillingDrawerOpenChange}
-          size="xl"
-          backdrop="blur"
-        >
-          <DrawerContent>
-            {(onClose) => (
-              <>
-                <DrawerHeader className="border-b border-slate-100">
-                  <div className="flex items-center gap-2">
-                    <FaMoneyBillWave className={isInfra ? "text-blue-500" : "text-green-500"} />
-                    <span className="text-xl font-bold">
-                      {isInfra ? "Infrastructure Fixed Costs (USD/Month)" : "Billing Pricing Rates (USD/Unit)"}
-                    </span>
-                  </div>
-                </DrawerHeader>
-                <DrawerBody className="space-y-6 py-6">
-                  <p className="text-sm text-slate-500 bg-blue-50 p-4 rounded-xl border border-blue-100">
-                    {isInfra 
-                      ? "Set the total monthly cost for your core infrastructure. These values are divided by active users for cost attribution."
-                      : "Set canonical unit rates for consumption. These values are used platform-wide for cost estimation and reporting."
-                    }
-                  </p>
-                  
-                  <div className="grid grid-cols-1 gap-4">
-                    {Object.entries(data).map(([rateKey, value]) => (
-                      <Card key={rateKey} className="border border-slate-200 shadow-none">
-                        <CardBody className="p-4 flex flex-row items-center justify-between gap-4">
-                          <div className="flex flex-col">
-                            <span className="text-xs font-bold text-slate-400 uppercase leading-none mb-1">{rateKey.replace(/_/g, ' ')}</span>
-                            <span className="text-[10px] font-mono text-slate-400">{rateKey}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-slate-400 font-bold">$</span>
-                            <Input 
-                              size="sm" 
-                              type="number"
-                              step="0.00001"
-                              variant="bordered"
-                              value={String(value)} 
-                              onChange={(e) => updateVal(rateKey, e.target.value)}
-                              className="w-32 font-bold"
-                            />
-                          </div>
-                        </CardBody>
-                      </Card>
-                    ))}
-                  </div>
-                </DrawerBody>
-                <div className="p-6 border-t border-slate-100 bg-slate-50 flex justify-end gap-3">
-                  <Button variant="bordered" onPress={onClose}>Cancel</Button>
-                  <Button 
-                    color={isInfra ? "primary" : "success"} 
-                    className="px-8 shadow-md font-bold"
-                    startContent={<FaSave />}
-                    isDisabled={editingValues[config.key] === undefined || updateMutation.isPending}
-                    onPress={() => {
-                      saveSetting(config.key);
-                      onClose();
-                    }}
-                  >
-                    Save All {isInfra ? "Costs" : "Rates"}
-                  </Button>
-                </div>
-              </>
-            )}
-          </DrawerContent>
-        </Drawer>
       </div>
     );
   };
@@ -663,6 +590,91 @@ export default function DevDashboardSettings() {
             </p>
           </div>
         </div>
+
+        {/* Billing Drawer */}
+        <Drawer 
+          isOpen={isBillingDrawerOpen} 
+          onOpenChange={onBillingDrawerOpenChange}
+          size="xl"
+          backdrop="blur"
+        >
+          <DrawerContent>
+            {(onClose) => {
+              if (!activeBillingConfig) return null;
+              const config = activeBillingConfig;
+              const data = (editingValues[config.key] || config.value) as Record<string, number>;
+              const isInfra = config.key.includes("infra_fixed_costs");
+
+              const updateVal = (rateKey: string, val: string) => {
+                const numVal = parseFloat(val);
+                if (!isNaN(numVal)) {
+                  handleValueChange(config.key, { ...data, [rateKey]: numVal });
+                }
+              };
+
+              return (
+                <>
+                  <DrawerHeader className="border-b border-slate-100">
+                    <div className="flex items-center gap-2">
+                      <FaMoneyBillWave className={isInfra ? "text-blue-500" : "text-green-500"} />
+                      <span className="text-xl font-bold">
+                        {isInfra ? "Infrastructure Fixed Costs (USD/Month)" : "Billing Pricing Rates (USD/Unit)"}
+                      </span>
+                    </div>
+                  </DrawerHeader>
+                  <DrawerBody className="space-y-6 py-6">
+                    <p className="text-sm text-slate-500 bg-blue-50 p-4 rounded-xl border border-blue-100">
+                      {isInfra 
+                        ? "Set the total monthly cost for your core infrastructure. These values are divided by active users for cost attribution."
+                        : "Set canonical unit rates for consumption. These values are used platform-wide for cost estimation and reporting."
+                      }
+                    </p>
+                    
+                    <div className="grid grid-cols-1 gap-4">
+                      {Object.entries(data).map(([rateKey, value]) => (
+                        <Card key={rateKey} className="border border-slate-200 shadow-none">
+                          <CardBody className="p-4 flex flex-row items-center justify-between gap-4">
+                            <div className="flex flex-col">
+                              <span className="text-xs font-bold text-slate-400 uppercase leading-none mb-1">{rateKey.replace(/_/g, ' ')}</span>
+                              <span className="text-[10px] font-mono text-slate-400">{rateKey}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-slate-400 font-bold">$</span>
+                              <Input 
+                                size="sm" 
+                                type="number"
+                                step="0.00001"
+                                variant="bordered"
+                                value={String(value)} 
+                                onChange={(e) => updateVal(rateKey, e.target.value)}
+                                className="w-32 font-bold"
+                              />
+                            </div>
+                          </CardBody>
+                        </Card>
+                      ))}
+                    </div>
+                  </DrawerBody>
+                  <div className="p-6 border-t border-slate-100 bg-slate-50 flex justify-end gap-3">
+                    <Button variant="bordered" onPress={onClose}>Cancel</Button>
+                    <Button 
+                      color={isInfra ? "primary" : "success"} 
+                      className="px-8 shadow-md font-bold"
+                      startContent={<FaSave />}
+                      isDisabled={editingValues[config.key] === undefined || updateMutation.isPending}
+                      onPress={() => {
+                        saveSetting(config.key);
+                        onClose();
+                      }}
+                    >
+                      Save All {isInfra ? "Costs" : "Rates"}
+                    </Button>
+                  </div>
+                </>
+              );
+            }}
+          </DrawerContent>
+        </Drawer>
       </div>
     </div>
   );

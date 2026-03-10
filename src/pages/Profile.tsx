@@ -259,6 +259,7 @@ const ProfilePage: React.FC = () => {
                   </div>
                   
                   <Progress 
+                    aria-label="Storage utilization"
                     value={storagePercentage} 
                     className="h-3"
                     classNames={{
