@@ -22,8 +22,11 @@ export type AuthContextShape = {
   isAuthenticated: boolean;
   isLoading: boolean;
   isLoginOpen: boolean;
+  sessionLimitData: { email: string; sessions: any[] } | null;
   hasRole: (role: string | string[]) => boolean;
   openLogin: () => void;
+  openSessionLimit: (email: string, sessions: any[]) => void;
+  clearSessionLimit: () => void;
   closeLogin: () => void;
   login: (email: string, password: string, revokeSessionId?: string) => Promise<void>;
   loginWithGoogle: (revokeSessionId?: string) => void;

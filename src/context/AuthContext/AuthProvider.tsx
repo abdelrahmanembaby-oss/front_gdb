@@ -13,9 +13,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [tokens, setTokens] = useState<TokenPair | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [sessionLimitData, setSessionLimitData] = useState<{ email: string; sessions: any[] } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  const openLogin = useCallback(() => setIsLoginOpen(true), []);
+  const closeLogin = useCallback(() => {
+    setIsLoginOpen(false);
+    setSessionLimitData(null);
+  }, []);
+
+  const openSessionLimit = useCallback((email: string, sessions: any[]) => {
+    setSessionLimitData({ email, sessions });
+    setIsLoginOpen(true);
+  }, []);
+
+  const clearSessionLimit = useCallback(() => {
+    setSessionLimitData(null);
+  }, []);
 
   useEffect(() => {
     const validateSession = async () => {
@@ -181,9 +197,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       isAuthenticated: !!tokens?.access_token,
       isLoading,
       isLoginOpen,
+      sessionLimitData,
       hasRole,
-      openLogin: () => setIsLoginOpen(true),
-      closeLogin: () => setIsLoginOpen(false),
+      openLogin,
+      openSessionLimit,
+      clearSessionLimit,
+      closeLogin,
       login,
       loginWithGoogle,
       handleExternalAuth,
@@ -196,7 +215,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       user, 
       isLoading, 
       isLoginOpen, 
+      sessionLimitData,
       hasRole, 
+      openLogin,
+      openSessionLimit,
+      clearSessionLimit,
+      closeLogin,
       login, 
       loginWithGoogle, 
       handleExternalAuth, 

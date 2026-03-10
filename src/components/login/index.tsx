@@ -26,7 +26,7 @@ const isStrongPassword = (value: string) =>
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(value);
 
 const LoginModal: React.FC = () => {
-  const { isLoginOpen, closeLogin, login, requestOtp, register, loginWithGoogle } = useAuth();
+  const { isLoginOpen, closeLogin, login, requestOtp, register, loginWithGoogle, sessionLimitData, clearSessionLimit } = useAuth();
 
   const [tab, setTab] = useState<LoginTab>("login");
   const [email, setEmail] = useState("");
@@ -45,6 +45,15 @@ const LoginModal: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Sync sessionLimitData from context
+  useEffect(() => {
+    if (sessionLimitData) {
+      setEmail(sessionLimitData.email);
+      setActiveSessions(sessionLimitData.sessions);
+      setTab("sessions");
+    }
+  }, [sessionLimitData]);
 
   const resetForm = useCallback(() => {
     setEmail("");
@@ -77,6 +86,12 @@ const LoginModal: React.FC = () => {
 
       // --- LOGIN LOGIC ---
       if (tab === "login" || tab === "sessions") {
+        if (tab === "sessions" && sessionLimitData) {
+          // 🚀 Google OAuth Path: Re-trigger Google login with revoke ID
+          loginWithGoogle(revokeSessionId);
+          return; // Browser will redirect
+        }
+        
         await login(trimmedEmail, password, revokeSessionId);
         closeLogin();
       } 
@@ -165,6 +180,7 @@ const LoginModal: React.FC = () => {
       setError(null);
       setToast(null);
       setActiveSessions([]);
+      clearSessionLimit();
   };
 
   const getHeaderTitle = () => {
@@ -211,7 +227,10 @@ const LoginModal: React.FC = () => {
               sessions={activeSessions}
               isLoading={busy}
               onSelect={(sessionId) => onSubmit(null as any, sessionId)}
-              onBack={() => setTab("login")}
+              onBack={() => {
+                setTab("login");
+                clearSessionLimit();
+              }}
             />
           )}
 

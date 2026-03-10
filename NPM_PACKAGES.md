@@ -43,4 +43,3 @@ This document provides a manually verified list of dependencies used in the Grii
 - `vite`: `^6.3.6`
 
 ---
-*Generated manually by AI Assistant on 2026-03-10*
