@@ -9,6 +9,7 @@ import {
   FaCrosshairs,
   FaDownload,
   FaEllipsisH,
+  FaInfoCircle,
   FaTable,
   FaTrash
 } from "react-icons/fa";
@@ -19,6 +20,7 @@ interface FileItemActionsProps {
   isTableFile: boolean;
   canZoom?: boolean;
   onViewTable: () => void;
+  onViewMetadata: () => void;
   onDownload: () => void;
   onDelete: () => void;
   onZoomToLayer?: () => void;
@@ -29,6 +31,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
   isTableFile,
   canZoom = false,
   onViewTable,
+  onViewMetadata,
   onDownload,
   onDelete,
   onZoomToLayer,
@@ -50,6 +53,14 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
             View Table
           </DropdownItem>
         )}
+
+        <DropdownItem
+          key={`${file.name}-view-metadata`}
+          startContent={<FaInfoCircle />}
+          onClick={onViewMetadata}
+        >
+          View Metadata
+        </DropdownItem>
 
         {canZoom && onZoomToLayer && (
           <DropdownItem

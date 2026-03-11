@@ -15,6 +15,7 @@ import {
   FaEllipsisH,
   FaEye,
   FaEyeSlash,
+  FaInfoCircle,
   FaTable,
   FaTrash,
 } from "react-icons/fa";
@@ -38,6 +39,7 @@ import { LayerType } from "@/constants/layerTypes";
 interface GdbFileItemProps {
   file: SessionFile;
   onViewTable: (file: SessionFile) => void;
+  onViewMetadata: (file: SessionFile) => void;
   onDownload: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
 }
@@ -48,8 +50,10 @@ const GdbLayerItem: React.FC<{
   layerName: string;
   size?: string;
   isTemp: boolean;
+  metadata?: any;
   onViewTable: (file: SessionFile) => void;
-}> = ({ gdbPath, assetId, layerName, size, isTemp, onViewTable }) => {
+  onViewMetadata: (file: SessionFile) => void;
+}> = ({ gdbPath, assetId, layerName, size, isTemp, metadata, onViewTable, onViewMetadata }) => {
   const dispatch = useDispatch();
   const { zoomToLayer } = useZoomToLayer();
   const queryClient = useQueryClient();
@@ -81,11 +85,15 @@ const GdbLayerItem: React.FC<{
   };
 
   const handleViewTable = () => {
-    onViewTable({ name: layerKey, asset_id: assetId, size: "", is_temp: isTemp });
+    onViewTable({ name: layerKey, asset_id: assetId, size: "", is_temp: isTemp, metadata });
+  };
+
+  const handleViewMetadata = () => {
+    onViewMetadata({ name: layerKey, asset_id: assetId, size: "", is_temp: isTemp, metadata });
   };
 
   const handleZoomToLayer = () => {
-    zoomToLayer({ layerType: LayerType.VECTOR, assetId, name: layerKey });
+    zoomToLayer({ layerType: LayerType.VECTOR, assetId, name: layerKey, metadata });
   };
 
   return (
@@ -132,6 +140,13 @@ const GdbLayerItem: React.FC<{
               View Table
             </DropdownItem>
             <DropdownItem
+              key={`${layerKey}-view-metadata`}
+              startContent={<FaInfoCircle />}
+              onClick={handleViewMetadata}
+            >
+              View Metadata
+            </DropdownItem>
+            <DropdownItem
               key={`${layerKey}-zoom-layer`}
               startContent={<FaCrosshairs />}
               onClick={handleZoomToLayer}
@@ -148,13 +163,14 @@ const GdbLayerItem: React.FC<{
 export const GdbFileItem: React.FC<GdbFileItemProps> = ({
   file,
   onViewTable,
+  onViewMetadata,
   onDownload,
   onDelete,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const [isOpen, setIsOpen] = useState(false);
 
-  const { data: layers = [], isLoading } = useQuery<{ layer_name: string; asset_id: string; size?: string }[]>({
+  const { data: layers = [], isLoading } = useQuery<{ layer_name: string; asset_id: string; size?: string; metadata?: any }[]>({
     queryKey: ["gdb-layers", sessionId, file.asset_id],
     queryFn: async () => {
       if (!sessionId) return [];
@@ -205,6 +221,20 @@ export const GdbFileItem: React.FC<GdbFileItemProps> = ({
           </DropdownTrigger>
           <DropdownMenu aria-label="GDB actions">
             <DropdownItem
+              key={`${file.name}-view-metadata`}
+              startContent={<FaInfoCircle />}
+              onClick={() => onViewMetadata(file)}
+            >
+              View Metadata
+            </DropdownItem>
+            <DropdownItem
+              key={`${file.name}-zoom-layer`}
+              startContent={<FaCrosshairs />}
+              onClick={() => zoomToLayer({ layerType: LayerType.VECTOR, assetId: file.asset_id, name: file.name, metadata: file.metadata })}
+            >
+              Zoom to Layer
+            </DropdownItem>
+            <DropdownItem
               key={`${file.name}-download`}
               startContent={<FaDownload />}
               onClick={() => onDownload(file)}
@@ -239,7 +269,12 @@ export const GdbFileItem: React.FC<GdbFileItemProps> = ({
                   layerName={layer.layer_name}
                   size={layer.size}
                   isTemp={file.is_temp}
+                  metadata={layer.metadata}
                   onViewTable={onViewTable}
+                  onViewMetadata={(f) => {
+                    // Enrich with layer metadata if available
+                    onViewMetadata({ ...f, metadata: layer.metadata });
+                  }}
                 />
               ))}
             </ul>

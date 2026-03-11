@@ -547,7 +547,18 @@ export class UploadTaskManager {
         }
 
       } catch (err: any) {
-        this.setState(sessionId, { phase: "failed" });
+        console.error("[Upload] Critical failure:", err);
+        
+        const detail = err?.response?.data?.detail;
+        const errorCode = typeof detail === 'object' ? detail.code : null;
+        const errorMessage = typeof detail === 'object' ? detail.message : (typeof detail === 'string' ? detail : "Upload failed");
+        
+        this.setState(sessionId, { 
+          phase: "failed",
+          errorCode,
+          errorMessage,
+          errorDetails: detail
+        });
       } finally {
         this.inFlight.delete(sessionId);
       }

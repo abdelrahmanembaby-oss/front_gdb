@@ -20,6 +20,7 @@ import {
     FaEllipsisH,
     FaEye,
     FaEyeSlash,
+    FaInfoCircle,
     FaMap,
     FaTable,
     FaTrash,
@@ -48,6 +49,7 @@ import {
  interface TemporaryFilesProps {
     searchQuery?: string;
     onViewTable: (file: SessionFile) => void;
+    onViewMetadata: (file: SessionFile) => void;
     onMakePermanent: (file: SessionFile) => Promise<void>;
     onDownload: (file: SessionFile) => void;
     onDelete: (file: SessionFile) => void;
@@ -62,6 +64,7 @@ import {
  const TemporayFiles: React.FC<TemporaryFilesProps> = ({
     searchQuery = "",
     onViewTable,
+    onViewMetadata,
     onMakePermanent,
     onDownload,
     onDelete,
@@ -354,17 +357,26 @@ import {
                                                     </button>
                                                 </DropdownTrigger>
                                                 <DropdownMenu aria-label="File actions">
-                                                    {isTableFile && (
-                                                        <DropdownItem
-                                                            key={`${file.asset_id}-view-table`}
-                                                            startContent={<FaTable />}
-                                                            onClick={() => onViewTable(file)}
-                                                        >
-                                                            View Table
-                                                        </DropdownItem>
-                                                    )}
+                                                {isTableFile && (
+                                                <DropdownItem
+                                                    key={`${file.asset_id}-view-table`}
+                                                    startContent={<FaTable />}
+                                                    onClick={() => onViewTable(file)}
+                                                >
+                                                    View Table
+                                                </DropdownItem>
+                                                )}
 
-                                                    {isMapFile && (
+                                                <DropdownItem
+                                                key={`${file.asset_id}-view-metadata`}
+                                                startContent={<FaInfoCircle />}
+                                                onClick={() => onViewMetadata(file)}
+                                                >
+                                                View Metadata
+                                                </DropdownItem>
+
+                                                {isMapFile && (
+
                                                         <DropdownItem
                                                             key={`${file.asset_id}-zoom-layer`}
                                                             startContent={<FaCrosshairs />}

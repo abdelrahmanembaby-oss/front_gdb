@@ -20,6 +20,9 @@ const defaultSessionState: UploadSessionState = {
   fileProgresses: [],
   startTime: null,
   duration: null,
+  errorCode: null,
+  errorMessage: null,
+  errorDetails: null,
 };
 
 const initialState: UploadSessionsState = {

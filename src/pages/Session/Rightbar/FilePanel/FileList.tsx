@@ -14,6 +14,7 @@ interface FileListProps {
   isLoading: boolean;
   searchQuery?: string;
   onViewTable: (file: SessionFile) => void;
+  onViewMetadata: (file: SessionFile) => void;
   onDownload: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
 }
@@ -24,6 +25,7 @@ export const FileList: React.FC<FileListProps> = ({
   isLoading,
   searchQuery = "",
   onViewTable,
+  onViewMetadata,
   onDownload,
   onDelete,
 }) => {
@@ -99,22 +101,25 @@ export const FileList: React.FC<FileListProps> = ({
               key={file.asset_id}
               file={file}
               onViewTable={onViewTable}
+              onViewMetadata={onViewMetadata}
               onDownload={onDownload}
               onDelete={onDelete}
-            />
-          );
-        }
+              />
+              );
+              }
 
-        return (
-          <FileItem
-            key={file.asset_id}
-            file={file}
-            onViewTable={() => onViewTable(file)}
-            onDownload={() => onDownload(file)}
-            onDelete={() => onDelete(file)}
-            depth={isLogical ? 1 : 0}
-          />
-        );
+              return (
+              <FileItem
+              key={file.asset_id}
+              file={file}
+              onViewTable={() => onViewTable(file)}
+              onViewMetadata={() => onViewMetadata(file)}
+              onDownload={() => onDownload(file)}
+              onDelete={() => onDelete(file)}
+              depth={isLogical ? 1 : 0}
+              />
+              );
+
       })}
       {mapConfigs.map((mapConfig) => (
         <MapConfigItem

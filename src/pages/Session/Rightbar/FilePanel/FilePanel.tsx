@@ -20,6 +20,7 @@ import { FileSection } from "./FileSection";
 import { useFileDownload } from "./hooks/useFileDownload";
 import { useFileOperations } from "./hooks/useFileOperations";
 import TableModal from "./TableModal";
+import MetadataModal from "./MetadataModal";
 import TemporaryFilesHeader from "./TemporayFiles/TemporaryFilesHeader";
 import TemporayFiles from "./TemporayFiles/TemporayFiles";
 
@@ -35,6 +36,10 @@ const FilePanel = () => {
   const [selectedTableFile, setSelectedTableFile] =
     useState<SessionFile | null>(null);
   const [isTableModalOpen, setIsTableModalOpen] = useState(false);
+
+  const [selectedMetadataFile, setSelectedMetadataFile] =
+    useState<SessionFile | null>(null);
+  const [isMetadataModalOpen, setIsMetadataModalOpen] = useState(false);
 
   // 🔹 Delete confirmation modal
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -164,6 +169,16 @@ const FilePanel = () => {
     setIsTableModalOpen(false);
   };
 
+  const handleViewMetadata = (file: SessionFile) => {
+    setSelectedMetadataFile(file);
+    setIsMetadataModalOpen(true);
+  };
+
+  const closeMetadataModal = () => {
+    setSelectedMetadataFile(null);
+    setIsMetadataModalOpen(false);
+  };
+
   // 🔸 Make map config permanent
   const handleMakeMapPermanent = async (mapConfig: MapConfig) => {
     try {
@@ -241,6 +256,7 @@ const FilePanel = () => {
                 }
                 searchQuery={permanentSearchQuery}
                 onViewTable={handleViewTable}
+                onViewMetadata={handleViewMetadata}
                 onDownload={(file) => triggerDownload(file.asset_id, sessionId)}
                 onDelete={openDeleteModal}
 
@@ -257,6 +273,7 @@ const FilePanel = () => {
               <TemporayFiles
                 searchQuery={permanentSearchQuery}
                 onViewTable={handleViewTable}
+                onViewMetadata={handleViewMetadata}
                 onMakePermanent={handleMakePermanent}
                 onDownload={(file) => triggerDownload(file.asset_id, sessionId)}
                 onDelete={openDeleteModal}
@@ -271,6 +288,11 @@ const FilePanel = () => {
           file={selectedTableFile}
           isOpen={isTableModalOpen}
           onClose={closeTableModal}
+        />
+        <MetadataModal
+          file={selectedMetadataFile}
+          isOpen={isMetadataModalOpen}
+          onClose={closeMetadataModal}
         />
       </div>
       {/* 🧱 Delete Confirmation Modal */}

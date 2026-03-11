@@ -90,6 +90,8 @@ const zoomToLayer = useCallback(
       const metadata = assetId ? vectorLayersMetadata[assetId] : null;
       const bounds = metadata?.[0]?.bounds || metadata?.[0]?.wgs84_bounds;
 
+      console.log("[useZoomToLayer] Dispatching VECTOR zoom request:", { assetId, bounds, metadata });
+
       dispatch(
         requestZoomToLayer({
           id: buildZoomId(assetId),

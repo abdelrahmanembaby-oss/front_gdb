@@ -23,6 +23,7 @@ import { LayerType } from "@/constants/layerTypes";
 interface FileItemProps {
   file: SessionFile;
   onViewTable: () => void;
+  onViewMetadata: () => void;
   onDownload: () => void;
   onDelete: () => void;
   depth?: number;
@@ -31,6 +32,7 @@ interface FileItemProps {
 export const FileItem: React.FC<FileItemProps> = ({
   file,
   onViewTable,
+  onViewMetadata,
   onDownload,
   onDelete,
   depth = 0,
@@ -184,6 +186,7 @@ export const FileItem: React.FC<FileItemProps> = ({
           isTableFile={isTableFile}
           canZoom={canMap}
           onViewTable={onViewTable}
+          onViewMetadata={onViewMetadata}
           onDownload={onDownload}
           onDelete={onDelete}
           onZoomToLayer={handleZoomToLayer}

@@ -38,6 +38,9 @@ export interface UploadSessionState {
   fileProgresses: FileProgress[]; // Per-file progress tracking
   startTime: number | null; // Added: Timestamp when upload started
   duration: number | null; // Added: Final duration in milliseconds
+  errorCode?: string | null; // e.g. "STORAGE_QUOTA_EXCEEDED"
+  errorMessage?: string | null;
+  errorDetails?: any | null;
 }
 
 export interface FormatConfig {
