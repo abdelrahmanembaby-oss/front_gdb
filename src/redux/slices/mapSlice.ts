@@ -48,6 +48,7 @@ interface MapSlice {
   vectorLayersMetadata: {
     [assetId: string]: VectorLayerMetadata[];
   };
+  selectedFeatures: GeoJSON.FeatureCollection | null;
   layerStyles: {
     [assetId: string]: LayerStyle;
   };
@@ -69,6 +70,7 @@ const initialState: MapSlice = {
   isExpanded: false,
   layerProgress: {},
   vectorLayersMetadata: {},
+  selectedFeatures: null,
   layerStyles: {},
   zoomRequest: null,
   lastManualZoomAt: 0,
@@ -178,6 +180,12 @@ const mapSlice = createSlice({
     clearVectorLayerMetadata: (state) => {
       state.vectorLayersMetadata = {};
     },
+    setSelectedFeatures: (
+      state,
+      action: PayloadAction<GeoJSON.FeatureCollection | null>
+    ) => {
+      state.selectedFeatures = action.payload;
+    },
     requestZoomToLayer: (state, action: PayloadAction<ZoomRequest>) => {
       state.zoomRequest = action.payload;
       state.lastManualZoomAt = Date.now();
@@ -212,6 +220,7 @@ export const {
   setVectorLayerMetadata,
   updateLayerStyle,
   clearVectorLayerMetadata,
+  setSelectedFeatures,
   requestZoomToLayer,
   setHasInitialLocationZoom,
   setViewState,
@@ -265,6 +274,11 @@ export const selectVectorLayersMetadata = createSelector(
 export const selectLayerStyles = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.layerStyles
+);
+
+export const selectSelectedFeatures = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.selectedFeatures
 );
 
 export const selectZoomRequest = createSelector(

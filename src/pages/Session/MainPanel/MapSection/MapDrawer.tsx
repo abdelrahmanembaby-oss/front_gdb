@@ -5,6 +5,7 @@ import {
   selectViewState,
   setViewState,
   selectCurrentBasemapId,
+  selectSelectedFeatures,
 } from "@/redux/slices/mapSlice";
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
@@ -33,7 +34,8 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const persistedViewState = useSelector(selectViewState);
   const currentBasemapId = useSelector(selectCurrentBasemapId);
 
-  const { popupInfo, selectedFeatures, handleFeatureClick, handleClosePopup } = useMapClick();
+  const selectedFeatures = useSelector(selectSelectedFeatures);
+  const { popupInfo, handleFeatureClick, handleClosePopup } = useMapClick();
   const tracker = useMapUsageTracker(sessionId, currentBasemapId);
   const { data: publicConfig } = usePublicConfig();
 

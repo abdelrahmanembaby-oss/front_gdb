@@ -15,6 +15,10 @@ import type { SessionFile } from "../../../../types/session.types";
 import { getBasename } from "../../../../utils/files";
 import { parseGdbLayerName } from "../../../../utils/gdb";
 import { TABLE_HIDDEN_COLUMNS } from "../../../../utils/data";
+import { useDispatch } from "react-redux";
+import { setSelectedFeatures } from "@/redux/slices/mapSlice";
+import { useZoomToLayer } from "@/hooks/useZoomToLayer";
+import { LayerType } from "@/constants/layerTypes";
 
 interface TableModalProps {
   file: SessionFile | null;
@@ -24,6 +28,8 @@ interface TableModalProps {
 
 const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
   const { id: sessionId } = useParams<{ id: string }>();
+  const dispatch = useDispatch();
+  const { zoomToLayer } = useZoomToLayer();
 
   const [page, setPage] = useState(1);
   const pageSize = 10;
@@ -67,6 +73,43 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
     onClose();
   };
 
+  const handleHighlight = async (row: any) => {
+    if (!file || !sessionId) return;
+    const fidField = file.metadata?.join_field || "griidai_fid";
+    const fidValue = row?.[fidField] ?? row?.griidai_fid;
+    if (fidValue === undefined || fidValue === null || fidValue === "") return;
+
+    const gdbInfo = parseGdbLayerName(file.name);
+    zoomToLayer({ layerType: LayerType.VECTOR, assetId: file.asset_id, name: file.name, metadata: file.metadata });
+
+    try {
+      const { data } = await api.get("/files/feature", {
+        params: {
+          session_id: sessionId,
+          asset_id: file.asset_id,
+          fid: String(fidValue),
+          layer: gdbInfo?.layer,
+        },
+      });
+      console.debug("[TableModal] Highlight feature response", {
+        assetId: file.asset_id,
+        fid: String(fidValue),
+        geometryType: data?.geometry?.type,
+      });
+
+      dispatch(setSelectedFeatures({
+        type: "FeatureCollection",
+        features: [{
+          type: "Feature",
+          geometry: data.geometry,
+          properties: row,
+        }],
+      }));
+    } catch (err) {
+      console.error("Failed to highlight feature", err);
+    }
+  };
+
   return (
     <Modal scrollBehavior="inside" isOpen={isOpen} onClose={handleClose}>
       <ModalContent className="max-w-5xl w-full p-3">
@@ -103,6 +146,9 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
               <table className="min-w-max text-sm border-collapse w-full">
                 <thead className="bg-gray-200 sticky top-0">
                   <tr>
+                    <th className="border-b border-gray-300 px-4 py-2 text-left text-gray-700 font-medium text-sm">
+                      Actions
+                    </th>
                     {Object.keys(rowsData.rows[0]).filter((key) => !TABLE_HIDDEN_COLUMNS.includes(key)).map((key) => (
                       <th
                         key={key}
@@ -119,6 +165,15 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
                       key={i}
                       className={i % 2 === 0 ? "bg-white" : "bg-gray-50"}
                     >
+                      <td className="border-b border-gray-200 px-4 py-2 text-xs">
+                        <button
+                          className="text-blue-600 hover:text-blue-800 font-medium"
+                          onClick={() => handleHighlight(row)}
+                          disabled={(row?.[file?.metadata?.join_field || "griidai_fid"] ?? row?.griidai_fid) === undefined}
+                        >
+                          Highlight
+                        </button>
+                      </td>
                       {Object.entries(row).filter(([key]) => !TABLE_HIDDEN_COLUMNS.includes(key)).map(([key, val], j) => (
                         <td
                           key={j}

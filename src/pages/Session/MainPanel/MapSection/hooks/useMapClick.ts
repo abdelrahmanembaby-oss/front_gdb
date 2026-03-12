@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import { selectSelectedLayers, selectVectorLayersMetadata } from "@/redux/slices/mapSlice";
+import { selectSelectedLayers, selectVectorLayersMetadata, setSelectedFeatures } from "@/redux/slices/mapSlice";
 import { useRasterTileAccess } from "@/hooks/useRasterTileAccess";
 import maplibregl from "maplibre-gl";
 import { extractBandValues } from "@/utils/mapUtils";
@@ -10,8 +10,7 @@ import { LayerType } from "@/constants/layerTypes";
 
 export const useMapClick = () => {
   const [popupInfo, setPopupInfo] = useState<PopupInfo | null>(null);
-  const [selectedFeatures, setSelectedFeatures] =
-    useState<GeoJSON.FeatureCollection | null>(null);
+  const dispatch = useDispatch();
 
   const selectedLayers = useSelector(selectSelectedLayers);
   const vectorMetadataMap = useSelector(selectVectorLayersMetadata);
@@ -148,11 +147,11 @@ export const useMapClick = () => {
           const layerSource = feature.layer?.source || "unknown";
           const properties = feature.properties || {};
 
-          // Use toJSON() if available to get a clean GeoJSON feature
-          const geojsonFeature = typeof feature.toJSON === 'function' ? feature.toJSON() : {
+          // Build a plain, serializable GeoJSON feature (avoid MapLibre layer objects)
+          const geojsonFeature = {
             type: "Feature",
             geometry: feature.geometry,
-            properties
+            properties: { ...properties },
           };
 
           if (geojsonFeature.geometry) {
@@ -175,8 +174,9 @@ export const useMapClick = () => {
           const layerMetadata = Array.isArray(rawMetadata) ? rawMetadata[0] : rawMetadata;
           
           const isLogical = !!(rawMetadata?.is_logical || layerMetadata?.is_logical);
+          const isDynamic = !!(rawMetadata?.has_custom_geometry || layerMetadata?.has_custom_geometry);
 
-          if (isLogical) {
+          if (isLogical && !isDynamic) {
             const state = map.getFeatureState({
               source: feature.source,
               sourceLayer: feature.sourceLayer,
@@ -214,17 +214,17 @@ export const useMapClick = () => {
           }
         });
 
-        setSelectedFeatures({
+        dispatch(setSelectedFeatures({
           type: "FeatureCollection",
           features: featureList,
-        });
+        }));
       } else {
-        setSelectedFeatures(null);
+        dispatch(setSelectedFeatures(null));
       }
 
       if (vectorInfos.length === 0 && rasterLayers.length === 0) {
         setPopupInfo(null);
-        setSelectedFeatures(null);
+        dispatch(setSelectedFeatures(null));
         return;
       }
 
@@ -248,7 +248,7 @@ export const useMapClick = () => {
 
         if (vectorInfos.length === 0 && hits.length === 0) {
           setPopupInfo(null);
-          setSelectedFeatures(null);
+          dispatch(setSelectedFeatures(null));
           return;
         }
 
@@ -266,8 +266,8 @@ export const useMapClick = () => {
 
   const handleClosePopup = useCallback(() => {
     setPopupInfo(null);
-    setSelectedFeatures(null);
-  }, []);
+    dispatch(setSelectedFeatures(null));
+  }, [dispatch]);
 
   useEffect(() => {
     popupInfoRef.current = popupInfo;
@@ -276,9 +276,13 @@ export const useMapClick = () => {
   useEffect(() => {
     if (popupInfoRef.current) {
       setPopupInfo(null);
+      dispatch(setSelectedFeatures(null));
+      return;
     }
-    setSelectedFeatures(null);
-  }, [selectedLayers]);
+    if (selectedLayers.length === 0) {
+      dispatch(setSelectedFeatures(null));
+    }
+  }, [dispatch, selectedLayers]);
 
-  return { popupInfo, selectedFeatures, handleFeatureClick, handleClosePopup };
+  return { popupInfo, handleFeatureClick, handleClosePopup };
 };

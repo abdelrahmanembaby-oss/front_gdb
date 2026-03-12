@@ -15,11 +15,9 @@ import { LayerType } from "@/constants/layerTypes";
 /** Normalises raw bounds (string "w,s,e,n" or number[4]) → MapLibre format, or null. */
 const parseBounds = (raw: any): maplibregl.LngLatBoundsLike | null => {
   if (!raw) {
-    console.log("[useMapZoom] No raw bounds provided");
     return null;
   }
   const arr = typeof raw === "string" ? raw.split(",").map(Number) : raw;
-  console.log("[useMapZoom] parseBounds incoming:", { raw, arr });
   if (Array.isArray(arr) && arr.length === 4 && arr.every(Number.isFinite)) {
     // 🔹 Strict Latitude Guard: Lat must be in [-90, 90] 🔹
     // arr[1] is miny (lat), arr[3] is maxy (lat)
@@ -29,7 +27,6 @@ const parseBounds = (raw: any): maplibregl.LngLatBoundsLike | null => {
     }
     return [[arr[0], arr[1]], [arr[2], arr[3]]];
   }
-  console.log("[useMapZoom] parseBounds invalid format:", arr);
   return null;
 };
 export const useMapZoom = () => {
@@ -79,25 +76,21 @@ export const useMapZoom = () => {
 
     // ─── VECTOR ─────────────────────────────────────────────────────────────
     if (zoomRequest.layerType === LayerType.VECTOR) {
-      console.log("[useMapZoom] Handling VECTOR zoom request:", zoomRequest);
       // 1. Request Path: Bounds are in the request payload
       const rb = parseBounds(zoomRequest.bounds);
       if (rb) { 
-        console.log("[useMapZoom] Using bounds from request payload");
         fitBounds(rb); 
         return; 
       }
 
       const assetId = zoomRequest.assetId || zoomRequest.name;
       if (!assetId) { 
-        console.log("[useMapZoom] No assetId in request, finishing");
         finish(); 
         return; 
       }
 
       // 2. Slow Path: Metadata lookup in Redux
       const meta = vectorLayersMetadata[assetId];
-      console.log("[useMapZoom] Redux metadata for asset:", { assetId, meta });
       if (!meta) return; // Wait for Redux update
 
       const m0 = meta[0];
@@ -109,14 +102,12 @@ export const useMapZoom = () => {
       const b_layer_top = m0?.layers?.[0]?.bounds;
       const b_layer_wgs = m0?.layers?.[0]?.bounds_wgs84;
 
-      const boundsArr = b_top || b_wgs || b_bbox || b_layer_top || b_layer_wgs;      console.log("[useMapZoom] Resolved bounds array:", { boundsArr, b_top, b_wgs, b_bbox, b_layer_wgs, b_layer_top });
+      const boundsArr = b_top || b_wgs || b_bbox || b_layer_top || b_layer_wgs;
       const bounds = parseBounds(boundsArr);
       
       if (bounds) {
-        console.log("[useMapZoom] Fitting bounds:", bounds);
         fitBounds(bounds);
       } else {
-        console.log("[useMapZoom] No valid bounds found, finishing");
         finish(); 
       }
       return;
