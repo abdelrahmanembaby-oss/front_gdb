@@ -22,7 +22,11 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
   
   // Helpers to extract specific sections
   const bounds = Array.isArray(meta.bounds) && meta.bounds.length === 4 ? meta.bounds : null;
-  const fields = (Array.isArray(meta.fields) ? meta.fields : []).filter((f: any) => {
+  const schemaFields = meta.schema && typeof meta.schema === "object"
+    ? Object.entries(meta.schema).map(([name, type]) => ({ name, type }))
+    : [];
+  const rawFields = Array.isArray(meta.fields) ? meta.fields : [];
+  const fields = (schemaFields.length > 0 ? schemaFields : rawFields).filter((f: any) => {
     const name = typeof f === 'string' ? f : f.name;
     return !["geometry_bbox", "bbox", "griidai_fid"].includes(name);
   });
@@ -32,6 +36,7 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
   const ignoredKeys = [
     "bounds", 
     "fields", 
+    "schema",
     "bands",
     "capabilities", 
     "resolved_sql", 
@@ -42,6 +47,12 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
     "layer_name",
     "asset_role",
     "is_container",
+    "is_logical",
+    "root_asset_id",
+    "parent_asset_id",
+    "secondary_asset_ids",
+    "has_custom_geometry",
+    "maplibre_filter",
     "sample_row",
     "geometry_bbox",
     "bbox"
@@ -70,9 +81,9 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
             <div className="grid grid-cols-2 gap-x-8 gap-y-2 bg-slate-50/50 p-3 rounded-xl border border-slate-100">
               {generalInfo.length > 0 ? (
                 generalInfo.map(([key, value]) => (
-                  <div key={key} className="flex justify-between items-center py-1 border-b border-slate-100 last:border-0">
-                    <span className="text-xs font-semibold text-slate-500 capitalize">{key.replace(/_/g, ' ')}</span>
-                    <span className="text-xs font-mono text-slate-800">{String(value)}</span>
+                  <div key={key} className="flex justify-between items-start py-1 border-b border-slate-100 last:border-0 gap-4">
+                    <span className="text-xs font-semibold text-slate-500 capitalize shrink-0">{key.replace(/_/g, ' ')}</span>
+                    <span className="text-xs font-mono text-slate-800 break-all text-right">{String(value)}</span>
                   </div>
                 ))
               ) : (
