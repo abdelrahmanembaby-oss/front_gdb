@@ -111,7 +111,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const usedBytes = storageUsage?.total_bytes || 0;
   const totalSelectedSize = files.reduce((sum, f) => sum + f.size, 0);
   const quotaLimit = (storageUsage?.max_storage_gb || 0) * 1024 * 1024 * 1024;
-  const isPreflightQuotaExceeded = quotaLimit > 0 && (usedBytes + totalSelectedSize) > quotaLimit;
+  const remainingBytes = storageUsage?.remaining_bytes ?? Math.max(quotaLimit - usedBytes, 0);
+  const isPreflightQuotaExceeded = quotaLimit > 0 && totalSelectedSize > remainingBytes;
 
   // Derive completion groups for success UI
   const displayCompleteGroupsData = React.useMemo(() => {
@@ -242,7 +243,17 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
                 {errorCode === "STORAGE_QUOTA_EXCEEDED" ? "Dismiss" : "Clear & Retry"}
               </Button>
               {errorCode === "STORAGE_QUOTA_EXCEEDED" && (
-                <Button size="sm" variant="bordered" onPress={() => { onClose(); }} className="flex-1 border-amber-200 text-amber-700 h-8">Manage Assets</Button>
+                <Button
+                  size="sm"
+                  variant="bordered"
+                  onPress={() => {
+                    onClose();
+                    navigate("/profile");
+                  }}
+                  className="flex-1 border-amber-200 text-amber-700 h-8"
+                >
+                  Manage Assets
+                </Button>
               )}
             </div>
           </div>
@@ -287,7 +298,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
                       <span className="text-xs font-bold text-amber-700 uppercase tracking-tight">Storage Limit Warning</span>
                     </div>
                     <p className="text-[11px] text-amber-600 leading-relaxed">
-                      This upload requires <strong>{formatBytes(totalSelectedSize)}</strong>, but you only have <strong>{formatBytes(quotaLimit - usedBytes)}</strong> available.
+                      This upload requires <strong>{formatBytes(totalSelectedSize)}</strong>, but you only have <strong>{formatBytes(remainingBytes)}</strong> available.
                     </p>
                   </div>
                 )}

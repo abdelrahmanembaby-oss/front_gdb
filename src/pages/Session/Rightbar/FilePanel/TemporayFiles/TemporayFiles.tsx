@@ -229,6 +229,7 @@ import {
             layerType: isRaster ? LayerType.RASTER : LayerType.VECTOR,
             assetId: file.asset_id,
             name: file.name,
+            metadata: file.metadata,
         });
     };
 

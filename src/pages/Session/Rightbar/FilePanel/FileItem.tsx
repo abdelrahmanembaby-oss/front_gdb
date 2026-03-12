@@ -120,7 +120,7 @@ export const FileItem: React.FC<FileItemProps> = ({
 
   const handleZoomToLayer = () => {
     if (!isMapFile) return;
-    zoomToLayer({ layerType, assetId: file.asset_id, name: file.name });
+    zoomToLayer({ layerType, assetId: file.asset_id, name: file.name, metadata: file.metadata });
   };
 
   const isLogical = !!file.metadata?.is_logical;

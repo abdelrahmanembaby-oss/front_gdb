@@ -445,6 +445,20 @@ export interface JobPerformanceReportItem {
   
   estimated_cost?: number | null;
   error_message?: string | null;
+  error_details?: {
+    error?: string | null;
+    error_type?: string | null;
+    failure_code?: string | null;
+    phase?: string | null;
+    traceback?: string | null;
+    stderr_tail?: string | null;
+    stdout_tail?: string | null;
+    subprocess_cmd?: string[] | null;
+    exit_code?: number | null;
+    signal?: number | null;
+    oom_suspected?: boolean | null;
+    diagnostic_tags?: string[] | null;
+  } | null;
   created_at: string;
 }
 

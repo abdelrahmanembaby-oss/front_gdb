@@ -57,6 +57,16 @@ const formatBytes = (bytes?: number | null) => {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
 };
 
+const formatCommand = (cmd?: string[] | null) => {
+  if (!cmd || cmd.length === 0) return null;
+  return cmd.join(" ");
+};
+
+const toCpuAllocationPercent = (cpuPercent?: number | null, allocatedCpu?: number | null) => {
+  if (cpuPercent == null || !allocatedCpu || allocatedCpu <= 0) return 0;
+  return cpuPercent / allocatedCpu;
+};
+
 export default function DevPerformance() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -208,8 +218,10 @@ export default function DevPerformance() {
     const items = reportData?.items || [];
     if (items.length === 0) return null;
     
-    const validCpu = items.filter(i => i.performance_metrics?.cpu_avg != null);
-    const avgCpuEff = validCpu.reduce((acc, i) => acc + (i.performance_metrics?.cpu_avg || 0), 0) / (validCpu.length || 1);
+    const validCpu = items.filter(i => i.performance_metrics?.cpu_avg != null && i.allocated_cpu > 0);
+    const avgCpuEff = validCpu.reduce((acc, i) => {
+      return acc + toCpuAllocationPercent(i.performance_metrics?.cpu_avg, i.allocated_cpu);
+    }, 0) / (validCpu.length || 1);
     
     const validMem = items.filter(i => i.performance_metrics?.mem_avg_mib != null);
     const avgMemEff = validMem.reduce((acc, i) => {
@@ -543,9 +555,31 @@ export default function DevPerformance() {
                     <div className="flex flex-col gap-2 font-mono">
                       {/* Technical CPU Row */}
                       <div className="flex items-center gap-2 text-[11px]">
-                        <span className="text-slate-400 font-bold w-8 text-[9px] uppercase tracking-tighter">CPU</span>
-                        <span className="font-bold text-slate-700">{(item.performance_metrics?.cpu_avg || 0).toFixed(1)}%</span>
-                        <span className="text-slate-500 text-[10px]">({(item.performance_metrics?.cpu_min || 0).toFixed(0)} - {(item.performance_metrics?.cpu_max || 0).toFixed(0)}%)</span>
+                        <div className="flex items-center gap-1 w-10 shrink-0">
+                          <span className="text-slate-400 font-bold text-[9px] uppercase tracking-tighter">CPU</span>
+                          <Tooltip
+                            content={
+                              <div className="max-w-[220px] text-[11px] leading-relaxed">
+                                <div>CPU usage is shown as percent of allocated vCPU.</div>
+                                <div className="mt-1">This task was allocated {item.allocated_cpu} vCPU.</div>
+                                <div className="mt-1">Raw process CPU can exceed 100% when multiple cores are used.</div>
+                              </div>
+                            }
+                            placement="top"
+                          >
+                            <span className="text-slate-300 hover:text-slate-500 cursor-help">
+                              <FaInfoCircle size={10} />
+                            </span>
+                          </Tooltip>
+                        </div>
+                        <div className="flex flex-col min-w-0 leading-tight">
+                          <span className="font-bold text-slate-700">
+                            {toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu).toFixed(1)}%
+                          </span>
+                          <span className="text-slate-500 text-[10px]">
+                            {toCpuAllocationPercent(item.performance_metrics?.cpu_min, item.allocated_cpu).toFixed(0)} - {toCpuAllocationPercent(item.performance_metrics?.cpu_max, item.allocated_cpu).toFixed(0)}%
+                          </span>
+                        </div>
                       </div>
                       {/* Technical RAM Row */}
                       <div className="flex items-center gap-2 text-[11px]">
@@ -571,17 +605,67 @@ export default function DevPerformance() {
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center gap-2 min-w-[120px]">
                         <Chip size="sm" color={item.status === "SUCCESS" ? "success" : "danger"} variant="solid" className="font-bold">{item.status}</Chip>
-                        {item.failure_code && (
-                          <Tooltip content={`Task failed with ${item.failure_code}${item.child_count > 0 ? '. This triggered an auto-escalation.' : ''}`}>
-                            <div className="cursor-help flex items-center justify-center w-6 h-6 rounded-full bg-red-100 text-red-600">
-                              <FaExclamationCircle size={14} />
-                            </div>
-                          </Tooltip>
-                        )}
-                        {!item.failure_code && item.error_message && (
+                        {(item.failure_code || item.error_message || item.error_details) && (
                           <Popover placement="left" showArrow={true}>
-                            <PopoverTrigger><Button isIconOnly size="sm" variant="light" color="danger" aria-label="Error info" className="w-6 h-6 rounded-full"><FaExclamationCircle size={14} /></Button></PopoverTrigger>
-                            <PopoverContent><div className="px-1 py-2 max-w-[300px]"><div className="text-xs font-bold text-red-600 mb-1">Error</div><div className="text-[11px] text-slate-700 whitespace-pre-wrap">{item.error_message}</div></div></PopoverContent>
+                            <PopoverTrigger>
+                              <Button isIconOnly size="sm" variant="light" color="danger" aria-label="Error info" className="w-6 h-6 rounded-full">
+                                <FaExclamationCircle size={14} />
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent>
+                              <div className="px-1 py-2 max-w-[420px] space-y-2">
+                                <div className="text-xs font-bold text-red-600">Failure Details</div>
+                                {item.failure_code && (
+                                  <div className="text-[10px] font-bold text-red-500 uppercase tracking-widest">
+                                    {item.failure_code}
+                                  </div>
+                                )}
+                                {item.error_message && (
+                                  <div className="text-[11px] text-slate-700 whitespace-pre-wrap">
+                                    {item.error_message}
+                                  </div>
+                                )}
+                                {item.error_details?.phase && (
+                                  <div className="text-[11px] text-slate-600">
+                                    <span className="font-semibold text-slate-800">Phase:</span> {item.error_details.phase}
+                                  </div>
+                                )}
+                                {item.error_details?.error_type && (
+                                  <div className="text-[11px] text-slate-600">
+                                    <span className="font-semibold text-slate-800">Type:</span> {item.error_details.error_type}
+                                  </div>
+                                )}
+                                {item.error_details?.oom_suspected && (
+                                  <div className="text-[11px] font-semibold text-amber-700">
+                                    OOM suspected
+                                  </div>
+                                )}
+                                {formatCommand(item.error_details?.subprocess_cmd) && (
+                                  <div className="space-y-1">
+                                    <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Command</div>
+                                    <div className="text-[11px] text-slate-700 whitespace-pre-wrap break-all font-mono">
+                                      {formatCommand(item.error_details?.subprocess_cmd)}
+                                    </div>
+                                  </div>
+                                )}
+                                {item.error_details?.stderr_tail && (
+                                  <div className="space-y-1">
+                                    <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">stderr</div>
+                                    <div className="text-[11px] text-slate-700 whitespace-pre-wrap break-all font-mono max-h-40 overflow-auto">
+                                      {item.error_details.stderr_tail}
+                                    </div>
+                                  </div>
+                                )}
+                                {item.error_details?.traceback && (
+                                  <div className="space-y-1">
+                                    <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Traceback</div>
+                                    <div className="text-[11px] text-slate-700 whitespace-pre-wrap break-all font-mono max-h-48 overflow-auto">
+                                      {item.error_details.traceback}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </PopoverContent>
                           </Popover>
                         )}
                       </div>

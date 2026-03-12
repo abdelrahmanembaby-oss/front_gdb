@@ -15,10 +15,26 @@ import {
 import type { RasterAccess } from "@/hooks/useRasterTileAccess";
 
 type ZoomTarget =
-  | { layerType: typeof LayerType.RASTER | typeof LayerType.VECTOR; name: string; assetId?: string }
+  | {
+      layerType: typeof LayerType.RASTER | typeof LayerType.VECTOR;
+      name: string;
+      assetId?: string;
+      metadata?: any;
+    }
   | { layerType: typeof LayerType.THEMATIC; mapConfig: MapConfig };
 
 const buildZoomId = (prefix: string) => `${Date.now()}-${prefix}`;
+
+const getBoundsFromMetadata = (metadata: any) => {
+  const meta = Array.isArray(metadata) ? metadata[0] : metadata;
+  return (
+    meta?.bounds ||
+    meta?.wgs84_bounds ||
+    meta?.bbox ||
+    meta?.layers?.[0]?.bounds_wgs84 ||
+    meta?.layers?.[0]?.bounds
+  );
+};
 
 export const useZoomToLayer = () => {
   const dispatch = useDispatch();
@@ -87,8 +103,8 @@ const zoomToLayer = useCallback(
 
     if (target.layerType === LayerType.VECTOR) {
       const assetId = target.assetId || target.name;
-      const metadata = assetId ? vectorLayersMetadata[assetId] : null;
-      const bounds = metadata?.[0]?.bounds || metadata?.[0]?.wgs84_bounds;
+      const metadata = target.metadata || (assetId ? vectorLayersMetadata[assetId] : null);
+      const bounds = getBoundsFromMetadata(metadata);
 
       console.log("[useZoomToLayer] Dispatching VECTOR zoom request:", { assetId, bounds, metadata });
 
@@ -109,7 +125,7 @@ const zoomToLayer = useCallback(
       ? queryClient.getQueryData<RasterAccess>(["raster", target.assetId, sessionId])
       : null;
 
-    const bounds = cachedAccess?.metadata?.wgs84_bounds || cachedAccess?.metadata?.bounds;
+    const bounds = getBoundsFromMetadata(target.metadata) || cachedAccess?.metadata?.wgs84_bounds || cachedAccess?.metadata?.bounds;
 
     dispatch(
       requestZoomToLayer({
