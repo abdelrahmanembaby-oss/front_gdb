@@ -7,14 +7,17 @@ export type User = {
   last_name?: string;
   roles: string[];
 };
-
-export type TokenPair = {
-  access_token: string;
-  refresh_token: string;
-  token_type: string;
-  expires_at: string;
-  refresh_expires_at: string;
+export type User = {
+  id: string; // Changed from number to string (UUIDv7)
+  email: string;
+  first_name: string;
+  last_name?: string;
+  roles: string[];
+  referral_code: string;
+  current_credit_balance: number;
 };
+
+// ... (other types)
 
 export type AuthContextShape = {
   user: User | null;
@@ -29,7 +32,7 @@ export type AuthContextShape = {
   clearSessionLimit: () => void;
   closeLogin: () => void;
   login: (email: string, password: string, revokeSessionId?: string) => Promise<void>;
-  loginWithGoogle: (revokeSessionId?: string) => void;
+  loginWithGoogle: (revokeSessionId?: string, ref?: string) => void;
   handleExternalAuth: (tokens: TokenPair) => Promise<void>;
   requestOtp: (email: string, purpose: "register") => Promise<void>;
   register: (
@@ -37,7 +40,8 @@ export type AuthContextShape = {
     password: string,
     first_name: string,
     last_name?: string,
-    otp?: string
+    otp?: string,
+    referral_code?: string
   ) => Promise<void>;
   logout: () => void;
 };

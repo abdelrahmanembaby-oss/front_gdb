@@ -113,12 +113,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setIsLoginOpen(false);
   }, [persist]);
 
-  const loginWithGoogle = useCallback((revokeSessionId?: string) => {
+  const loginWithGoogle = useCallback((revokeSessionId?: string, ref?: string) => {
     const baseUrl = config.apiBaseUrl.replace(/\/$/, "");
     let url = `${baseUrl}/auth/google/login`;
     
-    if (revokeSessionId) {
-      url += `?revoke_session_id=${revokeSessionId}`;
+    const params = new URLSearchParams();
+    if (revokeSessionId) params.append("revoke_session_id", revokeSessionId);
+    if (ref) params.append("ref", ref);
+    
+    if (params.toString()) {
+      url += `?${params.toString()}`;
     }
     
     console.log("[Auth] Redirecting to Google Login:", url);
@@ -153,7 +157,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     password: string,
     first_name: string,
     last_name?: string,
-    otp?: string
+    otp?: string,
+    referral_code?: string
   ) => {
     const { data } = await api.post<{ user: User; tokens: TokenPair }>(
       "/auth/register",
@@ -163,6 +168,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         first_name,
         last_name: last_name || undefined,
         otp,
+        referral_code: referral_code || undefined,
       }
     );
 

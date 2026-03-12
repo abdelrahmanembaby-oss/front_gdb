@@ -31,8 +31,8 @@ const getBoundsFromMetadata = (metadata: any) => {
     meta?.bounds ||
     meta?.wgs84_bounds ||
     meta?.bbox ||
-    meta?.layers?.[0]?.bounds_wgs84 ||
-    meta?.layers?.[0]?.bounds
+    meta?.layers?.[0]?.bounds ||
+    meta?.layers?.[0]?.bounds_wgs84
   );
 };
 
@@ -125,7 +125,7 @@ const zoomToLayer = useCallback(
       ? queryClient.getQueryData<RasterAccess>(["raster", target.assetId, sessionId])
       : null;
 
-    const bounds = getBoundsFromMetadata(target.metadata) || cachedAccess?.metadata?.wgs84_bounds || cachedAccess?.metadata?.bounds;
+    const bounds = getBoundsFromMetadata(target.metadata) || cachedAccess?.metadata?.bounds || cachedAccess?.metadata?.wgs84_bounds;
 
     dispatch(
       requestZoomToLayer({

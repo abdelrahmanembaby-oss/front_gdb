@@ -106,11 +106,10 @@ export const useMapZoom = () => {
       const b_top = m0?.bounds;
       const b_wgs = m0?.wgs84_bounds;
       const b_bbox = m0?.bbox;
-      const b_layer_wgs = m0?.layers?.[0]?.bounds_wgs84;
       const b_layer_top = m0?.layers?.[0]?.bounds;
+      const b_layer_wgs = m0?.layers?.[0]?.bounds_wgs84;
 
-      const boundsArr = b_top || b_wgs || b_bbox || b_layer_wgs || b_layer_top;
-      console.log("[useMapZoom] Resolved bounds array:", { boundsArr, b_top, b_wgs, b_bbox, b_layer_wgs, b_layer_top });
+      const boundsArr = b_top || b_wgs || b_bbox || b_layer_top || b_layer_wgs;      console.log("[useMapZoom] Resolved bounds array:", { boundsArr, b_top, b_wgs, b_bbox, b_layer_wgs, b_layer_top });
       const bounds = parseBounds(boundsArr);
       
       if (bounds) {
@@ -135,8 +134,8 @@ export const useMapZoom = () => {
         const access = await getRasterAccess(handle);
         if (!access) { finish(); return; }
 
-        const wgs84 = parseBounds(access.metadata?.wgs84_bounds || access.metadata?.bounds);
-        if (wgs84) { fitBounds(wgs84); return; }
+        const bounds = parseBounds(access.metadata?.bounds || access.metadata?.wgs84_bounds);
+        if (bounds) { fitBounds(bounds); return; }
 
         const baseUrl = access.tileBaseUrl.replace(/\/$/, "");
         const buildUrl = (token: string) =>

@@ -34,6 +34,7 @@ const LoginModal: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   
   // State for session selection
   const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
@@ -55,12 +56,26 @@ const LoginModal: React.FC = () => {
     }
   }, [sessionLimitData]);
 
+  // 🚀 Capture Referral Code from URL on mount
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("ref");
+    if (ref) {
+      setReferralCode(ref);
+      // Auto switch to register tab if ref is present and modal opens
+      if (isLoginOpen) {
+        setTab("register");
+      }
+    }
+  }, [isLoginOpen]);
+
   const resetForm = useCallback(() => {
     setEmail("");
     setPassword("");
     setConfirmPassword("");
     setFirstName("");
     setLastName("");
+    setReferralCode("");
     setOtp("");
     setOtpSent(false);
     setError(null);
@@ -88,7 +103,7 @@ const LoginModal: React.FC = () => {
       if (tab === "login" || tab === "sessions") {
         if (tab === "sessions" && sessionLimitData) {
           // 🚀 Google OAuth Path: Re-trigger Google login with revoke ID
-          loginWithGoogle(revokeSessionId);
+          loginWithGoogle(revokeSessionId, referralCode);
           return; // Browser will redirect
         }
         
@@ -121,7 +136,7 @@ const LoginModal: React.FC = () => {
              setToast("OTP sent to your email.");
         } else {
              // Step 2: Register with OTP
-             await register(trimmedEmail, password, firstName, lastName, otp);
+             await register(trimmedEmail, password, firstName, lastName, otp, referralCode);
              closeLogin();
         }
       } 
@@ -258,6 +273,7 @@ const LoginModal: React.FC = () => {
               confirmPassword={confirmPassword}
               firstName={firstName}
               lastName={lastName}
+              referralCode={referralCode}
               otp={otp}
               otpSent={otpSent}
               onEmailChange={setEmail}
@@ -265,9 +281,10 @@ const LoginModal: React.FC = () => {
               onConfirmPasswordChange={setConfirmPassword}
               onFirstNameChange={setFirstName}
               onLastNameChange={setLastName}
+              onReferralCodeChange={setReferralCode}
               onOtpChange={setOtp}
               onSubmit={onSubmit}
-              onGoogleLogin={loginWithGoogle}
+              onGoogleLogin={() => loginWithGoogle(undefined, referralCode)}
               isLoading={busy}
             />
           )}

@@ -38,7 +38,8 @@ import {
   FaGlobe,
   FaTerminal,
   FaCode,
-  FaPlus
+  FaPlus,
+  FaTrash
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
@@ -130,6 +131,25 @@ export default function ThirdPartyGovernanceHub() {
 
   const handleSave = (id?: number) => {
     saveMutation.mutate({ id, data: formState });
+  };
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return api.delete(`/dev/dependencies/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["third-party-governance-registry"] });
+      addToast({ title: "Deleted", description: "Entry removed from registry", color: "success" });
+    },
+    onError: (err: any) => {
+      addToast({ title: "Error", description: err.response?.data?.detail || "Delete failed", color: "danger" });
+    }
+  });
+
+  const handleDelete = (id: number, name: string) => {
+    if (window.confirm(`Are you sure you want to delete "${name}"?`)) {
+      deleteMutation.mutate(id);
+    }
   };
 
   const copyApprovedToClipboard = () => {
@@ -287,9 +307,21 @@ export default function ThirdPartyGovernanceHub() {
                     </span>
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button isIconOnly size="sm" variant="light" onPress={() => openEditModal(item)}>
-                      <FaEdit className="text-slate-400 hover:text-primary transition-colors" />
-                    </Button>
+                    <div className="flex justify-end gap-1">
+                      <Button isIconOnly size="sm" variant="light" onPress={() => openEditModal(item)}>
+                        <FaEdit className="text-slate-400 hover:text-primary transition-colors" />
+                      </Button>
+                      <Button 
+                        isIconOnly 
+                        size="sm" 
+                        variant="light" 
+                        color="danger" 
+                        onPress={() => handleDelete(item.id, item.name)}
+                        isLoading={deleteMutation.isPending && deleteMutation.variables === item.id}
+                      >
+                        <FaTrash className="text-slate-400 hover:text-danger transition-colors" />
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               )}

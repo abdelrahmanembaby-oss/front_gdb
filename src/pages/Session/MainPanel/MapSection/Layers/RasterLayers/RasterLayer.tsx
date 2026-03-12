@@ -67,7 +67,8 @@ const RasterLayer: FC<RasterLayerProps> = ({
 
   // 🧩 Transform slim backend metadata → CogInfoGeoJSON shape
   const precalcInfo = useMemo(() => {
-    if (!metadata?.bands_count || !metadata?.wgs84_bounds) return null;
+    const bounds = metadata?.bounds || metadata?.wgs84_bounds;
+    if (!metadata?.bands_count || !bounds) return null;
 
     const gdalToTitiler: Record<string, string> = {
       Byte: "uint8", UInt16: "uint16", Int16: "int16",
@@ -81,7 +82,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
 
     return {
       type: "Feature" as const,
-      bbox: metadata.wgs84_bounds as [number, number, number, number],
+      bbox: bounds as [number, number, number, number],
       properties: {
         count: metadata.bands_count,
         dtype,

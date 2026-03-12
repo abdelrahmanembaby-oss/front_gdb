@@ -9,6 +9,7 @@ interface RegisterFormProps {
   confirmPassword: string;
   firstName: string;
   lastName: string;
+  referralCode: string;
   otp: string;
   otpSent: boolean;
   onEmailChange: (value: string) => void;
@@ -16,6 +17,7 @@ interface RegisterFormProps {
   onConfirmPasswordChange: (value: string) => void;
   onFirstNameChange: (value: string) => void;
   onLastNameChange: (value: string) => void;
+  onReferralCodeChange: (value: string) => void;
   onOtpChange: (value: string) => void;
   onSubmit: (e: React.FormEvent) => void;
   onGoogleLogin: () => void;
@@ -28,6 +30,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
   confirmPassword,
   firstName,
   lastName,
+  referralCode,
   otp,
   otpSent,
   onEmailChange,
@@ -35,6 +38,7 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
   onConfirmPasswordChange,
   onFirstNameChange,
   onLastNameChange,
+  onReferralCodeChange,
   onOtpChange,
   onSubmit,
   onGoogleLogin,
@@ -53,24 +57,26 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
         isDisabled={otpSent}
       />
 
-      <Input
-        type="text"
-        label="First Name"
-        value={firstName}
-        onChange={(e) => onFirstNameChange(e.target.value)}
-        isRequired
-        fullWidth
-        isDisabled={otpSent}
-      />
+      <div className="flex gap-3">
+        <Input
+          type="text"
+          label="First Name"
+          value={firstName}
+          onChange={(e) => onFirstNameChange(e.target.value)}
+          isRequired
+          fullWidth
+          isDisabled={otpSent}
+        />
 
-      <Input
-        type="text"
-        label="Last Name (optional)"
-        value={lastName}
-        onChange={(e) => onLastNameChange(e.target.value)}
-        fullWidth
-        isDisabled={otpSent}
-      />
+        <Input
+          type="text"
+          label="Last Name"
+          value={lastName}
+          onChange={(e) => onLastNameChange(e.target.value)}
+          fullWidth
+          isDisabled={otpSent}
+        />
+      </div>
 
       <PasswordInput
         value={password}
@@ -85,6 +91,16 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({
         onChange={onConfirmPasswordChange}
         label="Confirm Password"
         autoComplete="new-password"
+        isDisabled={otpSent}
+      />
+
+      <Input
+        type="text"
+        label="Referral Code (Optional)"
+        placeholder="GRIID-XXXXXX"
+        value={referralCode}
+        onChange={(e) => onReferralCodeChange(e.target.value)}
+        fullWidth
         isDisabled={otpSent}
       />
 
