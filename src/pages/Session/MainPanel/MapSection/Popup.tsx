@@ -35,7 +35,7 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
               const filteredEntries = Object.entries(properties).filter(
                 ([k]) => !TABLE_HIDDEN_COLUMNS.includes(k)
               );
-              const vectorEntries = filteredEntries.slice(0, 10); // Show up to 10 instead of 5
+              const vectorEntries = filteredEntries.slice(0, 8);
 
               return (
                 <div key={index} className={index > 0 ? "pt-2 border-t border-gray-100" : ""}>
@@ -51,7 +51,7 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
                         <span className="text-gray-800">{String(v)}</span>
                       </div>
                     ))}
-                    {filteredEntries.length > 10 && (
+                    {filteredEntries.length > 8 && (
                       <div className="text-sm text-gray-500 pt-1 italic">…and more</div>
                     )}
                   </div>
