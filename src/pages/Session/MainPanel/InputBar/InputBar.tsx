@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
 import { useStorageStatus } from "@/hooks/useStorageStatus";
+import { guardPrompt } from "@/utils/promptGuard";
 import { useSSE } from "../../../../hooks/useSSE";
 import { useSessionTasks } from "../../../../hooks/useSessionTasks";
 import type { PaginatedToolResponse, TaskDetails } from "../../../../types/api.types";
@@ -32,6 +33,7 @@ const InputBar = React.memo(() => {
 
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const guardResult = useMemo(() => guardPrompt(text), [text]);
   const { streamStatus } = useSSE();
   const { data: tasks = [] } = useSessionTasks(sessionId);
   const { isAuthenticated } = useAuth();
@@ -148,7 +150,17 @@ const InputBar = React.memo(() => {
   const handleSendClick = useCallback(() => {
     if (!text.trim()) return;
 
-    // Extra guard: if input is somehow clickable while full, show message.
+    if (guardResult.action === "block") {
+      addToast({
+        title: "Prompt blocked",
+        description:
+          guardResult.message ||
+          "This prompt appears to violate platform guidelines. Please restate it as a direct geospatial task.",
+        color: "danger",
+      });
+      return;
+    }
+
     if (storageFull) {
       addToast({
         title: "Storage quota exceeded",
@@ -159,9 +171,19 @@ const InputBar = React.memo(() => {
       return;
     }
 
+    if (guardResult.action === "warn") {
+      addToast({
+        title: "Prompt warning",
+        description:
+          guardResult.message ||
+          "This prompt may fall outside GriidAI’s geospatial scope.",
+        color: "warning",
+      });
+    }
+
     onSend(text);
     setText("");
-  }, [text, onSend, storageFull]);
+  }, [text, onSend, storageFull, guardResult]);
 
   const disableSendButton = useMemo(
     () =>
@@ -201,6 +223,18 @@ const InputBar = React.memo(() => {
         {isAuthenticated && storageFull && (
           <div className="mb-2 rounded-xl border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900">
             Storage quota exceeded. Delete some files to continue uploading or processing.
+          </div>
+        )}
+
+        {isAuthenticated && !storageFull && guardResult.action !== "allow" && text.trim() && (
+          <div
+            className={`mb-2 rounded-xl px-3 py-2 text-sm ${
+              guardResult.action === "block"
+                ? "border border-red-300 bg-red-50 text-red-900"
+                : "border border-yellow-300 bg-yellow-50 text-yellow-900"
+            }`}
+          >
+            {guardResult.message}
           </div>
         )}
 
