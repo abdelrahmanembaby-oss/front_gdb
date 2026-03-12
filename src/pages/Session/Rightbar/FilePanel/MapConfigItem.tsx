@@ -48,7 +48,7 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
 
   const handleToggle = async () => {
     const mapLayer = {
-      name: mapConfig.dataset,
+      name: mapConfig.name,
       layerType: LayerType.THEMATIC as const,
       mapConfig: mapConfig,
     };
@@ -56,7 +56,7 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
     if (isSelected) {
       dispatch(removeLayer(mapLayer));
     } else {
-      const queryKey = ["thematic-tile", sessionId, mapConfig.dataset];
+      const queryKey = ["thematic-tile", sessionId, mapConfig.id];
       const queryState = queryClient.getQueryState(queryKey);
       if (queryState?.status === "error") {
         await queryClient.invalidateQueries({ queryKey });
@@ -83,13 +83,14 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
       if (isSelected) {
         dispatch(
           removeLayer({
-            name: mapConfig.dataset,
+            name: mapConfig.name,
             layerType: LayerType.THEMATIC,
             mapConfig
           })
         );
       }
       addToast({ title: "Map Deleted", color: "success" });
+
     } catch (err) {
       console.error("Failed to delete map config:", err);
       addToast({

@@ -30,7 +30,7 @@ import {
   FaHistory,
   FaCube
 } from "react-icons/fa";
-import { TbLogout, TbArrowLeft, TbDatabase, TbHistory, TbShieldCheck, TbUser, TbAlertTriangle } from "react-icons/tb";
+import { TbLogout, TbArrowLeft, TbDatabase, TbHistory, TbShieldCheck, TbUser, TbAlertTriangle, TbGift } from "react-icons/tb";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import api from "../axios/Axios";
@@ -198,6 +198,28 @@ const ProfilePage: React.FC = () => {
                     </div>
                   </div>
                 </div>
+
+                <Divider className="my-8 bg-gray-50" />
+
+                <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                   <div className="flex items-center gap-4">
+                      <div className="p-3 bg-blue-50 rounded-2xl text-blue-500">
+                        <TbGift size={24} />
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-lg font-bold text-gray-900">Referral Credits</span>
+                        <span className="text-sm text-gray-500 font-medium">You have <span className="text-[#2C798C] font-bold">${user?.current_credit_balance?.toFixed(2) || "0.00"}</span> available</span>
+                      </div>
+                   </div>
+                   <Button 
+                    color="primary" 
+                    variant="shadow"
+                    className="font-bold h-12 rounded-xl px-8"
+                    onPress={() => navigate("/referrals")}
+                   >
+                     Invite Friends
+                   </Button>
+                </div>
               </CardBody>
             </Card>
           </motion.div>
@@ -259,6 +281,7 @@ const ProfilePage: React.FC = () => {
                   </div>
                   
                   <Progress 
+                    aria-label="Storage utilization"
                     value={storagePercentage} 
                     className="h-3"
                     classNames={{

@@ -26,7 +26,7 @@ const isStrongPassword = (value: string) =>
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(value);
 
 const LoginModal: React.FC = () => {
-  const { isLoginOpen, closeLogin, login, requestOtp, register, loginWithGoogle } = useAuth();
+  const { isLoginOpen, closeLogin, login, requestOtp, register, loginWithGoogle, sessionLimitData, clearSessionLimit } = useAuth();
 
   const [tab, setTab] = useState<LoginTab>("login");
   const [email, setEmail] = useState("");
@@ -34,6 +34,7 @@ const LoginModal: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [referralCode, setReferralCode] = useState("");
   
   // State for session selection
   const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
@@ -46,12 +47,35 @@ const LoginModal: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
+  // Sync sessionLimitData from context
+  useEffect(() => {
+    if (sessionLimitData) {
+      setEmail(sessionLimitData.email);
+      setActiveSessions(sessionLimitData.sessions);
+      setTab("sessions");
+    }
+  }, [sessionLimitData]);
+
+  // 🚀 Capture Referral Code from URL on mount
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("ref");
+    if (ref) {
+      setReferralCode(ref);
+      // Auto switch to register tab if ref is present and modal opens
+      if (isLoginOpen) {
+        setTab("register");
+      }
+    }
+  }, [isLoginOpen]);
+
   const resetForm = useCallback(() => {
     setEmail("");
     setPassword("");
     setConfirmPassword("");
     setFirstName("");
     setLastName("");
+    setReferralCode("");
     setOtp("");
     setOtpSent(false);
     setError(null);
@@ -77,6 +101,12 @@ const LoginModal: React.FC = () => {
 
       // --- LOGIN LOGIC ---
       if (tab === "login" || tab === "sessions") {
+        if (tab === "sessions" && sessionLimitData) {
+          // 🚀 Google OAuth Path: Re-trigger Google login with revoke ID
+          loginWithGoogle(revokeSessionId, referralCode);
+          return; // Browser will redirect
+        }
+        
         await login(trimmedEmail, password, revokeSessionId);
         closeLogin();
       } 
@@ -106,7 +136,7 @@ const LoginModal: React.FC = () => {
              setToast("OTP sent to your email.");
         } else {
              // Step 2: Register with OTP
-             await register(trimmedEmail, password, firstName, lastName, otp);
+             await register(trimmedEmail, password, firstName, lastName, otp, referralCode);
              closeLogin();
         }
       } 
@@ -165,6 +195,7 @@ const LoginModal: React.FC = () => {
       setError(null);
       setToast(null);
       setActiveSessions([]);
+      clearSessionLimit();
   };
 
   const getHeaderTitle = () => {
@@ -211,7 +242,10 @@ const LoginModal: React.FC = () => {
               sessions={activeSessions}
               isLoading={busy}
               onSelect={(sessionId) => onSubmit(null as any, sessionId)}
-              onBack={() => setTab("login")}
+              onBack={() => {
+                setTab("login");
+                clearSessionLimit();
+              }}
             />
           )}
 
@@ -239,6 +273,7 @@ const LoginModal: React.FC = () => {
               confirmPassword={confirmPassword}
               firstName={firstName}
               lastName={lastName}
+              referralCode={referralCode}
               otp={otp}
               otpSent={otpSent}
               onEmailChange={setEmail}
@@ -246,9 +281,10 @@ const LoginModal: React.FC = () => {
               onConfirmPasswordChange={setConfirmPassword}
               onFirstNameChange={setFirstName}
               onLastNameChange={setLastName}
+              onReferralCodeChange={setReferralCode}
               onOtpChange={setOtp}
               onSubmit={onSubmit}
-              onGoogleLogin={loginWithGoogle}
+              onGoogleLogin={() => loginWithGoogle(undefined, referralCode)}
               isLoading={busy}
             />
           )}

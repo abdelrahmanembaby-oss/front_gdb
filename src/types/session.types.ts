@@ -17,4 +17,5 @@ export type SessionFile = {
   is_temp: boolean;
   file_format?: string;          // geoparquet | cog | shapefile | csv | etc.
   status?: string;               // uploading | processing | ready | failed
+  metadata?: Record<string, any>;
 };

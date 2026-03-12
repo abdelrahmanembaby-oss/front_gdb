@@ -12,7 +12,7 @@ const GeoToolsSection: React.FC<GeoToolsSectionProps> = ({ searchQuery = "" }) =
     queryKey: ["tools", "tool"],
     queryFn: async () => {
       const res = await api.get<PaginatedToolResponse>("/dev/tool", {
-        params: { type: "tool", category: "user" },
+        params: { type: "tool", visibility: "user" },
       });
       return res.data;
     },

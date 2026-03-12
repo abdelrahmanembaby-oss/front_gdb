@@ -9,6 +9,7 @@ import { useParams } from "react-router-dom";
 import VectorLayer from "./VectorLayer";
 import { LayerType } from "@/constants/layerTypes";
 import { useVectorTileSource } from "@/hooks/useVectorTileSource";
+import { useLogicalLayerData } from "../../hooks/useLogicalLayerData";
 
 interface VectorLayerWrapperProps {
   assetId: string;
@@ -21,6 +22,12 @@ const VectorLayerWrapper: React.FC<VectorLayerWrapperProps> = ({ assetId, layerI
   const vectorLayersMetadata = useSelector(selectVectorLayersMetadata);
 
   const { url, metadata, isLoading } = useVectorTileSource(assetId, sessionId);
+
+  // Single source of truth: resolve sourceLayer from fresh hook metadata so
+  // useLogicalLayerData and VectorLayer always agree on which tile layer to target.
+  const sourceLayer = metadata[0]?.layer_name || metadata[0]?.id || assetId;
+
+  useLogicalLayerData(assetId, sourceLayer, metadata);
 
   // Sync metadata to Redux whenever the hook returns data — including React Query
   // cache hits where the queryFn doesn't re-run and the dispatch inside it is skipped.
@@ -41,6 +48,7 @@ const VectorLayerWrapper: React.FC<VectorLayerWrapperProps> = ({ assetId, layerI
       layerData={{ name: assetId, url, assetId }}
       layerIndex={layerIndex}
       metadata={finalMetadata}
+      sourceLayer={sourceLayer}
     />
   );
 };

@@ -8,82 +8,10 @@ import { config } from "@/config/config";
 
 export const toolCallArgsToHide = ["session_id", "toolcall_id", "user_id"];
 
-export const TABLE_HIDDEN_COLUMNS = ["geometry_bbox"];
+export const TABLE_HIDDEN_COLUMNS = ["geometry_bbox", "bbox", "griidai_fid", "join_field"];
 
 export const genericStreamErrorMessage =
   "Sorry, I'm having trouble generating a response right now. Please try again in a moment.";
-
-export const SUPPORTED_FORMATS: Record<
-  string,
-  {
-    label: string;
-    kind: string;
-    primaryExt: string;
-    required: string[];
-    optional?: string[];
-    alternatePrimaryExts?: string[];
-    isDirectory?: boolean;
-    active: boolean;
-  }
-> = {
-  vector_shapefile: {
-    label: "Shapefile",
-    kind: "vector",
-    primaryExt: ".shp",
-    required: [".shx", ".dbf", ".prj"],
-    optional: [
-      ".sbn",
-      ".sbx",
-      ".fbn",
-      ".fbx",
-      ".ain",
-      ".aih",
-      ".atx",
-      ".ixs",
-      ".mxs",
-      ".xml",
-      ".cpg",
-    ],
-    active: true,
-  },
-  vector_gpkg: { label: "GPKG", kind: "vector", primaryExt: ".gpkg", required: [], optional: [], active: true },
-  container_gdb: {
-    label: "FileGDB",
-    kind: "vector",
-    primaryExt: ".gdb",
-    required: [],
-    optional: [],
-    alternatePrimaryExts: [".zip"],
-    isDirectory: true,
-    active: true,
-  },
-  tabular_csv: { label: "CSV", kind: "tabular", primaryExt: ".csv", required: [], alternatePrimaryExts: [".tsv"], active: true },
-  generic_document_pdf: { label: "PDF", kind: "document", primaryExt: ".pdf", required: [], active: true },
-  generic_document_word: { label: "Word", kind: "document", primaryExt: ".docx", required: [], alternatePrimaryExts: [".doc"], active: true },
-  tabular_excel: { label: "Excel", kind: "tabular", primaryExt: ".xlsx", required: [], alternatePrimaryExts: [".xls"], active: true },
-  generic_document_ppt: { label: "PowerPoint", kind: "document", primaryExt: ".pptx", required: [], alternatePrimaryExts: [".ppt"], active: true },
-  raster_geotiff: {
-    label: "Raster (GeoTIFF)",
-    kind: "raster",
-    primaryExt: ".tif",
-    required: [],
-    optional: [".tfw"],
-    alternatePrimaryExts: [".tiff"],
-    active: true,
-  },
-  vector_geojson: {
-    label: "GeoJSON",
-    kind: "vector",
-    primaryExt: ".geojson",
-    required: [],
-    optional: [],
-    active: true,
-  },
-  vector_kml: { label: "KML", kind: "vector", primaryExt: ".kml", required: [], optional: [], active: false },
-  raster_netcdf: { label: "NetCDF", kind: "raster", primaryExt: ".nc", required: [], active: false },
-  raster_zarr: { label: "ZARR", kind: "raster", primaryExt: ".zarr", required: [], isDirectory: true, active: false },
-  tabular_parquet: { label: "Parquet", kind: "vector", primaryExt: ".parquet", required: [], active: true },
-};
 
 export const LAYER_Z_INDICES = {
   BASE_TILE: 1,

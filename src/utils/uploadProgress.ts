@@ -44,9 +44,9 @@ export class UploadProgressCalculator {
    * Calculate processing progress from task states
    */
   static calculateProcessingProgress(
-    taskIds: number[],
-    taskProgresses: Record<number, number>,
-    taskStatuses: Record<number, string>
+    taskIds: string[],
+    taskProgresses: Record<string, number>,
+    taskStatuses: Record<string, string>
   ): number {
     const uniqueTasks = Array.from(new Set(taskIds));
     if (uniqueTasks.length === 0) return 0;

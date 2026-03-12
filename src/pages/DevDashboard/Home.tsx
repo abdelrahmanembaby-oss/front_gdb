@@ -1,6 +1,6 @@
 import { Button, Card, CardBody, Link } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
-import { FaCode, FaCog, FaHome, FaChartLine, FaUserShield, FaServer, FaArchive } from "react-icons/fa";
+import { FaCode, FaCog, FaHome, FaChartLine, FaUserShield, FaServer, FaArchive, FaShieldAlt, FaMap, FaCommentDots } from "react-icons/fa";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function DevDashboardHome() {
@@ -141,6 +141,66 @@ export default function DevDashboardHome() {
             </Card>
           )}
 
+          {/* Map Usage Card - Only for Admins and Super Admins */}
+          {hasRole(["admin", "super_admin"]) && (
+            <Card
+              className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
+              onClick={() => navigate("/devdashboard/map-usage")}
+            >
+              <CardBody className="p-8 text-center flex flex-col items-center">
+                <div className="mb-4">
+                  <div className="bg-blue-100 p-4 rounded-2xl">
+                    <FaMap size={40} className="text-blue-600" />
+                  </div>
+                </div>
+                <h2 className="text-xl font-bold text-slate-800 mb-2">
+                  Map Usage
+                </h2>
+                <p className="text-slate-500 text-sm mb-6 flex-1">
+                  Trace Mapbox tile consumption and cost trends
+                </p>
+                <Button
+                  color="primary"
+                  size="sm"
+                  className="w-full font-bold text-white"
+                  onPress={() => navigate("/devdashboard/map-usage")}
+                >
+                  View Map Metrics
+                </Button>
+              </CardBody>
+            </Card>
+          )}
+
+          {/* Prompt Lab Card - Only for Admins and Super Admins */}
+          {/* {hasRole(["admin", "super_admin"]) && (
+            <Card
+              className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
+              onClick={() => navigate("/devdashboard/prompts")}
+            >
+              <CardBody className="p-8 text-center flex flex-col items-center">
+                <div className="mb-4">
+                  <div className="bg-purple-100 p-4 rounded-2xl">
+                    <FaCommentDots size={40} className="text-purple-600" />
+                  </div>
+                </div>
+                <h2 className="text-xl font-bold text-slate-800 mb-2">
+                  Prompt Lab
+                </h2>
+                <p className="text-slate-500 text-sm mb-6 flex-1">
+                  Manage agent personas and system instructions
+                </p>
+                <Button
+                  color="secondary"
+                  size="sm"
+                  className="w-full font-bold text-white"
+                  onPress={() => navigate("/devdashboard/prompts")}
+                >
+                  Manage Prompts
+                </Button>
+              </CardBody>
+            </Card>
+          )} */}
+
           {/* Performance Report Card */}
           <Card
             className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
@@ -170,34 +230,65 @@ export default function DevDashboardHome() {
             </CardBody>
           </Card>
 
-          {/* Packages Registry Card */}
+          {/* Third-Party Governance Hub Card */}
           <Card
             className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-            onClick={() => navigate("/devdashboard/packages")}
+            onClick={() => navigate("/devdashboard/third-party-governance")}
           >
             <CardBody className="p-8 text-center flex flex-col items-center">
               <div className="mb-4">
                 <div className="bg-orange-100 p-4 rounded-2xl">
-                  <FaArchive size={40} className="text-orange-600" />
+                  <FaShieldAlt size={40} className="text-orange-600" />
                 </div>
               </div>
               <h2 className="text-xl font-bold text-slate-800 mb-2">
-                Packages
+                Third-Party Governance Hub
               </h2>
               <p className="text-slate-500 text-sm mb-6 flex-1">
-                Audit dependencies and licenses
+                Audit packages, APIs, and tools
               </p>
               <Button
                 color="warning"
                 variant="flat"
                 size="sm"
                 className="w-full font-bold"
-                onPress={() => navigate("/devdashboard/packages")}
+                onPress={() => navigate("/devdashboard/third-party-governance")}
               >
                 Manage Registry
               </Button>
             </CardBody>
           </Card>
+
+          {/* System Settings Card - Only for Super Admins */}
+          {hasRole("super_admin") && (
+            <Card
+              className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
+              onClick={() => navigate("/devdashboard/settings")}
+            >
+              <CardBody className="p-8 text-center flex flex-col items-center">
+                <div className="mb-4">
+                  <div className="bg-slate-100 p-4 rounded-2xl">
+                    <FaCog size={40} className="text-slate-600" />
+                  </div>
+                </div>
+                <h2 className="text-xl font-bold text-slate-800 mb-2">
+                  System Settings
+                </h2>
+                <p className="text-slate-500 text-sm mb-6 flex-1">
+                  Manage dynamic config and rate limits
+                </p>
+                <Button
+                  color="default"
+                  variant="flat"
+                  size="sm"
+                  className="w-full font-bold"
+                  onPress={() => navigate("/devdashboard/settings")}
+                >
+                  Configure System
+                </Button>
+              </CardBody>
+            </Card>
+          )}
 
           {/* User Management Card - Only for Super Admins */}
           {hasRole("super_admin") && (

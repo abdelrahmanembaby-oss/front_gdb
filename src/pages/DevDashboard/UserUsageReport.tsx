@@ -85,7 +85,7 @@ export default function UserUsageReport() {
         "/dev/llm-usage/session-prompts",
         {
           ...range,
-          user_id: Number(userId),
+          user_id: userId,
           session_id: sessionId,
           page,
           page_size: 10,
@@ -135,7 +135,7 @@ export default function UserUsageReport() {
         "/dev/llm-usage/range-report",
         {
           ...range,
-          user_id: Number(userId),
+          user_id: userId,
           include_prompts: true,
           top_level_only: true,
         }
@@ -156,7 +156,7 @@ export default function UserUsageReport() {
       const range = getRangePayload();
       const res = await api.post<LLMUsageSessionListResponse>("/dev/llm-usage/sessions", {
         ...range,
-        user_id: Number(userId),
+        user_id: userId,
         page: sessionPage,
         page_size: sessionPageSize,
       });
@@ -168,7 +168,7 @@ export default function UserUsageReport() {
 
   const reportItem: LLMUsageRangeReportItem | undefined = useMemo(() => {
     if (!data?.items?.length) return undefined;
-    return data.items.find((item) => item.user_id === Number(userId)) || data.items[0];
+    return data.items.find((item) => item.user_id === userId) || data.items[0];
   }, [data, userId]);
 
   const byModelRows = useMemo(() => {

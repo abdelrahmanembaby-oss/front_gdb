@@ -389,10 +389,6 @@ export const useStreaming = ({
         localStorage.setItem(`llm_model_${sessionId}`, modelValue);
       }
 
-      const [provider, model] = modelValue.includes(":")
-        ? modelValue.split(":")
-        : ["openai", modelValue];
-
       if (existingPlaceholderId) {
         currentMessageIdRef.current = existingPlaceholderId;
       } else {
@@ -403,7 +399,7 @@ export const useStreaming = ({
 
       await api.post(
         `/agent/stream`,
-        { query, llm_provider: provider, llm_model: model },
+        { query, llm_model: modelValue },
         {
           params: { session_id: sessionId },
           signal: abortControllerRef.current.signal,

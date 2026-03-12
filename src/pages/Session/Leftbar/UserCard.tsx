@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaSignOutAlt } from "react-icons/fa";
 import { IoSettingsOutline, IoPersonOutline } from "react-icons/io5";
+import { TbGift } from "react-icons/tb";
 import { useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
@@ -81,13 +82,20 @@ const UserCard = () => {
         </button>
       </DropdownTrigger>
       <DropdownMenu aria-label="User Actions" variant="flat">
-        {/* <DropdownItem
+        <DropdownItem
           key="profile"
           startContent={<IoPersonOutline />}
           onPress={() => navigate("/profile")}
         >
           My Profile
-        </DropdownItem> */}
+        </DropdownItem>
+        <DropdownItem
+          key="referrals"
+          startContent={<TbGift />}
+          onPress={() => navigate("/referrals")}
+        >
+          Referrals
+        </DropdownItem>
         <DropdownItem
           key="logout"
           className="text-danger"
@@ -212,7 +220,9 @@ const UserCard = () => {
                     <span className="font-bold text-sm leading-tight text-gray-800 truncate">
                       {fullName}
                     </span>
-                    <span className="text-[#2C798C] text-[10px] font-bold uppercase tracking-tighter mt-0.5">Free Plan</span>
+                    <span className="text-[#2C798C] text-[10px] font-bold uppercase tracking-tighter mt-0.5">
+                      ${user?.current_credit_balance?.toFixed(2) || "0.00"} Credits
+                    </span>
                   </motion.div>
                 )}
               </AnimatePresence>

@@ -60,6 +60,18 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     staleTime: 0, // Always fetch fresh messages when sessionId changes
   });
 
+  // Query for current session metadata (to check name)
+  const { data: sessions } = useQuery<SessionInfo[]>({
+    queryKey: ["sessions"],
+    queryFn: async () => {
+      const res = await api.get<SessionInfo[]>("/session");
+      return res.data;
+    },
+    enabled: isAuthenticated,
+  });
+
+  const currentSession = sessions?.find(s => s.session_id === sessionId);
+
   // Sync initialMessages to local state
   useEffect(() => {
     if (isFetched && initialMessages) {
@@ -120,6 +132,8 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       try {
         const isFirstMessage = messages.length === 0;
+        const isDefaultName = !currentSession || currentSession.name === "New Session";
+
         const humanMessage: Message = {
           id: crypto.randomUUID(),
           type: "human",
@@ -130,7 +144,8 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setMessages((prev) => [...prev, humanMessage]);
         setForceScrollToken((prev) => prev + 1);
 
-        if (isFirstMessage) {
+        // Only auto-name if it's the first message AND the user hasn't already renamed it
+        if (isFirstMessage && isDefaultName) {
           triggerAutoName(sessionId, text);
         }
 
@@ -139,7 +154,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         console.error("Send message error:", error);
       }
     },
-    [sessionId, isStreaming, messages.length, streamResponse, triggerAutoName]
+    [sessionId, isStreaming, messages.length, currentSession, streamResponse, triggerAutoName]
   );
 
   const value = {

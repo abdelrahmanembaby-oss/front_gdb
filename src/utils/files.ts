@@ -1,9 +1,9 @@
 import type { SessionFile } from "../types/session.types";
 import {
     FILE_TYPE_ICONS,
-    SUPPORTED_FORMATS,
 } from "./data";
 import type { FileType, FileTypeIconConfig } from "./data";
+import type { FormatConfig } from "../types/upload.types";
 
 export function getBasename(path?: string | null): string {
     if (!path) return "";
@@ -12,6 +12,13 @@ export function getBasename(path?: string | null): string {
     const parts = path.split("/").pop()?.split("\\").pop();
 
     return parts || "";
+}
+
+/** Like getBasename but strips the last extension (e.g. "roads.geojson" → "roads") */
+export function getStem(path?: string | null): string {
+    const base = getBasename(path);
+    const dot = base.lastIndexOf(".");
+    return dot > 0 ? base.slice(0, dot) : base;
 }
 
 export type FileClassification = {
@@ -34,6 +41,7 @@ export type FileClassificationOptions = {
     isGeoParquet?: boolean;
     kind?: string;  // Logical type from backend: vector | raster | tabular | document
     file_format?: string; // Canonical format from backend
+    supportedFormats?: Record<string, FormatConfig>; // Optional dynamic formats
 };
 
 export const classifyFile = (
@@ -43,28 +51,43 @@ export const classifyFile = (
     const lowerName = name.toLowerCase();
     const ext = "." + (lowerName.split(".").pop() || "");
 
-    // 1. Resolve format info from SUPPORTED_FORMATS if possible
-    let formatInfo = Object.values(SUPPORTED_FORMATS).find(
-        (f) =>
-            f.primaryExt.toLowerCase() === ext ||
-            f.alternatePrimaryExts?.some((alt) => alt.toLowerCase() === ext)
-    );
+    // 1. Resolve format info from supportedFormats if provided
+    let formatInfo: FormatConfig | undefined = undefined;
+    if (options.supportedFormats) {
+        formatInfo = Object.values(options.supportedFormats).find(
+            (f) =>
+                f.primaryExt.toLowerCase() === ext ||
+                f.alternatePrimaryExts?.some((alt) => alt.toLowerCase() === ext)
+        );
+    }
 
     // 2. Direct classification if Kind or File Format is provided (preferred)
     const knownKind = options.kind?.toLowerCase() || formatInfo?.kind;
     const format = options.file_format?.toLowerCase();
 
-    let isRaster = knownKind === "raster" || format === "cog" || format === "geotiff";
-    let isVector = knownKind === "vector" || format === "geoparquet" || format === "pmtiles" || format === "pbf" || format === "shp";
+    let isRaster = knownKind === "raster" || format === "cog" || format === "geotiff" || (format === "logical" && knownKind === "raster");
+    let isVector = 
+        knownKind === "vector" || 
+        format === "geoparquet" || 
+        format === "pmtiles" || 
+        format === "pbf" || 
+        format === "shp" || 
+        (format === "logical" && knownKind === "vector");
     
     // Vector and tabular files both have tables (attribute tables for vector, data tables for tabular)
-    let isTable = knownKind === "tabular" || knownKind === "vector" || format === "csv" || format === "parquet";
+    let isTable = 
+        knownKind === "tabular" || 
+        knownKind === "vector" || 
+        format === "csv" || 
+        format === "parquet" || 
+        (format === "logical" && knownKind !== "raster");
     
     const isPdf = (knownKind === "document" || knownKind === "other" || format === "pdf") && lowerName.endsWith(".pdf");
     const isWord = (knownKind === "document" || knownKind === "other" || format === "docx" || format === "doc") && (lowerName.endsWith(".doc") || lowerName.endsWith(".docx"));
     const isExcel = (knownKind === "tabular" || knownKind === "other" || format === "xlsx" || format === "xls") && (lowerName.endsWith(".xls") || lowerName.endsWith(".xlsx"));
     const isPowerPoint = (knownKind === "document" || knownKind === "other" || format === "pptx" || format === "ppt") && (lowerName.endsWith(".ppt") || lowerName.endsWith(".pptx"));
-    const isGdb = (knownKind === "vector" || format === "gdb") && (lowerName.endsWith(".gdb") || lowerName.endsWith(".gdb/"));
+    // Covers GDB (directory/ZIP) and GPKG — both are container formats with child layers
+    const isGdb = format === "gdb" || format === "gpkg" || (knownKind === "vector" && (lowerName.endsWith(".gdb") || lowerName.endsWith(".gdb/")));
 
     // Refine based on specific formats
     if (format === "cog" || format === "geotiff") isRaster = true;
@@ -133,12 +156,12 @@ export const classifyFile = (
 };
 
 
-export const filterToPrimaryFiles = (fileList: SessionFile[]) => {
+export const filterToPrimaryFiles = (fileList: SessionFile[], supportedFormats: Record<string, FormatConfig> = {}) => {
     const primaryExts = new Set<string>();
     const alternateToPrimary = new Map<string, string>();
     const allKnownSecondaryExts = new Set<string>();
 
-    Object.values(SUPPORTED_FORMATS).forEach((fmt) => {
+    Object.values(supportedFormats).forEach((fmt) => {
         const primary = fmt.primaryExt.toLowerCase();
         primaryExts.add(primary);
         

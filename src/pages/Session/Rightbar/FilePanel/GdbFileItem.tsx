@@ -10,10 +10,12 @@ import {
   FaChevronDown,
   FaChevronRight,
   FaCrosshairs,
+  FaDatabase,
   FaDownload,
   FaEllipsisH,
   FaEye,
   FaEyeSlash,
+  FaInfoCircle,
   FaTable,
   FaTrash,
 } from "react-icons/fa";
@@ -30,45 +32,34 @@ import {
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import type { SessionFile } from "../../../../types/session.types";
 import { FILE_TYPE_ICONS } from "../../../../utils/data";
-import { getBasename } from "../../../../utils/files";
+import { getStem } from "../../../../utils/files";
 import { encodeGdbLayerName } from "../../../../utils/gdb";
 import { LayerType } from "@/constants/layerTypes";
 
 interface GdbFileItemProps {
   file: SessionFile;
   onViewTable: (file: SessionFile) => void;
+  onViewMetadata: (file: SessionFile) => void;
   onDownload: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
-  onExportLayer?: (gdbPath: string, layer: string, format: string) => void;
-  exportProgress?: Record<string, { status: string; progress: number | null; format?: string; taskId?: number }>;
-  onCancelExport?: (gdbPath: string, layer: string) => void;
 }
-
-const EXPORT_FORMATS = [
-  { label: "Export as GeoJSON", value: "GeoJSON" },
-  { label: "Export as GPKG", value: "GPKG" },
-  { label: "Export as Shapefile", value: "Shapefile" },
-  { label: "Export as CSV", value: "CSV" },
-];
 
 const GdbLayerItem: React.FC<{
   gdbPath: string;
   assetId: string;
   layerName: string;
+  size?: string;
   isTemp: boolean;
+  metadata?: any;
   onViewTable: (file: SessionFile) => void;
-  onExportLayer?: (assetId: string, layer: string, format: string) => void;
-  exportProgress?: Record<string, { status: string; progress: number | null; format?: string; taskId?: number }>;
-  onCancelExport?: (assetId: string, layer: string) => void;
-}> = ({ gdbPath, assetId, layerName, isTemp, onViewTable, onExportLayer, exportProgress, onCancelExport }) => {
+  onViewMetadata: (file: SessionFile) => void;
+}> = ({ gdbPath, assetId, layerName, size, isTemp, metadata, onViewTable, onViewMetadata }) => {
   const dispatch = useDispatch();
   const { zoomToLayer } = useZoomToLayer();
   const queryClient = useQueryClient();
   const { id: sessionId } = useParams<{ id: string }>();
   const selectedLayers = useSelector(selectSelectedLayers);
-  
-  // Note: For GDB layers, we currently use a composite layerKey for the store name, 
-  // but we MUST provide the assetId for logical identification.
+
   const layerKey = useMemo(
     () => encodeGdbLayerName(gdbPath, layerName),
     [gdbPath, layerName]
@@ -78,8 +69,6 @@ const GdbLayerItem: React.FC<{
     (layer) => layer.assetId === assetId && layer.name === layerKey && layer.layerType === LayerType.VECTOR
   );
   const VectorIcon = FILE_TYPE_ICONS.VECTOR.icon;
-  const exportKey = `${assetId}::${layerName}`;
-  const exportState = exportProgress?.[exportKey];
 
   const toggleSelection = async () => {
     if (isSelected) {
@@ -96,11 +85,15 @@ const GdbLayerItem: React.FC<{
   };
 
   const handleViewTable = () => {
-    onViewTable({ name: layerKey, asset_id: assetId, size: "", is_temp: isTemp });
+    onViewTable({ name: layerKey, asset_id: assetId, size: "", is_temp: isTemp, metadata });
+  };
+
+  const handleViewMetadata = () => {
+    onViewMetadata({ name: layerKey, asset_id: assetId, size: "", is_temp: isTemp, metadata });
   };
 
   const handleZoomToLayer = () => {
-    zoomToLayer({ layerType: LayerType.VECTOR, assetId, name: layerKey });
+    zoomToLayer({ layerType: LayerType.VECTOR, assetId, name: layerKey, metadata });
   };
 
   return (
@@ -126,37 +119,9 @@ const GdbLayerItem: React.FC<{
               {layerName}
             </span>
             <div className="flex items-center text-[10px] text-gray-500 gap-1">
-              <span>Layer</span>
+              {size && <><span>{size}</span><span className="w-0.5 h-0.5 rounded-full bg-gray-400" /></>}
+              <span>Vector</span>
             </div>
-            {exportState && (
-              <div className="text-[10px] text-blue-600 flex items-center gap-2">
-                {exportState.status === "SUCCESS"
-                  ? "Export complete"
-                  : exportState.status === "FAILURE"
-                    ? "Export failed"
-                    : exportState.status === "CANCELLED"
-                      ? "Export cancelled"
-                      : "Exporting"}{" "}
-                {exportState.progress !== null && exportState.progress !== undefined
-                  ? `(${Math.round(exportState.progress)}%)`
-                  : ""}
-                {onCancelExport &&
-                  exportState.status !== "SUCCESS" &&
-                  exportState.status !== "FAILURE" &&
-                  exportState.status !== "CANCELLED" && (
-                    <button
-                      type="button"
-                      className="text-[10px] text-red-600 hover:text-red-700"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onCancelExport(assetId, layerName);
-                      }}
-                    >
-                      Cancel
-                    </button>
-                  )}
-              </div>
-            )}
           </div>
         </div>
 
@@ -175,21 +140,19 @@ const GdbLayerItem: React.FC<{
               View Table
             </DropdownItem>
             <DropdownItem
+              key={`${layerKey}-view-metadata`}
+              startContent={<FaInfoCircle />}
+              onClick={handleViewMetadata}
+            >
+              View Metadata
+            </DropdownItem>
+            <DropdownItem
               key={`${layerKey}-zoom-layer`}
               startContent={<FaCrosshairs />}
               onClick={handleZoomToLayer}
             >
               Zoom to Layer
             </DropdownItem>
-            {EXPORT_FORMATS.map((format) => (
-              <DropdownItem
-                key={`${layerKey}-export-${format.value}`}
-                startContent={<FaDownload />}
-                onClick={() => onExportLayer?.(assetId, layerName, format.value)}
-              >
-                {format.label}
-              </DropdownItem>
-            ))}
           </DropdownMenu>
         </Dropdown>
       </div>
@@ -200,16 +163,14 @@ const GdbLayerItem: React.FC<{
 export const GdbFileItem: React.FC<GdbFileItemProps> = ({
   file,
   onViewTable,
+  onViewMetadata,
   onDownload,
   onDelete,
-  onExportLayer,
-  exportProgress,
-  onCancelExport,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const [isOpen, setIsOpen] = useState(false);
 
-  const { data: layers = [], isLoading } = useQuery<string[]>({
+  const { data: layers = [], isLoading } = useQuery<{ layer_name: string; asset_id: string; size?: string; metadata?: any }[]>({
     queryKey: ["gdb-layers", sessionId, file.asset_id],
     queryFn: async () => {
       if (!sessionId) return [];
@@ -220,8 +181,6 @@ export const GdbFileItem: React.FC<GdbFileItemProps> = ({
     },
     enabled: !!sessionId && isOpen,
   });
-  const DefaultIcon = FILE_TYPE_ICONS.DEFAULT.icon;
-
   return (
     <li className="bg-gray-50 p-1.5 rounded-md">
       <div className="flex justify-between items-center">
@@ -235,21 +194,21 @@ export const GdbFileItem: React.FC<GdbFileItemProps> = ({
           </button>
 
           <div className="flex-shrink-0">
-            <DefaultIcon
-              size={FILE_TYPE_ICONS.DEFAULT.size}
-              className={FILE_TYPE_ICONS.DEFAULT.className}
-              title="GDB"
+            <FaDatabase
+              size={13}
+              className="text-amber-600"
+              title={file.file_format === "gpkg" ? "GeoPackage" : "Geodatabase"}
             />
           </div>
 
           <div className="flex flex-col min-w-0">
             <span className="text-xs font-medium text-gray-800 truncate" title={file.name}>
-              {getBasename(file.name)}
+              {getStem(file.name)}
             </span>
             <div className="flex items-center text-[10px] text-gray-500 gap-1">
               <span>{file.size}</span>
               <span className="w-0.5 h-0.5 rounded-full bg-gray-400" />
-              <span>Geodatabase</span>
+              <span>{file.file_format === "gpkg" ? "GeoPackage" : "Geodatabase"}</span>
             </div>
           </div>
         </div>
@@ -261,6 +220,20 @@ export const GdbFileItem: React.FC<GdbFileItemProps> = ({
             </button>
           </DropdownTrigger>
           <DropdownMenu aria-label="GDB actions">
+            <DropdownItem
+              key={`${file.name}-view-metadata`}
+              startContent={<FaInfoCircle />}
+              onClick={() => onViewMetadata(file)}
+            >
+              View Metadata
+            </DropdownItem>
+            <DropdownItem
+              key={`${file.name}-zoom-layer`}
+              startContent={<FaCrosshairs />}
+              onClick={() => zoomToLayer({ layerType: LayerType.VECTOR, assetId: file.asset_id, name: file.name, metadata: file.metadata })}
+            >
+              Zoom to Layer
+            </DropdownItem>
             <DropdownItem
               key={`${file.name}-download`}
               startContent={<FaDownload />}
@@ -290,15 +263,18 @@ export const GdbFileItem: React.FC<GdbFileItemProps> = ({
             <ul className="space-y-1.5">
               {layers.map((layer) => (
                 <GdbLayerItem
-                  key={`${file.asset_id}-${layer}`}
+                  key={`${file.asset_id}-${layer.layer_name}`}
                   gdbPath={file.name}
-                  assetId={file.asset_id}
-                  layerName={layer}
+                  assetId={layer.asset_id}
+                  layerName={layer.layer_name}
+                  size={layer.size}
                   isTemp={file.is_temp}
+                  metadata={layer.metadata}
                   onViewTable={onViewTable}
-                  onExportLayer={onExportLayer}
-                  exportProgress={exportProgress}
-                  onCancelExport={onCancelExport}
+                  onViewMetadata={(f) => {
+                    // Enrich with layer metadata if available
+                    onViewMetadata({ ...f, metadata: layer.metadata });
+                  }}
                 />
               ))}
             </ul>

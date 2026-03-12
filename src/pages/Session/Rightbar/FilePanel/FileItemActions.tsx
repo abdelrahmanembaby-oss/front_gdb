@@ -9,6 +9,7 @@ import {
   FaCrosshairs,
   FaDownload,
   FaEllipsisH,
+  FaInfoCircle,
   FaTable,
   FaTrash
 } from "react-icons/fa";
@@ -19,6 +20,7 @@ interface FileItemActionsProps {
   isTableFile: boolean;
   canZoom?: boolean;
   onViewTable: () => void;
+  onViewMetadata: () => void;
   onDownload: () => void;
   onDelete: () => void;
   onZoomToLayer?: () => void;
@@ -29,6 +31,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
   isTableFile,
   canZoom = false,
   onViewTable,
+  onViewMetadata,
   onDownload,
   onDelete,
   onZoomToLayer,
@@ -51,6 +54,14 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           </DropdownItem>
         )}
 
+        <DropdownItem
+          key={`${file.name}-view-metadata`}
+          startContent={<FaInfoCircle />}
+          onClick={onViewMetadata}
+        >
+          View Metadata
+        </DropdownItem>
+
         {canZoom && onZoomToLayer && (
           <DropdownItem
             key={`${file.name}-zoom-layer`}
@@ -61,13 +72,16 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           </DropdownItem>
         )}
 
-        <DropdownItem
-          key={`${file.name}-download`}
-          startContent={<FaDownload />}
-          onClick={onDownload}
-        >
-          Download
-        </DropdownItem>
+        {/* Hide download for logical assets until materialization is implemented */}
+        {!file.metadata?.is_logical && (
+          <DropdownItem
+            key={`${file.name}-download`}
+            startContent={<FaDownload />}
+            onClick={onDownload}
+          >
+            Download
+          </DropdownItem>
+        )}
 
         <DropdownItem
           key={`${file.name}-delete`}

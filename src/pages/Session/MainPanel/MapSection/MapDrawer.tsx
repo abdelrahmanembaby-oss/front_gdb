@@ -4,6 +4,7 @@ import {
   setSelectedLayers,
   selectViewState,
   setViewState,
+  selectCurrentBasemapId,
 } from "@/redux/slices/mapSlice";
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
@@ -19,6 +20,8 @@ import Popup from "./Popup";
 import MapEffects from "./MapEffects";
 import SelectedFeatureLayer from "./SelectedFeatureLayer";
 import { useMapClick } from "./hooks/useMapClick";
+import { useMapUsageTracker } from "@/hooks/useMapUsageTracker";
+import { usePublicConfig } from "@/hooks/usePublicConfig";
 
 interface MapDrawerProps {
   isExpanded: boolean;
@@ -28,8 +31,21 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const dispatch = useDispatch();
   const { id: sessionId } = useParams<{ id: string }>();
   const persistedViewState = useSelector(selectViewState);
+  const currentBasemapId = useSelector(selectCurrentBasemapId);
 
   const { popupInfo, selectedFeatures, handleFeatureClick, handleClosePopup } = useMapClick();
+  const tracker = useMapUsageTracker(sessionId, currentBasemapId);
+  const { data: publicConfig } = usePublicConfig();
+
+  const vectorHost = useMemo(() => {
+    try { return publicConfig?.vector_tile_server ? new URL(publicConfig.vector_tile_server).host : null; }
+    catch { return null; }
+  }, [publicConfig?.vector_tile_server]);
+
+  const rasterHost = useMemo(() => {
+    try { return publicConfig?.raster_tile_server ? new URL(publicConfig.raster_tile_server).host : null; }
+    catch { return null; }
+  }, [publicConfig?.raster_tile_server]);
 
   // Snapshot once on mount — initialViewState is only read by MapLibre on first render.
   // useRef prevents recomputing on every moveEnd (persistedViewState changes frequently).
@@ -52,18 +68,29 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     url: string,
     resourceType: maplibregl.ResourceType | undefined
   ) => {
-    // 1. Mapbox Authentication
+    // 1. Mapbox Authentication & Usage Tracking
     if (isMapboxURL(url)) {
+      // Only track tiles as they are the main usage metrics
+      if (resourceType === "Tile") {
+        tracker.increment("MAPBOX_TILE");
+      }
       return transformMapboxUrl(url, resourceType, config.mapboxApiKey);
     }
 
     // 2. External Tile Server — per-domain keys prevent vector/raster token collision
+    const urlObj = new URL(url);
+    const host = urlObj.host;
+
     if (
-      url.includes("devvtiles.griidai.com") ||
-      url.includes("devrtiles.griidai.com") ||
-      url.includes("localhost:8002")
+      host === vectorHost ||
+      host === rasterHost ||
+      host === "localhost:8002"
     ) {
-      const host = new URL(url).host;
+      if (resourceType === "Tile") {
+        const isRaster = host === rasterHost || url.toLowerCase().includes(".png");
+        tracker.increment(isRaster ? "RASTER_TILE" : "VECTOR_TILE");
+      }
+
       const apiKey = sessionStorage.getItem(`ext_tile_key_${host}`);
       if (apiKey) {
         return { url, headers: { "x-api-key": apiKey } };
@@ -72,6 +99,11 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
 
     // 3. Internal API Authentication
     if (url.includes(config.apiBaseUrl) || url.startsWith("/api/v1/")) {
+      // Track internal dynamic tiles as VECTOR_TILE
+      if (url.includes("/tiles/dynamic/") && resourceType === "Tile") {
+        tracker.increment("VECTOR_TILE");
+      }
+
       const token = localStorage.getItem("access_token");
       if (token) {
         return { url, headers: { Authorization: `Bearer ${token}` } };
@@ -79,7 +111,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     }
 
     return { url };
-  }, []);
+  }, [tracker, vectorHost, rasterHost]);
 
   const handleMapError = useCallback((evt: any) => {
     if (evt.error) console.error("[MapLibre]", evt.error);

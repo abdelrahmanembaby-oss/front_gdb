@@ -1,9 +1,8 @@
 import api from "../axios/Axios";
 import { SSEEventType } from "../constants/sseEvents";
-import { type PersistedUploadState, type FileProgress } from "../types/upload.types";
+import { type UploadSessionState, type FileProgress, type FormatConfig } from "../types/upload.types";
 import { ResumableUploadEngine } from "./ResumableUploadEngine";
 import type { UploadCompleteResponse } from "../types/api.types";
-import { SUPPORTED_FORMATS } from "../utils/data";
 import { getTaskMetadata, getTaskProgress } from "../utils/taskUtils";
 import { UploadProgressCalculator } from "../utils/uploadProgress";
 import store from "../redux/store";
@@ -17,13 +16,14 @@ interface UploadInstruction {
   upload_url: string;       // GCS resumable session URI
   upload_type: string;
   resume_offset?: number;   // Bytes already received by GCS
+  already_completed?: boolean;
 }
 
 export class UploadTaskManager {
   private static _instance: UploadTaskManager;
   
-  // Up to 2 files upload in parallel; chunks within each file are sequential (resumable protocol)
-  private static readonly MAX_PARALLEL_FILES = 2;
+  // Up to 4 files upload in parallel; chunks within each file are sequential (resumable protocol)
+  private static readonly MAX_PARALLEL_FILES = 4;
 
   static get instance() {
     if (!this._instance) this._instance = new UploadTaskManager();
@@ -35,7 +35,7 @@ export class UploadTaskManager {
   private controllers = new Map<string, Map<string, AbortController>>();
   private fileProgressMaps = new Map<string, Map<string, FileProgress>>(); // Temp storage during upload
 
-  private defaultState: PersistedUploadState = {
+  private defaultState: UploadSessionState = {
     phase: "idle",
     uploadPct: 0,
     processingPct: 0,
@@ -49,7 +49,7 @@ export class UploadTaskManager {
     duration: null,
   };
 
-  getState(sessionId: string): PersistedUploadState {
+  getState(sessionId: string): UploadSessionState {
     return store.getState().upload.sessions[sessionId] ?? { ...this.defaultState };
   }
 
@@ -58,15 +58,15 @@ export class UploadTaskManager {
     return this.inFlight.has(sessionId);
   }
 
-  private setState(sessionId: string, patch: Partial<PersistedUploadState>) {
+  private setState(sessionId: string, patch: Partial<UploadSessionState>) {
     store.dispatch(setSessionState({ sessionId, patch }));
   }
 
-  subscribe(sessionId: string, fn: (state: PersistedUploadState) => void) {
+  subscribe(sessionId: string, fn: (state: UploadSessionState) => void) {
     return () => {};
   }
 
-  subscribeGlobal(fn: (sessionId: string, state: PersistedUploadState) => void) {
+  subscribeGlobal(fn: (sessionId: string, state: UploadSessionState) => void) {
     return () => {};
   }
 
@@ -177,7 +177,6 @@ export class UploadTaskManager {
                             task.escalated_from_id != null;
 
         if (isEscalating) {
-           console.log(`[UploadTaskManager] Escalation detected for task ${taskId}. Resetting ${fp.filename} to 70%...`);
            const baseLoaded = UploadProgressCalculator.calculateLoaded(fp, 0, true);
            updatedFp = { ...fp, status: "processing" as const, loaded: baseLoaded };
         } else {
@@ -241,7 +240,7 @@ export class UploadTaskManager {
     const allTerminal = fileProgresses.every(f => ["completed", "failed", "cancelled"].includes(f.status));
     
     if (allTerminal || !hasTasks) {
-      let finalPhase: PersistedUploadState["phase"] = "done";
+      let finalPhase: UploadSessionState["phase"] = "done";
       if (completedCount === totalCount) {
         finalPhase = "done";
       } else if (completedCount > 0 && failedCount > 0) {
@@ -276,32 +275,21 @@ export class UploadTaskManager {
     files: File[],
     primaryExt: string,
     selectedFormat: string,
+    supportedFormats: Record<string, FormatConfig>, // 🚀 Use dynamic formats passed from UI
     onFilesUploaded: () => void
   ) {
     // 0. Concurrency Guard: Don't start if already in flight
-    // Check both inFlight promise AND phase to prevent race conditions
     const currentState = this.getState(sessionId);
 
-    // Check for in-flight in THIS tab
     if (this.inFlight.has(sessionId)) {
         return this.inFlight.get(sessionId);
     }
 
-    // Check for upload in OTHER tabs (via Redux state)
-    if (["uploading", "processing"].includes(currentState.phase)) {
-        // Allow it to proceed but warn - user might be in different tab
-    }
-
-    // 1. ALWAYS clear previous batch when starting new upload
-    // fileProgressMaps is in-memory and persists even when Redux state is filtered
-    // MUST delete unconditionally to prevent old files from reappearing
     this.fileProgressMaps.delete(sessionId);
 
     const prevState = this.getState(sessionId);
     const hasOldFiles = prevState.fileProgresses && prevState.fileProgresses.length > 0;
 
-    // Reset Redux state if starting a FRESH upload
-    // If we are in 'uploading' or 'processing' phase, we skip the reset to allow smooth resumption
     if (prevState.phase === "idle" && hasOldFiles) {
         this.setState(sessionId, {
             uploadPct: 0,
@@ -309,12 +297,10 @@ export class UploadTaskManager {
             processingTasks: [],
             taskProgresses: {},
             taskStatuses: {},
-            fileProgresses: [], // Clear old files immediately
+            fileProgresses: [],
         });
     }
 
-    // Initialize controller maps and fileProgressMaps early
-    // This prevents SSE events from being dropped if they arrive before /init completes
     if (!this.controllers.has(sessionId)) {
         this.controllers.set(sessionId, new Map());
     }
@@ -326,31 +312,54 @@ export class UploadTaskManager {
       phase: "uploading",
       primaryExt,
       selectedFormat,
-      startTime: Date.now(), // Always reset on new upload start
+      startTime: Date.now(),
       duration: null,
-      // Note: fileProgresses remains empty until /init returns
     });
 
     const uploadPromise = (async () => {
       try {
-        const cfg = SUPPORTED_FORMATS[selectedFormat];
+        const cfg = supportedFormats[selectedFormat];
         const primaryExts = [cfg?.primaryExt, ...(cfg?.alternatePrimaryExts || [])].map(e => e?.toLowerCase());
 
-        // Group files by basename - each basename = one asset
-        const groupsByBasename = new Map<string, File[]>();
+        const groupsByBasename = new Map<string, { files: File[]; filenameOverrides: Map<File, string> }>();
+
+        const getGdbPrefix = (f: File): string | null => {
+          const rel = (f as any).webkitRelativePath as string | undefined;
+          if (!rel) return null;
+          const match = rel.match(/(^|\/)([^/]+\.gdb)\//i);
+          return match ? match[2] : null;
+        };
+
         for (const file of files) {
-          const basename = file.name.replace(/\.[^/.]+$/, ""); // Remove extension
-          if (!groupsByBasename.has(basename)) {
-            groupsByBasename.set(basename, []);
+          const gdbPrefix = getGdbPrefix(file);
+          if (gdbPrefix) {
+            const key = gdbPrefix.toLowerCase();
+            if (!groupsByBasename.has(key)) {
+              groupsByBasename.set(key, { files: [], filenameOverrides: new Map() });
+            }
+            const group = groupsByBasename.get(key)!;
+            group.files.push(file);
+            const rel = (file as any).webkitRelativePath as string;
+            const gdbRelIdx = rel.toLowerCase().indexOf(gdbPrefix.toLowerCase());
+            group.filenameOverrides.set(file, rel.slice(gdbRelIdx));
+          } else {
+            const basename = file.name.replace(/\.[^/.]+$/, "");
+            const key = basename.toLowerCase();
+            if (!groupsByBasename.has(key)) {
+              groupsByBasename.set(key, { files: [], filenameOverrides: new Map() });
+            }
+            groupsByBasename.get(key)!.files.push(file);
           }
-          groupsByBasename.get(basename)!.push(file);
         }
 
-        // Process each basename group as a separate asset
         const allInstructions: Array<{ file: File; instruction: UploadInstruction; assetId: string; isPrimary: boolean }> = [];
 
-        for (const [basename, groupFiles] of groupsByBasename) {
-          const filesMeta = groupFiles.map(f => ({ filename: f.name, size_bytes: f.size }));
+        for (const [basename, group] of groupsByBasename) {
+          const { files: groupFiles, filenameOverrides } = group;
+          const filesMeta = groupFiles.map(f => ({
+            filename: filenameOverrides.get(f) ?? f.name,
+            size_bytes: f.size,
+          }));
 
           const initRes = await api.post<{
             asset_id: string;
@@ -358,36 +367,35 @@ export class UploadTaskManager {
           }>("/uploads/init", {
             session_id: sessionId,
             name: basename,
-            files: filesMeta
+            files: filesMeta,
+            ingestion_type: selectedFormat // 🚀 Pass selected format ID to backend
           });
 
-          // Map instructions back to files WITH asset_id
           initRes.data.files.forEach((instr, idx) => {
             const file = groupFiles[idx];
             const ext = "." + file.name.split(".").pop()?.toLowerCase();
             let isPrimary = true;
 
-            // Determine if this is the primary file for weighting
             if (selectedFormat.includes("shapefile")) {
               isPrimary = ext === ".shp";
             } else if (cfg && !primaryExts.includes(ext)) {
-              isPrimary = false;
+              // If format supports Zip, then .zip is also a primary file
+              if (cfg.supportsZip && ext === ".zip") {
+                isPrimary = true;
+              } else {
+                isPrimary = false;
+              }
             }
 
             allInstructions.push({
               file,
               instruction: instr,
-              assetId: initRes.data.asset_id,  // Store asset_id for each file
+              assetId: initRes.data.asset_id,
               isPrimary
             });
           });
         }
 
-        // Now we have all instructions for all files across all assets
-        const instructions = allInstructions.map(x => x.instruction);
-        const preprocessingEnabled = true; // Assume enabled by default
-        
-        // 2. CONSOLIDATED INITIALIZATION: Populate Redux state once with backend data
         let fileMap = this.fileProgressMaps.get(sessionId);
         if (!fileMap) {
             fileMap = new Map<string, FileProgress>();
@@ -395,10 +403,8 @@ export class UploadTaskManager {
         }
 
         allInstructions.forEach(({ file, instruction: instr, assetId, isPrimary }) => {
-          // Apply weighting (70/30) to all primary files since they all undergo preprocessing now.
-          const isWeighted = preprocessingEnabled && isPrimary;
+          const isWeighted = isPrimary; // Always weight primary files
 
-          // Use resume_offset directly — bytes already received by GCS
           let initialLoaded = instr.resume_offset || 0;
           if (isWeighted) initialLoaded = Math.round(initialLoaded * 0.7);
 
@@ -408,7 +414,7 @@ export class UploadTaskManager {
             loaded: initialLoaded,
             status: "pending",
             uploadId: instr.upload_id,
-            assetId: assetId,  // Store asset_id for task tracking
+            assetId: assetId,
             isResumed: (instr.resume_offset != null && instr.resume_offset > 0),
             isWeighted,
             file_format: instr.file_format as any || "raw"
@@ -417,10 +423,8 @@ export class UploadTaskManager {
           fileMap!.set(file.name, progress);
         });
 
-        // Update Redux with the fully calculated initial state
         this.syncProgressToRedux(sessionId, true);
 
-        // Create a map from filename to instruction for quick lookup
         const fileToInstructionMap = new Map<string, UploadInstruction>();
         allInstructions.forEach(({ file, instruction }) => {
           fileToInstructionMap.set(file.name, instruction);
@@ -431,13 +435,16 @@ export class UploadTaskManager {
         const uploadFile = async (file: File, instr: UploadInstruction) => {
           const fp = fileMap!.get(file.name)!;
           const isWeighted = fp.isWeighted || false;
-          console.log(`[UploadTaskManager] Starting upload for ${file.name}`, { instr, isWeighted });
+
+          if (instr.already_completed) {
+            fileMap!.set(file.name, { ...fp, status: "completed", loaded: fp.size });
+            this.syncProgressToRedux(sessionId, true);
+            return;
+          }
           
-          // Create per-file AbortController
           const fileController = new AbortController();
           this.controllers.get(sessionId)?.set(file.name, fileController);
 
-          // Store weighted status in FileProgress for later use and update status
           const updatedFp = { ...fp, status: "uploading" as const, isWeighted };
           fileMap!.set(file.name, updatedFp);
           this.syncProgressToRedux(sessionId, true);
@@ -445,9 +452,7 @@ export class UploadTaskManager {
           const onProgress = (loaded: number) => {
             const currentFp = fileMap!.get(file.name)!;
             const newLoaded = isWeighted ? Math.round(loaded * 0.7) : loaded;
-            // Fast in-memory update (no Redux overhead)
             fileMap!.set(file.name, { ...currentFp, loaded: newLoaded });
-            // Throttled Redux sync (max 2x per second)
             this.syncProgressToRedux(sessionId, true);
           };
 
@@ -456,16 +461,14 @@ export class UploadTaskManager {
             resumeOffset: instr.resume_offset || 0,
             onProgress: (loaded) => onProgress(loaded),
           });
+          
           await engine.run();
-          console.log(`[UploadTaskManager] Engine finished for ${file.name}`);
 
-          console.log(`[UploadTaskManager] Calling /complete for ${file.name} (upload_id: ${instr.upload_id})`);
           const res = await api.post<UploadCompleteResponse>(
             `/uploads/${instr.upload_id}/complete`,
             {},
             { signal: fileController.signal }
           );
-          console.log(`[UploadTaskManager] /complete response for ${file.name}:`, res.data);
 
           if (res.data.processing_tasks?.length) {
             const current = this.getState(sessionId).processingTasks;
@@ -473,26 +476,18 @@ export class UploadTaskManager {
                 processingTasks: Array.from(new Set([...current, ...res.data.processing_tasks])),
                 phase: "processing"
             });
-            // weighted file stays at 70% until SSE finishes it
           } else {
-            // Create new object instead of mutating (redux-persist freezes objects)
             const currentFp = fileMap!.get(file.name)!;
-
-            // Check if backend explicitly says asset is ready (preprocessing done/skipped)
             const assetReady = res.data.asset_status === "ready";
 
             if (isWeighted && !assetReady) {
-              console.log(`[UploadTaskManager] File ${file.name} waiting for processing.`);
               fileMap!.set(file.name, { ...currentFp, status: "processing" });
               this.setState(sessionId, { phase: "processing" });
             } else {
-              console.log(`[UploadTaskManager] File ${file.name} completed immediately.`);
               fileMap!.set(file.name, { ...currentFp, status: "completed", loaded: currentFp.size });
             }
           }
           this.syncProgressToRedux(sessionId, true);
-          
-          // Cleanup controller
           this.controllers.get(sessionId)?.delete(file.name);
         };
 
@@ -501,30 +496,21 @@ export class UploadTaskManager {
           while (pool.length > 0) {
             const file = pool.shift()!;
             const instr = fileToInstructionMap.get(file.name);
-            if (!instr) {
-              console.error(`[UploadTaskManager] No instruction found for file ${file.name}`);
-              continue;
-            }
+            if (!instr) continue;
             try {
-              // Check if canceled before starting
               if (this.controllers.get(sessionId)?.get(file.name)?.signal.aborted) {
                   throw new Error("canceled");
               }
               await uploadFile(file, instr);
             } catch (err: any) {
-              console.error(`[UploadTaskManager] Error uploading ${file.name}:`, err);
               const fp = fileMap!.get(file.name);
               if (!fp) continue;
-
               const isCancel = err.name === "CanceledError" || err.message === "canceled" || err.message === "Upload canceled" || err.message === "Part upload canceled";
-
-              // Create new object instead of mutating (redux-persist freezes objects)
               const updatedFp: FileProgress = isCancel
                 ? { ...fp, status: "cancelled", error: "Canceled" }
                 : { ...fp, status: "failed", error: err.message || "Failed" };
               fileMap!.set(file.name, updatedFp);
               this.syncProgressToRedux(sessionId, true);
-              // Don't re-throw, just let other workers continue
             }
           }
         });
@@ -533,9 +519,7 @@ export class UploadTaskManager {
 
         const state = this.getState(sessionId);
         const currentFileProgresses = Array.from(fileMap!.values());
-        console.log(`[UploadTaskManager] Final check. Files:`, currentFileProgresses);
 
-        // Determine final phase based on file completion status
         const completedCount = currentFileProgresses.filter(f => f.status === "completed").length;
         const failedCount = currentFileProgresses.filter(f => f.status === "failed").length;
         const cancelledCount = currentFileProgresses.filter(f => f.status === "cancelled").length;
@@ -544,11 +528,9 @@ export class UploadTaskManager {
         const allDoneOrCanceled = totalCount > 0 && currentFileProgresses.every(f => ["completed", "cancelled", "failed"].includes(f.status));
 
         if (state.phase === "processing") {
-          console.log(`[UploadTaskManager] Still in processing phase. Done count: ${completedCount}/${totalCount}`);
+          // continue
         } else if (allDoneOrCanceled) {
-          let finalPhase: PersistedUploadState["phase"] = "done";
-          console.log(`[UploadTaskManager] All files terminal. Success: ${completedCount}, Failed: ${failedCount}`);
-
+          let finalPhase: UploadSessionState["phase"] = "done";
           if (completedCount === totalCount) {
             finalPhase = "done";
             onFilesUploaded();
@@ -560,17 +542,25 @@ export class UploadTaskManager {
           } else if (failedCount > 0 && failedCount === totalCount) {
             finalPhase = "failed";
           }
-
           const duration = state.startTime ? Date.now() - state.startTime : null;
           this.setState(sessionId, { phase: finalPhase, duration });
         }
 
       } catch (err: any) {
-        console.error("[UploadTaskManager] Fatal session error:", err);
-        this.setState(sessionId, { phase: "failed" });
+        console.error("[Upload] Critical failure:", err);
+        
+        const detail = err?.response?.data?.detail;
+        const errorCode = typeof detail === 'object' ? detail.code : null;
+        const errorMessage = typeof detail === 'object' ? detail.message : (typeof detail === 'string' ? detail : "Upload failed");
+        
+        this.setState(sessionId, { 
+          phase: "failed",
+          errorCode,
+          errorMessage,
+          errorDetails: detail
+        });
       } finally {
         this.inFlight.delete(sessionId);
-        // clean up happens in clear()
       }
     })();
 
@@ -581,28 +571,17 @@ export class UploadTaskManager {
   async cancelFile(sessionId: string, filename: string) {
       const sessionControllers = this.controllers.get(sessionId);
       const controller = sessionControllers?.get(filename);
-      
       if (controller) {
           controller.abort();
           sessionControllers?.delete(filename);
       }
-      
       const state = this.getState(sessionId);
       const fp = state.fileProgresses.find(f => f.filename === filename);
-      const uploadId = fp?.uploadId;
-      
-      if (uploadId) {
-          try {
-              await api.delete(`/uploads/${uploadId}`);
-          } catch (e) {
-              console.warn("Failed to delete upload on server", e);
-          }
+      if (fp?.uploadId) {
+          try { await api.delete(`/uploads/${fp.uploadId}`); } catch (e) {}
       }
-      
-      // Update State
       const fileMap = this.fileProgressMaps.get(sessionId);
       if (fp && fileMap) {
-          // Create new object instead of mutating (redux-persist freezes objects)
           fileMap.set(filename, { ...fp, status: "cancelled", error: "Canceled", loaded: 0 });
           this.syncProgressToRedux(sessionId, true);
       }
@@ -610,12 +589,7 @@ export class UploadTaskManager {
 
   cancelSession(sessionId: string) {
     const state = this.getState(sessionId);
-    const isTerminal = ["done", "failed", "canceled"].includes(state.phase);
-    
-    // Don't kill active requests if we are already done/failed/canceled
-    // (This allows the /complete call to finish even if UI triggers a clear)
-    if (isTerminal) return;
-
+    if (["done", "failed", "canceled"].includes(state.phase)) return;
     const sessionControllers = this.controllers.get(sessionId);
     if (sessionControllers) {
         sessionControllers.forEach(c => c.abort());
@@ -623,65 +597,39 @@ export class UploadTaskManager {
     }
   }
 
-  /**
-   * Cancel upload - can cancel specific files or entire session.
-   * This is the method called from UploadPanel.
-   */
   async cancelUpload(sessionId: string, files?: File[]) {
     const state = this.getState(sessionId);
     if (["done", "failed", "canceled"].includes(state.phase)) return;
-
-    // Abort all in-flight requests first
     const sessionControllers = this.controllers.get(sessionId);
 
     if (files && files.length > 0 && sessionControllers) {
-      // Cancel specific files
       for (const file of files) {
         const controller = sessionControllers.get(file.name);
         if (controller) {
           controller.abort();
           sessionControllers.delete(file.name);
         }
-
         const fp = state.fileProgresses.find(f => f.filename === file.name);
         if (fp?.uploadId) {
-          try {
-            await api.delete(`/uploads/${fp.uploadId}`);
-          } catch (e) {
-            console.warn(`Failed to cancel upload ${fp.uploadId} on server:`, e);
-          }
+          try { await api.delete(`/uploads/${fp.uploadId}`); } catch (e) {}
         }
-
-        // Update file progress state
         const fileMap = this.fileProgressMaps.get(sessionId);
         const localFp = fileMap?.get(file.name);
         if (localFp && fileMap) {
-          // Create new object instead of mutating (redux-persist freezes objects)
           fileMap.set(file.name, { ...localFp, status: "cancelled", error: "Cancelled by user", loaded: 0 });
         }
       }
       this.syncProgressToRedux(sessionId, true);
     } else {
-      // Cancel entire session
       if (sessionControllers) {
         sessionControllers.forEach(c => c.abort());
         this.controllers.delete(sessionId);
       }
-
-      // 🔹 INDUSTRIAL PURGE: Cancel ALL uploads on backend, including completed ones.
-      // This ensures that 'Cancel' truly clears all records as requested.
       for (const fp of state.fileProgresses) {
         if (fp.uploadId) {
-          try {
-            console.log(`[UploadTaskManager] Purging upload ${fp.uploadId} (${fp.filename})`);
-            await api.delete(`/uploads/${fp.uploadId}`);
-          } catch (e) {
-            console.warn(`Failed to purge upload ${fp.uploadId} on server:`, e);
-          }
+          try { await api.delete(`/uploads/${fp.uploadId}`); } catch (e) {}
         }
       }
-
-      // Mark all files as cancelled
       const fileMap = this.fileProgressMaps.get(sessionId);
       if (fileMap) {
         for (const [filename, fp] of fileMap.entries()) {
@@ -689,7 +637,6 @@ export class UploadTaskManager {
         }
       }
     }
-
     this.setState(sessionId, { phase: "canceled" });
   }
 }

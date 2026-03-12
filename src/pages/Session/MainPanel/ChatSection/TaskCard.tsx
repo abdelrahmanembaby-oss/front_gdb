@@ -6,11 +6,16 @@ import type { TaskDetails } from "../../../../types/api.types";
 import type { TaskStep } from "../../../../types/chat.types";
 import { getTaskProgress } from "@/utils/taskUtils";
 
+type TimelineItem =
+  | { kind: "step"; key: string; order: number; data: TaskStep }
+  | { kind: "task"; key: string; order: number; data: TaskDetails };
+
 interface TaskCardProps {
   parent: TaskDetails;
   dbChildren: TaskDetails[];
   stepChildren: TaskStep[];
   isSummarizing: boolean;
+  itemOrderMap: Record<string, number>; // step_id | task_id → arrival order
 }
 
 const renderStatusIcon = (status: string) => {
@@ -29,9 +34,25 @@ const renderStatusIcon = (status: string) => {
   }
 };
 
-const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, isSummarizing }) => {
+const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, isSummarizing, itemOrderMap }) => {
   const hasChildren = dbChildren.length > 0 || stepChildren.length > 0;
   const parentProgress = getTaskProgress(parent);
+
+  // Merge steps and child tasks into a single timeline sorted by arrival order
+  const timeline: TimelineItem[] = [
+    ...stepChildren.map((s) => ({
+      kind: "step" as const,
+      key: s.step_id,
+      order: itemOrderMap[s.step_id] ?? 9999,
+      data: s,
+    })),
+    ...dbChildren.map((t) => ({
+      kind: "task" as const,
+      key: t.task_id,
+      order: itemOrderMap[t.task_id] ?? 9999,
+      data: t,
+    })),
+  ].sort((a, b) => a.order - b.order);
 
   return (
     <div className="flex items-start gap-2 justify-start animate-in fade-in slide-in-from-left-4 duration-500">
@@ -81,55 +102,54 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, i
                 <div className="relative pl-2 pt-2">
                   <div className="absolute left-[15px] top-4 bottom-4 w-[2px] bg-slate-100" />
                   <div className="space-y-5">
-                    {dbChildren.sort((a, b) => a.task_id - b.task_id).map((child, idx) => (
-                      <div
-                        key={child.task_id}
-                        className="relative flex items-start gap-4 animate-in fade-in slide-in-from-left-2 duration-300"
-                        style={{ animationDelay: `${idx * 60}ms`, animationFillMode: "both" }}
-                      >
-                        <div className="relative z-10 bg-white p-0.5 rounded-full mt-1">
-                          {renderStatusIcon(child.status)}
-                        </div>
-                        <div className="flex flex-col gap-0.5">
-                          <div className="flex items-center gap-2">
-                            <span className={`text-sm font-medium ${child.status === TaskStatus.PROGRESS ? "text-blue-600" : "text-slate-700"}`}>
-                              {child.name.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase())}
-                            </span>
-                            {child.status === TaskStatus.SUCCESS && (
-                              <span className="text-[10px] font-bold text-green-600 bg-green-50 px-1.5 py-0.5 rounded uppercase">Done</span>
-                            )}
-                          </div>
-                          <span className="text-xs text-slate-500">
-                            {child.progress_message || (child.status === TaskStatus.SUCCESS ? "Completed successfully" : "Waiting…")}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
+                    {timeline.map((item, idx) => {
+                      const isRunning =
+                        item.kind === "step"
+                          ? item.data.status === "progress"
+                          : item.data.status === TaskStatus.PROGRESS;
+                      const isDone =
+                        item.kind === "step"
+                          ? item.data.status === "success"
+                          : item.data.status === TaskStatus.SUCCESS;
+                      const label =
+                        item.kind === "step"
+                          ? item.data.step_name
+                          : item.data.name.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
+                      const sublabel =
+                        item.kind === "step"
+                          ? item.data.message || (isDone ? "Completed successfully" : "Running…")
+                          : item.data.progress_message || (isDone ? "Completed successfully" : "Waiting…");
+                      const status = item.kind === "step" ? item.data.status : item.data.status;
 
-                    {stepChildren.map((step, idx) => (
-                      <div
-                        key={step.step_id}
-                        className="relative flex items-start gap-4 animate-in fade-in slide-in-from-left-2 duration-300"
-                        style={{ animationDelay: `${idx * 60}ms`, animationFillMode: "both" }}
-                      >
-                        <div className="relative z-10 bg-white p-0.5 rounded-full mt-1">
-                          {renderStatusIcon(step.status)}
-                        </div>
-                        <div className="flex flex-col gap-0.5">
-                          <div className="flex items-center gap-2">
-                            <span className={`text-sm font-medium ${step.status === "progress" ? "text-blue-600" : "text-slate-700"}`}>
-                              {step.step_name}
-                            </span>
-                            {step.status === "success" && (
-                              <span className="text-[10px] font-bold text-green-600 bg-green-50 px-1.5 py-0.5 rounded uppercase">Done</span>
-                            )}
+                      return (
+                        <div
+                          key={item.key}
+                          className="relative flex items-start gap-4 animate-in fade-in slide-in-from-left-2 duration-300"
+                          style={{ animationDelay: `${idx * 60}ms`, animationFillMode: "both" }}
+                        >
+                          <div className="relative z-10 bg-white p-0.5 rounded-full mt-1">
+                            {renderStatusIcon(status)}
                           </div>
-                          <span className="text-xs text-slate-500">
-                            {step.message || (step.status === "success" ? "Completed successfully" : "Running…")}
-                          </span>
+                          <div className="flex flex-col gap-0.5 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className={`text-sm font-medium ${isRunning ? "text-blue-600" : "text-slate-700"}`}>
+                                {label}
+                              </span>
+                              {isDone && (
+                                <span className="text-[10px] font-bold text-green-600 bg-green-50 px-1.5 py-0.5 rounded uppercase">Done</span>
+                              )}
+                              {/* Show child task progress inline */}
+                              {item.kind === "task" && isRunning && item.data.progress_percent != null && (
+                                <span className="text-[10px] font-bold text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded">
+                                  {Math.round(item.data.progress_percent)}%
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-xs text-slate-500">{sublabel}</span>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -152,13 +172,23 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, i
                 </div>
               )}
 
-              {/* Status bar for tools or workflow before steps arrive */}
-              {(parent.tool_type !== "workflow" || !hasChildren) && (
+              {/* Status bar: always for tools, pre-steps for workflows, progress footer for active workflows */}
+              {parent.tool_type !== "workflow" && (
                 <div className="flex items-center gap-3 text-sm text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200">
                   <FaCircleNotch className={`animate-spin flex-shrink-0 ${parent.status === TaskStatus.PROGRESS ? "text-blue-400" : "text-slate-300"}`} />
-                  <span>
-                    {parent.progress_message || (parent.tool_type === "workflow" ? "Initializing workflow…" : "Executing tool…")}
-                  </span>
+                  <span>{parent.progress_message || "Executing tool…"}</span>
+                </div>
+              )}
+              {parent.tool_type === "workflow" && !hasChildren && (
+                <div className="flex items-center gap-3 text-sm text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200">
+                  <FaCircleNotch className="animate-spin flex-shrink-0 text-blue-400" />
+                  <span>{parent.progress_message || "Initializing workflow…"}</span>
+                </div>
+              )}
+              {parent.tool_type === "workflow" && hasChildren && parent.progress_message && parent.status === TaskStatus.PROGRESS && (
+                <div className="flex items-center gap-2 text-xs text-slate-400 pt-1 pl-1">
+                  <FaCircleNotch className="animate-spin flex-shrink-0" size={10} />
+                  <span>{parent.progress_message}</span>
                 </div>
               )}
             </>

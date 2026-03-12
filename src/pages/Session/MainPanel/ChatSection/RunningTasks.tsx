@@ -21,7 +21,9 @@ import type { TaskDetails } from "../../../../types/api.types";
 import TaskCard from "./TaskCard";
 import { useSession } from "../../context/SessionContext";
 
-type StepMap = Record<number, Record<string, TaskStep>>;
+type StepMap = Record<string, Record<string, TaskStep>>;
+// arrival order maps — monotonic counter per parent task
+type OrderMap = Record<string, Record<string, number>>; // parentId → itemKey → order
 
 interface RunningTasksProps {
 }
@@ -33,7 +35,11 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
   const processingTasksRef = useRef(processingTasks);
   const [inlineSteps, setInlineSteps] = useState<StepMap>({});
   const inlineStepsRef = useRef<StepMap>({});
-  const fallbackTimersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
+  const fallbackTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  // tracks arrival order of steps and child tasks per parent, for correct timeline ordering
+  const orderMapRef = useRef<OrderMap>({});
+  const [orderMap, setOrderMap] = useState<OrderMap>({});
+  const orderCounterRef = useRef<Record<string, number>>({});
 
   // Keep ref in sync so SSE callbacks always see current state without re-subscribing
   useEffect(() => {
@@ -44,7 +50,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
   const { subscribe } = useSSE();
   const queryClient = useQueryClient();
 
-  const clearFallback = (taskId: number) => {
+  const clearFallback = (taskId: string) => {
     if (fallbackTimersRef.current[taskId]) {
       clearTimeout(fallbackTimersRef.current[taskId]);
       delete fallbackTimersRef.current[taskId];
@@ -58,8 +64,8 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
         // First token of the agent response — kill any summarizing cards instantly
         Object.entries(processingTasksRef.current).forEach(([id, state]) => {
           if (state === "summarizing") {
-            clearFallback(Number(id));
-            dispatch(finishProcessing(Number(id)));
+            clearFallback(id);
+            dispatch(finishProcessing(id));
           }
         });
         return;
@@ -72,6 +78,20 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
         case SSEEventType.TASK_STEP: {
           const { task_id, step_id, step_name, status, message } = data;
           if (!task_id || !step_id) break;
+
+          // Record arrival order for this step (first time only)
+          const prevOrder = orderMapRef.current;
+          if (!prevOrder[task_id]?.[step_id]) {
+            const counter = (orderCounterRef.current[task_id] ?? 0);
+            orderCounterRef.current[task_id] = counter + 1;
+            const updatedOrder: OrderMap = {
+              ...prevOrder,
+              [task_id]: { ...(prevOrder[task_id] ?? {}), [step_id]: counter },
+            };
+            orderMapRef.current = updatedOrder;
+            setOrderMap(updatedOrder);
+          }
+
           const prev = inlineStepsRef.current;
           const updated: StepMap = {
             ...prev,
@@ -88,6 +108,21 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
         case SSEEventType.TASK_STATE: {
           const task = data;
           if (!task.toolcall_id && !task.parent_id) return;
+
+          // Record arrival order for child tasks (PENDING = first time we see them)
+          if (task.parent_id && task.status === TaskStatus.PENDING) {
+            const prevOrder = orderMapRef.current;
+            if (!prevOrder[task.parent_id]?.[task.task_id]) {
+              const counter = (orderCounterRef.current[task.parent_id] ?? 0);
+              orderCounterRef.current[task.parent_id] = counter + 1;
+              const updatedOrder: OrderMap = {
+                ...prevOrder,
+                [task.parent_id]: { ...(prevOrder[task.parent_id] ?? {}), [task.task_id]: counter },
+              };
+              orderMapRef.current = updatedOrder;
+              setOrderMap(updatedOrder);
+            }
+          }
 
           if (![TaskStatus.PENDING, TaskStatus.PROGRESS, TaskStatus.CANCELLED].includes(task.status)) {
             dispatch(startProcessing(task.task_id));
@@ -161,6 +196,8 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
     tasks
       .filter(t => !t.parent_id && (ACTIVE_TASK_STATUSES.has(t.status) || processingTasks[t.task_id]))
       .reduce((acc, t) => {
+        // Since task_id is now UUIDv7 (string), we compare lexicographically 
+        // which works for UUIDv7 because they are sequential in time.
         if (!acc[t.name] || t.task_id > acc[t.name].task_id) acc[t.name] = t;
         return acc;
       }, {} as Record<string, TaskDetails>)
@@ -172,7 +209,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
   return (
     <div className="flex flex-col gap-4">
       {rootTasks.map((parent) => {
-        const dbChildren = allSubTasks.filter(st => Number(st.parent_id) === Number(parent.task_id));
+        const dbChildren = allSubTasks.filter(st => st.parent_id === parent.task_id);
         const stepChildren = Object.values(inlineSteps[parent.task_id] ?? {});
         const isSummarizing = processingTasks[parent.task_id] === "summarizing";
 
@@ -183,6 +220,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
             dbChildren={dbChildren}
             stepChildren={stepChildren}
             isSummarizing={isSummarizing}
+            itemOrderMap={orderMap[parent.task_id] ?? {}}
           />
         );
       })}

@@ -13,17 +13,25 @@ const DevDashboardTools = lazy(() => import("./pages/DevDashboard/Tools"));
 const DevDashboardJobs = lazy(() => import("./pages/DevDashboard/Jobs"));
 const DevDashboardUsage = lazy(() => import("./pages/DevDashboard/Usage"));
 const DevDashboardPerformance = lazy(() => import("./pages/DevDashboard/Performance"));
-const DevDashboardPackages = lazy(() => import("./pages/DevDashboard/Packages"));
+const DevDashboardThirdPartyGovernanceHub = lazy(() => import("./pages/DevDashboard/ThirdPartyGovernanceHub"));
+const DevDashboardSettings = lazy(() => import("./pages/DevDashboard/Settings"));
 const DevDashboardUserUsage = lazy(
   () => import("./pages/DevDashboard/UserUsageReport")
 );
 const DevDashboardUserManagement = lazy(
   () => import("./pages/DevDashboard/UserManagement")
 );
+const DevDashboardMapUsage = lazy(
+  () => import("./pages/DevDashboard/MapUsageReport")
+);
+const DevDashboardPrompts = lazy(
+  () => import("./pages/DevDashboard/Prompts")
+);
 const GenerateTool = lazy(() => import("./pages/GenerateTool"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const Profile = lazy(() => import("./pages/Profile"));
+const Referrals = lazy(() => import("./pages/Referrals"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const App = () => {
@@ -45,6 +53,14 @@ const App = () => {
             element={
               <ProtectedRoute>
                 <Profile />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/referrals"
+            element={
+              <ProtectedRoute>
+                <Referrals />
               </ProtectedRoute>
             }
           />
@@ -98,6 +114,22 @@ const App = () => {
             }
           />
           <Route
+            path="/devdashboard/map-usage"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
+                <DevDashboardMapUsage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/devdashboard/prompts"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
+                <DevDashboardPrompts />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/devdashboard/performance"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
@@ -106,10 +138,18 @@ const App = () => {
             }
           />
           <Route
-            path="/devdashboard/packages"
+            path="/devdashboard/third-party-governance"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
-                <DevDashboardPackages />
+                <DevDashboardThirdPartyGovernanceHub />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/devdashboard/settings"
+            element={
+              <ProtectedRoute allowedRoles={["super_admin"]}>
+                <DevDashboardSettings />
               </ProtectedRoute>
             }
           />

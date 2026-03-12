@@ -13,7 +13,7 @@ import {
   TableRow,
 } from "@heroui/react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { FaArrowLeft, FaSearch, FaFilter } from "react-icons/fa";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../axios/Axios";
@@ -49,6 +49,7 @@ export default function DevUsage() {
   const [expandedUsers, setExpandedUsers] = useState<Set<number>>(new Set());
   const [expandedSessions, setExpandedSessions] = useState<Set<string>>(new Set());
   const [sessionPrompts, setSessionPrompts] = useState<Record<string, any[]>>({});
+  
 
   const toggleSet = <T,>(
     setter: React.Dispatch<React.SetStateAction<Set<T>>>,
@@ -65,7 +66,7 @@ export default function DevUsage() {
     queryKey: ["dev-users-all"],
     queryFn: async () => {
       // Fetch a large number of users for the dropdown (simplified)
-      const res = await api.get<PaginatedDevUserResponse>("/dev/users", {
+      const res = await api.get<PaginatedDevUserResponse>("/admin/users", {
         params: { page: 1, page_size: 100 },
       });
       return res.data;
@@ -84,13 +85,15 @@ export default function DevUsage() {
   // Unique Providers
   const providers = useMemo(() => {
     const unique = new Set<string>();
+    // Default system providers
     unique.add("openai");
     unique.add("google");
-    unique.add("anthropic");
-    unique.add("mistral");
-    unique.add("meta");
-    // Add from models if any
-    modelsData?.forEach(m => unique.add(m.provider));
+    unique.add("ollama");
+    // Extract from model values (e.g. openai:gpt-4 -> openai)
+    modelsData?.forEach(m => {
+      const p = m.value.includes(":") ? m.value.split(":")[0] : null;
+      if (p) unique.add(p);
+    });
     return ["all", ...Array.from(unique)];
   }, [modelsData]);
 
@@ -98,7 +101,10 @@ export default function DevUsage() {
   const filteredModels = useMemo(() => {
     if (!modelsData) return [];
     if (selectedProvider === "all") return modelsData;
-    return modelsData.filter(m => m.provider === selectedProvider);
+    return modelsData.filter(m => {
+      const p = m.value.includes(":") ? m.value.split(":")[0] : null;
+      return p === selectedProvider;
+    });
   }, [modelsData, selectedProvider]);
 
   // Report Query
@@ -110,7 +116,7 @@ export default function DevUsage() {
     return {
       start_date: startLocal.toISOString(),
       end_date: endLocal.toISOString(),
-      users: selectedUser === "all" ? undefined : [Number(selectedUser)],
+      users: selectedUser === "all" ? undefined : [selectedUser],
       models: selectedModel === "all" ? undefined : [selectedModel.replace(/^.*:/, "")], // Remove provider prefix if present
       providers: selectedProvider === "all" ? undefined : [selectedProvider],
       include_prompts: false,
@@ -258,7 +264,7 @@ export default function DevUsage() {
                 >
                   <option value="all">All Providers</option>
                   {providers.filter(p => p !== "all").map(p => (
-                    <option key={p} value={p}>{p.charAt(0).toUpperCase() + p.slice(1)}</option>
+                    <option key={p} value={p}>{p ? (p.charAt(0).toUpperCase() + p.slice(1)) : "Unknown"}</option>
                   ))}
                 </select>
               </div>
@@ -352,74 +358,12 @@ export default function DevUsage() {
           <div className="space-y-6 animate-in fade-in duration-500">
 
             {/* Stats Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <Card className="border border-slate-200 shadow-sm bg-white">
-                <CardBody className="p-6">
-                  <p className="text-sm font-semibold uppercase text-slate-500">Total Cost</p>
-                  <p className="text-3xl font-bold text-emerald-600 mt-2">
-                    ${aggregatedStats.totalCost.toFixed(4)}
-                  </p>
-                </CardBody>
-              </Card>
-              <Card className="border border-slate-200 shadow-sm bg-white">
-                <CardBody className="p-6">
-                  <p className="text-sm font-semibold uppercase text-slate-500">Total Tokens</p>
-                  <p className="text-3xl font-bold text-blue-600 mt-2">
-                    {aggregatedStats.totalTokens.toLocaleString()}
-                  </p>
-                  <div className="flex gap-2 text-xs text-slate-500 mt-1">
-                    <span>In: {(aggregatedStats.inputTokens / 1000).toFixed(1)}k</span>
-                    <span>Out: {(aggregatedStats.outputTokens / 1000).toFixed(1)}k</span>
-                  </div>
-                </CardBody>
-              </Card>
-              <Card className="border border-slate-200 shadow-sm bg-white">
-                <CardBody className="p-6">
-                  <p className="text-sm font-semibold uppercase text-slate-500">Active Users</p>
-                  <p className="text-3xl font-bold text-slate-700 mt-2">
-                    {aggregatedStats.userCount}
-                  </p>
-                </CardBody>
-              </Card>
-              <Card className="border border-slate-200 shadow-sm bg-white">
-                <CardBody className="p-6">
-                  <p className="text-sm font-semibold uppercase text-slate-500">Active Models</p>
-                  <p className="text-3xl font-bold text-slate-700 mt-2">
-                    {aggregatedStats.byModel.length}
-                  </p>
-                </CardBody>
-              </Card>
-            </div>
 
-            {/* Charts Area */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-              {/* Cost by Model */}
-              <Card className="border border-slate-200 shadow-sm">
-                <CardBody className="p-0">
-                  <div className="px-6 py-4 border-b border-slate-100">
-                    <h3 className="font-semibold text-slate-800">Cost by Model</h3>
-                  </div>
-                  <Table aria-label="Cost by model">
-                    <TableHeader>
-                      <TableColumn>Model</TableColumn>
-                      <TableColumn>Usage Cost</TableColumn>
-                      <TableColumn>%</TableColumn>
-                    </TableHeader>
-                    <TableBody>
-                      {aggregatedStats.byModel.map(([model, cost]) => (
-                        <TableRow key={model}>
-                          <TableCell className="font-medium text-slate-700">{model}</TableCell>
-                          <TableCell>${cost.toFixed(4)}</TableCell>
-                          <TableCell>
-                            {((cost / aggregatedStats.totalCost) * 100).toFixed(1)}%
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </CardBody>
-              </Card>
+            Charts Area
+            <div className="grid grid-cols-1 lg:grid- gap-6">
+
+
 
               {/* Cost by User (Top 10) */}
               <Card className="border border-slate-200 shadow-sm">
@@ -440,79 +384,108 @@ export default function DevUsage() {
                         const isUserExpanded = expandedUsers.has(user.user_id);
 
                         return (
-                          <>
+                          <React.Fragment key={`user-fragment-${user.user_id}`}>
+
                             {/* USER ROW */}
-                            <TableRow key={`user-${user.user_id}`}>
+                            <TableRow>
                               <TableCell>
-                                <button onClick={() =>
-                                  toggleSet(setExpandedUsers, user.user_id)
-                                }>
-                                  {isUserExpanded ? "▼" : "▶"} {user.user_name || user.user_email || `User ${user.user_id}`}
+                                <button
+                                  onClick={() => toggleSet(setExpandedUsers, user.user_id)}
+                                >
+                                  {isUserExpanded ? "▼" : "▶"}{" "}
+                                  {user.user_name || user.user_email || `User ${user.user_id}`}
                                 </button>
                               </TableCell>
 
-                              <TableCell>{user.input_cached_tokens?.toLocaleString() || 0}</TableCell>
-                              <TableCell>{user.input_uncached_tokens?.toLocaleString() || 0}</TableCell>
+                              <TableCell>{user.cached_tokens?.toLocaleString() || 0}</TableCell>
+
+                              <TableCell>
+                                {((user.input_tokens ?? 0) - (user.cached_tokens ?? 0)).toLocaleString()}
+                              </TableCell>
+
                               <TableCell>{user.output_tokens?.toLocaleString() || 0}</TableCell>
+
                               <TableCell>${user.total_cost_usd.toFixed(4)}</TableCell>
                             </TableRow>
 
                             {/* SESSIONS */}
                             {isUserExpanded &&
                               Object.entries(user.by_session || {}).map(([sessionId, session]: any) => {
-
                                 const isSessionExpanded = expandedSessions.has(sessionId);
 
                                 return (
-                                  <>
+                                  <React.Fragment key={`session-fragment-${sessionId}`}>
+
                                     {/* SESSION ROW */}
-                                    <TableRow key={`session-${sessionId}`}>
+                                    <TableRow>
                                       <TableCell className="pl-6">
-                                        <button onClick={() =>
-                                          toggleSet(setExpandedSessions, sessionId)
-                                        }>
+                                        <button
+                                          onClick={() =>
+                                            toggleSet(setExpandedSessions, sessionId)
+                                          }
+                                        >
                                           {isSessionExpanded ? "▼" : "▶"} Session {sessionId}
                                         </button>
                                       </TableCell>
 
-                                      <TableCell>{session.input_cached_tokens}</TableCell>
-                                      <TableCell>{session.input_uncached_tokens}</TableCell>
+                                      <TableCell>{session.cached_tokens?.toLocaleString() || 0}</TableCell>
+
+                                      <TableCell>
+                                        {((session.input_tokens ?? 0) - (session.cached_tokens ?? 0)).toLocaleString()}
+                                      </TableCell>
+
                                       <TableCell>{session.output_tokens}</TableCell>
+
                                       <TableCell>${session.total_cost_usd.toFixed(4)}</TableCell>
                                     </TableRow>
 
                                     {/* MODELS */}
                                     {isSessionExpanded &&
                                       Object.entries(session.by_model || {}).map(([modelName, model]: any) => (
-                                        <>
-                                          <TableRow key={`model-${sessionId}-${modelName}`}>
+                                        <React.Fragment key={`model-fragment-${sessionId}-${modelName}`}>
+
+                                          <TableRow>
                                             <TableCell className="pl-12 font-medium text-purple-600">
                                               {modelName}
                                             </TableCell>
 
-                                            <TableCell>{model.input_cached_tokens}</TableCell>
-                                            <TableCell>{model.input_uncached_tokens}</TableCell>
+                                            <TableCell>{model.cached_tokens?.toLocaleString() || 0}</TableCell>
+
+                                            <TableCell>
+                                              {((model.input_tokens ?? 0) - (model.cached_tokens ?? 0)).toLocaleString()}
+                                            </TableCell>
+
                                             <TableCell>{model.output_tokens}</TableCell>
+
                                             <TableCell>${model.total_cost_usd.toFixed(4)}</TableCell>
                                           </TableRow>
 
+                                          {/* PROMPTS */}
                                           {model.prompts?.map((prompt: any) => (
-                                            <TableRow key={prompt.prompt_truncated}>
+                                            <TableRow key={prompt.prompt}>
                                               <TableCell className="pl-20 text-xs text-slate-600">
-                                                {prompt.prompt_truncated}
+                                                {prompt.prompt}
                                               </TableCell>
-                                              <TableCell>{prompt.input_cached_tokens}</TableCell>
-                                              <TableCell>{prompt.input_uncached_tokens}</TableCell>
+
+                                              <TableCell>{prompt.cached_tokens?.toLocaleString() || 0}</TableCell>
+
+                                              <TableCell>
+                                                {((prompt.input_tokens ?? 0) - (prompt.cached_tokens ?? 0)).toLocaleString()}
+                                              </TableCell>
+
                                               <TableCell>{prompt.output_tokens}</TableCell>
+
                                               <TableCell>${prompt.cost_usd.toFixed(6)}</TableCell>
                                             </TableRow>
                                           ))}
-                                        </>
+
+                                        </React.Fragment>
                                       ))}
-                                  </>
+
+                                  </React.Fragment>
                                 );
                               })}
-                          </>
+                          </React.Fragment>
                         );
                       })}
                     </TableBody>
@@ -521,34 +494,11 @@ export default function DevUsage() {
               </Card>
             </div>
 
-            {/* Daily Trend */}
-            <Card className="border border-slate-200 shadow-sm">
-              <CardBody className="p-0">
-                <div className="px-6 py-4 border-b border-slate-100">
-                  <h3 className="font-semibold text-slate-800">Daily Usage Trend</h3>
-                </div>
-                <Table aria-label="Daily trend">
-                  <TableHeader>
-                    <TableColumn>Date</TableColumn>
-                    <TableColumn>Tokens</TableColumn>
-                    <TableColumn>Cost</TableColumn>
-                  </TableHeader>
-                  <TableBody>
-                    {aggregatedStats.byDay.map(([day, stats]) => (
-                      <TableRow key={day}>
-                        <TableCell>{day}</TableCell>
-                        <TableCell>{stats.tokens.toLocaleString()}</TableCell>
-                        <TableCell>${stats.cost.toFixed(4)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardBody>
-            </Card>
+
 
           </div>
         )}
       </div>
-    </div>
+    </div >
   );
 }

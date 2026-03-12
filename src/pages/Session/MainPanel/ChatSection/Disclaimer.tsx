@@ -22,10 +22,10 @@ const Disclaimer: React.FC<DisclaimerProps> = ({ onCreateSession, isCreatingSess
           />
           <div className="space-y-1">
             <h1 className="text-3xl font-extrabold text-gray-800 tracking-tight">
-              How can I help you?
+              Simplifying Spatial Engineering
             </h1>
             <p className="text-base text-gray-500 font-medium">
-              Upload data or describe a spatial task to get started.
+              Describe a spatial task to get started.
             </p>
           </div>
         </div>

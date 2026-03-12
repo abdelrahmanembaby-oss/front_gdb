@@ -21,7 +21,10 @@ import {
   Textarea,
   Checkbox,
   Pagination,
-  Skeleton
+  Skeleton,
+  Chip,
+  Tooltip,
+  Switch
 } from "@heroui/react";
 import PythonCodeEditor, { usePythonCodeValidation } from "../../components/PythonCodeEditor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -50,7 +53,7 @@ export default function Tools() {
   const [code, setCode] = useState("");
   const [isBackground, setIsBackground] = useState(false);
   const [isActive, setIsActive] = useState(true);
-  const [category, setCategory] = useState<string>("user");
+  const [visibility, setVisibility] = useState<string>("user");
   const [status, setStatus] = useState<"pending" | "approved" | "rejected">("approved");
   
   // Bundle Diff State
@@ -259,7 +262,7 @@ export default function Tools() {
     setCode("");
     setIsBackground(false);
     setIsActive(true);
-    setCategory("user");
+    setVisibility("user");
     setStatus("approved");
   };
 
@@ -281,7 +284,7 @@ export default function Tools() {
     setCode(item.code || "");
     setIsBackground(item.is_background || false);
     setIsActive(item.is_active !== undefined ? item.is_active : true);
-    setCategory(item.category || "user");
+    setVisibility(item.visibility || "user");
     setStatus(item.status || "approved");
     setModalMode("edit");
     onFormOpen();
@@ -324,7 +327,7 @@ export default function Tools() {
       code: code || undefined,
       is_background: isBackground,
       is_active: isActive,
-      category,
+      visibility,
       status
     };
 
@@ -523,10 +526,10 @@ export default function Tools() {
               <TableHeader>
                 <TableColumn>NAME</TableColumn>
                 <TableColumn>DISPLAY NAME</TableColumn>
-                <TableColumn>CATEGORY</TableColumn>
-                <TableColumn>IS BACKGROUND</TableColumn>
+                <TableColumn>SOURCE</TableColumn>
+                <TableColumn>VISIBILITY</TableColumn>
+                <TableColumn>EXECUTION</TableColumn>
                 <TableColumn>IS ACTIVE</TableColumn>
-                <TableColumn>CREATED AT</TableColumn>
                 <TableColumn>ACTIONS</TableColumn>
               </TableHeader>
               <TableBody
@@ -544,41 +547,52 @@ export default function Tools() {
                       {item.display_name || "—"}
                     </TableCell>
                     <TableCell>
-                      <span className={`px-2 py-1 rounded-full text-xs font-bold ${item.category === 'system' ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
-                        {item.category?.toUpperCase() || "USER"}
-                      </span>
+                      <Chip 
+                        size="sm" 
+                        variant="flat" 
+                        color={item.source === 'codebase' ? 'secondary' : 'primary'}
+                        className="font-bold uppercase text-[9px]"
+                      >
+                        {item.source}
+                      </Chip>
                     </TableCell>
                     <TableCell>
-                      {item.is_background ? "Yes" : "No"}
+                      <Chip size="sm" variant="bordered" color={item.visibility === 'user' ? 'success' : 'default'} className="font-bold uppercase text-[9px]">
+                        {item.visibility === 'user' ? "Exposed" : "Internal"}
+                      </Chip>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-[10px] uppercase font-bold text-slate-500">
+                        {item.is_background ? "Background" : "Inline"}
+                      </span>
                     </TableCell>
                     <TableCell>
                       {item.is_active ? "Yes" : "No"}
                     </TableCell>
                     <TableCell>
-                      {item.created_at
-                        ? new Date(item.created_at).toLocaleDateString()
-                        : "N/A"}
-                    </TableCell>
-                    <TableCell>
                       <div className="flex items-center gap-2">
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="light"
-                          color="primary"
-                          onPress={() => handleEdit(item)}
-                        >
-                          <FaEdit />
-                        </Button>
-                        <Button
-                          isIconOnly
-                          size="sm"
-                          variant="light"
-                          color="danger"
-                          onPress={() => handleDelete(item)}
-                        >
-                          <FaTrash />
-                        </Button>
+                        <Tooltip content="Edit Settings">
+                          <Button
+                            isIconOnly
+                            size="sm"
+                            variant="light"
+                            color="primary"
+                            onPress={() => handleEdit(item)}
+                          >
+                            <FaEdit />
+                          </Button>
+                        </Tooltip>
+                        <Tooltip content="Archive Tool">
+                          <Button
+                            isIconOnly
+                            size="sm"
+                            variant="light"
+                            color="danger"
+                            onPress={() => handleDelete(item)}
+                          >
+                            <FaTrash />
+                          </Button>
+                        </Tooltip>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -628,49 +642,46 @@ export default function Tools() {
                     className="flex-1"
                 />
                 <Select
-                  label="Category"
-                  selectedKeys={[category]}
+                  label="Visibility"
+                  selectedKeys={[visibility]}
                   onSelectionChange={(keys) => {
                     const selected = Array.from(keys)[0] as string;
-                    setCategory(selected);
+                    setVisibility(selected);
                   }}
                   className="flex-1"
                 >
-                  <SelectItem key="user">User Tool</SelectItem>
-                  <SelectItem key="system">System Task</SelectItem>
+                  <SelectItem key="user">Exposed to Agent</SelectItem>
+                  <SelectItem key="system">Internal Only</SelectItem>
                 </Select>
               </div>
 
-              <div className="flex gap-4">
-                  <Input
-                    label="Function Name"
-                    placeholder="main"
-                    value={functionName}
-                    onChange={(e) => setFunctionName(e.target.value)}
-                    className="flex-1"
-                  />
-                  <Select
-                    label="Status"
-                    selectedKeys={[status]}
-                    onSelectionChange={(keys) => {
-                        const selected = Array.from(keys)[0] as "pending" | "approved" | "rejected";
-                        setStatus(selected);
-                    }}
-                    className="flex-1"
-                  >
-                    <SelectItem key="pending">Pending</SelectItem>
-                    <SelectItem key="approved">Approved</SelectItem>
-                    <SelectItem key="rejected">Rejected</SelectItem>
-                  </Select>
-              </div>
-
-              <div className="flex items-center gap-6">
-                 <Checkbox isSelected={isBackground} onValueChange={setIsBackground}>
-                    Run in Background
-                 </Checkbox>
-                 <Checkbox isSelected={isActive} onValueChange={setIsActive}>
-                    Is Active
-                 </Checkbox>
+              <div className="flex gap-4 items-start">
+                  <div className="flex-1 space-y-4">
+                    <Input
+                        label="Function Name"
+                        placeholder="main"
+                        value={functionName}
+                        onChange={(e) => setFunctionName(e.target.value)}
+                        className="w-full"
+                    />
+                    <div className="flex items-center gap-6 pt-2">
+                        <Checkbox isSelected={isBackground} onValueChange={setIsBackground}>
+                            Run in Background
+                        </Checkbox>
+                        <Checkbox isSelected={isActive} onValueChange={setIsActive}>
+                            Is Active
+                        </Checkbox>
+                    </div>
+                  </div>
+                  {editingItem?.source === 'codebase' && (
+                    <div className="flex-1 p-4 bg-blue-50 border border-blue-100 rounded-xl flex gap-3">
+                        <FaCode className="text-blue-500 mt-1 shrink-0" size={16} />
+                        <div>
+                            <p className="text-[11px] font-bold text-blue-800 uppercase tracking-tighter">Codebase Managed</p>
+                            <p className="text-[10px] text-blue-600 leading-snug">This tool's implementation is managed in source files. Logic editing is disabled here.</p>
+                        </div>
+                    </div>
+                  )}
               </div>
 
               <Textarea
@@ -681,10 +692,18 @@ export default function Tools() {
                 minRows={2}
               />
 
-              <div className="space-y-2">
+              <div className="space-y-2 relative">
                   <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
                       <FaCode className="text-slate-400" /> Python Implementation
                   </h3>
+                  {editingItem?.source === 'codebase' && (
+                    <div className="absolute inset-0 top-7 bg-slate-900/10 z-20 flex items-center justify-center backdrop-blur-[1px] rounded-lg">
+                        <div className="bg-white px-4 py-2 rounded-full shadow-lg border border-slate-200 flex items-center gap-2">
+                            <FaCode className="text-slate-400" />
+                            <span className="text-xs font-bold text-slate-600">Source Controlled</span>
+                        </div>
+                    </div>
+                  )}
                   <PythonCodeEditor
                       value={code}
                       onChange={setCode}
@@ -694,8 +713,8 @@ export default function Tools() {
                           type: formType
                       }}
                       height="300px"
-                      showFormatButton={true}
-                      showValidation={true}
+                      showFormatButton={editingItem?.source !== 'codebase'}
+                      showValidation={editingItem?.source !== 'codebase'}
                   />
               </div>
 
@@ -766,7 +785,7 @@ export default function Tools() {
                         </span>
                       </div>
                       {result.status === 'new' && (
-                         <span className="text-xs text-green-700 font-medium">{result.display_name} • {result.category}</span>
+                         <span className="text-xs text-green-700 font-medium">{result.display_name} • {result.visibility}</span>
                       )}
                     </div>
                     

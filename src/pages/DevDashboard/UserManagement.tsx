@@ -30,7 +30,8 @@ import {
   FaKey,
   FaUserCheck,
   FaUserSlash,
-  FaTags
+  FaTags,
+  FaTrash
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
@@ -51,7 +52,7 @@ export default function UserManagement() {
   const [searchQuery, setSearch] = useState("");
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
-    userId: number | null;
+    userId: string | null;
     role: string | null;
     action: "add" | "remove" | null;
     userName: string | null;
@@ -62,6 +63,16 @@ export default function UserManagement() {
     action: null,
     userName: null,
   });
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    isOpen: boolean;
+    roleId: number | null;
+    roleName: string | null;
+  }>({
+    isOpen: false,
+    roleId: null,
+    roleName: null,
+  });
+
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
@@ -93,14 +104,14 @@ export default function UserManagement() {
   const { data: roles } = useQuery({
     queryKey: ["roles"],
     queryFn: async () => {
-      const res = await api.get<Role[]>("/dev/roles");
+      const res = await api.get<Role[]>("/admin/roles");
       return res.data;
     },
   });
 
   const createRoleMutation = useMutation({
     mutationFn: async (data: RoleCreateRequest) => {
-      await api.post("/dev/roles", data);
+      await api.post("/admin/roles", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["roles"] });
@@ -108,10 +119,24 @@ export default function UserManagement() {
     },
   });
 
+  const deleteRoleMutation = useMutation({
+    mutationFn: async (roleId: number) => {
+      await api.delete(`/admin/roles/${roleId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["roles"] });
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      setDeleteConfirm({ isOpen: false, roleId: null, roleName: null });
+    },
+    onError: (error: any) => {
+      alert(error.response?.data?.detail || "Failed to delete role");
+    }
+  });
+
   const { data, isLoading, isError } = useQuery({
     queryKey: ["users", page, pageSize, searchQuery],
     queryFn: async () => {
-      const res = await api.get<PaginatedUsersResponse>("/dev/users", {
+      const res = await api.get<PaginatedUsersResponse>("/admin/users", {
         params: {
           page,
           page_size: pageSize,
@@ -128,11 +153,11 @@ export default function UserManagement() {
       role,
       action,
     }: {
-      userId: number;
+      userId: string;
       role: string;
       action: "add" | "remove";
     }) => {
-      await api.post("/dev/users/roles", {
+      await api.post("/admin/users/roles", {
         user_id: userId,
         role,
         action,
@@ -145,7 +170,7 @@ export default function UserManagement() {
 
   const createUserMutation = useMutation({
     mutationFn: async (data: UserCreateRequest) => {
-      await api.post("/dev/users", data);
+      await api.post("/admin/users", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
@@ -155,8 +180,8 @@ export default function UserManagement() {
   });
 
   const updateUserMutation = useMutation({
-    mutationFn: async ({ userId, data }: { userId: number; data: UserUpdateRequest }) => {
-      await api.put(`/dev/users/${userId}`, data);
+    mutationFn: async ({ userId, data }: { userId: string; data: UserUpdateRequest }) => {
+      await api.put(`/admin/users/${userId}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
@@ -165,8 +190,8 @@ export default function UserManagement() {
   });
 
   const resetPasswordMutation = useMutation({
-    mutationFn: async ({ userId, password }: { userId: number; password: UserResetPasswordRequest }) => {
-      await api.post(`/dev/users/${userId}/reset-password`, password);
+    mutationFn: async ({ userId, password }: { userId: string; password: UserResetPasswordRequest }) => {
+      await api.post(`/admin/users/${userId}/reset-password`, password);
     },
     onSuccess: () => {
       resetPasswordModal.onClose();
@@ -177,7 +202,7 @@ export default function UserManagement() {
 
   const revokeSessionMutation = useMutation({
     mutationFn: async (sessionId: string) => {
-      await api.delete(`/dev/sessions/${sessionId}`);
+      await api.delete(`/admin/sessions/${sessionId}`);
     },
     onSuccess: (_, sessionId) => {
       setUserSessions((prev) =>
@@ -186,8 +211,19 @@ export default function UserManagement() {
     },
   });
 
+  const revokeAllSessionsMutation = useMutation({
+    mutationFn: async (userId: string) => {
+      await api.delete(`/admin/users/${userId}/sessions`);
+    },
+    onSuccess: () => {
+      setUserSessions((prev) =>
+        prev.map((s) => ({ ...s, is_revoked: true }))
+      );
+    },
+  });
+
   const handleRoleToggle = (
-    userId: number,
+    userId: string,
     role: string,
     currentlyHas: boolean,
     userName: string
@@ -285,7 +321,7 @@ export default function UserManagement() {
     setSelectedUser(user);
     sessionModal.onOpen();
     try {
-      const res = await api.get<UserAuthSession[]>(`/dev/users/${user.id}/sessions`);
+      const res = await api.get<UserAuthSession[]>(`/admin/users/${user.id}/sessions`);
       setUserSessions(res.data);
     } catch (error: any) {
       alert("Failed to fetch sessions");
@@ -627,6 +663,19 @@ export default function UserManagement() {
         cancelLabel="Cancel"
       />
 
+      {/* Role Deletion Confirmation */}
+      <ConfirmationModal
+        isOpen={deleteConfirm.isOpen}
+        onClose={() => setDeleteConfirm({ isOpen: false, roleId: null, roleName: null })}
+        onConfirm={() => deleteConfirm.roleId && deleteRoleMutation.mutate(deleteConfirm.roleId)}
+        title="Delete System Role"
+        message="Are you sure you want to permanently delete this role? This will also remove the role from all users currently assigned to it."
+        itemName={deleteConfirm.roleName || ""}
+        confirmLabel="Delete Role"
+        confirmColor="danger"
+        cancelLabel="Cancel"
+      />
+
       {/* Add User Modal */}
       <Modal isOpen={addModal.isOpen} onClose={addModal.onClose}>
         <ModalContent>
@@ -798,6 +847,16 @@ export default function UserManagement() {
             </div>
           </ModalBody>
           <ModalFooter>
+            {userSessions.some(s => !s.is_revoked) && (
+              <Button 
+                color="danger" 
+                variant="flat" 
+                onPress={() => selectedUser && revokeAllSessionsMutation.mutate(selectedUser.id)}
+                isLoading={revokeAllSessionsMutation.isPending}
+              >
+                Logout from All Devices
+              </Button>
+            )}
             <Button variant="flat" onPress={sessionModal.onClose}>Close</Button>
           </ModalFooter>
         </ModalContent>
@@ -833,19 +892,23 @@ export default function UserManagement() {
               <div className="flex flex-col gap-2">
                 <h3 className="text-sm font-semibold text-slate-700">Existing Roles</h3>
                 <div className="flex flex-wrap gap-2">
-                  {(roles || []).map((role) => (
-                    <Chip 
-                      key={role.id} 
-                      variant="flat"
-                      color={
-                        role.name === "super_admin" ? "warning" :
-                        role.name === "admin" ? "success" : 
-                        role.name === "developer" ? "secondary" : "default"
-                      }
-                    >
-                      {role.name}
-                    </Chip>
-                  ))}
+                  {(roles || []).map((role) => {
+                    const isSystemRole = ["super_admin", "admin", "developer", "user"].includes(role.name.toLowerCase());
+                    return (
+                      <Chip 
+                        key={role.id} 
+                        variant="flat"
+                        color={
+                          role.name === "super_admin" ? "warning" :
+                          role.name === "admin" ? "success" : 
+                          role.name === "developer" ? "secondary" : "default"
+                        }
+                        onClose={!isSystemRole ? () => setDeleteConfirm({ isOpen: true, roleId: role.id, roleName: role.name }) : undefined}
+                      >
+                        {role.name}
+                      </Chip>
+                    );
+                  })}
                 </div>
               </div>
               <p className="text-xs text-slate-500 italic border-t pt-2 mt-2">

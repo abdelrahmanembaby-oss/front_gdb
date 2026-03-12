@@ -20,6 +20,7 @@ import {
     FaEllipsisH,
     FaEye,
     FaEyeSlash,
+    FaInfoCircle,
     FaMap,
     FaTable,
     FaTrash,
@@ -29,6 +30,7 @@ import {
  import api from "../../../../../axios/Axios";
  import { useAuth } from "../../../../../hooks/useAuth";
  import { useZoomToLayer } from "../../../../../hooks/useZoomToLayer";
+ import { useSupportedFormats } from "../../../../../hooks/useSupportedFormats";
  import {
     addLayer,
     removeLayer,
@@ -47,6 +49,7 @@ import {
  interface TemporaryFilesProps {
     searchQuery?: string;
     onViewTable: (file: SessionFile) => void;
+    onViewMetadata: (file: SessionFile) => void;
     onMakePermanent: (file: SessionFile) => Promise<void>;
     onDownload: (file: SessionFile) => void;
     onDelete: (file: SessionFile) => void;
@@ -61,6 +64,7 @@ import {
  const TemporayFiles: React.FC<TemporaryFilesProps> = ({
     searchQuery = "",
     onViewTable,
+    onViewMetadata,
     onMakePermanent,
     onDownload,
     onDelete,
@@ -74,21 +78,23 @@ import {
     const { isAuthenticated } = useAuth();
     const dispatch = useDispatch();
     const { zoomToLayer } = useZoomToLayer();
+    
+    const { data: supportedFormats = {} } = useSupportedFormats();
 
     const selectedLayers = useSelector(selectSelectedLayers);
     const layerProgress = useSelector(selectLayerProgress);
 
     // Helper function to get file type icon
     const getFileTypeIcon = (filename: string, kind?: string, file_format?: string) => {
-        const classification = classifyFile(filename, { kind, file_format });
+        const classification = classifyFile(filename, { kind, file_format, supportedFormats });
         const IconComponent = classification.icon.icon;
         const config = classification.icon;
         return <IconComponent size={config.size} className={config.className} title={config.title} />;
     };
 
-    // Get type text for display (keeping from new version)
+    // Get type text for display
     const getTypeText = (filename: string, kind?: string, file_format?: string) => {
-        return classifyFile(filename, { kind, file_format }).label;
+        return classifyFile(filename, { kind, file_format, supportedFormats }).label;
     };
 
     const { data: allFiles = [], isLoading: loadingTempFiles } = useQuery({
@@ -108,7 +114,7 @@ import {
     // Combine files and maps into a unified list and filter based on search query
     const unifiedItems: UnifiedItem[] = useMemo(() => {
         const allItems: UnifiedItem[] = [
-            ...filterToPrimaryFiles(tempFiles).map((file) => ({
+            ...filterToPrimaryFiles(tempFiles, supportedFormats).map((file) => ({
                 type: "file" as const,
                 data: file,
             })),
@@ -134,7 +140,7 @@ import {
                 return mapName.includes(query) || datasetName.includes(query);
             }
         });
-    }, [tempFiles, tempMapConfigs, searchQuery]);
+    }, [tempFiles, tempMapConfigs, searchQuery, supportedFormats]);
 
     const isLoading = loadingTempFiles;
 
@@ -159,7 +165,7 @@ import {
     );
 
     const handleToggleFile = async (file: SessionFile) => {
-        const layerType = classifyFile(file.name, { kind: file.kind, file_format: file.file_format }).isRaster
+        const layerType = classifyFile(file.name, { kind: file.kind, file_format: file.file_format, supportedFormats }).isRaster
             ? LayerType.RASTER
             : LayerType.VECTOR;
         const isCurrentlySelected = selectedLayers.some(
@@ -218,11 +224,12 @@ import {
     };
 
     const handleZoomFile = (file: SessionFile) => {
-        const isRaster = classifyFile(file.name, { kind: file.kind, file_format: file.file_format }).isRaster;
+        const isRaster = classifyFile(file.name, { kind: file.kind, file_format: file.file_format, supportedFormats }).isRaster;
         zoomToLayer({
             layerType: isRaster ? LayerType.RASTER : LayerType.VECTOR,
             assetId: file.asset_id,
             name: file.name,
+            metadata: file.metadata,
         });
     };
 
@@ -295,6 +302,8 @@ import {
                                 const file = item.data;
                                 const classification = classifyFile(file.name, {
                                     kind: file.kind,
+                                    file_format: file.file_format,
+                                    supportedFormats
                                 });
                                 const isTableFile = classification.isTable;
                                 const isMapFile = classification.isMap;
@@ -349,17 +358,26 @@ import {
                                                     </button>
                                                 </DropdownTrigger>
                                                 <DropdownMenu aria-label="File actions">
-                                                    {isTableFile && (
-                                                        <DropdownItem
-                                                            key={`${file.asset_id}-view-table`}
-                                                            startContent={<FaTable />}
-                                                            onClick={() => onViewTable(file)}
-                                                        >
-                                                            View Table
-                                                        </DropdownItem>
-                                                    )}
+                                                {isTableFile && (
+                                                <DropdownItem
+                                                    key={`${file.asset_id}-view-table`}
+                                                    startContent={<FaTable />}
+                                                    onClick={() => onViewTable(file)}
+                                                >
+                                                    View Table
+                                                </DropdownItem>
+                                                )}
 
-                                                    {isMapFile && (
+                                                <DropdownItem
+                                                key={`${file.asset_id}-view-metadata`}
+                                                startContent={<FaInfoCircle />}
+                                                onClick={() => onViewMetadata(file)}
+                                                >
+                                                View Metadata
+                                                </DropdownItem>
+
+                                                {isMapFile && (
+
                                                         <DropdownItem
                                                             key={`${file.asset_id}-zoom-layer`}
                                                             startContent={<FaCrosshairs />}
@@ -456,7 +474,7 @@ import {
                                                         <DropdownItem
                                                             key={`${cfg.id}-make-permanent`}
                                                             startContent={<FaMap />}
-                                                            onClick={() => onMakeMapPermanent(cfg)}
+                                                            onClick={() => onMakePermanent(cfg)}
                                                         >
                                                             Make Permanent
                                                         </DropdownItem>

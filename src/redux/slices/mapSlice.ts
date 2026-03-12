@@ -61,6 +61,7 @@ interface MapSlice {
     pitch: number;
     bearing: number;
   } | null;
+  currentBasemapId: string;
 }
 
 const initialState: MapSlice = {
@@ -73,6 +74,7 @@ const initialState: MapSlice = {
   lastManualZoomAt: 0,
   hasInitialLocationZoom: false,
   viewState: null,
+  currentBasemapId: "streets",
 };
 
 const mapSlice = createSlice({
@@ -186,6 +188,9 @@ const mapSlice = createSlice({
     setViewState: (state, action: PayloadAction<MapSlice["viewState"]>) => {
       state.viewState = action.payload;
     },
+    setCurrentBasemapId: (state, action: PayloadAction<string>) => {
+      state.currentBasemapId = action.payload;
+    },
     clearZoomRequest: (state, action: PayloadAction<string | undefined>) => {
       if (!action.payload || state.zoomRequest?.id === action.payload) {
         state.zoomRequest = null;
@@ -210,11 +215,17 @@ export const {
   requestZoomToLayer,
   setHasInitialLocationZoom,
   setViewState,
+  setCurrentBasemapId,
   clearZoomRequest,
 } = mapSlice.actions;
 
 // Selectors
 export const selectMapSlice = (state: RootState) => state.map;
+
+export const selectCurrentBasemapId = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.currentBasemapId
+);
 
 export const selectSelectedLayers = createSelector(
   [selectMapSlice],

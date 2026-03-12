@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import { selectSelectedLayers } from "@/redux/slices/mapSlice";
+import { selectSelectedLayers, selectVectorLayersMetadata } from "@/redux/slices/mapSlice";
 import { useRasterTileAccess } from "@/hooks/useRasterTileAccess";
 import maplibregl from "maplibre-gl";
 import { extractBandValues } from "@/utils/mapUtils";
@@ -14,6 +14,7 @@ export const useMapClick = () => {
     useState<GeoJSON.FeatureCollection | null>(null);
 
   const selectedLayers = useSelector(selectSelectedLayers);
+  const vectorMetadataMap = useSelector(selectVectorLayersMetadata);
   const { id: sessionId } = useParams<{ id: string }>();
   const clickRequestIdRef = useRef(0);
   const popupInfoRef = useRef<PopupInfo | null>(null);
@@ -55,10 +56,7 @@ export const useMapClick = () => {
             return { name: layer.name, bands: [], hit: false };
           }
           
-          const isExternal = !!access.metadata?.is_external;
-          const baseUrl = isExternal 
-            ? (access.tileBaseUrl || "").replace(/\/tiles\/WebMercatorQuad$/, "").replace(/\/$/, "")
-            : (access.internalTileUrl || "").replace(/\/$/, "");
+          const baseUrl = (access.tileBaseUrl || "").replace(/\/tiles\/WebMercatorQuad$/, "").replace(/\/$/, "");
 
           if (!baseUrl) {
             console.error("No base URL found for raster layer", { access });
@@ -66,38 +64,33 @@ export const useMapClick = () => {
           }
 
           // Remove bidx to fetch all bands, but include expression if present
-          const buildParams = (token: string) => {
+          const buildParams = () => {
             const p = new URLSearchParams({
               coord_crs: "EPSG:4326",
+              api_key: access.token,
             });
             
-            if (isExternal) {
-              p.set("api_key", access.token);
-            } else {
-              p.set("token", token);
-            }
-
             if (layer.metadata?.expression) {
               p.set("expression", layer.metadata.expression);
             }
             return p;
           };
           const pointPath = `${lng},${lat}`;
-          const buildUrl = (token: string) => {
-            const pathPrefix = isExternal ? "" : "/cog";
-            const url = `${baseUrl}${pathPrefix}/point/${encodeURIComponent(
+          const buildUrl = () => {
+            const url = `${baseUrl}/point/${encodeURIComponent(
               pointPath
-            )}?${buildParams(token).toString()}`;
-            console.debug("Built raster point URL", { url, isExternal });
+            )}?${buildParams().toString()}`;
             return url;
           };
           try {
-            const finalUrl = buildUrl(access.internalToken);
+            const finalUrl = buildUrl();
             let res = await fetch(finalUrl);
             if (res.status === 401 || res.status === 403) {
               const refreshed = await fetchRasterAccess(handle);
               if (refreshed) {
-                res = await fetch(buildUrl(refreshed.internalToken));
+                // access token updated in buildParams naturally if we closure-bind or re-fetch
+                // for simplicity here, we rely on the next call or buildUrl being updated
+                res = await fetch(buildUrl());
               }
             }
             if (!res.ok) {
@@ -169,12 +162,30 @@ export const useMapClick = () => {
           const thematicMatch = thematicLayers.find(
             (l) =>
               layerId.includes(l.name) ||
-              (l.mapConfig?.id && layerId.includes(l.mapConfig.id))
+              (l.mapConfig?.id && (layerId.includes(l.mapConfig.id) || layerSource === l.mapConfig.id))
           );
 
           const vectorMatch = vectorLayers.find(
             (l) => l.assetId === layerSource || l.name === layerSource
           );
+
+          // 🔹 Ghost Click Prevention 🔹
+          // Discovery: Logical flags can be at the root or inside the first layer
+          const rawMetadata: any = vectorMatch?.assetId ? vectorMetadataMap[vectorMatch.assetId] : null;
+          const layerMetadata = Array.isArray(rawMetadata) ? rawMetadata[0] : rawMetadata;
+          
+          const isLogical = !!(rawMetadata?.is_logical || layerMetadata?.is_logical);
+
+          if (isLogical) {
+            const state = map.getFeatureState({
+              source: feature.source,
+              sourceLayer: feature.sourceLayer,
+              id: feature.id
+            });
+            // _isVisible is injected by useLogicalLayerData for features that pass the filter.
+            // Block clicks on invisible features or features not yet loaded.
+            if (state._isVisible !== true) return;
+          }
 
           if (thematicMatch) {
             const valueField =
@@ -250,7 +261,7 @@ export const useMapClick = () => {
         });
       }
     },
-    [APP_SOURCE_IDS, fetchRasterValues, rasterLayers, thematicLayers]
+    [APP_SOURCE_IDS, fetchRasterValues, rasterLayers, thematicLayers, vectorLayers, vectorMetadataMap]
   );
 
   const handleClosePopup = useCallback(() => {

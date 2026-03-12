@@ -23,6 +23,7 @@ interface VectorLayerProps {
   layerData: VectorData;
   layerIndex: number;
   metadata: VectorLayerMetadata[];
+  sourceLayer?: string;
 }
 
 const getLayerType = (geomType: string): "fill" | "line" | "circle" => {
@@ -36,12 +37,13 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   layerData,
   layerIndex,
   metadata,
+  sourceLayer: resolvedSourceLayer,
 }) => {
   const defaultColor = getColorForLayer(layerIndex);
   const layerStyles = useSelector(selectLayerStyles);
   const customStyle = layerData.assetId ? layerStyles[layerData.assetId] : undefined;
 
-  const sourceId = `${layerData.name}`;
+  const sourceId = layerData.assetId || layerData.name;
   const { current: map } = useMap();
 
   useEffect(() => {
@@ -63,11 +65,14 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   const sourceMinZoom = metadata[0]?.minzoom !== undefined ? Number(metadata[0].minzoom) : 0;
 
   // 🔹 Overzooming Strategy:
-  // We cap the source's maxzoom (where it stops requesting data) at a reasonable limit (14).
-  // But we allow the layers to go much higher (24) so MapLibre "overzooms" the tiles.
-  const DEFAULT_MAX_DATA_ZOOM = 14;
+  // We cap the source's maxzoom (where it stops requesting data) at a reasonable limit (14)
+  // for STATIC layers to improve performance.
+  // BUT for DYNAMIC layers (geometric views), we lift the cap to 24 so users can see
+  // high-precision geometric math at all zoom levels.
+  const isDynamic = metadata.some(m => !!m.has_custom_geometry);
+  const DEFAULT_MAX_DATA_ZOOM = isDynamic ? 24 : 14;
   const sourceMaxZoom = metadata[0]?.maxzoom !== undefined
-    ? Math.min(Number(metadata[0].maxzoom), DEFAULT_MAX_DATA_ZOOM)
+    ? Math.min(Number(metadata[0].maxzoom), 24)
     : DEFAULT_MAX_DATA_ZOOM;
 
   let sourceBounds: any = metadata[0]?.bounds;
@@ -79,13 +84,15 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
 
   const mvtUrl = layerData.url;
   const isTileJson = mvtUrl.toLowerCase().endsWith(".json");
+  const isTemplate = mvtUrl.includes("{z}") || mvtUrl.includes("{x}") || mvtUrl.includes("{y}");
 
   const sourceProps: any = {
     id: sourceId,
     type: "vector",
-    url: mvtUrl,
-    // Only provide these if it's a raw tile template.
-    // If it's a TileJSON (.json), MapLibre handles this internally from the JSON content.
+    // 🚀 TEMPLATE HANDLING: MapLibre requires the 'tiles' array for raw templates.
+    // If it's a TileJSON (.json), we use the 'url' property.
+    ...(isTemplate ? { tiles: [mvtUrl] } : { url: mvtUrl }),
+    
     ...(!isTileJson ? {
       minzoom: isNaN(sourceMinZoom) ? 0 : sourceMinZoom,
       maxzoom: isNaN(sourceMaxZoom) ? 14 : sourceMaxZoom,
@@ -107,48 +114,67 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
 
   return (
     <Source {...sourceProps}>
-      {metadata.length > 0 ? (
+      {metadata.length > 0 &&
         metadata.flatMap((layerMeta) => {
           const layerId = `${sourceId}-${layerMeta.id}`;
           const geomType = resolveGeometryType(layerMeta);
           const type = getLayerType(geomType);
-          const sourceLayer = layerMeta.id;
+          
+          // Use the resolved sourceLayer from VectorLayerWrapper (single source of truth).
+          // Falls back to per-meta derivation only when rendered standalone (e.g. in tests).
+          const isDynamic = !!layerMeta.has_custom_geometry;
+          const sourceLayer = isDynamic ? "default" : (resolvedSourceLayer || layerMeta.layer_name || layerMeta.id);
+          const isLogical = !!layerMeta.is_logical;
+
+          // For logical layers: opacity is driven by _isVisible feature-state injected
+          // by useLogicalLayerData. Features without _isVisible default to hidden (null != true).
+          // 🛡️ DYNAMIC OVERRIDE: If the layer is a dynamic geometric view, we do NOT use 
+          // feature-state filtering because the MVT stream itself is already filtered/transformed.
+          const rawFilter = Array.isArray(layerMeta.maplibre_filter) ? layerMeta.maplibre_filter : null;
+          const mapFilter = !isLogical ? (rawFilter || undefined) : undefined;
+          const stateFilter = (isLogical && !isDynamic) ? ["==", ["feature-state", "_isVisible"], true] : null;
+
           // Default stroke width differs per geometry type
           const strokeWidth = customStyle?.strokeWidth !== undefined
             ? customStyle.strokeWidth
             : (type === "line" ? 2 : 1);
 
+          // stateFilter is the INCLUSION condition (true = feature is in this view = show it).
+          // case: stateFilter=true → baseOpacity (shown), stateFilter=false → 0 (hidden).
+          const getOpacity = (baseOpacity: number) => {
+            if (!stateFilter) return baseOpacity;
+            return ["case", stateFilter, baseOpacity, 0];
+          };
+
           if (type === "fill") {
-            // Polygons: use a fill layer + a separate line layer for the stroke.
-            // MapLibre's fill-outline-color has no width property (always 1px),
-            // so a dedicated line layer is required for configurable border width.
-            // This also makes fill and stroke toggles fully independent.
             return [
               <Layer
                 key={`${layerId}-fill`}
                 id={`${layerId}-fill`}
-                minzoom={0}
+                minzoom={sourceMinZoom}
                 maxzoom={24}
                 type="fill"
                 source={sourceId}
                 source-layer={sourceLayer}
+                {...(mapFilter ? { filter: mapFilter } : {})}
                 paint={{
                   "fill-color": color,
-                  "fill-opacity": fillOpacity,
+                  "fill-opacity": getOpacity(fillOpacity),
                 }}
               />,
               <Layer
                 key={`${layerId}-stroke`}
                 id={`${layerId}-stroke`}
-                minzoom={0}
+                minzoom={sourceMinZoom}
                 maxzoom={24}
                 type="line"
                 source={sourceId}
                 source-layer={sourceLayer}
+                {...(mapFilter ? { filter: mapFilter } : {})}
                 paint={{
                   "line-color": strokeColor,
                   "line-width": strokeWidth,
-                  "line-opacity": strokeOpacity,
+                  "line-opacity": getOpacity(strokeOpacity),
                 }}
               />,
             ];
@@ -159,15 +185,16 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
               <Layer
                 key={layerId}
                 id={layerId}
-                minzoom={0}
+                minzoom={sourceMinZoom}
                 maxzoom={24}
                 type="line"
                 source={sourceId}
                 source-layer={sourceLayer}
+                {...(mapFilter ? { filter: mapFilter } : {})}
                 paint={{
                   "line-color": strokeColor,
                   "line-width": strokeWidth,
-                  "line-opacity": strokeOpacity,
+                  "line-opacity": getOpacity(strokeOpacity),
                 }}
               />,
             ];
@@ -178,36 +205,23 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
             <Layer
               key={layerId}
               id={layerId}
-              minzoom={0}
+              minzoom={sourceMinZoom}
               maxzoom={24}
               type="circle"
               source={sourceId}
               source-layer={sourceLayer}
+              {...(mapFilter ? { filter: mapFilter } : {})}
               paint={{
                 "circle-color": color,
-                "circle-opacity": fillOpacity > 0 ? 1 : 0,
+                "circle-opacity": getOpacity(fillOpacity > 0 ? 1 : 0),
                 "circle-radius": circleRadius,
                 "circle-stroke-width": strokeWidth,
                 "circle-stroke-color": strokeColor,
-                "circle-stroke-opacity": strokeOpacity,
+                "circle-stroke-opacity": getOpacity(strokeOpacity),
               }}
             />,
           ];
-        })
-      ) : (
-        <Layer
-          id={`${sourceId}-default`}
-          type="fill"
-          minzoom={0}
-          maxzoom={24}
-          source={sourceId}
-          source-layer={layerData.assetId || sourceId}
-          paint={{
-            "fill-color": color,
-            "fill-opacity": fillOpacity,
-          }}
-        />
-      )}
+        })}
     </Source>
   );
 };

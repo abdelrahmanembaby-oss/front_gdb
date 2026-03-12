@@ -2,13 +2,13 @@ import {
   createSlice,
   type PayloadAction,
 } from "@reduxjs/toolkit";
-import type { PersistedUploadState, FileProgress } from "../../types/upload.types";
+import type { UploadSessionState, FileProgress } from "../../types/upload.types";
 
 interface UploadSessionsState {
-  sessions: Record<string, PersistedUploadState>;
+  sessions: Record<string, UploadSessionState>;
 }
 
-const defaultSessionState: PersistedUploadState = {
+const defaultSessionState: UploadSessionState = {
   phase: "idle",
   uploadPct: 0,
   processingPct: 0,
@@ -20,6 +20,9 @@ const defaultSessionState: PersistedUploadState = {
   fileProgresses: [],
   startTime: null,
   duration: null,
+  errorCode: null,
+  errorMessage: null,
+  errorDetails: null,
 };
 
 const initialState: UploadSessionsState = {
@@ -32,7 +35,7 @@ const uploadSlice = createSlice({
   reducers: {
     setSessionState: (
       state,
-      action: PayloadAction<{ sessionId: string; patch: Partial<PersistedUploadState> }>
+      action: PayloadAction<{ sessionId: string; patch: Partial<UploadSessionState> }>
     ) => {
       const { sessionId, patch } = action.payload;
       const current = state.sessions[sessionId] || { ...defaultSessionState };
