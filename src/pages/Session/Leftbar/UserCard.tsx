@@ -13,7 +13,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaSignOutAlt } from "react-icons/fa";
-import { IoSettingsOutline, IoPersonOutline } from "react-icons/io5";
+import { IoSettingsOutline, IoPersonOutline, IoHelpCircleOutline } from "react-icons/io5";
 import { TbGift } from "react-icons/tb";
 import { useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
@@ -95,6 +95,13 @@ const UserCard = () => {
           onPress={() => navigate("/referrals")}
         >
           Referrals
+        </DropdownItem>
+        <DropdownItem
+          key="help"
+          startContent={<IoHelpCircleOutline />}
+          onPress={() => window.open("https://devdocs-21c57.firebaseapp.com", "_blank")}
+        >
+          Help center
         </DropdownItem>
         <DropdownItem
           key="logout"
