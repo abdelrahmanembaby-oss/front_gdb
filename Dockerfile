@@ -1,14 +1,17 @@
 # Use the official Node.js image as a base
-FROM node:18-alpine AS build
+FROM node:20-alpine AS build
 
 # Set the working directory
 WORKDIR /app
+
+# Install dependencies needed for native modules
+RUN apk add --no-cache libc6-compat
 
 # Copy package.json and yarn.lock (or package-lock.json) first to leverage caching
 COPY package.json package-lock.json ./
 
 # Install dependencies
-RUN npm install --frozen-lockfile
+RUN npm ci
 
 # Copy the rest of your application code
 COPY . .
