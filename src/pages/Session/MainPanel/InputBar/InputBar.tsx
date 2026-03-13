@@ -1,8 +1,10 @@
-import { Textarea } from "@heroui/react";
+import { Textarea, addToast } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
+import { useStorageStatus } from "@/hooks/useStorageStatus";
+import { guardPrompt } from "@/utils/promptGuard";
 import { usePublicConfig } from "../../../../hooks/usePublicConfig";
 import { useSSE } from "../../../../hooks/useSSE";
 import { useSessionTasks } from "../../../../hooks/useSessionTasks";
@@ -20,14 +22,14 @@ export interface SessionFile {
 }
 
 const InputBar = React.memo(() => {
-  const { 
-    sessionId, 
-    showToolCalls, 
-    setShowToolCalls, 
-    isStreaming, 
-    isLoading, 
-    handleSendMessage: onSend, 
-    cancelStream 
+  const {
+    sessionId,
+    showToolCalls,
+    setShowToolCalls,
+    isStreaming,
+    isLoading,
+    handleSendMessage: onSend,
+    cancelStream,
   } = useSession();
   
   const { data: publicConfig } = usePublicConfig();
@@ -35,9 +37,42 @@ const InputBar = React.memo(() => {
 
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const guardResult = useMemo(() => guardPrompt(text), [text]);
   const { streamStatus } = useSSE();
   const { data: tasks = [] } = useSessionTasks(sessionId);
   const { isAuthenticated } = useAuth();
+
+  // Storage quota status
+  const { storageFull } = useStorageStatus(isAuthenticated);
+
+  /**
+   * Show a toast when quota becomes full due to processing outputs.
+   * (This won't rely on a failed upload/processing attempt.)
+   */
+  const quotaNotifiedRef = useRef(false);
+  useEffect(() => {
+    if (!isAuthenticated) {
+      quotaNotifiedRef.current = false;
+      return;
+    }
+
+    // Reset notification if user goes under quota later
+    if (!storageFull) {
+      quotaNotifiedRef.current = false;
+      return;
+    }
+
+    // Show once when it becomes full
+    if (storageFull && !quotaNotifiedRef.current) {
+      quotaNotifiedRef.current = true;
+      addToast({
+        title: "Storage quota exceeded",
+        description:
+          "Your storage is full. Delete some files to continue uploading or processing.",
+        color: "warning",
+      });
+    }
+  }, [storageFull, isAuthenticated]);
 
   // Queries for suggestions data
   const { data: uploadedFiles = [] } = useQuery<SessionFile[]>({
@@ -53,7 +88,9 @@ const InputBar = React.memo(() => {
   const { data: toolsData } = useQuery<PaginatedToolResponse>({
     queryKey: ["tools", "all"],
     queryFn: async () => {
-      const res = await api.get<PaginatedToolResponse>("/dev/tool", { params: { type: "tool" } });
+      const res = await api.get<PaginatedToolResponse>("/dev/tool", {
+        params: { type: "tool" },
+      });
       return res.data;
     },
   });
@@ -61,13 +98,18 @@ const InputBar = React.memo(() => {
   const { data: workflowsData } = useQuery<PaginatedToolResponse>({
     queryKey: ["workflow-tools", "all"],
     queryFn: async () => {
-      const res = await api.get<PaginatedToolResponse>("/dev/tool", { params: { type: "workflow" } });
+      const res = await api.get<PaginatedToolResponse>("/dev/tool", {
+        params: { type: "workflow" },
+      });
       return res.data;
     },
   });
 
   const tools = useMemo(() => toolsData?.items.map((t) => t.name) || [], [toolsData]);
-  const workflows = useMemo(() => workflowsData?.items.map((w) => w.name) || [], [workflowsData]);
+  const workflows = useMemo(
+    () => workflowsData?.items.map((w) => w.name) || [],
+    [workflowsData]
+  );
 
   // Suggestions Logic Hook
   const {
@@ -97,9 +139,9 @@ const InputBar = React.memo(() => {
   });
 
   const activeTasks = useMemo(
-    () => tasks.filter((t: TaskDetails) => ACTIVE_TASK_STATUSES.has(t.status)),
-    [tasks]
-  );
+  () => tasks.filter((t: TaskDetails) => ACTIVE_TASK_STATUSES.has(t.status as any)),
+  [tasks]
+);
   const hasActiveTasks = activeTasks?.length > 0;
 
   const stopTasksMutation = useMutation({
@@ -111,37 +153,68 @@ const InputBar = React.memo(() => {
 
   const handleSendClick = useCallback(() => {
     if (!text.trim()) return;
+
+    if (guardResult.action === "block") {
+      addToast({
+        title: "Prompt blocked",
+        description:
+          guardResult.message ||
+          "This prompt appears to violate platform guidelines. Please restate it as a direct geospatial task.",
+        color: "danger",
+      });
+      return;
+    }
+
+    if (storageFull) {
+      addToast({
+        title: "Storage quota exceeded",
+        description:
+          "Your storage is full. Delete some files to continue uploading or processing.",
+        color: "warning",
+      });
+      return;
+    }
+
+    if (guardResult.action === "warn") {
+      addToast({
+        title: "Prompt warning",
+        description:
+          guardResult.message ||
+          "This prompt may fall outside GriidAI’s geospatial scope.",
+        color: "warning",
+      });
+    }
+
     onSend(text);
     setText("");
-  }, [text, onSend]);
+  }, [text, onSend, storageFull, guardResult]);
 
   const disableSendButton = useMemo(
     () =>
+      storageFull ||
       isLoading ||
       isStreaming ||
       (streamStatus === "disconnected" && !!sessionId) ||
       (!text && !hasActiveTasks),
-    [isLoading, isStreaming, streamStatus, sessionId, text, hasActiveTasks]
+    [storageFull, isLoading, isStreaming, streamStatus, sessionId, text, hasActiveTasks]
   );
 
   const disableInputBar = useMemo(
-    () => isLoading || isStreaming || hasActiveTasks,
-    [isLoading, isStreaming, hasActiveTasks]
+    () => storageFull || isLoading || isStreaming || hasActiveTasks,
+    [storageFull, isLoading, isStreaming, hasActiveTasks]
   );
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Handle suggestions first
-    const handled = handleSuggestionKeyDown(e);
-    if (handled) return;
+  const onKeyDown: React.KeyboardEventHandler<HTMLElement> = (e) => {
+  const handled = handleSuggestionKeyDown(e as any);
+  if (handled) return;
 
-    // Handle send on Enter
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      if (!disableSendButton) {
-        handleSendClick();
-      }
+  if (e.key === "Enter" && !(e as any).shiftKey) {
+    e.preventDefault();
+    if (!disableSendButton) {
+      handleSendClick();
     }
-  };
+  }
+};
 
   return (
     <div
@@ -150,11 +223,27 @@ const InputBar = React.memo(() => {
       }`}
     >
       <div className="w-full p-4 border-gray-300 bg-white relative">
+        {/* Optional persistent banner so the user doesn't miss the toast */}
+        {isAuthenticated && storageFull && (
+          <div className="mb-2 rounded-xl border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900">
+            Storage quota exceeded. Delete some files to continue uploading or processing.
+          </div>
+        )}
+
+        {isAuthenticated && !storageFull && guardResult.action !== "allow" && text.trim() && (
+          <div
+            className={`mb-2 rounded-xl px-3 py-2 text-sm ${
+              guardResult.action === "block"
+                ? "border border-red-300 bg-red-50 text-red-900"
+                : "border border-yellow-300 bg-yellow-50 text-yellow-900"
+            }`}
+          >
+            {guardResult.message}
+          </div>
+        )}
+
         <div className="border border-gray-200 shadow-sm rounded-2xl p-2 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-          <BehindThePromptToggle 
-            showToolCalls={showToolCalls} 
-            setShowToolCalls={setShowToolCalls} 
-          />
+          <BehindThePromptToggle showToolCalls={showToolCalls} setShowToolCalls={setShowToolCalls} />
 
           <Textarea
             ref={textareaRef}
@@ -171,7 +260,7 @@ const InputBar = React.memo(() => {
             className="w-full sm:flex-1 sm:min-w-0"
           />
 
-          <InputBarActions 
+          <InputBarActions
             isStreaming={isStreaming}
             hasActiveTasks={hasActiveTasks}
             stopTasksPending={stopTasksMutation.isPending}
@@ -184,7 +273,7 @@ const InputBar = React.memo(() => {
           />
         </div>
 
-        <SuggestionsPopups 
+        <SuggestionsPopups
           showFileSuggestions={showFileSuggestions}
           fileSuggestions={fileSuggestions}
           fileSelectedIndex={fileSelectedIndex}
@@ -196,7 +285,7 @@ const InputBar = React.memo(() => {
           toolSelectedIndex={toolSelectedIndex}
           handleSuggestionSelect={handleSuggestionSelect}
           setShowFileSuggestions={setShowFileSuggestions}
-          setShowWorkflowSuggestions={setShowWorkflowSuggestions} 
+          setShowWorkflowSuggestions={setShowWorkflowSuggestions}
           setShowToolSuggestions={setShowToolSuggestions}
           getFileIcon={getFileIcon}
         />
