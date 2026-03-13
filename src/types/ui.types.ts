@@ -7,5 +7,5 @@ export type PanelType =
   | "upload"
   | "library"
   | "llm_select"
+  | "feedback"
   | null;
-

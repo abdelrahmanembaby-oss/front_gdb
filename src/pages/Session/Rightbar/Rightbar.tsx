@@ -5,10 +5,13 @@ import {
   setIsUploading,
 } from "@/redux/slices/sessionSlice";
 import { lazy, Suspense, useEffect } from "react";
-import { FiDatabase, FiFolder, FiPaperclip, FiTool } from "react-icons/fi";
+import { FiDatabase, FiFolder, FiPaperclip, FiTool, FiMessageSquare } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSession } from "../context/SessionContext";
+import FeedbackModal from "@/components/feedback/FeedbackModal";
+import { useState } from "react";
+
 
 const FilePanel = lazy(() => import("./FilePanel/FilePanel"));
 const LLMSelectPanel = lazy(() => import("./LLMSelectPanel/LLMSelectPanel"));
@@ -24,6 +27,7 @@ const Rightbar: React.FC<RightbarProps> = () => {
 
   const activePanel = useSelector(selectActivePanel);
   const dispatch = useDispatch();
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
 
   // Reset UI when auth changes
   useEffect(() => {
@@ -195,7 +199,24 @@ const Rightbar: React.FC<RightbarProps> = () => {
             <FiDatabase size={16} strokeWidth={activePanel === "llm_select" ? 2.5 : 2} />
           </button>
         )}
+
+                {isAuthenticated && sessionId && (
+          <button
+            onClick={() => setIsFeedbackOpen(true)}
+            className={`${buttonBase} ${inactiveClass}`}
+            title="Share Feedback"
+          >
+            <FiMessageSquare size={16} strokeWidth={2} />
+          </button>
+        )}
       </aside>
+
+      <FeedbackModal
+        isOpen={isFeedbackOpen}
+        onClose={() => setIsFeedbackOpen(false)}
+      />
+
+
     </>
   );
 };
