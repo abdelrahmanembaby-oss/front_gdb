@@ -7,7 +7,7 @@ import {
   DropdownTrigger,
   Tooltip,
 } from "@heroui/react";
-import { FaEllipsisH, FaPen, FaTrash } from "react-icons/fa";
+import { FaEllipsisH, FaPen, FaTrash, FaEraser } from "react-icons/fa";
 import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -17,6 +17,7 @@ interface Props {
   handleSessionClick: (id: string) => void;
   handleRenameClick: (session: SessionInfo) => void;
   handleDeleteSession: (id: string) => void;
+  handleClearChat: (id: string) => void;
 }
 
 const SessionCard = ({
@@ -24,6 +25,7 @@ const SessionCard = ({
   handleSessionClick,
   handleRenameClick,
   handleDeleteSession,
+  handleClearChat,
 }: Props) => {
   const { id: currentSessionId } = useParams<{ id: string }>();
   const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
@@ -84,6 +86,13 @@ const SessionCard = ({
                     onClick={() => handleRenameClick(session)}
                   >
                     Rename
+                  </DropdownItem>
+                  <DropdownItem
+                    key="clear"
+                    startContent={<FaEraser className="text-gray-400" size={12} />}
+                    onClick={() => handleClearChat(session.session_id)}
+                  >
+                    Clear Chat
                   </DropdownItem>
                   <DropdownItem
                     key="delete"

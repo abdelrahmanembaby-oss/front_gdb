@@ -6,6 +6,8 @@ import {
   ModalHeader,
   Pagination,
   Skeleton,
+  Button,
+  Tooltip,
 } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import React, { useState } from "react";
@@ -19,6 +21,7 @@ import { useDispatch } from "react-redux";
 import { setSelectedFeatures } from "@/redux/slices/mapSlice";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { LayerType } from "@/constants/layerTypes";
+import { IoLocateOutline } from "react-icons/io5";
 
 interface TableModalProps {
   file: SessionFile | null;
@@ -144,15 +147,15 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
           ) : rowsData && rowsData.rows.length > 0 ? (
             <div className="border rounded overflow-x-auto max-h-[65vh] overflow-y-auto shadow-sm">
               <table className="min-w-max text-sm border-collapse w-full">
-                <thead className="bg-gray-200 sticky top-0">
+                <thead className="bg-gray-100/80 sticky top-0 backdrop-blur-sm z-10">
                   <tr>
-                    <th className="border-b border-gray-300 px-4 py-2 text-left text-gray-700 font-medium text-sm">
+                    {/* <th className="border-b border-gray-200 px-4 py-3 text-center text-gray-500 font-bold text-[10px] uppercase tracking-wider w-16">
                       Actions
-                    </th>
+                    </th> */}
                     {Object.keys(rowsData.rows[0]).filter((key) => !TABLE_HIDDEN_COLUMNS.includes(key)).map((key) => (
                       <th
                         key={key}
-                        className="border-b border-gray-300 px-4 py-2 text-left text-gray-700 font-medium text-sm"
+                        className="border-b border-gray-200 px-4 py-3 text-left text-gray-600 font-bold text-[10px] uppercase tracking-wider"
                       >
                         {key}
                       </th>
@@ -163,17 +166,24 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
                   {rowsData.rows.map((row, i) => (
                     <tr
                       key={i}
-                      className={i % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                      className={`group transition-colors ${i % 2 === 0 ? "bg-white" : "bg-gray-50/50"} hover:bg-[#2C798C]/5`}
                     >
-                      <td className="border-b border-gray-200 px-4 py-2 text-xs">
-                        <button
-                          className="text-blue-600 hover:text-blue-800 font-medium"
-                          onClick={() => handleHighlight(row)}
-                          disabled={(row?.[file?.metadata?.join_field || "griidai_fid"] ?? row?.griidai_fid) === undefined}
-                        >
-                          Highlight
-                        </button>
-                      </td>
+                      {/* <td className="border-b border-gray-100 px-4 py-2 text-center">
+                        <Tooltip content="Highlight on Map" placement="right" closeDelay={0}>
+                          <Button
+                            isIconOnly
+                            size="sm"
+                            variant="flat"
+                            color="primary"
+                            radius="lg"
+                            className="bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all shadow-sm h-7 w-7 min-w-7"
+                            onPress={() => handleHighlight(row)}
+                            isDisabled={(row?.[file?.metadata?.join_field || "griidai_fid"] ?? row?.griidai_fid) === undefined}
+                          >
+                            <IoLocateOutline size={14} />
+                          </Button>
+                        </Tooltip>
+                      </td> */}
                       {Object.entries(row).filter(([key]) => !TABLE_HIDDEN_COLUMNS.includes(key)).map(([key, val], j) => (
                         <td
                           key={j}

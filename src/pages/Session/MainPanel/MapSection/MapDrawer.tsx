@@ -70,13 +70,21 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     url: string,
     resourceType: maplibregl.ResourceType | undefined
   ) => {
+    // Recognize both mapbox:// protocol and mapbox.com domains
+    const isMapbox = isMapboxURL(url) || 
+                    url.includes("api.mapbox.com") || 
+                    url.includes("tiles.mapbox.com");
+
     // 1. Mapbox Authentication & Usage Tracking
-    if (isMapboxURL(url)) {
-      // Only track tiles as they are the main usage metrics
+    if (isMapbox) {
       if (resourceType === "Tile") {
         tracker.increment("MAPBOX_TILE");
       }
-      return transformMapboxUrl(url, resourceType, config.mapboxApiKey);
+
+      if (isMapboxURL(url)) {
+        return transformMapboxUrl(url, resourceType, config.mapboxApiKey);
+      }
+      return { url };
     }
 
     // 2. External Tile Server — per-domain keys prevent vector/raster token collision

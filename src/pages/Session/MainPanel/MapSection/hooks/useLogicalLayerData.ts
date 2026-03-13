@@ -19,6 +19,7 @@ export const useLogicalLayerData = (assetId: string, sourceLayer: string, metada
   useEffect(() => {
     if (!map || !assetId || !metadata || metadata.length === 0) return;
     if (!metadata[0].is_logical) return;
+    if (metadata[0].has_custom_geometry) return;
 
     const sourceId = assetId;
     const targetLayerId = sourceLayer;

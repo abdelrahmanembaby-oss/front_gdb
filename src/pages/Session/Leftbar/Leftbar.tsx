@@ -39,7 +39,51 @@ const Leftbar = () => {
     null
   );
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [clearModalOpen, setClearModalOpen] = useState(false);
   const [sessionToDelete, setSessionToDelete] = useState<string | null>(null);
+  const [sessionToClear, setSessionToClear] = useState<string | null>(null);
+
+  const handleClearChat = (session_id: string) => {
+    setSessionToClear(session_id);
+    setClearModalOpen(true);
+  };
+
+  const clearChatMutation = useMutation({
+    mutationFn: async (sessionId: string) => {
+      await api.delete("/agent/messages", {
+        params: { session_id: sessionId },
+      });
+    },
+    onSuccess: (_, sessionId) => {
+      // 1. Force the query cache to be empty immediately
+      // The backend returns Message[], so we must provide an empty array []
+      queryClient.setQueryData(["agent-messages", sessionId], []);
+      
+      // 2. Invalidate to ensure background sync is consistent
+      queryClient.invalidateQueries({ queryKey: ["agent-messages", sessionId] });
+      
+      addToast({
+        title: "Chat Cleared",
+        description: "Message history has been reset for this session.",
+        color: "success",
+      });
+    },
+    onError: (error: any) => {
+      addToast({
+        title: "Clear Failed",
+        description: error.response?.data?.detail || "Failed to clear chat",
+        color: "danger",
+      });
+    },
+  });
+
+  const confirmClearChat = () => {
+    if (sessionToClear) {
+      clearChatMutation.mutate(sessionToClear);
+      setClearModalOpen(false);
+      setSessionToClear(null);
+    }
+  };
 
   // Mutation: rename session
   const renameSession = useMutation({
@@ -193,11 +237,45 @@ const Leftbar = () => {
           handleSessionClick={handleSessionClick}
           handleRenameClick={handleRenameClick}
           handleDeleteSession={handleDeleteSession}
+          handleClearChat={handleClearChat}
           onCreateSession={() => createSession.mutate()}
           isCreatingSession={createSession.isPending}
         />
         <UserCard />
       </motion.div>
+
+      {/* Clear Chat Confirmation Modal */}
+      <Modal
+        isOpen={clearModalOpen}
+        onClose={() => setClearModalOpen(false)}
+        scrollBehavior="inside"
+        size="md"
+      >
+        <ModalContent className="w-full p-3">
+          <ModalHeader>
+            <h3 className="text-md font-semibold">Clear Chat History</h3>
+          </ModalHeader>
+          <ModalBody className="text-sm text-gray-500">
+            Are you sure you want to clear the chat history for this session?
+            This will reset the agent's memory but{" "}
+            <span className="font-bold text-gray-700">
+              keep all your uploaded files and maps.
+            </span>
+          </ModalBody>
+          <ModalFooter className="justify-end gap-2">
+            <Button variant="flat" onPress={() => setClearModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              color="warning"
+              onPress={confirmClearChat}
+              isLoading={clearChatMutation.isPending}
+            >
+              Clear Messages
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
 
       {/* Rename Session Modal */}
       <Modal

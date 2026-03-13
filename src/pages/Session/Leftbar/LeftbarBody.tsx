@@ -13,6 +13,7 @@ interface LeftbarBodyProps {
   handleSessionClick: (id: string) => void;
   handleRenameClick: (session: SessionInfo) => void;
   handleDeleteSession: (id: string) => void;
+  handleClearChat: (id: string) => void;
   onCreateSession: () => void;
   isCreatingSession: boolean;
 }
@@ -21,6 +22,7 @@ const LeftbarBody = ({
   handleSessionClick,
   handleRenameClick,
   handleDeleteSession,
+  handleClearChat,
   onCreateSession,
   isCreatingSession,
 }: LeftbarBodyProps) => {
@@ -116,6 +118,7 @@ const LeftbarBody = ({
                   handleSessionClick={handleSessionClick}
                   handleRenameClick={handleRenameClick}
                   handleDeleteSession={handleDeleteSession}
+                  handleClearChat={handleClearChat}
                 />
               ))
               : !leftbarCollapsed && (

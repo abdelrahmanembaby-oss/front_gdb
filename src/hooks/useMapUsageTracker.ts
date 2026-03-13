@@ -90,7 +90,10 @@ export const useMapUsageTracker = (sessionId: string | undefined, basemapId: str
                     metadata: { basemap_id: currentBasemap }
                 });
 
-                fetch(`${config.apiBaseUrl}/metrics/usage/report`, {
+                // Use the same path as axios.post
+                const url = `${config.apiBaseUrl}/metrics/usage/report`;
+
+                fetch(url, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
