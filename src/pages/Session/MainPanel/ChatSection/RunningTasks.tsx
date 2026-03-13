@@ -59,8 +59,13 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
 
   const handleSSEMessage = useCallback(
     (msg: any) => {
-      // Agent stream events use `msg.event`; task events use `msg.type`
-      if (msg.event === "on_chat_model_stream") {
+      // 🚀 Global User SSE Filter
+      if (msg.session_id !== sessionId && msg.data?.session_id !== sessionId) {
+        return;
+      }
+
+      // Agent stream events and task events now share event_type
+      if (msg.event_type === "on_chat_model_stream") {
         // First token of the agent response — kill any summarizing cards instantly
         Object.entries(processingTasksRef.current).forEach(([id, state]) => {
           if (state === "summarizing") {
@@ -74,7 +79,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
       const data = msg.data;
       if (!data) return;
 
-      switch (msg.type) {
+      switch (msg.event_type) {
         case SSEEventType.TASK_STEP: {
           const { task_id, step_id, step_name, status, message } = data;
           if (!task_id || !step_id) break;

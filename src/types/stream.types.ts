@@ -4,14 +4,15 @@ import type { Message } from "./chat.types";
  * Base event interface for all streaming events.
  */
 export interface BaseStreamingEvent {
-  event: string;
+  event_type: string;
+  session_id?: string;
 }
 
 /**
  * Chat model streaming chunks (LLM token-level output).
  */
 export interface ChatStreamEvent extends BaseStreamingEvent {
-  event: "on_chat_model_stream";
+  event_type: "on_chat_model_stream";
   data: {
     chunk: {
       content: string;
@@ -25,7 +26,7 @@ export interface ChatStreamEvent extends BaseStreamingEvent {
  * Tool execution started.
  */
 export interface ToolStartEvent extends BaseStreamingEvent {
-  event: "on_tool_start";
+  event_type: "on_tool_start";
   data: {
     id: string;
     name: string;
@@ -37,7 +38,7 @@ export interface ToolStartEvent extends BaseStreamingEvent {
  * Tool execution completed.
  */
 export interface ToolEndEvent extends BaseStreamingEvent {
-  event: "on_tool_end";
+  event_type: "on_tool_end";
   data: {
     name: string;
     tool_call_id: string;
@@ -50,7 +51,7 @@ export interface ToolEndEvent extends BaseStreamingEvent {
  * Carries additional_kwargs from the AIMessage.
  */
 export interface AnalystMetaEvent extends BaseStreamingEvent {
-  event: "on_analyst_meta";
+  event_type: "on_analyst_meta";
   data: {
     additional_kwargs: { [key: string]: any };
   };
@@ -60,10 +61,11 @@ export interface AnalystMetaEvent extends BaseStreamingEvent {
  * Custom or system message event (like task queued, small talk, etc.).
  */
 export interface GenericEvent extends BaseStreamingEvent {
-  event: "on_custom_event";
+  event_type: "on_custom_event";
   data: {
     type: string;
-    message: string;
+    message?: string;
+    created_at?: string;
     additional_kwargs?: { [key: string]: any };
   };
 }
@@ -72,7 +74,7 @@ export interface GenericEvent extends BaseStreamingEvent {
  * Streaming ended.
  */
 export interface EndEvent extends BaseStreamingEvent {
-  event: "end";
+  event_type: "end";
   data?: undefined;
 }
 
@@ -80,7 +82,7 @@ export interface EndEvent extends BaseStreamingEvent {
  * Error during streaming.
  */
 export interface ErrorEvent extends BaseStreamingEvent {
-  event: "on_error";
+  event_type: "on_error";
   data: {
     message: string;
     code?: string;

@@ -163,7 +163,7 @@ const ReferralsPage: React.FC = () => {
                       <div className="flex justify-between items-end">
                         <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Your Progress</span>
                         <span className="text-sm font-bold text-[#2C798C]">
-                          {stats?.qualified || 0} / 3 Qualified
+                          {stats?.qualified || 0} / {stats?.next_tier_count || 1} Qualified
                         </span>
                       </div>
                       <Progress 

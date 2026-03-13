@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import LoadingOverlay from "./components/LoadingOverlay";
 import LoginModal from "./components/login";
@@ -32,21 +32,25 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Referrals = lazy(() => import("./pages/Referrals"));
+const Signup = lazy(() => import("./pages/Signup"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const App = () => {
+  // 🚀 Global Referral & OAuth Capture
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("ref");
+    if (ref) {
+      localStorage.setItem("griidai_pending_ref", ref);
+      console.log("Referral code captured:", ref);
+    }
+  }, []);
+
   return (
-    <>
+    <SSEProvider>
       <Suspense fallback={<LoadingOverlay />}>
         <Routes>
-          <Route
-            path="/"
-            element={
-              <SSEProvider>
-                <Session />
-              </SSEProvider>
-            }
-          />
+          <Route path="/" element={<Session />} />
           <Route path="/auth/callback" element={<AuthCallback />} />
           <Route
             path="/profile"
@@ -65,14 +69,8 @@ const App = () => {
             }
           />
           <Route path="/session" element={<Navigate to="/" replace />} />
-          <Route
-            path="/session/:id"
-            element={
-              <SSEProvider>
-                <Session />
-              </SSEProvider>
-            }
-          />
+          <Route path="/session/:id" element={<Session />} />
+          <Route path="/signup" element={<Signup />} />
           <Route
             path="/devdashboard"
             element={
@@ -183,7 +181,7 @@ const App = () => {
       </Suspense>
       <LoginModal />
       <GlobalUploadNotifier />
-    </>
+    </SSEProvider>
   );
 };
 

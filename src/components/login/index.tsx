@@ -167,6 +167,20 @@ const LoginModal: React.FC = () => {
       }
 
       const errorMessage = typeof detail === 'string' ? detail : (detail?.message ?? "Something went wrong");
+      
+      // 🚀 Smart UX: Switch to Login tab if email is already registered
+      if (tab === "register" && (errorMessage.includes("already registered") || errorMessage.includes("already linked to a Google account"))) {
+          setTab("login");
+          setOtpSent(false);
+          setError(null);
+          addToast({
+            title: "Account Exists",
+            description: "You already have an account. Please sign in.",
+            color: "primary",
+          });
+          return;
+      }
+
       setError(errorMessage);
       addToast({
         title: "Error",

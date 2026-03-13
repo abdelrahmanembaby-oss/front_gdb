@@ -16,9 +16,14 @@ export const useFileAutoRefresh = (sessionId?: string) => {
     if (!sessionId) return;
 
     const handleSSEMessage = (msg: any) => {
+      // 🚀 Global User SSE Filter
+      if (msg.session_id !== sessionId && msg.data?.session_id !== sessionId) {
+        return;
+      }
+
       // 1. Refresh on any terminal background task state
       // This covers exports, optimizations, conversions, etc.
-      if (msg.type === SSEEventType.TASK_STATE) {
+      if (msg.event_type === SSEEventType.TASK_STATE) {
         const task = msg.data;
         const terminalStatuses = [TaskStatus.SUCCESS, TaskStatus.FAILURE, TaskStatus.CANCELLED];
         
@@ -30,7 +35,7 @@ export const useFileAutoRefresh = (sessionId?: string) => {
 
       // 2. Refresh on explicit agent task completion
       // This handles cases where the agent signals it's done with a tool operation.
-      if (msg.type === SSEEventType.AGENT_TASK_COMPLETED) {
+      if (msg.event_type === SSEEventType.AGENT_TASK_COMPLETED) {
         queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
         queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
       }

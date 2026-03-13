@@ -495,12 +495,14 @@ export default function DevPerformance() {
                                         <div className="h-px flex-1 bg-slate-100" />
                                       </div>
                                       <div className="space-y-1 w-full">
-                                        {item.io_metrics.inputs.map((f, i) => (
+                                        {item.io_metrics.inputs.map((f, i) => {
+                                          const displayName = f.display_name || f.name;
+                                          return (
                                           <div key={i} className="flex justify-between items-start gap-6 py-2 px-3 rounded-lg hover:bg-slate-50 group transition-colors w-full">
-                                            <span className="text-[11px] text-slate-700 font-bold flex-1 min-w-0 break-all" title={f.name}>{f.name}</span>
+                                            <span className="text-[11px] text-slate-700 font-bold flex-1 min-w-0 break-all" title={displayName}>{displayName}</span>
                                             <span className="text-[10px] font-mono font-bold text-slate-400 group-hover:text-slate-900 whitespace-nowrap mt-0.5">{formatBytes(f.size_bytes)}</span>
                                           </div>
-                                        ))}
+                                        )})}
                                       </div>
                                     </div>
                                   )}
@@ -513,10 +515,12 @@ export default function DevPerformance() {
                                         <div className="h-px flex-1 bg-slate-100" />
                                       </div>
                                       <div className="space-y-3 w-full">
-                                        {item.io_metrics.outputs.map((f, i) => (
+                                        {item.io_metrics.outputs.map((f, i) => {
+                                          const displayName = f.display_name || f.name;
+                                          return (
                                           <div key={i} className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm group hover:border-emerald-300 transition-all w-full">
                                             <div className="flex justify-between items-start gap-4 w-full">
-                                              <span className="text-[11px] font-black text-slate-800 flex-1 min-w-0 break-all leading-tight" title={f.name}>{f.name}</span>
+                                              <span className="text-[11px] font-black text-slate-800 flex-1 min-w-0 break-all leading-tight" title={displayName}>{displayName}</span>
                                               <div className="text-right whitespace-nowrap">
                                                 <span className="text-[10px] font-mono font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">{formatBytes(f.size_bytes)}</span>
                                               </div>
@@ -531,7 +535,7 @@ export default function DevPerformance() {
                                               </div>
                                             </div>
                                           </div>
-                                        ))}
+                                        )})}
                                       </div>
                                     </div>
                                   )}
@@ -553,9 +557,9 @@ export default function DevPerformance() {
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-col gap-2 font-mono">
-                      {/* Technical CPU Row */}
-                      <div className="flex items-center gap-2 text-[11px]">
-                        <div className="flex items-center gap-1 w-10 shrink-0">
+                      {/* Technical CPU */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-1">
                           <span className="text-slate-400 font-bold text-[9px] uppercase tracking-tighter">CPU</span>
                           <Tooltip
                             content={
@@ -572,24 +576,26 @@ export default function DevPerformance() {
                             </span>
                           </Tooltip>
                         </div>
-                        <div className="flex flex-col min-w-0 leading-tight">
-                          <span className="font-bold text-slate-700">
+                        <div className="text-right">
+                          <div className="text-[12px] font-bold text-slate-700">
                             {toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu).toFixed(1)}%
-                          </span>
-                          <span className="text-slate-500 text-[10px]">
-                            {toCpuAllocationPercent(item.performance_metrics?.cpu_min, item.allocated_cpu).toFixed(0)} - {toCpuAllocationPercent(item.performance_metrics?.cpu_max, item.allocated_cpu).toFixed(0)}%
-                          </span>
+                          </div>
+                          <div className="text-[10px] text-slate-500 whitespace-nowrap">
+                            min {toCpuAllocationPercent(item.performance_metrics?.cpu_min, item.allocated_cpu).toFixed(0)} – max {toCpuAllocationPercent(item.performance_metrics?.cpu_max, item.allocated_cpu).toFixed(0)}%
+                          </div>
                         </div>
                       </div>
-                      {/* Technical RAM Row */}
-                      <div className="flex items-center gap-2 text-[11px]">
-                        <span className="text-slate-400 font-bold w-8 text-[9px] uppercase tracking-tighter">RAM</span>
-                        <span className="font-bold text-slate-700">
-                          {((item.performance_metrics?.mem_avg_mib || 0) / item.allocated_mem_mib * 100).toFixed(1)}%
-                        </span>
-                        <span className="text-slate-500 text-[10px]">
-                          ({((item.performance_metrics?.mem_min_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)} - {((item.performance_metrics?.mem_max_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)}%)
-                        </span>
+                      {/* Technical RAM */}
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="text-slate-400 font-bold text-[9px] uppercase tracking-tighter">RAM</span>
+                        <div className="text-right">
+                          <div className="text-[12px] font-bold text-slate-700">
+                            {((item.performance_metrics?.mem_avg_mib || 0) / item.allocated_mem_mib * 100).toFixed(1)}%
+                          </div>
+                          <div className="text-[10px] text-slate-500 whitespace-nowrap">
+                            min {((item.performance_metrics?.mem_min_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)} – max {((item.performance_metrics?.mem_max_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)}%
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </TableCell>

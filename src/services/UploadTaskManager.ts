@@ -111,8 +111,8 @@ export class UploadTaskManager {
    * Unified function to update file progress from task state
    * Used by both SSE and polling to avoid duplication
    */
-  handleSSEEvent(sessionId: string, event: { type: string; data: any }) {
-    if (event.type !== SSEEventType.TASK_STATE) return;
+  handleSSEEvent(sessionId: string, event: { event_type: string; data: any }) {
+    if (event.event_type !== SSEEventType.TASK_STATE) return;
     this.updateFileProgressFromTask(sessionId, event.data);
     this.checkPhaseTransition(sessionId);
   }

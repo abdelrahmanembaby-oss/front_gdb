@@ -37,7 +37,7 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
       const targetId = assetId || filename || "";
       
       // Trust the backend layer_name or fallback to the ID
-      const layerName = rawMetadata.layer_name || targetId;
+      const layerName = rawMetadata.tile_source_layer || rawMetadata.layer_name || targetId;
 
       // 2. Resolve URL
       // Always store token for host if provided

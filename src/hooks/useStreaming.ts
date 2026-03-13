@@ -24,7 +24,15 @@ export const useStreaming = ({
   const pendingToolCallsRef = useRef<Set<string>>(new Set());
   const abortControllerRef = useRef<AbortController | null>(null);
   const currentMessageIdRef = useRef<string | null>(null);
+  const customResponseTimerRef = useRef<number | null>(null);
   const { subscribe } = useSSE();
+
+  const clearCustomResponseTimer = useCallback(() => {
+    if (customResponseTimerRef.current !== null) {
+      window.clearInterval(customResponseTimerRef.current);
+      customResponseTimerRef.current = null;
+    }
+  }, []);
 
   // Cancel any ongoing stream
   const cancelStream = useCallback(() => {
@@ -35,6 +43,8 @@ export const useStreaming = ({
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
     }
+
+    clearCustomResponseTimer();
 
     setMessages((prev) =>
       prev.map((msg) =>
@@ -50,7 +60,7 @@ export const useStreaming = ({
     );
 
     setIsStreaming(false);
-  }, [setMessages, sessionId]);
+  }, [setMessages, sessionId, clearCustomResponseTimer]);
 
   // Keep a ref of the session to detect changes
   const sessionRef = useRef(sessionId);
@@ -83,6 +93,53 @@ export const useStreaming = ({
     []
   );
 
+  const ensureStreamingMessage = useCallback(
+    (
+      overrides: Partial<Message> = {},
+      eventTime?: string,
+      forceNewIfHasTools = false
+    ) => {
+      let targetId = currentMessageIdRef.current;
+
+      if (targetId && forceNewIfHasTools) {
+        setMessages((prev) => {
+          const currentMsg = prev.find((m) => m.id === targetId);
+          if (currentMsg?.tool_calls?.length) {
+            targetId = null;
+            currentMessageIdRef.current = null;
+          }
+          return prev;
+        });
+      }
+
+      if (!targetId) {
+        const msg = createBaseMessage(overrides, eventTime);
+        setMessages((prev) => [...prev, msg]);
+        currentMessageIdRef.current = msg.id;
+        return msg.id;
+      }
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === targetId
+            ? {
+                ...m,
+                ...overrides,
+                additional_kwargs: {
+                  ...m.additional_kwargs,
+                  ...overrides.additional_kwargs,
+                  created_at: eventTime || m.additional_kwargs?.created_at,
+                },
+              }
+            : m
+        )
+      );
+
+      return targetId;
+    },
+    [createBaseMessage, setMessages]
+  );
+
   // Add a tool call
   const addToolCall = useCallback(
     (messageId: string, toolCall: ToolCall) => {
@@ -107,9 +164,14 @@ export const useStreaming = ({
 
   // Handle SSE messages
   const handleSSEMessage = useCallback(
-    (event: StreamEvent) => {
+    (event: any) => {
+      // 🚀 Global User SSE Filter: Only process events for the current session
+      if (event.session_id && event.session_id !== sessionId) {
+        return;
+      }
+
       try {
-        switch (event.event) {
+        switch (event.event_type) {
           case "end":
             setMessages((prev) =>
               prev.map((msg) => ({
@@ -143,86 +205,71 @@ export const useStreaming = ({
             return;
 
           case "on_custom_event":
-            if (event.data.type === "custom_response_chunk") {
-              // 🔹 Fix: If the current message already has tool calls, it means this custom event 
-              // is likely a follow-up confirmation (like "Task started"). 
-              // We force a new message bubble by clearing the current ref.
-              if (currentMessageIdRef.current) {
-                setMessages((prev) => {
-                  const currentMsg = prev.find(m => m.id === currentMessageIdRef.current);
-                  if (currentMsg && currentMsg.tool_calls && currentMsg.tool_calls.length > 0) {
-                    currentMessageIdRef.current = null;
-                  }
-                  return prev;
-                });
-              }
+            if (event.data.type === "custom_response") {
+              const messageText = event.data.message || "";
+              const createdAt = event.data.created_at;
+              const additional = event.data.additional_kwargs || {};
 
-              // First chunk — create the streaming message
-              if (!currentMessageIdRef.current) {
-                const msg = createBaseMessage(
-                  {
-                    content: event.data.chunk,
-                    isStreaming: true,
-                    isAnalyzing: false,
-                    additional_kwargs: event.data.additional_kwargs || {},
-                  },
-                  event.data.created_at
-                );
-                setMessages((prev) => [...prev, msg]);
-                currentMessageIdRef.current = msg.id;
-              } else {
+              clearCustomResponseTimer();
+
+              const targetId = ensureStreamingMessage(
+                {
+                  content: "",
+                  isStreaming: true,
+                  isAnalyzing: false,
+                  additional_kwargs: additional,
+                },
+                createdAt,
+                true
+              );
+
+              if (!messageText) {
                 setMessages((prev) =>
                   prev.map((m) =>
-                    m.id === currentMessageIdRef.current
-                      ? { ...m, content: m.content + event.data.chunk, isStreaming: true }
+                    m.id === targetId ? { ...m, isStreaming: false } : m
+                  )
+                );
+                currentMessageIdRef.current = null;
+                return;
+              }
+
+              const words = messageText.split(" ");
+              let index = 0;
+              customResponseTimerRef.current = window.setInterval(() => {
+                if (index >= words.length) {
+                  clearCustomResponseTimer();
+                  setMessages((prev) =>
+                    prev.map((m) =>
+                      m.id === targetId ? { ...m, isStreaming: false } : m
+                    )
+                  );
+                  currentMessageIdRef.current = null;
+                  return;
+                }
+                const nextChunk = index === 0 ? words[index] : ` ${words[index]}`;
+                index += 1;
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === targetId
+                      ? {
+                          ...m,
+                          content: m.content + nextChunk,
+                          isStreaming: true,
+                        }
                       : m
                   )
                 );
-              }
-            } else if (event.data.type === "custom_response_end") {
-              // Mark current message done, create next placeholder for the resumed stream
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === currentMessageIdRef.current
-                    ? { ...m, isStreaming: false, additional_kwargs: { ...m.additional_kwargs, ...(event.data.additional_kwargs || {}) } }
-                    : m
-                )
-              );
-              const nextPlaceholder = createBaseMessage({}, event.data.created_at);
-              setMessages((prev) => [...prev, nextPlaceholder]);
-              currentMessageIdRef.current = nextPlaceholder.id;
-            } else if (event.data.type === "custom_response") {
-              // Fallback: legacy single-shot message (should not normally be hit)
-              setMessages((prev) => [
-                ...prev,
-                createBaseMessage(
-                  {
-                    content: event.data.message,
-                    isStreaming: false,
-                    isAnalyzing: false,
-                    additional_kwargs: event.data.additional_kwargs || {},
-                  },
-                  event.data.created_at
-                ),
-              ]);
-              const nextPlaceholder = createBaseMessage({}, event.data.created_at);
-              setMessages((prev) => [...prev, nextPlaceholder]);
-              currentMessageIdRef.current = nextPlaceholder.id;
+              }, 25);
             }
             return;
 
           case "on_tool_start":
             // Auto-create placeholder if needed
             if (!currentMessageIdRef.current) {
-              const placeholder = createBaseMessage(
-                {
-                  isStreaming: false,
-                  isAnalyzing: true,
-                },
+              ensureStreamingMessage(
+                { isStreaming: false, isAnalyzing: true },
                 event.data.created_at
               );
-              setMessages((prev) => [...prev, placeholder]);
-              currentMessageIdRef.current = placeholder.id;
             }
 
             if (
@@ -301,30 +348,22 @@ export const useStreaming = ({
           case "on_chat_model_stream":
             const chunk = event.data?.chunk?.content || "";
             if (!currentMessageIdRef.current && chunk) {
-              const placeholder = createBaseMessage(
-                { content: chunk },
+              ensureStreamingMessage(
+                { content: chunk, isStreaming: true, isAnalyzing: false },
                 event.data.created_at
               );
-              setMessages((prev) => [...prev, placeholder]);
-              currentMessageIdRef.current = placeholder.id;
             } else if (currentMessageIdRef.current) {
               setMessages((prev) =>
-                prev.map((msg) => {
-                  return msg.id === currentMessageIdRef.current
+                prev.map((msg) =>
+                  msg.id === currentMessageIdRef.current
                     ? {
                         ...msg,
                         content: msg.content + chunk,
                         isStreaming: true,
                         isAnalyzing: false,
-                        additional_kwargs: {
-                          ...msg.additional_kwargs,
-                          created_at:
-                            event.data.created_at ||
-                            msg.additional_kwargs?.created_at,
-                        },
                       }
-                    : msg;
-                })
+                    : msg
+                )
               );
             }
             return;
@@ -335,15 +374,12 @@ export const useStreaming = ({
               prev.map((msg) =>
                 msg.id === currentMessageIdRef.current
                   ? {
-                      ...msg,
-                      additional_kwargs: {
-                        ...(msg.additional_kwargs || {}),
-                        ...meta,
-                        created_at:
-                          event.data.created_at ||
-                          msg.additional_kwargs?.created_at,
-                      },
-                    }
+                    ...msg,
+                    additional_kwargs: {
+                      ...(msg.additional_kwargs || {}),
+                      ...meta,
+                    },
+                  }
                   : msg
               )
             );
@@ -353,7 +389,7 @@ export const useStreaming = ({
         console.warn("Failed to process stream event:", event, error);
       }
     },
-    [setMessages, addToolCall, createBaseMessage, onComplete]
+    [setMessages, addToolCall, createBaseMessage, ensureStreamingMessage, clearCustomResponseTimer, onComplete]
   );
 
   // Subscribe to SSE messages

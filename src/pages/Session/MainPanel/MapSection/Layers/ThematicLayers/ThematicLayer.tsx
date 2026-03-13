@@ -48,7 +48,10 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
 
     const applyState = () => {
       const sourceId = id;
-      const sourceLayer = maplibre?.layers?.[0]?.["source-layer"] || "default";
+      const sourceLayer =
+        mapConfig?.tile_source_layer ||
+        maplibre?.layers?.[0]?.["source-layer"] ||
+        "default";
       
       const dataEntries = Object.entries(joinData.data);
 

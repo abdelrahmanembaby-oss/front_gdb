@@ -1,15 +1,15 @@
 import { config } from "@/config/config";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
 import { SSEContext, type MessageHandler } from "./SSEContext";
 import { SSEEventType } from "../../constants/sseEvents";
 import { UploadTaskManager } from "../../services/UploadTaskManager";
+import { useAuth } from "../../hooks/useAuth";
 
 export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const listenersRef = useRef<MessageHandler[]>([]);
-  const { id: sessionId } = useParams<{ id: string }>();
+  const { isAuthenticated } = useAuth();
   const [isConnected, setIsConnected] = useState(false);
   const [streamStatus, setStreamStatus] = useState<
     "connected" | "degraded" | "disconnected"
@@ -27,9 +27,11 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const openEventSource = useCallback(() => {
-    if (!API_BASE_URL || !sessionId) return;
+    if (!API_BASE_URL || !isAuthenticated) return;
     const token = localStorage.getItem("access_token");
-    const esUrl = `${API_BASE_URL}/session/sse/${sessionId}?token=${token}`;
+    if (!token) return;
+    
+    const esUrl = `${API_BASE_URL}/sse?token=${token}`;
     const es = new EventSource(esUrl);
     eventSourceRef.current = es;
 
@@ -40,13 +42,13 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
       try {
         const data = JSON.parse(event.data);
 
-        if (data.type === SSEEventType.CONNECTED) {
+        if (data.event_type === SSEEventType.CONNECTED) {
           setIsConnected(true);
           setStreamStatus("connected");
           setStreamError(null);
           return;
         }
-        if (data.type === SSEEventType.STREAM_ERROR) {
+        if (data.event_type === SSEEventType.STREAM_ERROR) {
           setIsConnected(true);
           setStreamStatus("degraded");
           setStreamError(
@@ -56,7 +58,7 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
           );
           return;
         }
-        if (data.type === SSEEventType.STREAM_RESTORED) {
+        if (data.event_type === SSEEventType.STREAM_RESTORED) {
           setIsConnected(true);
           setStreamStatus("connected");
           setStreamError(null);
@@ -64,8 +66,8 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
         }
 
         // Forward task state updates to UploadTaskManager if needed
-        if (sessionId && data.type === SSEEventType.TASK_STATE) {
-          UploadTaskManager.instance.handleSSEEvent(sessionId, data);
+        if (data.event_type === SSEEventType.TASK_STATE && data.session_id) {
+          UploadTaskManager.instance.handleSSEEvent(data.session_id, data);
         }
 
         listenersRef.current.forEach((cb) => cb(data));
@@ -89,17 +91,25 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
         openEventSource();
       }, 5000);
     };
-  }, [API_BASE_URL, sessionId]);
+  }, [API_BASE_URL, isAuthenticated]);
 
   useEffect(() => {
-    if (!API_BASE_URL || !sessionId) return;
+    if (!API_BASE_URL || !isAuthenticated) {
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close();
+        eventSourceRef.current = null;
+        setIsConnected(false);
+        setStreamStatus("disconnected");
+      }
+      return;
+    }
 
     openEventSource();
 
     return () => {
       eventSourceRef.current?.close();
       eventSourceRef.current = null;
-      listenersRef.current = [];
+      // We do not clear listeners on re-connect so subscribers survive
       setIsConnected(false);
       setStreamStatus("disconnected");
       setStreamError(null);
@@ -108,7 +118,7 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
         reconnectTimerRef.current = null;
       }
     };
-  }, [API_BASE_URL, sessionId, openEventSource]);
+  }, [API_BASE_URL, isAuthenticated, openEventSource]);
 
   return (
     <SSEContext.Provider
@@ -126,7 +136,7 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
           eventSourceRef.current = null;
           setStreamStatus("disconnected");
           setStreamError(null);
-          if (API_BASE_URL && sessionId) {
+          if (API_BASE_URL && isAuthenticated) {
             openEventSource();
           }
         },
