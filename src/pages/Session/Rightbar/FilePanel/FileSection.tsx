@@ -12,6 +12,7 @@ interface FileSectionProps {
   onViewTable: (file: SessionFile) => void;
   onViewMetadata: (file: SessionFile) => void;
   onDownload: (file: SessionFile) => void;
+  onRename: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
 }
 
@@ -24,6 +25,7 @@ export const FileSection: React.FC<FileSectionProps> = ({
   onViewTable,
   onViewMetadata,
   onDownload,
+  onRename,
   onDelete,
 }) => {
   return (
@@ -37,6 +39,7 @@ export const FileSection: React.FC<FileSectionProps> = ({
         onViewTable={onViewTable}
         onViewMetadata={onViewMetadata}
         onDownload={onDownload}
+        onRename={onRename}
         onDelete={onDelete}
       />
     </div>

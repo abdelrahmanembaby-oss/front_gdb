@@ -6,6 +6,7 @@ import {
   setViewState,
   selectCurrentBasemapId,
   selectSelectedFeatures,
+  selectActiveThematicLoadCount,
 } from "@/redux/slices/mapSlice";
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
@@ -23,6 +24,7 @@ import SelectedFeatureLayer from "./SelectedFeatureLayer";
 import { useMapClick } from "./hooks/useMapClick";
 import { useMapUsageTracker } from "@/hooks/useMapUsageTracker";
 import { usePublicConfig } from "@/hooks/usePublicConfig";
+import { Spinner } from "@heroui/react";
 
 interface MapDrawerProps {
   isExpanded: boolean;
@@ -35,6 +37,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const currentBasemapId = useSelector(selectCurrentBasemapId);
 
   const selectedFeatures = useSelector(selectSelectedFeatures);
+  const activeThematicLoads = useSelector(selectActiveThematicLoadCount);
   const { popupInfo, handleFeatureClick, handleClosePopup } = useMapClick();
   const tracker = useMapUsageTracker(sessionId, currentBasemapId);
   const { data: publicConfig } = usePublicConfig();
@@ -128,7 +131,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   }, []);
 
   const mapStyle = useMemo(() => ({ width: "100%", height: "100%" }), []);
-
   return (
     <div className="relative w-full h-full">
       <ReactMap
@@ -160,6 +162,12 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         <RasterLayers />
         <Popup popupInfo={popupInfo} onClose={handleClosePopup} />
       </ReactMap>
+      {activeThematicLoads > 0 && (
+        <div className="absolute left-4 top-4 z-10 flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-xs text-gray-700 shadow-sm border border-gray-200">
+          <Spinner size="sm" />
+          <span>Setting up thematic map{activeThematicLoads > 1 ? "s" : ""}…</span>
+        </div>
+      )}
     </div>
   );
 });

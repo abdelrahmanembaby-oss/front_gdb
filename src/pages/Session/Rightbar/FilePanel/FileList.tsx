@@ -16,6 +16,7 @@ interface FileListProps {
   onViewTable: (file: SessionFile) => void;
   onViewMetadata: (file: SessionFile) => void;
   onDownload: (file: SessionFile) => void;
+  onRename: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
 }
 
@@ -27,6 +28,7 @@ export const FileList: React.FC<FileListProps> = ({
   onViewTable,
   onViewMetadata,
   onDownload,
+  onRename,
   onDelete,
 }) => {
   const { data: supportedFormats = {} } = useSupportedFormats();
@@ -103,6 +105,7 @@ export const FileList: React.FC<FileListProps> = ({
               onViewTable={onViewTable}
               onViewMetadata={onViewMetadata}
               onDownload={onDownload}
+              onRename={onRename}
               onDelete={onDelete}
               />
               );
@@ -115,6 +118,7 @@ export const FileList: React.FC<FileListProps> = ({
               onViewTable={() => onViewTable(file)}
               onViewMetadata={() => onViewMetadata(file)}
               onDownload={() => onDownload(file)}
+              onRename={() => onRename(file)}
               onDelete={() => onDelete(file)}
               depth={isLogical ? 1 : 0}
               />

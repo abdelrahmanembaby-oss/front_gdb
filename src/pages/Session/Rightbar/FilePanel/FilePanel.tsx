@@ -1,6 +1,12 @@
 import {
   addToast,
+  Button,
   Input,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -14,7 +20,7 @@ import { selectSelectedLayers } from "../../../../redux/slices/mapSlice";
 import { setActivePanel } from "../../../../redux/slices/sessionSlice";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
-import { filterToPrimaryFiles, getBasename } from "../../../../utils/files";
+import { filterToPrimaryFiles, getBasename, getStem } from "../../../../utils/files";
 import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { FileSection } from "./FileSection";
 import { useFileDownload } from "./hooks/useFileDownload";
@@ -45,13 +51,18 @@ const FilePanel = () => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [fileToDelete, setFileToDelete] = useState<SessionFile | null>(null);
 
+  // 🔹 Rename modal
+  const [renameModalOpen, setRenameModalOpen] = useState(false);
+  const [fileToRename, setFileToRename] = useState<SessionFile | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+
   // 🔹 Search state (shared for both sections)
   const [permanentSearchQuery, setPermanentSearchQuery] = useState("");
   const queryClient = useQueryClient();
 
   const { triggerDownload } = useFileDownload();
 
-  const { handleDelete: deleteFile, handleMakePermanent } = useFileOperations(
+  const { handleDelete: deleteFile, handleMakePermanent, handleRename } = useFileOperations(
     sessionId,
     selectedLayers
   );
@@ -159,6 +170,24 @@ const FilePanel = () => {
     setFileToDelete(null);
   };
 
+  const openRenameModal = (file: SessionFile) => {
+    setFileToRename(file);
+    setRenameValue(getStem(file.name) || file.name);
+    setRenameModalOpen(true);
+  };
+
+  const cancelRename = () => {
+    setRenameModalOpen(false);
+    setFileToRename(null);
+    setRenameValue("");
+  };
+
+  const confirmRename = async () => {
+    if (!fileToRename) return;
+    await handleRename(fileToRename, renameValue);
+    cancelRename();
+  };
+
   const handleViewTable = (file: SessionFile) => {
     setSelectedTableFile(file);
     setIsTableModalOpen(true);
@@ -258,6 +287,7 @@ const FilePanel = () => {
                 onViewTable={handleViewTable}
                 onViewMetadata={handleViewMetadata}
                 onDownload={(file) => triggerDownload(file.asset_id, sessionId)}
+                onRename={openRenameModal}
                 onDelete={openDeleteModal}
 
               />
@@ -295,6 +325,40 @@ const FilePanel = () => {
           onClose={closeMetadataModal}
         />
       </div>
+      {/* 🧱 Rename Asset Modal */}
+      <Modal
+        isOpen={renameModalOpen}
+        onClose={cancelRename}
+        scrollBehavior="inside"
+        size="md"
+      >
+        <ModalContent className="w-full p-3">
+          <ModalHeader>
+            <h3 className="text-md font-semibold">Rename Asset</h3>
+          </ModalHeader>
+          <ModalBody>
+            <Input
+              autoFocus
+              value={renameValue}
+              size="lg"
+              onChange={(e) => setRenameValue(e.target.value)}
+              placeholder="Enter new asset name"
+            />
+          </ModalBody>
+          <ModalFooter className="justify-end gap-2">
+            <Button variant="flat" onPress={cancelRename}>
+              Cancel
+            </Button>
+            <Button
+              color="primary"
+              onPress={confirmRename}
+              isDisabled={!renameValue.trim()}
+            >
+              Save
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
       {/* 🧱 Delete Confirmation Modal */}
       <ConfirmationModal
         isOpen={deleteModalOpen}

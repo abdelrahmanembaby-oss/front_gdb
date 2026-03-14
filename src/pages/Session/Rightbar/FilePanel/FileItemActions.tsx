@@ -10,6 +10,7 @@ import {
   FaDownload,
   FaEllipsisH,
   FaInfoCircle,
+  FaPen,
   FaTable,
   FaTrash
 } from "react-icons/fa";
@@ -22,6 +23,7 @@ interface FileItemActionsProps {
   onViewTable: () => void;
   onViewMetadata: () => void;
   onDownload: () => void;
+  onRename: () => void;
   onDelete: () => void;
   onZoomToLayer?: () => void;
 }
@@ -33,6 +35,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
   onViewTable,
   onViewMetadata,
   onDownload,
+  onRename,
   onDelete,
   onZoomToLayer,
 }) => {
@@ -71,6 +74,14 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
             Zoom to Layer
           </DropdownItem>
         )}
+
+        <DropdownItem
+          key={`${file.name}-rename`}
+          startContent={<FaPen />}
+          onClick={onRename}
+        >
+          Rename
+        </DropdownItem>
 
         {/* Hide download for logical assets until materialization is implemented */}
         {!file.metadata?.is_logical && (

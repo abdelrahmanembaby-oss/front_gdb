@@ -5,6 +5,7 @@ import {
   DropdownItem,
   DropdownMenu,
   DropdownTrigger,
+  Spinner,
 } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
@@ -21,13 +22,16 @@ import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import {
   addLayer,
+  clearThematicLoading,
   removeLayer,
   selectSelectedLayers,
+  selectThematicIsLoading,
   setIsExpanded,
 } from "../../../../redux/slices/mapSlice";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import type { MapConfig } from "../../../../types/map.types";
 import { LayerType } from "@/constants/layerTypes";
+import type { RootState } from "@/redux/store";
 
 interface MapConfigItemProps {
   mapConfig: MapConfig;
@@ -46,6 +50,9 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
     (l) => l.layerType === LayerType.THEMATIC && l.mapConfig?.id === mapConfig.id
   );
 
+  const mapId = String(mapConfig.id);
+  const isLoading = useSelector(selectThematicIsLoading(mapId));
+
   const handleToggle = async () => {
     const mapLayer = {
       name: mapConfig.name,
@@ -54,6 +61,12 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
     };
 
     if (isSelected) {
+      if (sessionId) {
+        queryClient.cancelQueries({
+          queryKey: ["join-data", mapConfig.asset_id, mapConfig.column, mapId],
+        });
+      }
+      dispatch(clearThematicLoading(mapId));
       dispatch(removeLayer(mapLayer));
     } else {
       const queryKey = ["thematic-tile", sessionId, mapConfig.id];
@@ -110,11 +123,14 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
             </div>
 
              <div className="flex flex-col min-w-0 flex-1">
-                <span className="text-sm font-semibold text-gray-800 truncate" title={mapConfig.name}>
-                    {mapConfig.name}
-                </span>
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-sm font-semibold text-gray-800 truncate" title={mapConfig.name}>
+                      {mapConfig.name}
+                  </span>
+                  {isLoading && <Spinner size="sm" className="shrink-0" />}
+                </div>
                 <div className="flex items-center text-[11px] text-gray-500 gap-1.5">
-                    <span className="truncate">Thematic Map</span>
+                    <span className="truncate">{isLoading ? "Setting up..." : "Thematic Map"}</span>
                 </div>
             </div>
          </div>
@@ -125,7 +141,7 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
                 className={`p-1.5 rounded-md hover:bg-gray-200 transition ${isSelected ? 'text-blue-600' : 'text-gray-400'}`}
                 title={isSelected ? "Hide layer" : "Show layer"}
             >
-                {isSelected ? <FaEye size={14} /> : <FaEyeSlash size={14} />}
+                {isLoading ? <Spinner size="sm" /> : (isSelected ? <FaEye size={14} /> : <FaEyeSlash size={14} />)}
             </button>
 
             <Dropdown>

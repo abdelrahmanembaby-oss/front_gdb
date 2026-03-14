@@ -45,6 +45,11 @@ interface MapSlice {
   selectedLayers: MapLayer[];
   isExpanded: boolean;
   layerProgress: LayerProgress;
+  thematicLoading: {
+    [mapId: string]: {
+      isLoading: boolean;
+    };
+  };
   vectorLayersMetadata: {
     [assetId: string]: VectorLayerMetadata[];
   };
@@ -69,6 +74,7 @@ const initialState: MapSlice = {
   selectedLayers: [],
   isExpanded: false,
   layerProgress: {},
+  thematicLoading: {},
   vectorLayersMetadata: {},
   selectedFeatures: null,
   layerStyles: {},
@@ -119,6 +125,20 @@ const mapSlice = createSlice({
         );
       }
     },
+    updateThematicLayerConfig: (
+      state,
+      action: PayloadAction<{
+        mapId: string;
+        mapConfig: MapLayer["mapConfig"];
+      }>
+    ) => {
+      const { mapId, mapConfig } = action.payload;
+      state.selectedLayers = state.selectedLayers.map((layer) =>
+        layer.layerType === LayerType.THEMATIC && layer.mapConfig?.id === mapId
+          ? { ...layer, mapConfig }
+          : layer
+      );
+    },
     setIsExpanded: (state, action: PayloadAction<boolean>) => {
       state.isExpanded = action.payload;
     },
@@ -153,6 +173,19 @@ const mapSlice = createSlice({
     },
     removeLayerProgress: (state, action: PayloadAction<string>) => {
       delete state.layerProgress[action.payload];
+    },
+    setThematicLoading: (
+      state,
+      action: PayloadAction<{
+        mapId: string;
+        isLoading: boolean;
+      }>
+    ) => {
+      const { mapId, isLoading } = action.payload;
+      state.thematicLoading[mapId] = { isLoading };
+    },
+    clearThematicLoading: (state, action: PayloadAction<string>) => {
+      delete state.thematicLoading[action.payload];
     },
     setVectorLayerMetadata: (
       state,
@@ -207,16 +240,34 @@ const mapSlice = createSlice({
   },
 });
 
+const selectThematicLoadingState = (state: RootState) =>
+  state.map.thematicLoading || {};
+
+export const selectThematicIsLoading = (mapId: string) =>
+  createSelector([selectThematicLoadingState], (thematicLoading) => {
+    const state = thematicLoading?.[mapId];
+    return !!state?.isLoading;
+  });
+
+export const selectActiveThematicLoadCount = createSelector(
+  [selectThematicLoadingState],
+  (thematicLoading) =>
+    Object.values(thematicLoading).filter((v: any) => v?.isLoading).length
+);
+
 export const {
   setSelectedLayers,
   addLayer,
   removeLayer,
+  updateThematicLayerConfig,
   setIsExpanded,
   toggleExpanded,
   clearLayers,
   setLayerProgress,
   updateLayerProgress,
   removeLayerProgress,
+  setThematicLoading,
+  clearThematicLoading,
   setVectorLayerMetadata,
   updateLayerStyle,
   clearVectorLayerMetadata,

@@ -42,6 +42,9 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
       return (
         <div className="relative space-y-3">
           <MarkdownRenderer>{msg.content as string}</MarkdownRenderer>
+          <span className="inline-flex items-center gap-2 text-gray-500">
+            <ThreeDotsLoading />
+          </span>
         </div>
       );
     }

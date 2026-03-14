@@ -10,6 +10,7 @@ import {
     ModalContent,
     ModalFooter,
     ModalHeader,
+    Spinner,
     Skeleton,
  } from "@heroui/react";
  import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,6 +34,7 @@ import {
  import { useSupportedFormats } from "../../../../../hooks/useSupportedFormats";
  import {
     addLayer,
+    clearThematicLoading,
     removeLayer,
     selectSelectedLayers,
     selectLayerProgress,
@@ -45,6 +47,7 @@ import {
     FILE_TYPE_ICONS,
  } from "../../../../../utils/data";
  import { classifyFile, filterToPrimaryFiles, getBasename } from "../../../../../utils/files";
+import type { RootState } from "@/redux/store";
 
  interface TemporaryFilesProps {
     searchQuery?: string;
@@ -83,6 +86,7 @@ import {
 
     const selectedLayers = useSelector(selectSelectedLayers);
     const layerProgress = useSelector(selectLayerProgress);
+    const thematicLoading = useSelector((state: RootState) => state.map.thematicLoading || {});
 
     // Helper function to get file type icon
     const getFileTypeIcon = (filename: string, kind?: string, file_format?: string) => {
@@ -211,6 +215,10 @@ import {
         );
 
         if (isSelected) {
+            queryClient.cancelQueries({
+                queryKey: ["join-data", cfg.asset_id, cfg.column, String(cfg.id)],
+            });
+            dispatch(clearThematicLoading(String(cfg.id)));
             dispatch(removeLayer(mapLayer));
         } else {
             const queryKey = ["thematic-tile", sessionId, cfg.assetId || cfg.dataset];
@@ -424,6 +432,9 @@ import {
                                     (l) =>
                                         l.layerType === LayerType.THEMATIC && l.mapConfig?.id === cfg.id
                                 );
+                                const mapId = String(cfg.id);
+                                const loadingState = thematicLoading?.[mapId];
+                                const isLoading = !!loadingState?.isLoading;
 
                                 return (
                                     <li
@@ -454,11 +465,14 @@ import {
                                                 })()}
 
                                                 <div className="min-w-0">
-                                                    <p className="font-medium text-xs text-gray-800 break-words whitespace-normal">
-                                                        {cfg.name}
-                                                    </p>
+                                                    <div className="flex items-center gap-2">
+                                                        <p className="font-medium text-xs text-gray-800 break-words whitespace-normal">
+                                                            {cfg.name}
+                                                        </p>
+                                                        {isLoading && <Spinner size="sm" className="shrink-0" />}
+                                                    </div>
                                                     <p className="text-xs text-gray-500 break-words whitespace-normal">
-                                                        Dataset: {cfg.dataset}
+                                                        {isLoading ? "Setting up..." : `Dataset: ${cfg.dataset}`}
                                                     </p>
                                                 </div>
                                             </div>

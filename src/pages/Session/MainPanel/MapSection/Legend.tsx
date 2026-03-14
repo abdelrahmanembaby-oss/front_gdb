@@ -17,6 +17,7 @@ import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import { LayerType } from "@/constants/layerTypes";
 import SymbologyEditor from "./Layers/VectorLayers/SymbologyEditor";
+import ThematicStyleEditor from "./Layers/ThematicLayers/ThematicStyleEditor";
 
 const Legend: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
@@ -178,8 +179,13 @@ const Legend: React.FC = () => {
 
           return (
             <div key={`thematic-${t.assetId}`} className="mb-2">
-              <div className="font-semibold text-xs mb-1 truncate" title={t.assetName}>
-                {t.assetName}
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="font-semibold text-xs truncate" title={t.assetName}>
+                  {t.assetName}
+                </div>
+                {t.mapConfig && (
+                  <ThematicStyleEditor mapConfig={t.mapConfig} sessionId={sessionId} />
+                )}
               </div>
 
               {/* Categorical legend */}
@@ -212,34 +218,34 @@ const Legend: React.FC = () => {
                         style={{ backgroundColor: item.color }}
                       />
                       <span className="text-xs truncate">
-                        {item.range[0].toFixed(2)} –{" "}
-                        {item.range[1].toFixed(2)}
+                        {(typeof item.range[0] === "number" ? item.range[0].toFixed(2) : item.range[0])} –{" "}
+                        {(typeof item.range[1] === "number" ? item.range[1].toFixed(2) : item.range[1])}
                       </span>
                     </div>
                   )
                 )}
 
               {/* Gradient legend */}
-              {legend.type === "gradient" && legend.colors && (
+              {legend.type === "gradient" && Array.isArray(legend.items) && (
                 <div className="flex flex-col gap-1">
                   <div
                     className="h-3 w-full rounded"
                     style={{
-                      background: `linear-gradient(to right, ${legend.colors.join(
-                        ","
-                      )})`,
+                      background: `linear-gradient(to right, ${legend.items
+                        .map((i: any) => i.color)
+                        .join(",")})`,
                     }}
                   />
                   <div className="flex justify-between text-[10px] text-gray-600">
                     <span>
-                      {typeof legend.min === "number"
-                        ? legend.min.toFixed(2)
-                        : legend.min}
+                      {legend.items[0]?.value?.toFixed
+                        ? legend.items[0].value.toFixed(2)
+                        : legend.items[0]?.value}
                     </span>
                     <span>
-                      {typeof legend.max === "number"
-                        ? legend.max.toFixed(2)
-                        : legend.max}
+                      {legend.items[legend.items.length - 1]?.value?.toFixed
+                        ? legend.items[legend.items.length - 1].value.toFixed(2)
+                        : legend.items[legend.items.length - 1]?.value}
                     </span>
                   </div>
                 </div>

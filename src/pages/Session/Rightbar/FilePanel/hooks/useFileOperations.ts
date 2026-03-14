@@ -88,5 +88,47 @@ export const useFileOperations = (
     }
   };
 
-  return { handleDelete, handleMakePermanent };
+  const handleRename = async (file: SessionFile, newName: string) => {
+    if (!sessionId) return;
+    const trimmed = newName.trim();
+    if (!trimmed) {
+      addToast({ title: "Name cannot be empty", color: "danger" });
+      return;
+    }
+    try {
+      const res = await api.patch(
+        "/files/rename",
+        { asset_id: file.asset_id, name: trimmed },
+        { params: { session_id: sessionId } }
+      );
+      const updatedName = res.data?.name || trimmed;
+
+      queryClient.setQueryData<SessionFile[]>(
+        ["allFiles", sessionId],
+        (old) => {
+          if (!old) return old;
+          return old.map((f) =>
+            f.asset_id === file.asset_id ? { ...f, name: updatedName } : f
+          );
+        }
+      );
+
+      const wasSelected = selectedLayers.some((f) => f.assetId === file.asset_id);
+      if (wasSelected) {
+        const updatedLayers = selectedLayers.map((layer) =>
+          layer.assetId === file.asset_id ? { ...layer, name: updatedName } : layer
+        );
+        dispatch(setSelectedLayers(updatedLayers));
+      }
+
+      queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
+
+      addToast({ title: "Asset Renamed", color: "success" });
+    } catch (err) {
+      console.error(err);
+      addToast({ title: "Failed to rename asset", color: "danger" });
+    }
+  };
+
+  return { handleDelete, handleMakePermanent, handleRename };
 };

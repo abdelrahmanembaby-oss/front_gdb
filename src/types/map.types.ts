@@ -14,6 +14,14 @@ export interface MapConfig {
   is_permanent: boolean;
   column: string;
   legend: any;
+  map_type?: string;
+  classification_method?: string;
+  num_bins?: number;
+  color_scheme?: string;
+  normalize_mode?: string;
+  normalize_by?: string | null;
+  data_url?: string;
+  opacity?: number;
   bounds: [[number, number], [number, number]];
   maplibre: {
     sources: {

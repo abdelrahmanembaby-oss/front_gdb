@@ -16,6 +16,7 @@ import {
   FaEye,
   FaEyeSlash,
   FaInfoCircle,
+  FaPen,
   FaTable,
   FaTrash,
 } from "react-icons/fa";
@@ -41,6 +42,7 @@ interface GdbFileItemProps {
   onViewTable: (file: SessionFile) => void;
   onViewMetadata: (file: SessionFile) => void;
   onDownload: (file: SessionFile) => void;
+  onRename: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
 }
 
@@ -165,6 +167,7 @@ export const GdbFileItem: React.FC<GdbFileItemProps> = ({
   onViewTable,
   onViewMetadata,
   onDownload,
+  onRename,
   onDelete,
 }) => {
   const { id: sessionId } = useParams<{ id: string }>();
@@ -240,6 +243,13 @@ export const GdbFileItem: React.FC<GdbFileItemProps> = ({
               onClick={() => onDownload(file)}
             >
               Download GDB
+            </DropdownItem>
+            <DropdownItem
+              key={`${file.name}-rename`}
+              startContent={<FaPen />}
+              onClick={() => onRename(file)}
+            >
+              Rename
             </DropdownItem>
             <DropdownItem
               key={`${file.name}-delete`}

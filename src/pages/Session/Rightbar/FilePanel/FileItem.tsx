@@ -25,6 +25,7 @@ interface FileItemProps {
   onViewTable: () => void;
   onViewMetadata: () => void;
   onDownload: () => void;
+  onRename: () => void;
   onDelete: () => void;
   depth?: number;
 }
@@ -34,6 +35,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   onViewTable,
   onViewMetadata,
   onDownload,
+  onRename,
   onDelete,
   depth = 0,
 }) => {
@@ -188,6 +190,7 @@ export const FileItem: React.FC<FileItemProps> = ({
           onViewTable={onViewTable}
           onViewMetadata={onViewMetadata}
           onDownload={onDownload}
+          onRename={onRename}
           onDelete={onDelete}
           onZoomToLayer={handleZoomToLayer}
         />
