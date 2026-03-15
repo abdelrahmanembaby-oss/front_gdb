@@ -14,36 +14,11 @@ interface RasterLayerProps {
   metadata?: any;
 }
 
-interface CogInfoGeoJSON {
-  type: "Feature";
-  bbox: [number, number, number, number];
-  properties: {
-    count: number;
-    dtype: string;
-    nodata_value?: number;
-    colorinterp: string[];
-    [key: string]: any;
-  };
-}
-
-interface CogStatistics {
-  [key: string]: {
-    min: number;
-    max: number;
-    mean: number;
-    std: number;
-    percentile_2?: number;
-    percentile_98?: number;
-    [key: string]: any;
-  };
-}
-
 const isRGBImage = (colorinterp: string[]): boolean =>
   colorinterp.length >= 3 &&
   colorinterp[0] === "red" &&
   colorinterp[1] === "green" &&
   colorinterp[2] === "blue";
-
 
 const isPaletteImage = (colorinterp: string[]): boolean =>
   colorinterp.some(ci => ci.toLowerCase() === "palette");
@@ -61,103 +36,176 @@ const RasterLayer: FC<RasterLayerProps> = ({
   const { id: sessionId } = useParams<{ id: string }>();
   const safeId = useMemo(() => assetId.replace(/[^a-zA-Z0-9_-]/g, "_"), [assetId]);
   const baseUrl = useMemo(() => tileBaseUrl.replace(/\/$/, ""), [tileBaseUrl]);
+  // tileBaseUrl ends with /tiles/WebMercatorQuad — strip it to get the TiTiler asset root for /statistics
+  const statsBaseUrl = useMemo(() => baseUrl.replace(/\/tiles\/[^/]+$/, ""), [baseUrl]);
 
   const { current: map } = useMap();
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // 🧩 Transform slim backend metadata → CogInfoGeoJSON shape
-  const precalcInfo = useMemo(() => {
-    const bounds = metadata?.bounds || metadata?.wgs84_bounds;
-    if (!metadata?.bands_count || !bounds) return null;
+  // Transform consolidated backend metadata → cogInfo shape
+  const cogInfo = useMemo(() => {
+    if (!metadata) return null;
 
     const gdalToTitiler: Record<string, string> = {
       Byte: "uint8", UInt16: "uint16", Int16: "int16",
       UInt32: "uint32", Int32: "int32", Float32: "float32", Float64: "float64",
     };
-    const firstBand = metadata.bands?.[0];
-    const dtype = gdalToTitiler[firstBand?.type ?? ""] ?? firstBand?.type ?? "uint8";
-    const colorinterp = (metadata.bands ?? []).map((b: any) =>
-      (b.colorInterpretation ?? "").toLowerCase()
-    );
+    const rawDtype = metadata.dtype || metadata.bands?.[0]?.type || "uint8";
+    const dtype = gdalToTitiler[rawDtype] ?? rawDtype;
 
+    // We favor the unified fields provided by the backend's consolidation
     return {
-      type: "Feature" as const,
-      bbox: bounds as [number, number, number, number],
-      properties: {
-        count: metadata.bands_count,
-        dtype,
-        nodata_value: firstBand?.noDataValue ?? null,
-        colorinterp,
-      },
+      bbox: metadata.bounds as [number, number, number, number],
+      count: metadata.bands_count as number,
+      dtype,
+      nodata_value: metadata.nodata_value ?? metadata.bands?.[0]?.noDataValue ?? null,
+      colorinterp: metadata.colorinterp || (metadata.bands ?? []).map((b: any) =>
+        (b.colorInterpretation ?? "").toLowerCase()
+      ),
     };
   }, [metadata]);
 
-  // Combine sources: Local always wins
-  const cogInfoGeo = precalcInfo;
-  const cogInfo = cogInfoGeo?.properties;
-  const bounds = cogInfoGeo?.bbox;
-
+  const bounds = cogInfo?.bbox ?? null;
   const isSingleBand = cogInfo?.count === 1;
   const isRGB = cogInfo ? isRGBImage(cogInfo.colorinterp) : false;
   const isPalette = cogInfo ? isPaletteImage(cogInfo.colorinterp) : false;
 
-  // Transform slim bands[] stats → TiTiler format { b1: {min, max, mean, std} }
-  const precalcStats = useMemo(() => {
-    if (!metadata?.bands?.length) return null;
-    const stats: Record<string, any> = {};
-    for (const band of metadata.bands) {
-      const s = band.stats;
-      if (s && s.min != null && s.max != null) {
-        stats[`b${band.band}`] = { min: s.min, max: s.max, mean: s.mean, std: s.stddev };
+  const logicalDef = metadata?.definition ?? null;
+  const expression = logicalDef?.expression ?? null;
+  const algorithm = logicalDef?.algorithm ?? null;
+  const algorithmParams = logicalDef?.algorithm_params ?? null;
+  const defColormap = logicalDef?.colormap ?? null;
+  const isDiscreteColormap = useMemo(() => {
+    if (!defColormap) return false;
+    if (typeof defColormap === "string") return false;
+    return true;
+  }, [defColormap]);
+
+  // Fetch stats for ALL non-discrete rasters that need rescale (non-uint8).
+  // This covers: plain COGs, expression views, algorithm views, and bidx-only views.
+  const needsRescale = !isDiscreteColormap && cogInfo?.dtype !== "uint8";
+
+  const { data: exprStats, isError: statsError } = useQuery({
+    queryKey: ["tile-statistics", statsBaseUrl, assetId, expression, algorithm, algorithmParams, logicalDef?.bidx],
+    enabled: needsRescale && !!statsBaseUrl && !!token,
+    staleTime: Infinity,
+    retry: 1,
+    queryFn: async () => {
+      const params = new URLSearchParams();
+
+      if (expression) {
+        params.set("expression", expression);
+      } else if (algorithm === "numpy_expression" && algorithmParams?.expression) {
+        params.set("algorithm", "numpy_expression");
+        params.set("algorithm_params", JSON.stringify(algorithmParams));
+      } else if (algorithm) {
+        params.set("algorithm", algorithm);
+        if (algorithmParams) params.set("algorithm_params", JSON.stringify(algorithmParams));
+      } else if (logicalDef?.bidx) {
+        // bidx-only logical view (no expression/algorithm) — forward bidx so stats match rendered bands
+        const bidx = logicalDef.bidx;
+        if (Array.isArray(bidx)) {
+          bidx.forEach((b: number) => params.append("bidx", String(b)));
+        } else {
+          params.set("bidx", String(bidx));
+        }
       }
-    }
-    return Object.keys(stats).length > 0 ? stats : null;
-  }, [metadata]);
+      // For plain physical COGs with no definition, no extra params — TiTiler reads all bands
 
-  const cogStats = precalcStats;
+      if (logicalDef?.unscale) params.set("unscale", "true");
+      if (cogInfo?.nodata_value != null) params.set("nodata", String(cogInfo.nodata_value));
+      params.set("api_key", token);
 
-  // 🧩 Build tile URL dynamically
+      const res = await fetch(`${statsBaseUrl}/statistics?${params}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+
+  // Parse all band entries from stats response into an ordered list
+  const bandStatsList = useMemo(() => {
+    if (!exprStats) return null;
+    const entries = Object.values(exprStats) as any[];
+    if (!entries.length) return null;
+    return entries.map((s: any) => ({
+      p2: s.percentile_2 ?? s.min,
+      p98: s.percentile_98 ?? s.max,
+    }));
+  }, [exprStats]);
+
+  // Single-band p2/p98 rescale string (first band)
+  const singleBandRescale = useMemo(() => {
+    if (!bandStatsList?.length) return null;
+    const { p2, p98 } = bandStatsList[0];
+    if (p2 == null || p98 == null) return null;
+    return `${p2},${p98}`;
+  }, [bandStatsList]);
+
+  // Per-band rescale list for RGB composites — one "p2,p98" string per band.
+  // Only returns a list if ALL 3 bands have valid stats; null otherwise so
+  // callers don't accidentally use a partial list.
+  const rgbRescaleList = useMemo(() => {
+    if (!bandStatsList || bandStatsList.length < 3) return null;
+    const list = bandStatsList.slice(0, 3).map(({ p2, p98 }) =>
+      p2 != null && p98 != null ? `${p2},${p98}` : null
+    );
+    return list.every(Boolean) ? (list as string[]) : null;
+  }, [bandStatsList]);
+
+  // Build tile URL
   const tileUrl = useMemo(() => {
     if (!cogInfo || !baseUrl || !token) return null;
 
     const params = new URLSearchParams();
-    
-    if (cogInfo?.nodata_value !== undefined && cogInfo.nodata_value !== null) {
+    if (cogInfo.nodata_value != null) {
       params.set("nodata", String(cogInfo.nodata_value));
     }
 
     let queryString = "";
 
     if (metadata?.titiler_params) {
-      // 🔹 PRE-BUILT BACKEND PARAMS (The professional path)
-      // This handles complex colormaps (JSON), expressions, and algorithms reliably.
-      const baseParams = params.toString();
-      const titilerParams = metadata.titiler_params;
-      queryString = baseParams ? `${baseParams}&${titilerParams}` : titilerParams;
-    } else {
-      // 🔹 DYNAMIC FRONTEND PARAMS (Fallback/Original logic)
+      // Pre-built backend params (logical views)
+      // 🛡️ CRITICAL FIX: Wait for global statistics before rendering the layer.
+      // If we render now without a global 'rescale', every tile will auto-stretch
+      // independently, causing the 'checkerboard' effect.
+      // If stats failed (statsError), unblock and render anyway — TiTiler will
+      // auto-stretch per-tile which is imperfect but better than an invisible layer.
+      if (needsRescale && !singleBandRescale && !statsError) {
+        return null;
+      }
 
-      // Helper to get stats for a band index (supports both 'b1' and '1' keys)
+      const parts: string[] = [];
+      if (params.toString()) parts.push(params.toString());
+      parts.push(metadata.titiler_params);
+      if (!isDiscreteColormap) {
+        const isMultiBand = (logicalDef?.bidx?.length ?? 0) > 1 || (bandStatsList?.length ?? 0) > 1;
+        if (isMultiBand && rgbRescaleList?.length) {
+          rgbRescaleList.forEach(r => parts.push(`rescale=${encodeURIComponent(r)}`));
+        } else if (singleBandRescale) {
+          parts.push(`rescale=${encodeURIComponent(singleBandRescale)}`);
+        }
+      }
+      queryString = parts.join("&");
+    } else {
+      // Dynamic frontend params (plain COG, no logical view)
       const getBandStats = (idx: number) => {
-        if (!cogStats) return null;
-        return (cogStats as any)[`b${idx}`] || (cogStats as any)[String(idx)];
+        const bandMeta = metadata?.bands;
+        if (!bandMeta?.length) return null;
+        const band = bandMeta.find((b: any) => b.band === idx || b.index === idx);
+        if (!band?.stats) return null;
+        const s = band.stats;
+        return s.min != null ? { min: s.min, max: s.max, mean: s.mean, std: s.stddev } : null;
       };
 
-      // 🔹 Industrial Stretch Calculation: 
-      // Uses mean +/- 2 standard deviations for a balanced "2% cut" look
       const calculateSmartStretch = (idx: number): string | null => {
         const stats = getBandStats(idx);
         if (!stats || stats.min == null || stats.max == null) return null;
-
-        // If we have mean/std, use them for a better stretch than pure min/max
         if (stats.mean != null && stats.std != null) {
           const min = Math.max(stats.min, stats.mean - (2 * stats.std));
           const max = Math.min(stats.max, stats.mean + (2 * stats.std));
           return `${min.toFixed(3)},${max.toFixed(3)}`;
         }
-
-        // Fallback to percentiles or pure min/max
-        return `${stats.percentile_2 ?? stats.min},${stats.percentile_98 ?? stats.max}`;
+        return `${stats.min},${stats.max}`;
       };
 
       if (metadata?.definition) {
@@ -165,23 +213,27 @@ const RasterLayer: FC<RasterLayerProps> = ({
         if (def.expression) params.set("expression", def.expression);
         if (def.algorithm) params.set("algorithm", def.algorithm);
         if (def.algorithm_params) {
-          params.set("algorithm_params", typeof def.algorithm_params === "string" ? def.algorithm_params : JSON.stringify(def.algorithm_params));
+          params.set("algorithm_params", typeof def.algorithm_params === "string"
+            ? def.algorithm_params
+            : JSON.stringify(def.algorithm_params));
         }
         if (def.colormap) {
           if (typeof def.colormap === "string") {
             params.set("colormap_name", def.colormap);
           } else {
-            // Custom JSON Colormap (e.g. {"1": "#FF0000"} or [[min,max], [r,g,b,a]])
             params.set("colormap", JSON.stringify(def.colormap));
           }
         } else if (colormap) {
           params.set("colormap_name", colormap);
         }
 
-        if (def.rescale) {
-          params.set("rescale", Array.isArray(def.rescale) ? def.rescale.join(",") : String(def.rescale));
-        } else if (rescale) {
+        if (rescale) {
           params.set("rescale", rescale);
+        } else if (singleBandRescale) {
+          params.set("rescale", singleBandRescale);
+        } else {
+          const stretch = calculateSmartStretch(1);
+          if (stretch) params.set("rescale", stretch);
         }
 
         if (def.bidx) {
@@ -197,14 +249,15 @@ const RasterLayer: FC<RasterLayerProps> = ({
         params.append("bidx", "3");
 
         if (cogInfo.dtype !== "uint8") {
-          if (rescale) {
+          if (rgbRescaleList?.length === 3) {
+            rgbRescaleList.forEach(r => params.append("rescale", r));
+          } else if (rescale) {
             params.set("rescale", rescale);
           } else {
-            // Use smart stretch for each RGB band
+            // Fallback to per-band metadata stats while TiTiler stats are loading
             const rStretch = calculateSmartStretch(1);
             const gStretch = calculateSmartStretch(2);
             const bStretch = calculateSmartStretch(3);
-
             if (rStretch && gStretch && bStretch) {
               params.append("rescale", rStretch);
               params.append("rescale", gStretch);
@@ -213,72 +266,68 @@ const RasterLayer: FC<RasterLayerProps> = ({
           }
         }
       } else if (isPalette) {
-        // 🎨 Palette-indexed image (Thematic/Classified)
         params.set("bidx", "1");
         params.set("resampling", "nearest");
-
         if (colormap) params.set("colormap_name", colormap);
         if (rescale) params.set("rescale", rescale);
       } else if (isSingleBand) {
         params.set("bidx", "1");
-        const selectedColormap = colormap || "gray";
-        params.set("colormap_name", selectedColormap);
-
+        params.set("colormap_name", colormap || "gray");
         if (rescale) {
           params.set("rescale", rescale);
+        } else if (singleBandRescale) {
+          params.set("rescale", singleBandRescale);
         } else {
+          // Fallback to metadata stats while TiTiler stats are loading
           const stretch = calculateSmartStretch(1);
           if (stretch) params.set("rescale", stretch);
         }
       } else {
-        // Multiband Data — render first 3 as RGB composite
+        // Multiband — render first 3 as RGB composite
         const numBands = Math.min(cogInfo.count, 3);
-        const rescaleParts: string[] = [];
-
         for (let i = 1; i <= numBands; i++) {
           params.append("bidx", String(i));
-
-          if (rescale) {
-            rescaleParts.push(rescale);
-          } else {
+        }
+        if (rgbRescaleList?.length === numBands) {
+          rgbRescaleList.forEach(r => params.append("rescale", r));
+        } else if (rescale) {
+          // Single rescale value applied to all bands
+          for (let i = 0; i < numBands; i++) params.append("rescale", rescale);
+        } else {
+          // Fallback to per-band metadata stats
+          const rescaleParts: string[] = [];
+          for (let i = 1; i <= numBands; i++) {
             const stretch = calculateSmartStretch(i);
             if (stretch) rescaleParts.push(stretch);
           }
-        }
-
-        if (rescaleParts.length === numBands) {
-          rescaleParts.forEach(val => params.append("rescale", val));
+          if (rescaleParts.length === numBands) {
+            rescaleParts.forEach(val => params.append("rescale", val));
+          }
         }
       }
 
-      // 🔹 Legacy Expression support
       if (!metadata?.definition && metadata?.expression) {
         params.set("expression", metadata.expression);
       }
 
       queryString = params.toString();
     }
-    
-    // 🔹 ALWAYS External Gateway Pattern: RESTful path + query params
-    return `${baseUrl}/{z}/{x}/{y}.png${queryString ? `?${queryString}` : ""}`;
-  }, [cogInfo, cogStats, baseUrl, token, isRGB, isSingleBand, colormap, rescale, metadata]);
 
-  // 🗺️ Fit map on load safely (now using lon/lat bounds)
+    return `${baseUrl}/{z}/{x}/{y}.png${queryString ? `?${queryString}` : ""}`;
+  }, [cogInfo, baseUrl, token, isRGB, isSingleBand, isPalette, colormap, rescale, metadata,
+      needsRescale, singleBandRescale, rgbRescaleList, isDiscreteColormap]);
+
+  // Fit map on load
   useEffect(() => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
-
     if (fitOnLoad && map && bounds) {
       timeoutRef.current = setTimeout(() => {
         map.fitBounds(
-          [
-            [bounds[0], bounds[1]], // SW
-            [bounds[2], bounds[3]], // NE
-          ],
+          [[bounds[0], bounds[1]], [bounds[2], bounds[3]]],
           { padding: 40, duration: 500 }
         );
       }, 200);
     }
-
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
