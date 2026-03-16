@@ -117,12 +117,11 @@ export default function DevUsage() {
       start_date: startLocal.toISOString(),
       end_date: endLocal.toISOString(),
       users: selectedUser === "all" ? undefined : [selectedUser],
-      models: selectedModel === "all" ? undefined : [selectedModel.replace(/^.*:/, "")], // Remove provider prefix if present
+      models: selectedModel === "all" ? undefined : [selectedModel.replace(/^.*:/, "")],
       providers: selectedProvider === "all" ? undefined : [selectedProvider],
       include_prompts: false,
     };
   };
-
   const {
     data: reportData,
     isError,
