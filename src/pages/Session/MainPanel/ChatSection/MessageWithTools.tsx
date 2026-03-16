@@ -10,11 +10,10 @@ import React, { useCallback, useState } from "react";
 import { FaCheckCircle, FaSave } from "react-icons/fa";
 import { motion, AnimatePresence } from "framer-motion";
 import api from "../../../../axios/Axios";
-import BrandLoading from "../../../../components/BrandLoading";
 import { CodeBlock } from "../../../../components/CodeBlock";
 import CollapsibleJSON from "../../../../components/CollapsibleJSON";
 import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
-import ThreeDotsLoading from "../../../../components/ThreeDotsLoading";
+import StreamingCursor from "../../../../components/StreamingCursor";
 import type { Message, ToolCall } from "../../../../types/chat.types";
 import { toolCallArgsToHide } from "../../../../utils/data";
 import formatJSON from "../../../../utils/formatJSON";
@@ -254,18 +253,13 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
       !msg.isAnalyzing &&
       !msg.tool_calls?.length
     ) {
-      return <ThreeDotsLoading />;
+      return <StreamingCursor />;
     }
 
     if (msg.isAnalyzing) {
       return (
         <div className="space-y-3">
           {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
-          <div className="flex items-center gap-2">
-            <div className="w-12 h-12">
-              <BrandLoading />
-            </div>
-          </div>
           {renderToolCalls(msg.tool_calls)}
         </div>
       );
@@ -274,7 +268,12 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
     if (msg.isStreaming) {
       return (
         <div className="space-y-3">
-          {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
+          {msg.content && (
+            <div>
+              <MarkdownRenderer>{msg.content}</MarkdownRenderer>
+              {!msg.tool_calls?.length && <StreamingCursor />}
+            </div>
+          )}
           {renderToolCalls(msg.tool_calls)}
         </div>
       );
@@ -351,7 +350,7 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
         />
       )}
       <div
-        className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug break-all
+        className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug break-words
         w-fit max-w-2xl min-w-[9rem]
         ${msg.additional_kwargs?.isError
             ? "bg-red-50 text-red-800 border border-red-200"

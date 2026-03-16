@@ -7,31 +7,14 @@ import {
   Divider, 
   Avatar, 
   Progress, 
-  Modal, 
-  ModalContent, 
-  ModalHeader, 
-  ModalBody, 
-  ModalFooter, 
-  useDisclosure,
-  Input,
-  addToast,
   Chip,
-  Tooltip
 } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
 import { 
-  FaArrowLeft, 
   FaEnvelope, 
-  FaShieldAlt, 
-  FaDatabase,
-  FaExclamationTriangle,
-  FaTrash,
-  FaSignOutAlt,
-  FaHistory,
-  FaCube
 } from "react-icons/fa";
-import { TbLogout, TbArrowLeft, TbDatabase, TbHistory, TbShieldCheck, TbUser, TbAlertTriangle, TbGift } from "react-icons/tb";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { TbLogout, TbArrowLeft, TbDatabase, TbHistory, TbShieldCheck, TbUser, TbGift } from "react-icons/tb";
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import api from "../axios/Axios";
 import { ConfirmationModal } from "../components/ConfirmationModal";
@@ -39,13 +22,10 @@ import { ConfirmationModal } from "../components/ConfirmationModal";
 const ProfilePage: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const { isOpen, onOpen, onClose } = useDisclosure();
-  const [confirmText, setConfirmText] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
   // 1. Fetch Ecosystem Stats
-  const { data: storageUsage, isLoading: isLoadingStorage } = useQuery({
+  const { data: storageUsage } = useQuery({
     queryKey: ["storageUsage"],
     queryFn: async () => {
       const { data } = await api.get("/files/storage/usage");
@@ -60,35 +40,6 @@ const ProfilePage: React.FC = () => {
       return data;
     },
   });
-
-  const deleteAccountMutation = useMutation({
-    mutationFn: async () => {
-      await api.delete("/auth/me");
-    },
-    onSuccess: () => {
-      addToast({ title: "Account deleted successfully", color: "success" });
-      logout();
-      navigate("/");
-    },
-    onError: (error: any) => {
-      console.error("Account deletion failed:", error);
-      addToast({ 
-        title: "Deletion Failed", 
-        description: error.response?.data?.detail || "Failed to delete account", 
-        color: "danger" 
-      });
-      setIsDeleting(false);
-    }
-  });
-
-  const handleDeleteAccount = () => {
-    if (confirmText !== "DELETE MY ACCOUNT") {
-      addToast({ title: "Validation Error", description: "Please type the confirmation text correctly", color: "warning" });
-      return;
-    }
-    setIsDeleting(true);
-    deleteAccountMutation.mutate();
-  };
 
   const handleLogoutClick = () => setIsLogoutModalOpen(true);
   const confirmLogout = () => {
@@ -304,111 +255,8 @@ const ProfilePage: React.FC = () => {
               </CardBody>
             </Card>
           </motion.div>
-
-          {/* Account Termination */}
-          <motion.div variants={itemVariants}>
-            <Card className="shadow-none border border-red-50 rounded-2xl bg-white border-dashed">
-              <CardBody className="p-8 md:p-10 flex flex-col md:flex-row items-center justify-between gap-8">
-                <div className="space-y-2 flex-1 text-center md:text-left">
-                  <h3 className="text-sm font-bold text-red-500 uppercase tracking-widest flex items-center justify-center md:justify-start gap-2.5">
-                    <TbAlertTriangle size={20} /> Account Danger Zone
-                  </h3>
-                  <p className="text-sm text-gray-500 leading-relaxed max-w-lg">
-                    Permanently delete your account and all associated data including sessions, files, and compute history. 
-                    <span className="font-bold text-red-500/80"> This action is irreversible.</span>
-                  </p>
-                </div>
-                <Button 
-                  color="danger" 
-                  variant="flat"
-                  startContent={<FaTrash size={14} />}
-                  onPress={onOpen}
-                  className="font-bold px-8 h-12 rounded-xl bg-red-50 text-red-500 border border-red-100 hover:bg-red-500 hover:text-white transition-all"
-                >
-                  Terminate Account
-                </Button>
-              </CardBody>
-            </Card>
-          </motion.div>
         </div>
       </motion.div>
-
-      {/* Termination Modal */}
-      <Modal isOpen={isOpen} onClose={onClose} size="lg" className="font-sans" scrollBehavior="inside">
-        <ModalContent className="p-6 rounded-[2rem]">
-          {(onClose) => (
-            <>
-              <ModalHeader className="pb-4">
-                <div className="flex items-center gap-4">
-                  <div className="bg-red-50 p-3.5 rounded-2xl text-red-500">
-                    <TbAlertTriangle size={28} />
-                  </div>
-                  <div className="flex flex-col">
-                    <span className="text-2xl font-bold tracking-tight text-gray-900">Confirm Deletion</span>
-                    <span className="text-xs text-red-400 font-bold uppercase tracking-wider">Identity Purge Protocol</span>
-                  </div>
-                </div>
-              </ModalHeader>
-              <ModalBody className="py-6">
-                <div className="space-y-8">
-                  <div className="p-6 bg-red-50/30 border border-red-50 rounded-[1.5rem] space-y-4">
-                    <p className="text-xs font-bold text-red-500 uppercase tracking-widest">Immediate Impacts:</p>
-                    <ul className="space-y-3">
-                      <li className="flex items-start gap-3 text-sm text-gray-600 font-medium">
-                        <div className="w-1.5 h-1.5 rounded-full bg-red-400 mt-2 flex-shrink-0" />
-                        <span>All {storageUsage?.files?.length || 0} cloud assets will be physically purged.</span>
-                      </li>
-                      <li className="flex items-start gap-3 text-sm text-gray-600 font-medium">
-                        <div className="w-1.5 h-1.5 rounded-full bg-red-400 mt-2 flex-shrink-0" />
-                        <span>All {sessions?.length || 0} compute sessions will be destroyed.</span>
-                      </li>
-                      <li className="flex items-start gap-3 text-sm text-gray-600 font-medium">
-                        <div className="w-1.5 h-1.5 rounded-full bg-red-400 mt-2 flex-shrink-0" />
-                        <span>Security tokens and credentials will be revoked immediately.</span>
-                      </li>
-                    </ul>
-                  </div>
-                  
-                  <div className="space-y-4">
-                    <p className="text-sm font-semibold text-gray-700 text-center">
-                      To confirm, please type <span className="font-mono bg-red-50 px-2 py-0.5 rounded text-red-600 font-bold">DELETE MY ACCOUNT</span>
-                    </p>
-                    <Input
-                      variant="bordered"
-                      placeholder="Type confirmation here..."
-                      value={confirmText}
-                      onValueChange={setConfirmText}
-                      classNames={{
-                        input: "font-mono font-bold text-center text-lg",
-                        inputWrapper: `border-2 rounded-2xl h-14 transition-all duration-300 ${confirmText === "DELETE MY ACCOUNT" ? "border-green-500 bg-green-50/10" : "border-gray-100 hover:border-red-200"}`
-                      }}
-                    />
-                  </div>
-                </div>
-              </ModalBody>
-              <ModalFooter className="gap-4 pt-4">
-                <Button 
-                  variant="light" 
-                  onPress={onClose} 
-                  disabled={isDeleting} 
-                  className="flex-1 font-bold h-12 rounded-xl text-gray-400 hover:bg-gray-100"
-                >
-                  Keep Account
-                </Button>
-                <Button 
-                  color="danger" 
-                  onPress={handleDeleteAccount}
-                  isLoading={isDeleting}
-                  isDisabled={confirmText !== "DELETE MY ACCOUNT"}
-                  className="flex-1 font-bold h-12 rounded-xl bg-red-500 text-white shadow-lg shadow-red-200"
-                >
-                  Confirm Purge
-                </Button>
-              </ModalFooter>
-            </>
-          )}
-        </ModalContent>
-      </Modal>
 
       {/* Logout Confirmation Modal */}
       <ConfirmationModal

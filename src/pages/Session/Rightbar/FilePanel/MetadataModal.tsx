@@ -21,7 +21,10 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
   const meta = file.metadata || {};
   
   // Helpers to extract specific sections
-  const bounds = Array.isArray(meta.bounds) && meta.bounds.length === 4 ? meta.bounds : null;
+  const rasterFacts = meta.raster_facts ?? {};
+  const bounds = Array.isArray(rasterFacts.bounds_wgs84) && rasterFacts.bounds_wgs84.length === 4
+    ? rasterFacts.bounds_wgs84
+    : (Array.isArray(meta.bounds_wgs84) && meta.bounds_wgs84.length === 4 ? meta.bounds_wgs84 : null);
   const schemaFields = meta.schema && typeof meta.schema === "object"
     ? Object.entries(meta.schema).map(([name, type]) => ({ name, type }))
     : [];
@@ -31,13 +34,22 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
     return !["geometry_bbox", "bbox", "griidai_fid"].includes(name);
   });
   const bands = Array.isArray(meta.bands) ? meta.bands : [];
+  const rasterFactsEntries = Object.entries(rasterFacts)
+    .filter(([key, value]) => value !== null && value !== undefined)
+    .map(([key, value]) => [key, value]);
   
   // Filter out keys that are handled in specific sections or are internal/technical
   const ignoredKeys = [
-    "bounds", 
+    "bounds",
+    "bounds_wgs84",
+    "raster_facts",
+    "visuals",
+    "definition",
     "fields", 
     "schema",
     "bands",
+    "file_facts",
+    "raw_metadata",
     "capabilities", 
     "resolved_sql", 
     "sql_query", 
@@ -86,6 +98,11 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
                     <span className="text-xs font-mono text-slate-800 break-all text-right">{String(value)}</span>
                   </div>
                 ))
+              ) : rasterFactsEntries.length > 0 ? (
+                <div className="flex justify-between items-start py-1 gap-4">
+                  <span className="text-xs font-semibold text-slate-500">kind</span>
+                  <span className="text-xs font-mono text-slate-800">raster</span>
+                </div>
               ) : (
                 <p className="text-xs text-slate-400 italic">No general info available</p>
               )}
@@ -112,6 +129,24 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
                     {bounds[1].toFixed(6)} to {bounds[3].toFixed(6)}
                   </span>
                 </div>
+              </div>
+            </section>
+          )}
+
+          {/* Section: Raster Facts (Raster Only) */}
+          {rasterFactsEntries.length > 0 && (
+            <section>
+              <h4 className="text-[11px] font-bold text-amber-600 uppercase tracking-widest mb-3 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-600" />
+                Raster Facts
+              </h4>
+              <div className="grid grid-cols-2 gap-x-8 gap-y-2 bg-slate-50/50 p-3 rounded-xl border border-slate-100">
+                {rasterFactsEntries.map(([key, value]) => (
+                  <div key={key} className="flex justify-between items-start py-1 border-b border-slate-100 last:border-0 gap-4">
+                    <span className="text-xs font-semibold text-slate-500 capitalize shrink-0">{key.replace(/_/g, ' ')}</span>
+                    <span className="text-xs font-mono text-slate-800 break-all text-right">{String(value)}</span>
+                  </div>
+                ))}
               </div>
             </section>
           )}

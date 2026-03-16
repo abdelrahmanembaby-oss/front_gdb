@@ -16,6 +16,7 @@ import {
   useDisclosure,
   Checkbox,
   CheckboxGroup,
+  addToast,
 } from "@heroui/react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -129,7 +130,11 @@ export default function UserManagement() {
       setDeleteConfirm({ isOpen: false, roleId: null, roleName: null });
     },
     onError: (error: any) => {
-      alert(error.response?.data?.detail || "Failed to delete role");
+      addToast({
+        title: "Error",
+        description: error.response?.data?.detail || "Failed to delete role",
+        color: "danger",
+      });
     }
   });
 
@@ -196,7 +201,11 @@ export default function UserManagement() {
     onSuccess: () => {
       resetPasswordModal.onClose();
       setNewPassword("");
-      alert("Password reset successfully");
+      addToast({
+        title: "Success",
+        description: "Password reset successfully",
+        color: "success",
+      });
     },
   });
 
@@ -254,7 +263,11 @@ export default function UserManagement() {
         userName: null,
       });
     } catch (error: any) {
-      alert(error.response?.data?.detail || "Failed to update role");
+      addToast({
+        title: "Error",
+        description: error.response?.data?.detail || "Failed to update role",
+        color: "danger",
+      });
     }
   };
 
@@ -287,7 +300,11 @@ export default function UserManagement() {
         data: editUserData,
       });
     } catch (error: any) {
-      alert(error.response?.data?.detail || "Failed to update user");
+      addToast({
+        title: "Error",
+        description: error.response?.data?.detail || "Failed to update user",
+        color: "danger",
+      });
     }
   };
 
@@ -305,7 +322,11 @@ export default function UserManagement() {
         password: { password: newPassword },
       });
     } catch (error: any) {
-      alert(error.response?.data?.detail || "Failed to reset password");
+      addToast({
+        title: "Error",
+        description: error.response?.data?.detail || "Failed to reset password",
+        color: "danger",
+      });
     }
   };
 
@@ -313,7 +334,11 @@ export default function UserManagement() {
     try {
       await createUserMutation.mutateAsync(newUser);
     } catch (error: any) {
-      alert(error.response?.data?.detail || "Failed to create user");
+      addToast({
+        title: "Error",
+        description: error.response?.data?.detail || "Failed to create user",
+        color: "danger",
+      });
     }
   };
 
@@ -324,7 +349,11 @@ export default function UserManagement() {
       const res = await api.get<UserAuthSession[]>(`/admin/users/${user.id}/sessions`);
       setUserSessions(res.data);
     } catch (error: any) {
-      alert("Failed to fetch sessions");
+      addToast({
+        title: "Error",
+        description: "Failed to fetch sessions",
+        color: "danger",
+      });
     }
   };
 
@@ -766,14 +795,29 @@ export default function UserManagement() {
       {/* Reset Password Modal */}
       <Modal isOpen={resetPasswordModal.isOpen} onClose={resetPasswordModal.onClose}>
         <ModalContent>
-          <ModalHeader>Reset Password for {selectedUser?.first_name}</ModalHeader>
+          <ModalHeader className="flex flex-col gap-1">
+            <span>Reset Password</span>
+            <span className="text-sm font-normal text-slate-500">
+              For {selectedUser?.first_name} {selectedUser?.last_name} ({selectedUser?.email})
+            </span>
+          </ModalHeader>
           <ModalBody>
             <div className="flex flex-col gap-4">
+              {/* Hidden username field to help password managers */}
+              <input 
+                type="text" 
+                name="username" 
+                value={selectedUser?.email || ""} 
+                readOnly 
+                className="hidden" 
+                autoComplete="username"
+              />
               <Input
                 label="New Password"
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
+                autoComplete="new-password"
               />
               <p className="text-xs text-slate-500">
                 Minimum 6 characters. The user will be able to login with this password immediately.

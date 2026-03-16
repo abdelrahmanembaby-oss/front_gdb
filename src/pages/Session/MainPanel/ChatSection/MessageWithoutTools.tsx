@@ -1,6 +1,6 @@
 import React, { useMemo, useCallback } from "react";
 import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
-import ThreeDotsLoading from "../../../../components/ThreeDotsLoading";
+import StreamingCursor from "../../../../components/StreamingCursor";
 import type { Message } from "../../../../types/chat.types";
 
 type MessageWithoutToolsProps = {
@@ -17,7 +17,7 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
       !msg.isAnalyzing &&
       (!msg.tool_calls || msg.tool_calls.length === 0)
     ) {
-      return <ThreeDotsLoading />;
+      return <StreamingCursor />;
     }
 
     // Case 2: AI is analyzing
@@ -29,10 +29,6 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
               <MarkdownRenderer>{msg.content as string}</MarkdownRenderer>
             </div>
           )}
-          <div className="flex items-center gap-2">
-            <ThreeDotsLoading />
-            <span className="italic text-gray-500">Performing analysis...</span>
-          </div>
         </div>
       );
     }
@@ -40,11 +36,9 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
     // Case 3: AI streaming content (not analyzing)
     if (msg.type === "ai" && msg.isStreaming && msg.content) {
       return (
-        <div className="relative space-y-3">
+        <div className="relative">
           <MarkdownRenderer>{msg.content as string}</MarkdownRenderer>
-          <span className="inline-flex items-center gap-2 text-gray-500">
-            <ThreeDotsLoading />
-          </span>
+          <StreamingCursor />
         </div>
       );
     }
@@ -103,7 +97,7 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
         />
       )}
       <div
-        className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug break-all
+        className={`relative space-y-1 p-3 sm:p-4 pr-16 rounded-2xl text-sm shadow leading-snug break-words
               w-fit max-w-2xl min-w-[9rem]
               ${
                 msg.type === "human"

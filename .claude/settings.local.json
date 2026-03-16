@@ -8,7 +8,13 @@
       "Bash(git commit:*)",
       "Bash(npx tsc:*)",
       "Bash(git:*)",
-      "WebSearch"
+      "WebSearch",
+      "Bash(find /home/kishor/projects/GriidAi-Backend -type f -name \"*test*\" -path \"*thematic*\" -o -name \"*test*\" -path \"*choropleth*\" 2>/dev/null | head -10)",
+      "Bash(find /home/kishor/projects/GriidAi-Backend/tests -type f -name \"*.py\" 2>/dev/null | xargs grep -l \"choropleth\\\\|thematic\" 2>/dev/null)",
+      "Bash(gh search:*)",
+      "Bash(gh api:*)",
+      "WebFetch(domain:github.com)",
+      "Bash(PGPASSWORD=admin psql -h localhost -U postgres -d griidai-dev -c \"SELECT storage_path, file_format FROM asset_files WHERE asset_id = '019cedd2-6a45-7b33-8b4c-5a08266135e5' AND purpose = 'primary' LIMIT 1;\")"
     ]
   }
 }

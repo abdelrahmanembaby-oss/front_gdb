@@ -9,7 +9,7 @@ import {
 import { getBasename } from "@/utils/files";
 import { addToast } from "@heroui/react";
 import { useQueries } from "@tanstack/react-query";
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import { LayerType } from "@/constants/layerTypes";
@@ -28,7 +28,7 @@ const RasterLayers = React.memo(() => {
   const { id: sessionId } = useParams<{ id: string }>();
   const handleTileServerUnavailable = useTileServerUnavailable();
 
-  const { fetchRasterAccess } =
+  const { fetchRasterAccess, scheduleRasterRefresh } =
     useRasterTileAccess(sessionId);
 
   // Raster queries for COG (Simplified)
@@ -79,6 +79,14 @@ const RasterLayers = React.memo(() => {
     () => rasterQueries.map((q) => q.data).filter((d): d is RasterData => d !== null && d !== undefined),
     [rasterQueries]
   );
+
+  // Wire up proactive token refresh — scheduleRasterRefresh sets a setTimeout per layer
+  // that fires TOKEN_REFRESH_WINDOW_MS before expiry and re-fetches the signed URL.
+  useEffect(() => {
+    if (rasterData.length > 0) {
+      scheduleRasterRefresh(rasterData);
+    }
+  }, [rasterData, scheduleRasterRefresh]);
 
   return (
     <>

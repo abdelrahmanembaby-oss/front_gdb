@@ -28,10 +28,9 @@ const buildZoomId = (prefix: string) => `${Date.now()}-${prefix}`;
 const getBoundsFromMetadata = (metadata: any) => {
   const meta = Array.isArray(metadata) ? metadata[0] : metadata;
   return (
-    meta?.bounds ||
-    meta?.wgs84_bounds ||
+    meta?.raster_facts?.bounds_wgs84 ||
+    meta?.bounds_wgs84 ||
     meta?.bbox ||
-    meta?.layers?.[0]?.bounds ||
     meta?.layers?.[0]?.bounds_wgs84
   );
 };

@@ -75,7 +75,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
     ? Math.min(Number(metadata[0].maxzoom), 24)
     : DEFAULT_MAX_DATA_ZOOM;
 
-  let sourceBounds: any = metadata[0]?.bounds;
+  let sourceBounds: any = metadata[0]?.bounds_wgs84;
   if (typeof sourceBounds === "string") {
     sourceBounds = sourceBounds.split(",").map(Number);
   } else if (Array.isArray(sourceBounds)) {

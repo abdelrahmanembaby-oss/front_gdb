@@ -136,11 +136,12 @@ api.interceptors.response.use(
     }
 
     // ============================================================
-    // ❌ USER DELETED (404)
+    // ❌ CURRENT USER DELETED OR INVALID (404 on /auth/me)
     // ============================================================
     if (
       error.response?.status === 404 &&
-      error.response?.data?.detail === "User not found"
+      error.response?.data?.detail === "User not found" &&
+      originalRequest.url?.includes("/auth/me")
     ) {
       forceLogout(
         "Account not found",

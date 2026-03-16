@@ -84,7 +84,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
         </DropdownItem>
 
         {/* Hide download for logical assets until materialization is implemented */}
-        {!file.metadata?.is_logical && (
+        {!file.metadata?.definition?.is_logical && !file.metadata?.is_logical && (
           <DropdownItem
             key={`${file.name}-download`}
             startContent={<FaDownload />}

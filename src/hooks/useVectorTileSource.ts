@@ -1,4 +1,5 @@
 import api from "@/axios/Axios";
+import { TOKEN_REFRESH_WINDOW_MS } from "@/constants/tileAccess";
 import { setVectorLayerMetadata } from "@/redux/slices/mapSlice";
 import { useQuery } from "@tanstack/react-query";
 import { useDispatch } from "react-redux";
@@ -7,6 +8,7 @@ import { config } from "@/config/config";
 export interface VectorTileSource {
   url: string;
   token: string;
+  expiresAt?: string;
   metadata: any[];
   isLoading: boolean;
   error: any;
@@ -88,16 +90,25 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
       return {
         url: vectorUrl,
         token: tokenData.token,
+        expiresAt: tokenData.expires_at as string | undefined,
         metadata: meta
       };
     },
     enabled: (!!assetId || !!filename) && !!sessionId,
-    staleTime: 5 * 60 * 1000,
+    staleTime: Infinity,
+    refetchInterval: (query) => {
+      const expiresAt = query.state.data?.expiresAt;
+      if (!expiresAt) return false;
+      const ttl = Date.parse(expiresAt) - Date.now() - TOKEN_REFRESH_WINDOW_MS;
+      // Refresh TOKEN_REFRESH_WINDOW_MS before expiry; if already past the window, retry in 30s
+      return ttl > 0 ? ttl : 30_000;
+    },
   });
 
   return {
     url: data?.url || "",
     token: data?.token || "",
+    expiresAt: data?.expiresAt,
     metadata: data?.metadata || [],
     isLoading,
     error

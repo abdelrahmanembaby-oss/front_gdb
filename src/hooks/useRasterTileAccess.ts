@@ -1,4 +1,5 @@
 import api from "@/axios/Axios";
+import { TOKEN_REFRESH_WINDOW_MS } from "@/constants/tileAccess";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 
@@ -9,8 +10,6 @@ export interface RasterAccess {
   expiresAt?: string;
   metadata?: any;
 }
-
-const TOKEN_REFRESH_WINDOW_MS = 60 * 1000;
 
 const isTokenExpired = (access?: RasterAccess | null): boolean => {
   if (!access?.expiresAt) return true;

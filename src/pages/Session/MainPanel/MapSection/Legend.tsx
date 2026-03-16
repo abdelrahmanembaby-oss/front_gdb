@@ -59,6 +59,7 @@ const Legend: React.FC = () => {
       queryFn: async () => {
         return {
           name: layer.name,
+          assetId: layer.assetId,
           assetName: getBasename(layer.name),
         };
       },

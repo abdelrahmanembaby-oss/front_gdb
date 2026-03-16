@@ -50,16 +50,18 @@ const RasterLayer: FC<RasterLayerProps> = ({
       Byte: "uint8", UInt16: "uint16", Int16: "int16",
       UInt32: "uint32", Int32: "int32", Float32: "float32", Float64: "float64",
     };
-    const rawDtype = metadata.dtype || metadata.bands?.[0]?.type || "uint8";
+    const rasterFacts = metadata.raster_facts ?? {};
+    const bands = metadata.bands ?? [];
+    const rawDtype = rasterFacts.dtype || bands?.[0]?.type || "uint8";
     const dtype = gdalToTitiler[rawDtype] ?? rawDtype;
 
     // We favor the unified fields provided by the backend's consolidation
     return {
-      bbox: metadata.bounds as [number, number, number, number],
-      count: metadata.bands_count as number,
+      bbox: rasterFacts.bounds_wgs84 as [number, number, number, number],
+      count: rasterFacts.bands_count as number,
       dtype,
-      nodata_value: metadata.nodata_value ?? metadata.bands?.[0]?.noDataValue ?? null,
-      colorinterp: metadata.colorinterp || (metadata.bands ?? []).map((b: any) =>
+      nodata_value: rasterFacts.nodata ?? bands?.[0]?.noDataValue ?? null,
+      colorinterp: bands.map((b: any) =>
         (b.colorInterpretation ?? "").toLowerCase()
       ),
     };
@@ -71,10 +73,11 @@ const RasterLayer: FC<RasterLayerProps> = ({
   const isPalette = cogInfo ? isPaletteImage(cogInfo.colorinterp) : false;
 
   const logicalDef = metadata?.definition ?? null;
+  const visuals = metadata?.visuals ?? null;
   const expression = logicalDef?.expression ?? null;
   const algorithm = logicalDef?.algorithm ?? null;
   const algorithmParams = logicalDef?.algorithm_params ?? null;
-  const defColormap = logicalDef?.colormap ?? null;
+  const defColormap = visuals?.colormap ?? null;
   const isDiscreteColormap = useMemo(() => {
     if (!defColormap) return false;
     if (typeof defColormap === "string") return false;
@@ -217,11 +220,11 @@ const RasterLayer: FC<RasterLayerProps> = ({
             ? def.algorithm_params
             : JSON.stringify(def.algorithm_params));
         }
-        if (def.colormap) {
-          if (typeof def.colormap === "string") {
-            params.set("colormap_name", def.colormap);
+        if (visuals?.colormap) {
+          if (typeof visuals.colormap === "string") {
+            params.set("colormap_name", visuals.colormap);
           } else {
-            params.set("colormap", JSON.stringify(def.colormap));
+            params.set("colormap", JSON.stringify(visuals.colormap));
           }
         } else if (colormap) {
           params.set("colormap_name", colormap);
@@ -304,10 +307,6 @@ const RasterLayer: FC<RasterLayerProps> = ({
             rescaleParts.forEach(val => params.append("rescale", val));
           }
         }
-      }
-
-      if (!metadata?.definition && metadata?.expression) {
-        params.set("expression", metadata.expression);
       }
 
       queryString = params.toString();
