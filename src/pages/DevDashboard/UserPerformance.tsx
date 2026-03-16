@@ -53,6 +53,7 @@ interface PerformanceItem {
 type Session = {
   id: string;
   cost: number;
+  file_count?: number;
   jobs: PerformanceItem[];
 };
 
@@ -78,7 +79,12 @@ type UserNode = {
 /* ─── helpers ─── */
 
 function initials(name: string) {
-  return name.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase();
+  return name
+    .split(" ")
+    .map((n) => n[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 }
 
 function avatarGradient(email: string): string {
@@ -91,18 +97,23 @@ function avatarGradient(email: string): string {
     "from-indigo-400 to-indigo-600",
     "from-teal-400 to-cyan-600",
   ];
-  const idx = email.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0) % palettes.length;
+  const idx =
+    email.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0) %
+    palettes.length;
   return palettes[idx];
 }
 
-const COMPONENT_META: Record<string, {
-  label: string;
-  icon: React.ReactNode;
-  iconBg: string;
-  textColor: string;
-  rowBg: string;
-  borderColor: string;
-}> = {
+const COMPONENT_META: Record<
+  string,
+  {
+    label: string;
+    icon: React.ReactNode;
+    iconBg: string;
+    textColor: string;
+    rowBg: string;
+    borderColor: string;
+  }
+> = {
   upload: {
     label: "Data Upload",
     icon: <HiOutlineCloudUpload className="w-4 h-4" />,
@@ -153,16 +164,29 @@ const COMPONENT_META: Record<string, {
   },
 };
 
-const COMPONENT_ORDER = ["upload", "processing", "mapbox", "cloud_run", "bucket", "infrastructure"];
-const EXPANDABLE = new Set(["upload", "processing", "mapbox", "infrastructure", "bucket"]);
+const COMPONENT_ORDER = [
+  "upload",
+  "processing",
+  "mapbox",
+  "cloud_run",
+  "bucket",
+  "infrastructure",
+];
+const EXPANDABLE = new Set([
+  "upload",
+  "processing",
+  "mapbox",
+  "infrastructure",
+  "bucket",
+]);
 
 /* ─── Row indent levels ─── */
 // L0 = Company, L1 = User, L2 = Component, L3 = Session, L4 = Jobs table
 const INDENT = {
-  user:      "pl-6",
+  user: "pl-6",
   component: "pl-14",
-  session:   "pl-24",
-  table:     "pl-24 pr-4",
+  session: "pl-24",
+  table: "pl-24 pr-4",
 };
 
 export default function UserHierarchyReport() {
@@ -181,10 +205,16 @@ export default function UserHierarchyReport() {
     return d.toISOString().slice(0, 10);
   });
 
-  const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [endDate, setEndDate] = useState(() =>
+    new Date().toISOString().slice(0, 10),
+  );
 
   /* ─── fetch performance ─── */
-  const { data: performanceData = [], isLoading, refetch } = useQuery({
+  const {
+    data: performanceData = [],
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: ["performance", startDate, endDate],
     queryFn: async () => {
       const res = await api.post("/dev/reports/performance", {
@@ -202,11 +232,17 @@ export default function UserHierarchyReport() {
     queryKey: ["billing-summary", startDate, endDate],
     enabled: performanceData.length > 0,
     queryFn: async () => {
-      const users = [...new Set(performanceData.map((p: PerformanceItem) => p.user.id))];
+      const users = [
+        ...new Set(performanceData.map((p: PerformanceItem) => p.user.id)),
+      ];
       const results = await Promise.all(
         users.map(async (userId) => {
           const res = await api.get("/metrics/usage/summary", {
-            params: { user_id: userId, start_date: startDate, end_date: endDate },
+            params: {
+              user_id: userId,
+              start_date: startDate,
+              end_date: endDate,
+            },
           });
           return { user_id: userId, ...res.data.summary };
         }),
@@ -222,18 +258,27 @@ export default function UserHierarchyReport() {
     performanceData.forEach((item: PerformanceItem) => {
       const email = item.user.email;
       const name = item.user.full_name;
-      const component = item.tool_name === "PREPROCESS ASSET" ? "processing" : "upload";
+      const component =
+        item.tool_name === "PREPROCESS ASSET" ? "processing" : "upload";
 
       if (!company.users[email]) {
         company.users[email] = {
-          id: item.user.id, name, email, cost: 0,
+          id: item.user.id,
+          name,
+          email,
+          cost: 0,
           components: {
-            upload:         { cost: 0, sessions: {} },
-            processing:     { cost: 0, sessions: {} },
-            mapbox:         { cost: 0 },
-            cloud_run:      { cost: 0 },
-            bucket:         { cost: 0, sessions: {} },
-            infrastructure: { cost: 0, server_vm: 0, database_vm: 0, redis_vm: 0 },
+            upload: { cost: 0, sessions: {} },
+            processing: { cost: 0, sessions: {} },
+            mapbox: { cost: 0 },
+            cloud_run: { cost: 0 },
+            bucket: { cost: 0, sessions: {} },
+            infrastructure: {
+              cost: 0,
+              server_vm: 0,
+              database_vm: 0,
+              redis_vm: 0,
+            },
           },
         };
       }
@@ -246,7 +291,11 @@ export default function UserHierarchyReport() {
       const comp = user.components[component];
       comp.cost += cost;
       if (!comp.sessions![item.session_id]) {
-        comp.sessions![item.session_id] = { id: item.session_id, cost: 0, jobs: [] };
+        comp.sessions![item.session_id] = {
+          id: item.session_id,
+          cost: 0,
+          jobs: [],
+        };
       }
       const session = comp.sessions![item.session_id];
       session.cost += cost;
@@ -254,42 +303,56 @@ export default function UserHierarchyReport() {
     });
 
     billingSummaries.forEach((summary: any) => {
-      const user = Object.values(company.users).find((u) => u.id === summary.user_id);
+      const user = Object.values(company.users).find(
+        (u) => u.id === summary.user_id,
+      );
       if (!user) return;
 
-      const mapboxCost   = summary?.breakdown?.MAPBOX_TILE          || 0;
-      const mapboxTiles  = summary?.usage?.MAPBOX_TILE               || 0;
-      const vectorCost   = summary?.breakdown?.VECTOR_TILE           || 0;
-      const rasterCost   = summary?.breakdown?.RASTER_TILE           || 0;
-      const redisCost    = summary?.breakdown?.INFRA_REDIS            || 0;
-      const bucketCost   = summary?.breakdown?.GCS_STORAGE_GB_MONTH  || 0;
-      const storageBySession = summary?.storage_by_session           || {};
-      const cloudRunCost = summary?.breakdown?.GIS_TASKS             || 0;
-      const infraTotal   = summary?.breakdown?.INFRA_TOTAL           || 0;
-      const vmCost       = summary?.breakdown?.INFRA_VM              || 0;
-      const dbCost       = summary?.breakdown?.INFRA_DB              || 0;
+      const mapboxCost = summary?.breakdown?.MAPBOX_TILE || 0;
+      const mapboxTiles = summary?.usage?.MAPBOX_TILE || 0;
+      const vectorCost = summary?.breakdown?.VECTOR_TILE || 0;
+      const rasterCost = summary?.breakdown?.RASTER_TILE || 0;
+      const redisCost = summary?.breakdown?.INFRA_REDIS || 0;
+      const bucketCost = summary?.breakdown?.GCS_STORAGE_GB_MONTH || 0;
+      const storageBySession = summary?.storage_by_session || {};
+      const cloudRunCost = summary?.breakdown?.GIS_TASKS || 0;
+      const infraTotal = summary?.breakdown?.INFRA_TOTAL || 0;
+      const vmCost = summary?.breakdown?.INFRA_VM || 0;
+      const dbCost = summary?.breakdown?.INFRA_DB || 0;
 
-      user.components.mapbox.cost        += mapboxCost;
-      user.components.mapbox.tile_count   = (user.components.mapbox.tile_count  || 0) + mapboxTiles;
-      user.components.mapbox.vector_tile  = (user.components.mapbox.vector_tile || 0) + vectorCost;
-      user.components.mapbox.raster_tile  = (user.components.mapbox.raster_tile || 0) + rasterCost;
-      user.components.bucket.cost        += bucketCost;
+      user.components.mapbox.cost += mapboxCost;
+      user.components.mapbox.tile_count =
+        (user.components.mapbox.tile_count || 0) + mapboxTiles;
+      user.components.mapbox.vector_tile =
+        (user.components.mapbox.vector_tile || 0) + vectorCost;
+      user.components.mapbox.raster_tile =
+        (user.components.mapbox.raster_tile || 0) + rasterCost;
+      user.components.bucket.cost += bucketCost;
 
-      Object.entries(storageBySession).forEach(([sessionId, storageCost]: any) => {
-        const bucketComp = user.components.bucket;
-        if (!bucketComp.sessions![sessionId]) {
-          bucketComp.sessions![sessionId] = { id: sessionId, cost: 0, jobs: [] };
-        }
-        bucketComp.sessions![sessionId].cost += storageCost;
-      });
+      Object.entries(storageBySession).forEach(
+        ([sessionId, storageData]: any) => {
+          const bucketComp = user.components.bucket;
+          if (!bucketComp.sessions![sessionId]) {
+            bucketComp.sessions![sessionId] = {
+              id: sessionId,
+              cost: 0,
+              file_count: 0,
+              jobs: [],
+            };
+          }
+          bucketComp.sessions![sessionId].cost += storageData.cost || 0;
+          bucketComp.sessions![sessionId].file_count = storageData.files || 0;
+        },
+      );
 
-      user.components.infrastructure.redis_vm      = (user.components.infrastructure.redis_vm || 0) + redisCost;
-      user.components.cloud_run.cost              += cloudRunCost;
-      user.components.infrastructure.cost         += infraTotal;
-      user.components.infrastructure.server_vm!   += vmCost;
+      user.components.infrastructure.redis_vm =
+        (user.components.infrastructure.redis_vm || 0) + redisCost;
+      user.components.cloud_run.cost += cloudRunCost;
+      user.components.infrastructure.cost += infraTotal;
+      user.components.infrastructure.server_vm! += vmCost;
       user.components.infrastructure.database_vm! += dbCost;
 
-      user.cost         += mapboxCost + bucketCost + cloudRunCost + infraTotal;
+      user.cost += mapboxCost + bucketCost + cloudRunCost + infraTotal;
       company.totalCost += mapboxCost + bucketCost + cloudRunCost + infraTotal;
     });
 
@@ -322,22 +385,42 @@ export default function UserHierarchyReport() {
             <TableCell>
               <div className="font-medium text-slate-800">{job.tool_name}</div>
               {job.tool_name === "PREPROCESS ASSET" && job.intent && (
-                <div className="text-xs text-slate-400 mt-0.5">{job.intent}</div>
+                <div className="text-xs text-slate-400 mt-0.5">
+                  {job.intent}
+                </div>
               )}
             </TableCell>
             <TableCell className="text-slate-500 whitespace-nowrap text-xs">
-              {new Date(job.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+              {new Date(job.created_at).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+              })}
             </TableCell>
             <TableCell>
-              <Chip size="sm" variant="flat" classNames={{ base: "bg-slate-100 border-0", content: "text-slate-600 text-xs font-medium px-1" }}>
+              <Chip
+                size="sm"
+                variant="flat"
+                classNames={{
+                  base: "bg-slate-100 border-0",
+                  content: "text-slate-600 text-xs font-medium px-1",
+                }}
+              >
                 {job.tier_name}
               </Chip>
             </TableCell>
             <TableCell className="text-slate-500 font-mono text-xs whitespace-nowrap">
-              {job.allocated_cpu}c · {(job.allocated_mem_mib / 1024).toFixed(1)}GB
+              {job.allocated_cpu}c · {(job.allocated_mem_mib / 1024).toFixed(1)}
+              GB
             </TableCell>
-            <TableCell className="text-slate-500 font-mono text-xs">{job.duration_seconds}s</TableCell>
-            <TableCell><span className="font-bold text-slate-800">${job.estimated_cost?.toFixed(2)}</span></TableCell>
+            <TableCell className="text-slate-500 font-mono text-xs">
+              {job.duration_seconds}s
+            </TableCell>
+            <TableCell>
+              <span className="font-bold text-slate-800">
+                ${job.estimated_cost?.toFixed(2)}
+              </span>
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -350,17 +433,22 @@ export default function UserHierarchyReport() {
   return (
     <div className="min-h-screen bg-slate-50 p-6 md:p-8">
       <div className="max-w-5xl mx-auto space-y-5">
-
         {/* ── Page header ── */}
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Cost Report</h1>
-            <p className="text-sm text-slate-400 mt-0.5">Breakdown by user, service, and session</p>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+              Cost Report
+            </h1>
+            <p className="text-sm text-slate-400 mt-0.5">
+              Breakdown by user, service, and session
+            </p>
           </div>
           {!isLoading && users.length > 0 && (
             <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-sm">
               <HiOutlineCurrencyDollar className="w-4 h-4 text-slate-400" />
-              <span className="text-lg font-bold text-slate-900">${hierarchy.totalCost.toFixed(2)}</span>
+              <span className="text-lg font-bold text-slate-900">
+                ${hierarchy.totalCost.toFixed(2)}
+              </span>
               <span className="text-xs text-slate-400 ml-0.5">total</span>
             </div>
           )}
@@ -371,25 +459,36 @@ export default function UserHierarchyReport() {
           <CardBody className="flex flex-row flex-wrap gap-3 items-end py-3 px-4">
             <HiOutlineCalendar className="w-4 h-4 text-slate-400 self-center shrink-0" />
             <Input
-              type="date" label="Start Date" labelPlacement="outside" size="sm"
-              value={startDate} onChange={(e) => setStartDate(e.target.value)}
+              type="date"
+              label="Start Date"
+              labelPlacement="outside"
+              size="sm"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
               classNames={{
                 label: "text-xs font-medium text-slate-500 mb-0.5",
-                inputWrapper: "bg-slate-50 border border-slate-200 shadow-none h-9 hover:border-slate-400 focus-within:border-slate-700",
+                inputWrapper:
+                  "bg-slate-50 border border-slate-200 shadow-none h-9 hover:border-slate-400 focus-within:border-slate-700",
                 input: "text-sm text-slate-800",
               }}
             />
             <Input
-              type="date" label="End Date" labelPlacement="outside" size="sm"
-              value={endDate} onChange={(e) => setEndDate(e.target.value)}
+              type="date"
+              label="End Date"
+              labelPlacement="outside"
+              size="sm"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
               classNames={{
                 label: "text-xs font-medium text-slate-500 mb-0.5",
-                inputWrapper: "bg-slate-50 border border-slate-200 shadow-none h-9 hover:border-slate-400 focus-within:border-slate-700",
+                inputWrapper:
+                  "bg-slate-50 border border-slate-200 shadow-none h-9 hover:border-slate-400 focus-within:border-slate-700",
                 input: "text-sm text-slate-800",
               }}
             />
             <Button
-              size="sm" onPress={() => refetch()}
+              size="sm"
+              onPress={() => refetch()}
               startContent={<HiOutlineRefresh className="w-3.5 h-3.5" />}
               className="bg-slate-800 text-white font-medium h-9 px-4 rounded-lg self-end"
             >
@@ -413,16 +512,20 @@ export default function UserHierarchyReport() {
           <Card shadow="none" className="border border-slate-200 bg-white">
             <CardBody className="flex flex-col items-center justify-center py-20 gap-2">
               <HiOutlineCurrencyDollar className="w-10 h-10 text-slate-200" />
-              <p className="text-slate-400 text-sm">No cost data for selected period</p>
+              <p className="text-slate-400 text-sm">
+                No cost data for selected period
+              </p>
             </CardBody>
           </Card>
         )}
 
         {/* ── Hierarchy tree ── */}
         {!isLoading && users.length > 0 && (
-          <Card shadow="none" className="border border-slate-200 bg-white overflow-hidden">
+          <Card
+            shadow="none"
+            className="border border-slate-200 bg-white overflow-hidden"
+          >
             <CardBody className="p-0">
-
               {/* ── L0: Company row ── */}
               <div className="flex items-center justify-between px-5 py-4 bg-slate-900">
                 <div className="flex items-center gap-3">
@@ -430,22 +533,32 @@ export default function UserHierarchyReport() {
                     <HiOutlineOfficeBuilding className="w-4 h-4 text-white" />
                   </div>
                   <div>
-                    <div className="text-white font-semibold text-sm leading-tight">Company</div>
-                    <div className="text-slate-400 text-xs">{users.length} {users.length === 1 ? "user" : "users"}</div>
+                    <div className="text-white font-semibold text-sm leading-tight">
+                      Company
+                    </div>
+                    <div className="text-slate-400 text-xs">
+                      {users.length} {users.length === 1 ? "user" : "users"}
+                    </div>
                   </div>
                 </div>
-                <span className="text-white font-bold text-base">${hierarchy.totalCost.toFixed(2)}</span>
+                <span className="text-white font-bold text-base">
+                  ${hierarchy.totalCost.toFixed(2)}
+                </span>
               </div>
 
               {/* ── L1: Users ── */}
               {users.map((user, uIdx) => {
                 const userKey = user.email;
                 const isUserOpen = expanded.has(userKey);
-                const activeComps = COMPONENT_ORDER.filter((k) => user.components[k]?.cost > 0);
+                const activeComps = COMPONENT_ORDER.filter(
+                  (k) => user.components[k]?.cost > 0,
+                );
 
                 return (
-                  <div key={user.email} className={uIdx > 0 ? "border-t border-slate-100" : ""}>
-
+                  <div
+                    key={user.email}
+                    className={uIdx > 0 ? "border-t border-slate-100" : ""}
+                  >
                     {/* User row */}
                     <div
                       className="flex items-center justify-between pr-5 py-3.5 cursor-pointer hover:bg-slate-50 transition-colors group"
@@ -455,24 +568,43 @@ export default function UserHierarchyReport() {
                       <div className="flex items-center gap-3">
                         {/* Tree line + chevron */}
                         <span className="text-slate-400 group-hover:text-slate-600 transition-colors w-3 shrink-0">
-                          {isUserOpen ? <FaChevronDown size={10} /> : <FaChevronRight size={10} />}
+                          {isUserOpen ? (
+                            <FaChevronDown size={10} />
+                          ) : (
+                            <FaChevronRight size={10} />
+                          )}
                         </span>
                         {/* Avatar */}
-                        <div className={`w-8 h-8 rounded-full bg-gradient-to-br ${avatarGradient(user.email)} flex items-center justify-center text-white text-xs font-bold shrink-0`}>
+                        <div
+                          className={`w-8 h-8 rounded-full bg-gradient-to-br ${avatarGradient(user.email)} flex items-center justify-center text-white text-xs font-bold shrink-0`}
+                        >
                           {initials(user.name)}
                         </div>
                         <div>
-                          <div className="font-semibold text-slate-800 text-sm leading-tight">{user.name}</div>
-                          <div className="text-xs text-slate-400 leading-tight">{user.email}</div>
+                          <div className="font-semibold text-slate-800 text-sm leading-tight">
+                            {user.name}
+                          </div>
+                          <div className="text-xs text-slate-400 leading-tight">
+                            {user.email}
+                          </div>
                         </div>
                         {/* Component count badge */}
                         {!isUserOpen && (
-                          <Chip size="sm" variant="flat" classNames={{ base: "bg-slate-100 border-0 ml-1", content: "text-slate-500 text-xs font-medium" }}>
+                          <Chip
+                            size="sm"
+                            variant="flat"
+                            classNames={{
+                              base: "bg-slate-100 border-0 ml-1",
+                              content: "text-slate-500 text-xs font-medium",
+                            }}
+                          >
                             {activeComps.length} services
                           </Chip>
                         )}
                       </div>
-                      <span className="font-bold text-slate-800 text-sm">${user.cost.toFixed(2)}</span>
+                      <span className="font-bold text-slate-800 text-sm">
+                        ${user.cost.toFixed(2)}
+                      </span>
                     </div>
 
                     {/* ── L2: Components ── */}
@@ -486,8 +618,12 @@ export default function UserHierarchyReport() {
                           const isCompOpen = expanded.has(compId);
 
                           return (
-                            <div key={compKey} className={cIdx > 0 ? "border-t border-slate-100" : ""}>
-
+                            <div
+                              key={compKey}
+                              className={
+                                cIdx > 0 ? "border-t border-slate-100" : ""
+                              }
+                            >
                               {/* Component row */}
                               <div
                                 className={`flex items-center justify-between pr-5 py-3 border-l-2 transition-colors ${meta.borderColor} ${isExpandable ? `cursor-pointer ${meta.rowBg}` : ""} ${isCompOpen ? "bg-white" : ""}`}
@@ -496,94 +632,180 @@ export default function UserHierarchyReport() {
                               >
                                 <div className="flex items-center gap-3">
                                   <span className="text-slate-400 w-3 shrink-0">
-                                    {isExpandable
-                                      ? (isCompOpen ? <FaChevronDown size={9} /> : <FaChevronRight size={9} />)
-                                      : <span className="w-3 block" />
-                                    }
+                                    {isExpandable ? (
+                                      isCompOpen ? (
+                                        <FaChevronDown size={9} />
+                                      ) : (
+                                        <FaChevronRight size={9} />
+                                      )
+                                    ) : (
+                                      <span className="w-3 block" />
+                                    )}
                                   </span>
-                                  <span className={`p-1.5 rounded-lg ${meta.iconBg} shrink-0`}>{meta.icon}</span>
-                                  <span className="text-sm font-medium text-slate-700">{meta.label}</span>
+                                  <span
+                                    className={`p-1.5 rounded-lg ${meta.iconBg} shrink-0`}
+                                  >
+                                    {meta.icon}
+                                  </span>
+                                  <span className="text-sm font-medium text-slate-700">
+                                    {meta.label}
+                                  </span>
 
                                   {/* Mapbox tile count inline badge */}
-                                  {compKey === "mapbox" && (comp.tile_count || 0) > 0 && (
-                                    <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-700 font-medium">
-                                      {(comp.tile_count || 0).toLocaleString()} tiles
-                                    </span>
-                                  )}
+                                  {compKey === "mapbox" &&
+                                    (comp.tile_count || 0) > 0 && (
+                                      <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-700 font-medium">
+                                        {(
+                                          comp.tile_count || 0
+                                        ).toLocaleString()}{" "}
+                                        tiles
+                                      </span>
+                                    )}
 
                                   {/* Session count for upload/processing/bucket */}
-                                  {(compKey === "upload" || compKey === "processing" || compKey === "bucket") && comp.sessions && Object.keys(comp.sessions).length > 0 && (
-                                    <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">
-                                      {Object.keys(comp.sessions).length} session{Object.keys(comp.sessions).length !== 1 ? "s" : ""}
-                                    </span>
-                                  )}
+                                  {(compKey === "upload" ||
+                                    compKey === "processing" ||
+                                    compKey === "bucket") &&
+                                    comp.sessions &&
+                                    Object.keys(comp.sessions).length > 0 && (
+                                      <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">
+                                        {Object.keys(comp.sessions).length}{" "}
+                                        session
+                                        {Object.keys(comp.sessions).length !== 1
+                                          ? "s"
+                                          : ""}
+                                      </span>
+                                    )}
                                 </div>
-                                <span className="text-sm font-bold text-slate-700">${comp.cost.toFixed(2)}</span>
+                                <span className="text-sm font-bold text-slate-700">
+                                  ${comp.cost.toFixed(2)}
+                                </span>
                               </div>
 
                               {/* ── L3: Expanded content ── */}
                               {isCompOpen && (
                                 <div className="bg-white border-t border-slate-100">
-
                                   {/* Upload / Processing / Bucket → sessions */}
-                                  {(compKey === "upload" || compKey === "processing" || compKey === "bucket") &&
-                                    comp.sessions && Object.values(comp.sessions).map((session: Session) => {
-                                      const sessionKey = `${compId}-${session.id}`;
-                                      const isSessionOpen = expanded.has(sessionKey);
+                                  {(compKey === "upload" ||
+                                    compKey === "processing" ||
+                                    compKey === "bucket") &&
+                                    comp.sessions &&
+                                    Object.values(comp.sessions).map(
+                                      (session: Session) => {
+                                        const sessionKey = `${compId}-${session.id}`;
+                                        const isSessionOpen =
+                                          expanded.has(sessionKey);
 
-                                      return (
-                                        <div key={session.id} className={`border-t border-slate-100 first:border-t-0`}>
-
-                                          {/* Session row */}
+                                        return (
                                           <div
-                                            className="flex items-center justify-between pr-5 py-2.5 cursor-pointer hover:bg-slate-50 transition-colors"
-                                            style={{ paddingLeft: "6rem" }}
-                                            onClick={() => toggle(sessionKey)}
+                                            key={session.id}
+                                            className={`border-t border-slate-100 first:border-t-0`}
                                           >
-                                            <div className="flex items-center gap-2.5">
-                                              <span className="text-slate-400 w-3 shrink-0">
-                                                {isSessionOpen ? <FaChevronDown size={8} /> : <FaChevronRight size={8} />}
-                                              </span>
-                                              <div className="flex flex-col">
-                                                <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide leading-tight">Session</span>
-                                                <span className="font-mono text-xs text-slate-400 leading-tight max-w-xs truncate">{session.id}</span>
+                                            {/* Session row */}
+                                            <div
+                                              className="flex items-center justify-between pr-5 py-2.5 cursor-pointer hover:bg-slate-50 transition-colors"
+                                              style={{ paddingLeft: "6rem" }}
+                                              onClick={() => toggle(sessionKey)}
+                                            >
+                                              <div className="flex items-center gap-2.5">
+                                                <span className="text-slate-400 w-3 shrink-0">
+                                                  {isSessionOpen ? (
+                                                    <FaChevronDown size={8} />
+                                                  ) : (
+                                                    <FaChevronRight size={8} />
+                                                  )}
+                                                </span>
+                                                <div className="flex flex-col">
+                                                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide leading-tight">
+                                                    Session
+                                                  </span>
+                                                  <span className="font-mono text-xs text-slate-400 leading-tight max-w-xs truncate">
+                                                    {session.id}
+                                                  </span>
+                                                </div>
+                                                {session.jobs.length > 0 && (
+                                                  <Chip
+                                                    size="sm"
+                                                    variant="flat"
+                                                    classNames={{
+                                                      base: "bg-slate-100 border-0",
+                                                      content:
+                                                        "text-slate-500 text-xs",
+                                                    }}
+                                                  >
+                                                    {session.jobs.length}{" "}
+                                                    {session.jobs.length === 1
+                                                      ? "job"
+                                                      : "jobs"}
+                                                  </Chip>
+                                                )}
+                                                {session.file_count && (
+                                                  <Chip
+                                                    size="sm"
+                                                    variant="flat"
+                                                    classNames={{
+                                                      base: "bg-rose-100 border-0",
+                                                      content:
+                                                        "text-rose-600 text-xs",
+                                                    }}
+                                                  >
+                                                    {session.file_count} files
+                                                  </Chip>
+                                                )}
                                               </div>
-                                              {session.jobs.length > 0 && (
-                                                <Chip size="sm" variant="flat" classNames={{ base: "bg-slate-100 border-0", content: "text-slate-500 text-xs" }}>
-                                                  {session.jobs.length} {session.jobs.length === 1 ? "job" : "jobs"}
-                                                </Chip>
-                                              )}
+                                              <span className="text-sm font-bold text-slate-700">
+                                                ${session.cost.toFixed(5)}
+                                              </span>
                                             </div>
-                                            <span className="text-sm font-bold text-slate-700">${session.cost.toFixed(5)}</span>
-                                          </div>
 
-                                          {/* ── L4: Jobs table ── */}
-                                          {isSessionOpen && session.jobs.length > 0 && (
-                                            <div className="px-5 pb-3 pt-1" style={{ paddingLeft: "6.5rem" }}>
-                                              <JobTable jobs={session.jobs} />
-                                            </div>
-                                          )}
-                                        </div>
-                                      );
-                                    })
-                                  }
+                                            {/* ── L4: Jobs table ── */}
+                                            {isSessionOpen &&
+                                              session.jobs.length > 0 && (
+                                                <div
+                                                  className="px-5 pb-3 pt-1"
+                                                  style={{
+                                                    paddingLeft: "6.5rem",
+                                                  }}
+                                                >
+                                                  <JobTable
+                                                    jobs={session.jobs}
+                                                  />
+                                                </div>
+                                              )}
+                                          </div>
+                                        );
+                                      },
+                                    )}
 
                                   {/* Mapbox → tile breakdown table */}
                                   {compKey === "mapbox" && (
-                                    <div className="px-5 py-3" style={{ paddingLeft: "6.5rem" }}>
+                                    <div
+                                      className="px-5 py-3"
+                                      style={{ paddingLeft: "6.5rem" }}
+                                    >
                                       {/* Tile count banner */}
                                       {(comp.tile_count || 0) > 0 && (
                                         <div className="flex items-center gap-3 px-4 py-3 mb-3 rounded-xl bg-emerald-50 border border-emerald-100">
                                           <HiOutlineMap className="w-5 h-5 text-emerald-500 shrink-0" />
                                           <div>
-                                            <div className="text-sm font-semibold text-emerald-800">{(comp.tile_count || 0).toLocaleString()} tiles loaded</div>
-                                            <div className="text-xs text-emerald-600">Total tile requests this period</div>
+                                            <div className="text-sm font-semibold text-emerald-800">
+                                              {(
+                                                comp.tile_count || 0
+                                              ).toLocaleString()}{" "}
+                                              tiles loaded
+                                            </div>
+                                            <div className="text-xs text-emerald-600">
+                                              Total tile requests this period
+                                            </div>
                                           </div>
-                                          <div className="ml-auto font-bold text-emerald-700">${comp.cost.toFixed(2)}</div>
+                                          <div className="ml-auto font-bold text-emerald-700">
+                                            ${comp.cost.toFixed(2)}
+                                          </div>
                                         </div>
                                       )}
                                       <Table
-                                        aria-label="Mapbox breakdown" removeWrapper
+                                        aria-label="Mapbox breakdown"
+                                        removeWrapper
                                         classNames={{
                                           base: "rounded-xl border border-slate-200 overflow-hidden",
                                           th: "bg-slate-50 text-slate-400 text-xs font-semibold uppercase tracking-wider py-2.5 px-4",
@@ -597,28 +819,46 @@ export default function UserHierarchyReport() {
                                         </TableHeader>
                                         <TableBody>
                                           {[
-                                            { label: "Vector Tiles", value: comp.vector_tile || 0 },
-                                            { label: "Raster Tiles", value: comp.raster_tile || 0 },
+                                            {
+                                              label: "Vector Tiles",
+                                              value: comp.vector_tile || 0,
+                                            },
+                                            {
+                                              label: "Raster Tiles",
+                                              value: comp.raster_tile || 0,
+                                            },
                                           ].map((row) => (
                                             <TableRow key={row.label}>
-                                              <TableCell className="text-slate-600">{row.label}</TableCell>
-                                              <TableCell className="font-bold text-slate-800">${row.value.toFixed(2)}</TableCell>
+                                              <TableCell className="text-slate-600">
+                                                {row.label}
+                                              </TableCell>
+                                              <TableCell className="font-bold text-slate-800">
+                                                ${row.value.toFixed(2)}
+                                              </TableCell>
                                             </TableRow>
                                           ))}
                                         </TableBody>
                                       </Table>
                                       <div className="flex justify-between items-center px-4 py-2.5 bg-slate-50 border border-t-0 border-slate-200 rounded-b-xl">
-                                        <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Total</span>
-                                        <span className="font-bold text-slate-800">${comp.cost.toFixed(2)}</span>
+                                        <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+                                          Total
+                                        </span>
+                                        <span className="font-bold text-slate-800">
+                                          ${comp.cost.toFixed(2)}
+                                        </span>
                                       </div>
                                     </div>
                                   )}
 
                                   {/* Infrastructure → VM breakdown table */}
                                   {compKey === "infrastructure" && (
-                                    <div className="px-5 py-3" style={{ paddingLeft: "6.5rem" }}>
+                                    <div
+                                      className="px-5 py-3"
+                                      style={{ paddingLeft: "6.5rem" }}
+                                    >
                                       <Table
-                                        aria-label="Infrastructure breakdown" removeWrapper
+                                        aria-label="Infrastructure breakdown"
+                                        removeWrapper
                                         classNames={{
                                           base: "rounded-xl border border-slate-200 overflow-hidden",
                                           th: "bg-slate-50 text-slate-400 text-xs font-semibold uppercase tracking-wider py-2.5 px-4",
@@ -632,47 +872,66 @@ export default function UserHierarchyReport() {
                                         </TableHeader>
                                         <TableBody>
                                           {[
-                                            { label: "Server VM",   value: comp.server_vm   || 0 },
-                                            { label: "Database VM", value: comp.database_vm || 0 },
-                                            { label: "Redis",       value: comp.redis_vm    || 0 },
+                                            {
+                                              label: "Server VM",
+                                              value: comp.server_vm || 0,
+                                            },
+                                            {
+                                              label: "Database VM",
+                                              value: comp.database_vm || 0,
+                                            },
+                                            {
+                                              label: "Redis",
+                                              value: comp.redis_vm || 0,
+                                            },
                                           ].map((row) => (
                                             <TableRow key={row.label}>
-                                              <TableCell className="text-slate-600">{row.label}</TableCell>
-                                              <TableCell className="font-bold text-slate-800">${row.value.toFixed(2)}</TableCell>
+                                              <TableCell className="text-slate-600">
+                                                {row.label}
+                                              </TableCell>
+                                              <TableCell className="font-bold text-slate-800">
+                                                ${row.value.toFixed(2)}
+                                              </TableCell>
                                             </TableRow>
                                           ))}
                                         </TableBody>
                                       </Table>
                                       <div className="flex justify-between items-center px-4 py-2.5 bg-slate-50 border border-t-0 border-slate-200 rounded-b-xl">
-                                        <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Total</span>
-                                        <span className="font-bold text-slate-800">${comp.cost.toFixed(2)}</span>
+                                        <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+                                          Total
+                                        </span>
+                                        <span className="font-bold text-slate-800">
+                                          ${comp.cost.toFixed(2)}
+                                        </span>
                                       </div>
                                     </div>
                                   )}
-
                                 </div>
                               )}
-
                             </div>
                           );
                         })}
 
                         {/* User subtotal footer */}
-                        <div className="flex items-center justify-between pr-5 py-2.5 border-t border-slate-200 bg-slate-50" style={{ paddingLeft: "3.5rem" }}>
-                          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">User Total</span>
-                          <span className="text-sm font-bold text-slate-700">${user.cost.toFixed(2)}</span>
+                        <div
+                          className="flex items-center justify-between pr-5 py-2.5 border-t border-slate-200 bg-slate-50"
+                          style={{ paddingLeft: "3.5rem" }}
+                        >
+                          <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+                            User Total
+                          </span>
+                          <span className="text-sm font-bold text-slate-700">
+                            ${user.cost.toFixed(2)}
+                          </span>
                         </div>
                       </div>
                     )}
-
                   </div>
                 );
               })}
-
             </CardBody>
           </Card>
         )}
-
       </div>
     </div>
   );
