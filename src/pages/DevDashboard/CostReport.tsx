@@ -295,8 +295,9 @@ export default function CostReport() {
     performanceData.forEach((item: PerformanceItem) => {
       const email = item.user.email;
       const name = item.user.full_name;
+      const toolName = (item.tool_name || "").toLowerCase().trim();
       const component =
-        item.tool_name === "PREPROCESS ASSET" ? "processing" : "upload";
+        toolName === "preprocess_asset" ? "upload" : "processing";
 
       if (!company.users[email]) {
         company.users[email] = {
