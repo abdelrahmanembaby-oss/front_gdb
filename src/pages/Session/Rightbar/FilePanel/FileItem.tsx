@@ -27,7 +27,6 @@ interface FileItemProps {
   onDownload: () => void;
   onRename: () => void;
   onDelete: () => void;
-  depth?: number;
 }
 
 export const FileItem: React.FC<FileItemProps> = ({
@@ -37,7 +36,6 @@ export const FileItem: React.FC<FileItemProps> = ({
   onDownload,
   onRename,
   onDelete,
-  depth = 0,
 }) => {
   const { data: supportedFormats = {} } = useSupportedFormats();
   const classification = classifyFile(file.name, { 
@@ -135,15 +133,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   return (
     <li 
       className="bg-gray-50 p-1.5 rounded-md relative"
-      style={{ marginLeft: `${depth * 12}px` }}
     >
-      {depth > 0 && (
-        <div 
-          className="absolute -left-2 top-1/2 w-2 h-px bg-gray-300"
-          style={{ width: '8px' }}
-        />
-      )}
-
       <div className="flex justify-between items-center">
         <div className="flex items-center space-x-1.5 min-w-0">
           {/* Subtle spacer for flat alignment */}

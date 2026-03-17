@@ -33,37 +33,12 @@ export const FileList: React.FC<FileListProps> = ({
 }) => {
   const { data: supportedFormats = {} } = useSupportedFormats();
 
-  const groupedFiles = useMemo(() => {
-    const isLogical = (f: SessionFile) => !!f.is_logical;
-    const physicalFiles = files.filter(f => !isLogical(f));
-    const logicalViews = files.filter(f => isLogical(f));
-
-    const sortedPhysical = [...physicalFiles].sort((a, b) => {
+  const sortedFiles = useMemo(() => {
+    return [...files].sort((a, b) => {
       const dateA = new Date(a.created_at || 0).getTime();
       const dateB = new Date(b.created_at || 0).getTime();
       return dateB - dateA;
     });
-
-    const result: SessionFile[] = [];
-
-    sortedPhysical.forEach(root => {
-      result.push(root);
-      const views = logicalViews.filter(v =>
-        v.root_asset_id === root.asset_id ||
-        v.parent_asset_id === root.asset_id
-      ).sort((a, b) => {
-        const dateA = new Date(a.created_at || 0).getTime();
-        const dateB = new Date(b.created_at || 0).getTime();
-        return dateB - dateA;
-      });
-      result.push(...views);
-    });
-
-    const processedIds = new Set(result.map(f => f.asset_id));
-    const orphanedViews = logicalViews.filter(v => !processedIds.has(v.asset_id));
-    result.push(...orphanedViews);
-
-    return result;
   }, [files]);
 
   if (isLoading) {
@@ -90,13 +65,12 @@ export const FileList: React.FC<FileListProps> = ({
 
   return (
     <ul className="space-y-1.5">
-      {groupedFiles.map((file) => {
+      {sortedFiles.map((file) => {
         const isGdb = classifyFile(file.name, {
           kind: file.kind,
           file_format: file.file_format,
           supportedFormats,
         }).isGdb;
-        const isLogical = !!file.is_logical;
 
         if (isGdb) {
           return (
@@ -108,23 +82,21 @@ export const FileList: React.FC<FileListProps> = ({
               onDownload={onDownload}
               onRename={onRename}
               onDelete={onDelete}
-              />
-              );
-              }
+            />
+          );
+        }
 
-              return (
-              <FileItem
-              key={file.asset_id}
-              file={file}
-              onViewTable={() => onViewTable(file)}
-              onViewMetadata={() => onViewMetadata(file)}
-              onDownload={() => onDownload(file)}
-              onRename={() => onRename(file)}
-              onDelete={() => onDelete(file)}
-              depth={isLogical ? 1 : 0}
-              />
-              );
-
+        return (
+          <FileItem
+            key={file.asset_id}
+            file={file}
+            onViewTable={() => onViewTable(file)}
+            onViewMetadata={() => onViewMetadata(file)}
+            onDownload={() => onDownload(file)}
+            onRename={() => onRename(file)}
+            onDelete={() => onDelete(file)}
+          />
+        );
       })}
       {mapConfigs.map((mapConfig) => (
         <MapConfigItem

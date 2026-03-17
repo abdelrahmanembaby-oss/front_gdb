@@ -26,7 +26,7 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
         <div className="space-y-3">
           {msg.content && (
             <div className="relative">
-              <MarkdownRenderer>{msg.content as string}</MarkdownRenderer>
+              <MarkdownRenderer>{msg.content}</MarkdownRenderer>
             </div>
           )}
         </div>
@@ -37,7 +37,7 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
     if (msg.type === "ai" && msg.isStreaming && msg.content) {
       return (
         <div className="relative">
-          <MarkdownRenderer>{msg.content as string}</MarkdownRenderer>
+          <MarkdownRenderer>{msg.content}</MarkdownRenderer>
           <StreamingCursor />
         </div>
       );
@@ -51,7 +51,7 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
     // Default: just show the content (human or ai final message)
     return (
       <div className="space-y-3">
-        <MarkdownRenderer>{msg.content as string}</MarkdownRenderer>
+        <MarkdownRenderer>{msg.content}</MarkdownRenderer>
       </div>
     );
   };
