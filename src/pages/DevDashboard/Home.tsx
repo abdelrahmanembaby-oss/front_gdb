@@ -200,25 +200,25 @@ export default function DevDashboardHome() {
             </CardBody>
           </Card>
 
-          {/* Cost Report Card */}
+          {/* Report 2 Card */}
           <Card
             className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
             onClick={() => navigate("/devdashboard/cost-report")}
           >
             <CardBody className="p-8 text-center flex flex-col items-center">
               <div className="mb-4">
-                <div className="bg-amber-100 p-4 rounded-2xl">
-                  <FaFileInvoiceDollar size={40} className="text-amber-600" />
+                <div className="bg-pink-100 p-4 rounded-2xl">
+                  <FaUserShield size={40} className="text-pink-600" />
                 </div>
               </div>
               <h2 className="text-xl font-bold text-slate-800 mb-2">
-                Cost Report
+                Report 2
               </h2>
               <p className="text-slate-500 text-sm mb-6 flex-1">
-                Detailed breakdown of resource costs
+                View tasks grouped by user
               </p>
               <Button
-                color="warning"
+                color="secondary"
                 variant="flat"
                 size="sm"
                 className="w-full font-bold"
