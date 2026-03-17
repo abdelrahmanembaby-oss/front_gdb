@@ -106,7 +106,6 @@ export default function DevUsage() {
       return p === selectedProvider;
     });
   }, [modelsData, selectedProvider]);
-
   // Report Query
   const getRangePayload = () => ({
     start_date: `${startDate}T00:00:00.000Z`,
@@ -117,29 +116,25 @@ export default function DevUsage() {
     providers: selectedProvider === "all" ? undefined : [selectedProvider],
     include_prompts: false,
   });
+  const [appliedFilters, setAppliedFilters] = useState(null);
+
   const {
     data: reportData,
     isError,
     isFetching,
-    refetch,
   } = useQuery({
     queryKey: [
       "llm-usage-report",
-      startDate,
-      endDate,
-      selectedUser,
-      selectedModel,
-      selectedProvider,
+       appliedFilters
     ],
     queryFn: async () => {
-      const payload = getRangePayload();
       const res = await api.post<LLMUsageRangeReportResponse>(
         "/dev/llm-usage/range-report",
-        payload,
+        appliedFilters,
       );
       return res.data;
     },
-    enabled: isQueryEnabled,
+    enabled: !!appliedFilters,
     placeholderData: keepPreviousData,
   });
   const fetchSessionPrompts = async (sessionId: string) => {
@@ -352,8 +347,7 @@ export default function DevUsage() {
                 isDisabled={isDateRangeInvalid}
                 startContent={<FaFilter />}
                 onPress={() => {
-                  setIsQueryEnabled(true);
-                  refetch();
+                  setAppliedFilters(getRangePayload());
                 }}
               >
                 Generate Report
@@ -394,7 +388,7 @@ export default function DevUsage() {
         )}
 
         {/* Report Content */}
-        {isQueryEnabled && !aggregatedStats && isFetching && (
+        {appliedFilters && !aggregatedStats && isFetching && (
           <div className="flex flex-col gap-4">
             <Skeleton className="h-32 w-full rounded-lg" />
             <Skeleton className="h-64 w-full rounded-lg" />
