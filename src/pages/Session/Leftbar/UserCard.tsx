@@ -13,7 +13,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaSignOutAlt } from "react-icons/fa";
-import { IoSettingsOutline, IoPersonOutline, IoHelpCircleOutline, IoChevronBackOutline, IoDocumentTextOutline, IoCodeSlashOutline, IoChatbubblesOutline } from "react-icons/io5";
+import { IoSettingsOutline, IoPersonOutline, IoHelpCircleOutline, IoChevronBackOutline, IoDocumentTextOutline, IoCodeSlashOutline, IoChatbubblesOutline, IoShieldCheckmarkOutline } from "react-icons/io5";
 import { TbGift } from "react-icons/tb";
 import { useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
@@ -197,7 +197,20 @@ const UserCard = () => {
                     <button
                       className="w-full text-left px-2 py-2 rounded-lg hover:bg-gray-50"
                       onClick={() => {
-                        window.open("https://devdocs-21c57.firebaseapp.com", "_blank");
+                        window.open("https://devdocs-21c57.firebaseapp.com/support/", "_blank");
+                        setIsDropdownOpen(false);
+                      }}
+                    >
+                      <div className="flex items-center gap-2 text-sm font-medium">
+                        <IoChatbubblesOutline className="text-green-500" />
+                        Support
+                      </div>
+                      <div className="text-xs text-gray-500 mt-0.5">Get help and contact support</div>
+                    </button>
+                    <button
+                      className="w-full text-left px-2 py-2 rounded-lg hover:bg-gray-50"
+                      onClick={() => {
+                        window.open("https://devdocs-21c57.firebaseapp.com/docs/introduction/", "_blank");
                         setIsDropdownOpen(false);
                       }}
                     >
@@ -210,28 +223,28 @@ const UserCard = () => {
                     <button
                       className="w-full text-left px-2 py-2 rounded-lg hover:bg-gray-50"
                       onClick={() => {
-                        window.open("https://devdocs-21c57.firebaseapp.com/api", "_blank");
+                        window.open("https://devdocs-21c57.firebaseapp.com/docs/terms/", "_blank");
+                        setIsDropdownOpen(false);
+                      }}
+                    >
+                      <div className="flex items-center gap-2 text-sm font-medium">
+                        <IoShieldCheckmarkOutline className="text-amber-500" />
+                        Terms and Policies
+                      </div>
+                      <div className="text-xs text-gray-500 mt-0.5">Review legal terms and policies</div>
+                    </button>
+                    <button
+                      className="w-full text-left px-2 py-2 rounded-lg hover:bg-gray-50"
+                      onClick={() => {
+                        window.open("https://devdocs-21c57.firebaseapp.com/docs/oss/", "_blank");
                         setIsDropdownOpen(false);
                       }}
                     >
                       <div className="flex items-center gap-2 text-sm font-medium">
                         <IoCodeSlashOutline className="text-purple-500" />
-                        API Reference
+                        OSS Acknowledgements
                       </div>
-                      <div className="text-xs text-gray-500 mt-0.5">API & SDK Reference</div>
-                    </button>
-                    <button
-                      className="w-full text-left px-2 py-2 rounded-lg hover:bg-gray-50"
-                      onClick={() => {
-                        window.open("https://discord.gg/griidai", "_blank");
-                        setIsDropdownOpen(false);
-                      }}
-                    >
-                      <div className="flex items-center gap-2 text-sm font-medium">
-                        <IoChatbubblesOutline className="text-green-500" />
-                        Community Support
-                      </div>
-                      <div className="text-xs text-gray-500 mt-0.5">Join our Discord</div>
+                      <div className="text-xs text-gray-500 mt-0.5">Open-source licenses and credits</div>
                     </button>
                   </div>
                 </>
