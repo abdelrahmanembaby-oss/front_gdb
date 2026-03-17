@@ -34,9 +34,27 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
     return !["geometry_bbox", "bbox", "griidai_fid"].includes(name);
   });
   const bands = Array.isArray(meta.bands) ? meta.bands : [];
+  const colormap = meta.visuals?.colormap ?? null;
+  const colormapEntries: Array<[string, any]> = colormap
+    ? Array.isArray(colormap)
+      ? colormap.map((value, idx) => [String(idx), value])
+      : Object.entries(colormap)
+    : [];
+  const colormapPreview = colormapEntries.slice(0, 12);
   const rasterFactsEntries = Object.entries(rasterFacts)
     .filter(([key, value]) => value !== null && value !== undefined)
+    .filter(([key]) => key !== "bounds_wgs84")
     .map(([key, value]) => [key, value]);
+  const formatValue = (value: any) => {
+    if (Array.isArray(value)) {
+      const formatted = value.map(v => (typeof v === "number" ? v.toFixed(6) : String(v)));
+      return formatted.join(", ");
+    }
+    if (typeof value === "number") {
+      return Number.isInteger(value) ? String(value) : value.toFixed(6);
+    }
+    return String(value);
+  };
   
   // Filter out keys that are handled in specific sections or are internal/technical
   const ignoredKeys = [
@@ -70,6 +88,7 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
     "bbox"
   ];
   const generalInfo = Object.entries(meta).filter(([key]) => !ignoredKeys.includes(key));
+  const displayName = file?.name ? parseGdbLayerName(file.name)?.layer ?? getBasename(file.name) : null;
 
   return (
     <Modal scrollBehavior="inside" isOpen={isOpen} onClose={onClose} size="3xl">
@@ -79,7 +98,6 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
             <h3 className="text-lg font-bold text-slate-800">
               {file?.name ? parseGdbLayerName(file.name)?.layer ?? getBasename(file.name) : "Asset Properties"}
             </h3>
-            <span className="text-[10px] text-slate-400 font-mono tracking-wider">{file.asset_id}</span>
           </div>
         </ModalHeader>
         <ModalBody className="py-4 gap-6">
@@ -91,13 +109,21 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
               General Information
             </h4>
             <div className="grid grid-cols-2 gap-x-8 gap-y-2 bg-slate-50/50 p-3 rounded-xl border border-slate-100">
-              {generalInfo.length > 0 ? (
-                generalInfo.map(([key, value]) => (
+              {(displayName || generalInfo.length > 0) ? (
+                <>
+                  {displayName && (
+                    <div className="flex justify-between items-start py-1 border-b border-slate-100 gap-4">
+                      <span className="text-xs font-semibold text-slate-500 capitalize shrink-0">name</span>
+                      <span className="text-xs font-mono text-slate-800 break-all text-right">{displayName}</span>
+                    </div>
+                  )}
+                  {generalInfo.map(([key, value]) => (
                   <div key={key} className="flex justify-between items-start py-1 border-b border-slate-100 last:border-0 gap-4">
                     <span className="text-xs font-semibold text-slate-500 capitalize shrink-0">{key.replace(/_/g, ' ')}</span>
                     <span className="text-xs font-mono text-slate-800 break-all text-right">{String(value)}</span>
                   </div>
-                ))
+                  ))}
+                </>
               ) : rasterFactsEntries.length > 0 ? (
                 <div className="flex justify-between items-start py-1 gap-4">
                   <span className="text-xs font-semibold text-slate-500">kind</span>
@@ -144,7 +170,12 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
                 {rasterFactsEntries.map(([key, value]) => (
                   <div key={key} className="flex justify-between items-start py-1 border-b border-slate-100 last:border-0 gap-4">
                     <span className="text-xs font-semibold text-slate-500 capitalize shrink-0">{key.replace(/_/g, ' ')}</span>
-                    <span className="text-xs font-mono text-slate-800 break-all text-right">{String(value)}</span>
+                    <span
+                      className="text-xs font-mono text-slate-800 text-right whitespace-nowrap"
+                      title={formatValue(value)}
+                    >
+                      {formatValue(value)}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -165,6 +196,10 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
                       <th className="px-4 py-2 font-bold text-slate-600">Band</th>
                       <th className="px-4 py-2 font-bold text-slate-600">Type</th>
                       <th className="px-4 py-2 font-bold text-slate-600">Description</th>
+                      <th className="px-4 py-2 font-bold text-slate-600 text-right">Min</th>
+                      <th className="px-4 py-2 font-bold text-slate-600 text-right">Max</th>
+                      <th className="px-4 py-2 font-bold text-slate-600 text-right">Mean</th>
+                      <th className="px-4 py-2 font-bold text-slate-600 text-right">Std</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -173,10 +208,58 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
                         <td className="px-4 py-2 font-bold text-slate-700">{b.band}</td>
                         <td className="px-4 py-2 font-mono text-slate-500">{b.type}</td>
                         <td className="px-4 py-2 text-slate-600">{b.description || "—"}</td>
+                        <td className="px-4 py-2 font-mono text-slate-500 text-right">{b.stats?.min ?? "—"}</td>
+                        <td className="px-4 py-2 font-mono text-slate-500 text-right">{b.stats?.max ?? "—"}</td>
+                        <td className="px-4 py-2 font-mono text-slate-500 text-right">{b.stats?.mean ?? "—"}</td>
+                        <td className="px-4 py-2 font-mono text-slate-500 text-right">{b.stats?.stddev ?? "—"}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+            </section>
+          )}
+
+          {/* Section: Colormap (Raster Only) */}
+          {colormap && (
+            <section>
+              <h4 className="text-[11px] font-bold text-indigo-600 uppercase tracking-widest mb-3 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-600" />
+                Colormap
+              </h4>
+              <div className="grid grid-cols-2 gap-x-8 gap-y-2 bg-slate-50/50 p-3 rounded-xl border border-slate-100">
+                <div className="flex justify-between items-start py-1 border-b border-slate-100 last:border-0 gap-4">
+                  <span className="text-xs font-semibold text-slate-500 capitalize shrink-0">entries</span>
+                  <span className="text-xs font-mono text-slate-800 break-all text-right">
+                    {Array.isArray(colormap) ? colormap.length : Object.keys(colormap || {}).length}
+                  </span>
+                </div>
+                {colormapPreview.map(([key, value]) => {
+                  const rgba = Array.isArray(value)
+                    ? value
+                    : value && typeof value === "object"
+                      ? [value.r, value.g, value.b, value.a ?? 255]
+                      : null;
+                  const swatch = rgba ? `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, ${(rgba[3] ?? 255) / 255})` : "#cbd5e1";
+                  return (
+                    <div key={key} className="flex justify-between items-center py-1 border-b border-slate-100 last:border-0 gap-4">
+                      <span className="text-xs font-mono text-slate-700">{key}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="w-4 h-4 rounded border border-slate-200" style={{ backgroundColor: swatch }} />
+                        <span className="text-[10px] font-mono text-slate-500">
+                          {rgba ? `${rgba[0]},${rgba[1]},${rgba[2]},${rgba[3] ?? 255}` : "—"}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+                {colormapEntries.length > colormapPreview.length && (
+                  <div className="flex justify-between items-start py-1 gap-4">
+                    <span className="text-xs text-slate-400 italic">
+                      +{colormapEntries.length - colormapPreview.length} more entries
+                    </span>
+                  </div>
+                )}
               </div>
             </section>
           )}

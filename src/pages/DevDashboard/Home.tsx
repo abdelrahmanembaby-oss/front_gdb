@@ -1,6 +1,6 @@
 import { Button, Card, CardBody, Link } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
-import { FaCode, FaCog, FaHome, FaChartLine, FaUserShield, FaServer, FaArchive, FaShieldAlt, FaMap, FaCommentDots } from "react-icons/fa";
+import { FaCode, FaCog, FaHome, FaChartLine, FaUserShield, FaServer, FaArchive, FaShieldAlt, FaMap, FaCommentDots, FaFileInvoiceDollar } from "react-icons/fa";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function DevDashboardHome() {
@@ -141,36 +141,6 @@ export default function DevDashboardHome() {
             </Card>
           )}
 
-          {/* Map Usage Card - Only for Admins and Super Admins */}
-          {hasRole(["admin", "super_admin"]) && (
-            <Card
-              className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-              onClick={() => navigate("/devdashboard/map-usage")}
-            >
-              <CardBody className="p-8 text-center flex flex-col items-center">
-                <div className="mb-4">
-                  <div className="bg-blue-100 p-4 rounded-2xl">
-                    <FaMap size={40} className="text-blue-600" />
-                  </div>
-                </div>
-                <h2 className="text-xl font-bold text-slate-800 mb-2">
-                  Map Usage
-                </h2>
-                <p className="text-slate-500 text-sm mb-6 flex-1">
-                  Trace Mapbox tile consumption and cost trends
-                </p>
-                <Button
-                  color="primary"
-                  size="sm"
-                  className="w-full font-bold text-white"
-                  onPress={() => navigate("/devdashboard/map-usage")}
-                >
-                  View Map Metrics
-                </Button>
-              </CardBody>
-            </Card>
-          )}
-
           {/* Prompt Lab Card - Only for Admins and Super Admins */}
           {/* {hasRole(["admin", "super_admin"]) && (
             <Card
@@ -230,31 +200,31 @@ export default function DevDashboardHome() {
             </CardBody>
           </Card>
 
-          {/* User Performance Card */}
+          {/* Cost Report Card */}
           <Card
             className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-            onClick={() => navigate("/devdashboard/user-performance")}
+            onClick={() => navigate("/devdashboard/cost-report")}
           >
             <CardBody className="p-8 text-center flex flex-col items-center">
               <div className="mb-4">
-                <div className="bg-pink-100 p-4 rounded-2xl">
-                  <FaUserShield size={40} className="text-pink-600" />
+                <div className="bg-amber-100 p-4 rounded-2xl">
+                  <FaFileInvoiceDollar size={40} className="text-amber-600" />
                 </div>
               </div>
               <h2 className="text-xl font-bold text-slate-800 mb-2">
-                User Performance
+                Cost Report
               </h2>
               <p className="text-slate-500 text-sm mb-6 flex-1">
-                View tasks grouped by user
+                Detailed breakdown of resource costs
               </p>
               <Button
-                color="secondary"
+                color="warning"
                 variant="flat"
                 size="sm"
                 className="w-full font-bold"
-                onPress={() => navigate("/devdashboard/user-performance")}
+                onPress={() => navigate("/devdashboard/cost-report")}
               >
-                View Users
+                View Report
               </Button>
             </CardBody>
           </Card>

@@ -8,12 +8,15 @@ import {
   Avatar, 
   Progress, 
   Chip,
+  Popover,
+  PopoverTrigger,
+  PopoverContent
 } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
 import { 
   FaEnvelope, 
 } from "react-icons/fa";
-import { TbLogout, TbArrowLeft, TbDatabase, TbHistory, TbShieldCheck, TbUser, TbGift } from "react-icons/tb";
+import { TbLogout, TbArrowLeft, TbDatabase, TbHistory, TbShieldCheck, TbUser, TbGift, TbInfoCircle } from "react-icons/tb";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import api from "../axios/Axios";
@@ -158,7 +161,24 @@ const ProfilePage: React.FC = () => {
                         <TbGift size={24} />
                       </div>
                       <div className="flex flex-col">
-                        <span className="text-lg font-bold text-gray-900">Referral Credits</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-lg font-bold text-gray-900">Referral Credits</span>
+                          <Popover placement="top" showArrow>
+                            <PopoverTrigger>
+                              <button className="text-gray-300 hover:text-[#2C798C] transition-colors outline-none">
+                                <TbInfoCircle size={16} />
+                              </button>
+                            </PopoverTrigger>
+                            <PopoverContent className="p-4 max-w-[240px]">
+                              <div className="space-y-2">
+                                <p className="text-sm font-bold text-gray-900">Credit Expiry</p>
+                                <p className="text-xs text-gray-500 leading-relaxed">
+                                  Compute credits earned through referrals are valid for <span className="text-[#2C798C] font-bold">30 days</span>. We recommend using them for your geospatial tasks within this period.
+                                </p>
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                        </div>
                         <span className="text-sm text-gray-500 font-medium">You have <span className="text-[#2C798C] font-bold">${user?.current_credit_balance?.toFixed(2) || "0.00"}</span> available</span>
                       </div>
                    </div>

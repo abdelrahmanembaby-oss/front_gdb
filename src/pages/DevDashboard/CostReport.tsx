@@ -13,7 +13,7 @@ import {
   TableCell,
 } from "@heroui/react";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FaChevronRight, FaChevronDown } from "react-icons/fa";
 import {
@@ -189,7 +189,7 @@ const INDENT = {
   table: "pl-24 pr-4",
 };
 
-export default function UserHierarchyReport() {
+export default function CostReport() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const toggle = (key: string) =>
@@ -208,14 +208,18 @@ export default function UserHierarchyReport() {
   const [endDate, setEndDate] = useState(() =>
     new Date().toISOString().slice(0, 10),
   );
+  const [hasFetched, setHasFetched] = useState(false);
+  const [fetchRequested, setFetchRequested] = useState(false);
 
   /* ─── fetch performance ─── */
   const {
     data: performanceData = [],
-    isLoading,
+    isLoading: perfLoading,
+    isFetching: perfFetching,
     refetch,
   } = useQuery({
     queryKey: ["performance", startDate, endDate],
+    enabled: false,
     queryFn: async () => {
       const res = await api.post("/dev/reports/performance", {
         start_date: new Date(`${startDate}T00:00:00Z`).toISOString(),
@@ -228,9 +232,14 @@ export default function UserHierarchyReport() {
   });
 
   /* ─── fetch billing ─── */
-  const { data: billingSummaries = [] } = useQuery({
+  const {
+    data: billingSummaries = [],
+    isLoading: billingLoading,
+    isFetching: billingFetching,
+    refetch: billingRefetch,
+  } = useQuery({
     queryKey: ["billing-summary", startDate, endDate],
-    enabled: performanceData.length > 0,
+    enabled: false,
     queryFn: async () => {
       const users = [
         ...new Set(performanceData.map((p: PerformanceItem) => p.user.id)),
@@ -250,6 +259,34 @@ export default function UserHierarchyReport() {
       return results;
     },
   });
+
+  const isLoading = perfLoading || billingLoading || perfFetching || billingFetching || fetchRequested;
+
+  const onFetch = async () => {
+    setHasFetched(true);
+    setFetchRequested(true);
+    await refetch();
+  };
+
+  useEffect(() => {
+    if (!fetchRequested) return;
+    if (perfFetching) return;
+    if (performanceData.length === 0) {
+      setFetchRequested(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        await billingRefetch();
+      } finally {
+        if (!cancelled) setFetchRequested(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchRequested, perfFetching, performanceData.length, billingRefetch]);
 
   /* ─── build hierarchy ─── */
   const hierarchy = useMemo(() => {
@@ -285,9 +322,10 @@ export default function UserHierarchyReport() {
 
       const user = company.users[email];
       const cost = item.estimated_cost || 0;
-      user.cost += cost;
-      company.totalCost += cost;
-
+      
+      // We still add to component cost for the breakdown, 
+      // but we DON'T add to user.cost/company.totalCost here because 
+      // they will be added via cloudRunCost (GIS_TASKS) in the billing summary.
       const comp = user.components[component];
       comp.cost += cost;
       if (!comp.sessions![item.session_id]) {
@@ -352,8 +390,10 @@ export default function UserHierarchyReport() {
       user.components.infrastructure.server_vm! += vmCost;
       user.components.infrastructure.database_vm! += dbCost;
 
-      user.cost += mapboxCost + bucketCost + cloudRunCost + infraTotal;
-      company.totalCost += mapboxCost + bucketCost + cloudRunCost + infraTotal;
+      // Master totals come from billing summary
+      const userTotal = mapboxCost + bucketCost + cloudRunCost + infraTotal;
+      user.cost += userTotal;
+      company.totalCost += userTotal;
     });
 
     return company;
@@ -418,13 +458,47 @@ export default function UserHierarchyReport() {
             </TableCell>
             <TableCell>
               <span className="font-bold text-slate-800">
-                ${job.estimated_cost?.toFixed(2)}
+                ${job.estimated_cost?.toFixed(5)}
               </span>
             </TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
+  );
+
+  const LoadingSkeleton = () => (
+    <Card shadow="none" className="border border-slate-200 bg-white">
+      <CardBody className="p-0">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div className="space-y-2">
+            <div className="h-4 w-40 bg-slate-200/70 rounded animate-pulse" />
+            <div className="h-3 w-56 bg-slate-100 rounded animate-pulse" />
+          </div>
+          <div className="h-8 w-24 bg-slate-200/70 rounded-lg animate-pulse" />
+        </div>
+        <div className="p-5 space-y-4">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="border border-slate-100 rounded-xl overflow-hidden">
+              <div className="flex items-center justify-between px-4 py-3 bg-slate-50">
+                <div className="flex items-center gap-3">
+                  <div className="h-8 w-8 bg-slate-200/70 rounded-full animate-pulse" />
+                  <div className="space-y-2">
+                    <div className="h-3 w-32 bg-slate-200/70 rounded animate-pulse" />
+                    <div className="h-3 w-44 bg-slate-100 rounded animate-pulse" />
+                  </div>
+                </div>
+                <div className="h-4 w-16 bg-slate-200/70 rounded animate-pulse" />
+              </div>
+              <div className="px-4 py-3 space-y-2">
+                <div className="h-3 w-64 bg-slate-100 rounded animate-pulse" />
+                <div className="h-3 w-52 bg-slate-100 rounded animate-pulse" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </CardBody>
+    </Card>
   );
 
   /* ─── render ─── */
@@ -447,7 +521,7 @@ export default function UserHierarchyReport() {
             <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-sm">
               <HiOutlineCurrencyDollar className="w-4 h-4 text-slate-400" />
               <span className="text-lg font-bold text-slate-900">
-                ${hierarchy.totalCost.toFixed(2)}
+                ${hierarchy.totalCost.toFixed(5)}
               </span>
               <span className="text-xs text-slate-400 ml-0.5">total</span>
             </div>
@@ -488,24 +562,22 @@ export default function UserHierarchyReport() {
             />
             <Button
               size="sm"
-              onPress={() => refetch()}
+              onPress={onFetch}
               startContent={<HiOutlineRefresh className="w-3.5 h-3.5" />}
               className="bg-slate-800 text-white font-medium h-9 px-4 rounded-lg self-end"
             >
               Fetch
             </Button>
+            {!hasFetched && !isLoading && (
+              <div className="w-full text-xs text-slate-400 mt-1">
+                Click Fetch to load data for the selected date range.
+              </div>
+            )}
           </CardBody>
         </Card>
 
         {/* ── Loading ── */}
-        {isLoading && (
-          <Card shadow="none" className="border border-slate-200 bg-white">
-            <CardBody className="flex flex-col items-center justify-center py-20 gap-3">
-              <Spinner size="lg" color="default" />
-              <p className="text-sm text-slate-400">Loading cost data…</p>
-            </CardBody>
-          </Card>
-        )}
+        {isLoading && <LoadingSkeleton />}
 
         {/* ── Empty ── */}
         {!isLoading && users.length === 0 && (
@@ -542,7 +614,7 @@ export default function UserHierarchyReport() {
                   </div>
                 </div>
                 <span className="text-white font-bold text-base">
-                  ${hierarchy.totalCost.toFixed(2)}
+                  ${hierarchy.totalCost.toFixed(5)}
                 </span>
               </div>
 
@@ -603,7 +675,7 @@ export default function UserHierarchyReport() {
                         )}
                       </div>
                       <span className="font-bold text-slate-800 text-sm">
-                        ${user.cost.toFixed(2)}
+                        ${user.cost.toFixed(5)}
                       </span>
                     </div>
 
@@ -678,7 +750,7 @@ export default function UserHierarchyReport() {
                                     )}
                                 </div>
                                 <span className="text-sm font-bold text-slate-700">
-                                  ${comp.cost.toFixed(2)}
+                                  ${comp.cost.toFixed(5)}
                                 </span>
                               </div>
 
@@ -799,7 +871,7 @@ export default function UserHierarchyReport() {
                                             </div>
                                           </div>
                                           <div className="ml-auto font-bold text-emerald-700">
-                                            ${comp.cost.toFixed(2)}
+                                            ${comp.cost.toFixed(5)}
                                           </div>
                                         </div>
                                       )}
@@ -833,7 +905,7 @@ export default function UserHierarchyReport() {
                                                 {row.label}
                                               </TableCell>
                                               <TableCell className="font-bold text-slate-800">
-                                                ${row.value.toFixed(2)}
+                                                ${row.value.toFixed(5)}
                                               </TableCell>
                                             </TableRow>
                                           ))}
@@ -844,7 +916,7 @@ export default function UserHierarchyReport() {
                                           Total
                                         </span>
                                         <span className="font-bold text-slate-800">
-                                          ${comp.cost.toFixed(2)}
+                                          ${comp.cost.toFixed(5)}
                                         </span>
                                       </div>
                                     </div>
@@ -890,7 +962,7 @@ export default function UserHierarchyReport() {
                                                 {row.label}
                                               </TableCell>
                                               <TableCell className="font-bold text-slate-800">
-                                                ${row.value.toFixed(2)}
+                                                ${row.value.toFixed(5)}
                                               </TableCell>
                                             </TableRow>
                                           ))}
@@ -901,7 +973,7 @@ export default function UserHierarchyReport() {
                                           Total
                                         </span>
                                         <span className="font-bold text-slate-800">
-                                          ${comp.cost.toFixed(2)}
+                                          ${comp.cost.toFixed(5)}
                                         </span>
                                       </div>
                                     </div>
@@ -921,7 +993,7 @@ export default function UserHierarchyReport() {
                             User Total
                           </span>
                           <span className="text-sm font-bold text-slate-700">
-                            ${user.cost.toFixed(2)}
+                            ${user.cost.toFixed(5)}
                           </span>
                         </div>
                       </div>

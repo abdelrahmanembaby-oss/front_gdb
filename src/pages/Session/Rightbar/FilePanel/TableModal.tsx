@@ -8,6 +8,12 @@ import {
   Skeleton,
   Button,
   Tooltip,
+  Table,
+  TableHeader,
+  TableColumn,
+  TableBody,
+  TableRow,
+  TableCell,
 } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import React, { useState } from "react";
@@ -145,65 +151,45 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
               {error instanceof Error ? error.message : "Unknown"}
             </p>
           ) : rowsData && rowsData.rows.length > 0 ? (
-            <div className="border rounded overflow-x-auto max-h-[65vh] overflow-y-auto shadow-sm">
-              <table className="min-w-max text-sm border-collapse w-full">
-                <thead className="bg-gray-100/80 sticky top-0 backdrop-blur-sm z-10">
-                  <tr>
-                    {/* <th className="border-b border-gray-200 px-4 py-3 text-center text-gray-500 font-bold text-[10px] uppercase tracking-wider w-16">
-                      Actions
-                    </th> */}
-                    {Object.keys(rowsData.rows[0]).filter((key) => !TABLE_HIDDEN_COLUMNS.includes(key)).map((key) => (
-                      <th
-                        key={key}
-                        className="border-b border-gray-200 px-4 py-3 text-left text-gray-600 font-bold text-[10px] uppercase tracking-wider"
-                      >
-                        {key}
-                      </th>
+            <div className="border border-slate-200/70 rounded-xl overflow-x-auto bg-white">
+              <Table
+                aria-label="Table view rows"
+                removeWrapper
+                isStriped
+                className="min-w-max text-sm w-full"
+                classNames={{
+                  th: "sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-slate-200",
+                }}
+              >
+                <TableHeader>
+                  {Object.keys(rowsData.rows[0])
+                    .filter((key) => !TABLE_HIDDEN_COLUMNS.includes(key))
+                    .map((key) => (
+                      <TableColumn key={key}>{key}</TableColumn>
                     ))}
-                  </tr>
-                </thead>
-                <tbody>
+                </TableHeader>
+                <TableBody>
                   {rowsData.rows.map((row, i) => (
-                    <tr
-                      key={i}
-                      className={`group transition-colors ${i % 2 === 0 ? "bg-white" : "bg-gray-50/50"} hover:bg-[#2C798C]/5`}
-                    >
-                      {/* <td className="border-b border-gray-100 px-4 py-2 text-center">
-                        <Tooltip content="Highlight on Map" placement="right" closeDelay={0}>
-                          <Button
-                            isIconOnly
-                            size="sm"
-                            variant="flat"
-                            color="primary"
-                            radius="lg"
-                            className="bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all shadow-sm h-7 w-7 min-w-7"
-                            onPress={() => handleHighlight(row)}
-                            isDisabled={(row?.[file?.metadata?.join_field || "griidai_fid"] ?? row?.griidai_fid) === undefined}
-                          >
-                            <IoLocateOutline size={14} />
-                          </Button>
-                        </Tooltip>
-                      </td> */}
-                      {Object.entries(row).filter(([key]) => !TABLE_HIDDEN_COLUMNS.includes(key)).map(([key, val], j) => (
-                        <td
-                          key={j}
-                          className="border-b border-gray-200 px-4 py-2 text-xs max-w-[300px] whitespace-pre-wrap break-words text-gray-800"
-                        >
-                          {val === null || val === undefined || val === ""
-                            ? "-"
-                            : key === "geometry"
-                              ? typeof val === "string"
-                                ? val.match(/^\s*(\w+)/)?.[1] ?? "-"
-                                : "-"
-                              : typeof val === "string" && val.length > 300
-                                ? val.slice(0, 300) + "..."
-                                : String(val)}
-                        </td>
-                      ))}
-                    </tr>
+                    <TableRow key={i}>
+                      {Object.entries(row)
+                        .filter(([key]) => !TABLE_HIDDEN_COLUMNS.includes(key))
+                        .map(([key, val], j) => (
+                          <TableCell key={j}>
+                            {val === null || val === undefined || val === ""
+                              ? "-"
+                              : key === "geometry"
+                                ? typeof val === "string"
+                                  ? val.match(/^\s*(\w+)/)?.[1] ?? "-"
+                                  : "-"
+                                : typeof val === "string" && val.length > 300
+                                  ? val.slice(0, 300) + "..."
+                                  : String(val)}
+                          </TableCell>
+                        ))}
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           ) : (
             <p className="text-gray-500 text-sm">⚠️ No table data available.</p>

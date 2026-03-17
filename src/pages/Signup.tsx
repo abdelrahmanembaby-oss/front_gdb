@@ -297,15 +297,16 @@ const Signup: React.FC = () => {
               </div>
             )}
 
-            {/* Referral Badge (Only in Signup mode) */}
-            {refCode && mode === 'signup' && (
+            {/* Referral Badge (Only in Register mode) */}
+            {refCode && mode === 'register' && (
               <div className="mb-8 p-4 bg-green-50 border border-green-100 rounded-2xl flex items-center gap-4 animate-in fade-in slide-in-from-top-4 duration-500">
                 <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
                   <TbGift className="text-green-600 text-xl" />
                 </div>
                 <div>
                   <p className="text-green-800 font-semibold text-sm">Referral code applied!</p>
-                  <p className="text-green-600 text-xs mt-0.5">Code: <span className="font-mono font-bold uppercase">{refCode}</span></p>
+                  <p className="text-green-600 text-xs mt-0.5">Code: <span className="font-mono font-bold uppercase select-all cursor-pointer" title="Click to select all">{refCode}</span></p>
+
                 </div>
               </div>
             )}

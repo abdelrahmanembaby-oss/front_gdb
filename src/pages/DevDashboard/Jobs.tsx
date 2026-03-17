@@ -34,6 +34,12 @@ import { ConfirmationModal } from "../../components/ConfirmationModal";
 export default function Jobs() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  const formatPrice = (val: number) => {
+    // Avoid scientific notation for very small numbers by using toFixed
+    // and then stripping trailing zeros.
+    return val.toFixed(10).replace(/\.?0+$/, "");
+  };
   
   const [editingItem, setEditingItem] = useState<Job | null>(null);
   const [modalMode, setModalMode] = useState<"add" | "edit" | null>(null);
@@ -453,21 +459,21 @@ export default function Jobs() {
                   <Input
                     type="number"
                     label="CPU $/sec"
-                    value={String(cpuPrice)}
+                    value={formatPrice(cpuPrice)}
                     onChange={(e) => setCpuPrice(Number(e.target.value))}
                     step="0.00000001"
                   />
                   <Input
                     type="number"
                     label="Mem $/sec"
-                    value={String(memoryPrice)}
+                    value={formatPrice(memoryPrice)}
                     onChange={(e) => setMemoryPrice(Number(e.target.value))}
                     step="0.00000001"
                   />
                   <Input
                     type="number"
                     label="SSD $/GB/sec"
-                    value={String(ssdPrice)}
+                    value={formatPrice(ssdPrice)}
                     onChange={(e) => setSsdPrice(Number(e.target.value))}
                     step="0.0000000001"
                   />

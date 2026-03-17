@@ -13,9 +13,20 @@ import {
   Tooltip,
   addToast,
   Progress,
-  Skeleton
+  Skeleton,
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  Modal,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
+  Input,
+  Textarea,
+  useDisclosure
 } from "@heroui/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
   TbArrowLeft, 
@@ -24,7 +35,8 @@ import {
   TbCircleCheck, 
   TbGift,
   TbInfoCircle,
-  TbShare
+  TbShare,
+  TbMail
 } from "react-icons/tb";
 import { useNavigate } from "react-router-dom";
 import api from "../axios/Axios";
@@ -33,6 +45,10 @@ import { useAuth } from "../hooks/useAuth";
 const ReferralsPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { isOpen, onOpen, onClose } = useDisclosure();
+  
+  const [inviteEmail, setInviteEmail] = React.useState("");
+  const [personalMessage, setPersonalMessage] = React.useState("");
 
   // 1. Fetch Referral Stats
   const { data: stats, isLoading: isLoadingStats } = useQuery({
@@ -70,6 +86,43 @@ const ReferralsPage: React.FC = () => {
         color: "success",
       });
     }
+  };
+
+  const inviteMutation = useMutation({
+    mutationFn: async (payload: { email: string; personal_message?: string }) => {
+      const { data } = await api.post("/referrals/invite", payload);
+      return data;
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        addToast({
+          title: "Invitation Sent!",
+          description: data.message,
+          color: "success",
+        });
+        setInviteEmail("");
+        setPersonalMessage("");
+        onClose();
+      } else {
+        addToast({
+          title: "Failed to send",
+          description: data.message,
+          color: "danger",
+        });
+      }
+    },
+    onError: (err: any) => {
+      addToast({
+        title: "Error",
+        description: err.response?.data?.detail || "Something went wrong",
+        color: "danger",
+      });
+    }
+  });
+
+  const handleSendInvite = () => {
+    if (!inviteEmail) return;
+    inviteMutation.mutate({ email: inviteEmail, personal_message: personalMessage });
   };
 
   const getStatusChip = (status: string) => {
@@ -129,54 +182,80 @@ const ReferralsPage: React.FC = () => {
 
         {/* Hero Section: Share Link */}
         <motion.div variants={itemVariants}>
-          <Card className="shadow-none border border-gray-100 rounded-[2rem] bg-gradient-to-br from-white to-gray-50 overflow-hidden">
-            <CardBody className="p-10 md:p-12">
-              <div className="flex flex-col md:flex-row items-center gap-12">
-                <div className="flex-1 space-y-6">
-                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-[#2C798C]/5 rounded-full text-[#2C798C] font-bold text-xs uppercase tracking-widest">
-                    <TbGift size={16} /> Earn rewards
+          <Card className="shadow-none border border-gray-100 rounded-[2.5rem] bg-gradient-to-br from-white to-gray-50/50 overflow-hidden">
+            <CardBody className="p-8 md:p-12 lg:p-16">
+              <div className="flex flex-col lg:flex-row items-center gap-16">
+                <div className="flex-1 space-y-8 min-w-0">
+                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-[#2C798C]/10 rounded-full text-[#2C798C] font-bold text-xs uppercase tracking-widest">
+                    <TbGift size={16} /> Referral Program
                   </div>
-                  <h2 className="text-4xl font-black text-gray-900 leading-tight">
-                    Grow the GriidAi <br /> Community
-                  </h2>
-                  <p className="text-lg text-gray-500 font-medium max-w-md">
-                    Share your unique link with colleagues. When they join and verify their account, you'll earn $50 in compute credits.
-                  </p>
+                  <div className="space-y-4">
+                    <h2 className="text-4xl md:text-5xl font-black text-gray-900 leading-tight tracking-tight">
+                      Grow the GriidAi <br /> Community
+                    </h2>
+                    <p className="text-lg text-gray-500 font-medium max-w-xl leading-relaxed">
+                      Share your unique link with colleagues. When they join and verify their account, you'll earn compute credits toward your next project.
+                    </p>
+                  </div>
                   
-                  <div className="pt-4 flex flex-col sm:flex-row gap-4">
-                    <div className="flex-1 h-14 bg-white border-2 border-gray-100 rounded-2xl flex items-center px-4 font-mono font-bold text-gray-400 overflow-hidden truncate">
-                      {linkData?.referral_link || "Generating link..."}
+                  <div className="pt-4 space-y-4">
+                    <div className="w-full h-14 bg-white border-2 border-gray-100 rounded-2xl flex items-center px-5 font-mono font-bold text-gray-400 overflow-hidden shadow-sm">
+                      <span className="truncate w-full">{linkData?.referral_link || "Generating link..."}</span>
                     </div>
-                    <Button 
-                      color="primary" 
-                      className="h-14 px-8 rounded-2xl font-bold text-lg shadow-xl shadow-blue-100"
-                      onPress={copyToClipboard}
-                      startContent={<TbCopy size={20} />}
-                    >
-                      Copy Link
-                    </Button>
+                    <div className="flex flex-col sm:flex-row gap-4">
+                      <Button 
+                        color="primary" 
+                        className="flex-1 h-14 px-8 rounded-2xl font-bold text-lg shadow-xl shadow-blue-100 transition-transform active:scale-95"
+                        onPress={copyToClipboard}
+                        startContent={<TbCopy size={20} />}
+                      >
+                        Copy Link
+                      </Button>
+                      <Button 
+                        variant="flat"
+                        className="flex-1 h-14 px-8 rounded-2xl font-bold text-lg bg-[#2C798C]/10 text-[#2C798C] transition-transform active:scale-95"
+                        onPress={onOpen}
+                        startContent={<TbMail size={22} />}
+                      >
+                        Email Invite
+                      </Button>
+                    </div>
                   </div>
                 </div>
 
-                <div className="w-full md:w-72 space-y-6">
-                   <div className="space-y-4">
-                      <div className="flex justify-between items-end">
-                        <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Your Progress</span>
-                        <span className="text-sm font-bold text-[#2C798C]">
-                          {stats?.qualified || 0} / {stats?.next_tier_count || 1} Qualified
-                        </span>
+                <div className="w-full lg:w-96 flex-shrink-0">
+                   <div className="bg-white p-8 rounded-[2rem] border border-gray-100 shadow-xl shadow-gray-200/40 space-y-8">
+                      <div className="space-y-6">
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs font-black text-gray-400 uppercase tracking-[0.2em]">Your Progress</span>
+                          <div className="flex items-center gap-2 bg-[#2C798C]/10 px-3 py-1 rounded-full">
+                            <span className="text-sm font-black text-[#2C798C]">
+                              {stats?.qualified || 0} / {stats?.next_tier_count || 3}
+                            </span>
+                          </div>
+                        </div>
+                        
+                        <div className="space-y-4">
+                          <Progress 
+                            value={stats?.progress_percent || 0}
+                            className="h-4"
+                            classNames={{
+                              indicator: "bg-gradient-to-r from-[#2C798C] to-[#3db3cf] rounded-full",
+                              track: "bg-gray-50 border border-gray-100 rounded-full"
+                            }}
+                          />
+                          <div className="flex justify-between items-center text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1">
+                            <span>Started</span>
+                            <span>Next Reward</span>
+                          </div>
+                        </div>
                       </div>
-                      <Progress 
-                        value={stats?.progress_percent || 0}
-                        className="h-3"
-                        classNames={{
-                          indicator: "bg-[#2C798C] rounded-full",
-                          track: "bg-white border border-gray-100 rounded-full"
-                        }}
-                      />
-                      <p className="text-xs font-semibold text-gray-400 text-center">
-                        {stats?.next_reward_tier || "Earn $50 credits with 3 referrals"}
-                      </p>
+
+                      <div className="pt-4 border-t border-gray-50">
+                        <p className="text-xs font-bold text-gray-500 text-center leading-relaxed">
+                          {stats?.next_reward_tier || "Earn $50 credits with 3 referrals"}
+                        </p>
+                      </div>
                    </div>
                 </div>
               </div>
@@ -190,15 +269,34 @@ const ReferralsPage: React.FC = () => {
             { label: "Total Invited", value: stats?.total_invited, icon: TbUsers, color: "blue" },
             { label: "Signed Up", value: stats?.signed_up, icon: TbShare, color: "orange" },
             { label: "Qualified", value: stats?.qualified, icon: TbCircleCheck, color: "green" },
-            { label: "Credits Earned", value: `$${stats?.rewards_earned?.toFixed(2) || "0.00"}`, icon: TbGift, color: "purple" },
+            { label: "Credits Earned", value: `$${stats?.rewards_earned?.toFixed(2) || "0.00"}`, icon: TbGift, color: "purple", expiryInfo: true },
           ].map((item, idx) => (
             <Card key={idx} className="shadow-none border border-gray-100 rounded-2xl">
               <CardBody className="p-6 flex flex-row items-center gap-4">
                 <div className={`p-3 rounded-xl bg-${item.color}-50 text-${item.color}-500`}>
                   <item.icon size={24} />
                 </div>
-                <div className="flex flex-col">
-                  <span className="text-xs font-bold text-gray-400 uppercase tracking-tighter">{item.label}</span>
+                <div className="flex flex-col flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-gray-400 uppercase tracking-tighter">{item.label}</span>
+                    {item.expiryInfo && (
+                      <Popover placement="top" showArrow>
+                        <PopoverTrigger>
+                          <button className="text-gray-300 hover:text-[#2C798C] transition-colors outline-none">
+                            <TbInfoCircle size={14} />
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent className="p-4 max-w-[240px]">
+                          <div className="space-y-2">
+                            <p className="text-sm font-bold text-gray-900">Credit Expiry Policy</p>
+                            <p className="text-xs text-gray-500 leading-relaxed">
+                              Referral rewards are valid for <span className="text-[#2C798C] font-bold">30 days</span> from the date they are issued. Make sure to use them for your compute tasks before they expire!
+                            </p>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    )}
+                  </div>
                   <span className="text-2xl font-black text-gray-900">{isLoadingStats ? <Skeleton className="w-12 h-8 rounded-lg" /> : item.value}</span>
                 </div>
               </CardBody>
@@ -253,6 +351,70 @@ const ReferralsPage: React.FC = () => {
           </Card>
         </motion.div>
       </motion.div>
+
+      {/* Invitation Modal */}
+      <Modal 
+        isOpen={isOpen} 
+        onClose={onClose}
+        placement="center"
+        backdrop="blur"
+        classNames={{
+          base: "rounded-[2rem] p-4",
+          header: "text-2xl font-black",
+          body: "py-6",
+        }}
+      >
+        <ModalContent>
+          <ModalHeader className="flex flex-col gap-1">Invite a Colleague</ModalHeader>
+          <ModalBody>
+            <div className="space-y-6">
+              <Input
+                label="Friend's Email"
+                placeholder="colleague@company.com"
+                labelPlacement="outside"
+                type="email"
+                value={inviteEmail}
+                onValueChange={setInviteEmail}
+                startContent={<TbMail className="text-gray-400" size={20} />}
+                classNames={{
+                  inputWrapper: "h-12 rounded-xl bg-gray-50 border-gray-100",
+                  label: "font-bold text-gray-700"
+                }}
+              />
+              <Textarea
+                label="Personal Message (Optional)"
+                placeholder="Check out GriidAi, it's awesome for geospatial data engineering!"
+                labelPlacement="outside"
+                value={personalMessage}
+                onValueChange={setPersonalMessage}
+                classNames={{
+                  inputWrapper: "rounded-xl bg-gray-50 border-gray-100",
+                  label: "font-bold text-gray-700"
+                }}
+              />
+            </div>
+          </ModalBody>
+          <ModalFooter>
+            <Button 
+              variant="light" 
+              onPress={onClose}
+              className="font-bold rounded-xl"
+            >
+              Cancel
+            </Button>
+            <Button 
+              color="primary" 
+              onPress={handleSendInvite}
+              isLoading={inviteMutation.isPending}
+              isDisabled={!inviteEmail}
+              className="font-bold rounded-xl px-8 shadow-lg shadow-blue-100"
+              startContent={!inviteMutation.isPending && <TbShare size={18} />}
+            >
+              Send Invitation
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </div>
   );
 };

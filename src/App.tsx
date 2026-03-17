@@ -21,14 +21,11 @@ const DevDashboardUserUsage = lazy(
 const DevDashboardUserManagement = lazy(
   () => import("./pages/DevDashboard/UserManagement")
 );
-const DevDashboardMapUsage = lazy(
-  () => import("./pages/DevDashboard/MapUsageReport")
-);
 const DevDashboardPrompts = lazy(
   () => import("./pages/DevDashboard/Prompts")
 );
-const DevDashboardUserPerformance = lazy(
-  () => import("./pages/DevDashboard/UserPerformance")
+const DevDashboardCostReport = lazy(
+  () => import("./pages/DevDashboard/CostReport")
 );
 const GenerateTool = lazy(() => import("./pages/GenerateTool"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
@@ -115,14 +112,6 @@ const App = () => {
             }
           />
           <Route
-            path="/devdashboard/map-usage"
-            element={
-              <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
-                <DevDashboardMapUsage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
             path="/devdashboard/prompts"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
@@ -131,10 +120,10 @@ const App = () => {
             }
           />
           <Route
-            path="/devdashboard/user-performance"
+            path="/devdashboard/cost-report"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
-                <DevDashboardUserPerformance />
+                <DevDashboardCostReport />
               </ProtectedRoute>
             }
           />
