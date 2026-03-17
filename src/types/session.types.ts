@@ -18,4 +18,10 @@ export type SessionFile = {
   file_format?: string;          // geoparquet | cog | shapefile | csv | etc.
   status?: string;               // uploading | processing | ready | failed
   metadata?: Record<string, any>;
+  // Lineage / logical flags (top-level columns on assets)
+  is_logical?: boolean;
+  asset_role?: string;
+  root_asset_id?: string;
+  parent_asset_id?: string;
+  container_asset_id?: string;
 };

@@ -19,6 +19,13 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
   if (!file) return null;
 
   const meta = file.metadata || {};
+  const lineageMeta = {
+    is_logical: file.is_logical ?? null,
+    asset_role: file.asset_role ?? null,
+    root_asset_id: file.root_asset_id ?? null,
+    parent_asset_id: file.parent_asset_id ?? null,
+    container_asset_id: file.container_asset_id ?? null,
+  };
   
   // Helpers to extract specific sections
   const rasterFacts = meta.raster_facts ?? {};
@@ -80,6 +87,7 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
     "is_logical",
     "root_asset_id",
     "parent_asset_id",
+    "container_asset_id",
     "secondary_asset_ids",
     "has_custom_geometry",
     "maplibre_filter",
@@ -87,7 +95,10 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
     "geometry_bbox",
     "bbox"
   ];
-  const generalInfo = Object.entries(meta).filter(([key]) => !ignoredKeys.includes(key));
+  const generalInfo = Object.entries({
+    ...meta,
+    ...lineageMeta,
+  }).filter(([key, value]) => !ignoredKeys.includes(key) && value !== null && value !== undefined);
   const displayName = file?.name ? parseGdbLayerName(file.name)?.layer ?? getBasename(file.name) : null;
 
   return (

@@ -125,7 +125,7 @@ export const FileItem: React.FC<FileItemProps> = ({
     zoomToLayer({ layerType, assetId: file.asset_id, name: file.name, metadata: file.metadata });
   };
 
-  const isLogical = !!file.metadata?.definition?.is_logical || !!file.metadata?.is_logical;
+  const isLogical = !!file.is_logical;
   const capabilities = file.metadata?.capabilities;
   
   // A file can be mapped if it's a map-friendly format AND (it's physical OR explicitly marked as can_map)

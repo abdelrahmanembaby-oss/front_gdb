@@ -129,14 +129,19 @@ export const useMapZoom = () => {
         if (bounds) { fitBounds(bounds); return; }
 
         const baseUrl = access.tileBaseUrl.replace(/\/$/, "");
-        const buildUrl = (token: string) =>
-          `${baseUrl}/cog/info.geojson?${new URLSearchParams({ token, crs: "EPSG:4326" })}`;
+        const infoBaseUrl = baseUrl.replace(/\/tiles\/[^/]+$/, "");
+        const buildUrl = (apiKey: string, internalToken?: string) =>
+          `${infoBaseUrl}/info.geojson?${new URLSearchParams({
+            api_key: apiKey,
+            ...(internalToken ? { token: internalToken } : {}),
+            crs: "EPSG:4326",
+          })}`;
 
         try {
-          let res = await fetch(buildUrl(access.token));
+          let res = await fetch(buildUrl(access.token, access.internalToken));
           if (res.status === 401 || res.status === 403) {
             const refreshed = await fetchRasterAccess(handle);
-            if (refreshed) res = await fetch(buildUrl(refreshed.token));
+            if (refreshed) res = await fetch(buildUrl(refreshed.token, refreshed.internalToken));
           }
           if (res.ok) {
             const payload = await res.json();

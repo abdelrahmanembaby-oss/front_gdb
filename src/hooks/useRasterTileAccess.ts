@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef } from "react";
 export interface RasterAccess {
   assetId: string;
   token: string;
+  internalToken?: string;
   tileBaseUrl: string;
   expiresAt?: string;
   metadata?: any;
@@ -42,6 +43,7 @@ export const useRasterTileAccess = (sessionId?: string) => {
         const access: RasterAccess = {
           assetId: assetId,
           token: res.data.token as string,
+          internalToken: res.data.internal_token as string | undefined,
           tileBaseUrl: res.data.url as string,
           expiresAt: res.data.expires_at as string,
           metadata: res.data.metadata,

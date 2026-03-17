@@ -7,6 +7,7 @@ interface RasterLayerProps {
   name: string;
   assetId: string;
   token: string;
+  internalToken?: string;
   tileBaseUrl: string;
   fitOnLoad?: boolean;
   colormap?: string;
@@ -27,6 +28,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
   name,
   assetId,
   token,
+  internalToken,
   tileBaseUrl,
   fitOnLoad = false,
   colormap,
@@ -57,7 +59,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
 
     // We favor the unified fields provided by the backend's consolidation
     return {
-      bbox: rasterFacts.bounds_wgs84 as [number, number, number, number],
+      bbox: metadata.bounds_wgs84 as [number, number, number, number],
       count: rasterFacts.bands_count as number,
       dtype,
       nodata_value: rasterFacts.nodata ?? bands?.[0]?.noDataValue ?? null,
@@ -118,6 +120,8 @@ const RasterLayer: FC<RasterLayerProps> = ({
       if (logicalDef?.unscale) params.set("unscale", "true");
       if (cogInfo?.nodata_value != null) params.set("nodata", String(cogInfo.nodata_value));
       params.set("api_key", token);
+      if (internalToken) params.set("token", internalToken);
+      params.set("v", String(Date.now()));
 
       const res = await fetch(`${statsBaseUrl}/statistics?${params}`);
       if (!res.ok) return null;
@@ -312,8 +316,13 @@ const RasterLayer: FC<RasterLayerProps> = ({
       queryString = params.toString();
     }
 
-    return `${baseUrl}/{z}/{x}/{y}.png${queryString ? `?${queryString}` : ""}`;
-  }, [cogInfo, baseUrl, token, isRGB, isSingleBand, isPalette, colormap, rescale, metadata,
+    const apiKeyParam = `api_key=${encodeURIComponent(token)}`;
+    const tokenParam = internalToken ? `token=${encodeURIComponent(internalToken)}` : "";
+    const extra = [apiKeyParam, tokenParam].filter(Boolean).join("&");
+    const finalQuery = queryString ? `${queryString}&${extra}` : extra;
+
+    return `${baseUrl}/{z}/{x}/{y}.png${finalQuery ? `?${finalQuery}` : ""}`;
+  }, [cogInfo, baseUrl, token, internalToken, isRGB, isSingleBand, isPalette, colormap, rescale, metadata,
       needsRescale, singleBandRescale, rgbRescaleList, isDiscreteColormap]);
 
   // Fit map on load
@@ -332,7 +341,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
     };
   }, [fitOnLoad, map, bounds]);
 
-  if (!bounds || !tileUrl || !cogInfo) return null;
+  if (!tileUrl || !cogInfo) return null;
 
   return (
     <Source
@@ -342,7 +351,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
       tileSize={256}
       minzoom={0}
       maxzoom={22}
-      bounds={bounds}
+      {...(bounds ? { bounds } : {})}
     >
       <Layer id={`cog_layer_${safeId}`} type="raster" />
     </Source>

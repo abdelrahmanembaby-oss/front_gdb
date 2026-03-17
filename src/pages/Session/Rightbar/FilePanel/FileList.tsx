@@ -34,7 +34,7 @@ export const FileList: React.FC<FileListProps> = ({
   const { data: supportedFormats = {} } = useSupportedFormats();
 
   const groupedFiles = useMemo(() => {
-    const isLogical = (f: SessionFile) => !!(f.metadata?.definition?.is_logical || f.metadata?.is_logical);
+    const isLogical = (f: SessionFile) => !!f.is_logical;
     const physicalFiles = files.filter(f => !isLogical(f));
     const logicalViews = files.filter(f => isLogical(f));
 
@@ -49,8 +49,8 @@ export const FileList: React.FC<FileListProps> = ({
     sortedPhysical.forEach(root => {
       result.push(root);
       const views = logicalViews.filter(v =>
-        v.metadata?.root_asset_id === root.asset_id ||
-        v.metadata?.parent_asset_id === root.asset_id
+        v.root_asset_id === root.asset_id ||
+        v.parent_asset_id === root.asset_id
       ).sort((a, b) => {
         const dateA = new Date(a.created_at || 0).getTime();
         const dateB = new Date(b.created_at || 0).getTime();
@@ -96,7 +96,7 @@ export const FileList: React.FC<FileListProps> = ({
           file_format: file.file_format,
           supportedFormats,
         }).isGdb;
-        const isLogical = !!(file.metadata?.definition?.is_logical || file.metadata?.is_logical);
+        const isLogical = !!file.is_logical;
 
         if (isGdb) {
           return (

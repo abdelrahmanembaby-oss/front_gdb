@@ -13,20 +13,66 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaSignOutAlt } from "react-icons/fa";
-import { IoSettingsOutline, IoPersonOutline, IoHelpCircleOutline } from "react-icons/io5";
+import { IoSettingsOutline, IoPersonOutline, IoHelpCircleOutline, IoChevronBackOutline, IoDocumentTextOutline, IoCodeSlashOutline, IoChatbubblesOutline } from "react-icons/io5";
 import { TbGift } from "react-icons/tb";
 import { useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import api from "../../../axios/Axios";
 import { useStorageStatus } from "@/hooks/useStorageStatus";
+import React, { useEffect, useRef } from "react";
 
 const UserCard = () => {
   const { isAuthenticated, user, logout, openLogin } = useAuth();
   const { storageFull, storageUsed, storageQuota } = useStorageStatus(isAuthenticated);
   const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [helpPlacement, setHelpPlacement] = useState<"up" | "down">("down");
+  const helpAnchorRef = useRef<HTMLDivElement | null>(null);
+  const helpCloseTimer = useRef<number | null>(null);
+
+  const openHelpMenu = () => {
+    if (helpCloseTimer.current) {
+      window.clearTimeout(helpCloseTimer.current);
+      helpCloseTimer.current = null;
+    }
+    setIsHelpOpen(true);
+  };
+
+  const scheduleCloseHelpMenu = () => {
+    if (helpCloseTimer.current) window.clearTimeout(helpCloseTimer.current);
+    helpCloseTimer.current = window.setTimeout(() => {
+      setIsHelpOpen(false);
+      helpCloseTimer.current = null;
+    }, 120);
+  };
   const navigate = useNavigate();
+
+  // Reset submenu when dropdown closes
+  useEffect(() => {
+    if (!isDropdownOpen) {
+      // Small delay to prevent flickering during close animation
+      const timer = setTimeout(() => setIsHelpOpen(false), 200);
+      return () => clearTimeout(timer);
+    }
+  }, [isDropdownOpen]);
+
+  useEffect(() => {
+    if (!isHelpOpen) return;
+    const anchor = helpAnchorRef.current;
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const menuHeight = 240;
+    if (spaceBelow < menuHeight && spaceAbove > spaceBelow) {
+      setHelpPlacement("up");
+    } else {
+      setHelpPlacement("down");
+    }
+  }, [isHelpOpen]);
 
   // --- Storage Logic ---
   const { data: storageUsage, isLoading: isLoadingStorage } = useQuery<{
@@ -72,7 +118,12 @@ const UserCard = () => {
   const cancelLogout = () => setIsLogoutModalOpen(false);
 
   const userActionDropdown = (
-    <Dropdown placement={leftbarCollapsed ? "right-end" : "top-end"}>
+    <Dropdown 
+      placement={leftbarCollapsed ? "right-end" : "top-end"}
+      isOpen={isDropdownOpen}
+      onOpenChange={setIsDropdownOpen}
+      closeOnSelect={false}
+    >
       <DropdownTrigger>
         <button
           className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-50 transition-colors outline-none cursor-pointer"
@@ -81,38 +132,125 @@ const UserCard = () => {
           <IoSettingsOutline size={20} />
         </button>
       </DropdownTrigger>
-      <DropdownMenu aria-label="User Actions" variant="flat">
-        <DropdownItem
-          key="profile"
-          startContent={<IoPersonOutline />}
-          onPress={() => navigate("/profile")}
-        >
-          My Profile
-        </DropdownItem>
-        <DropdownItem
-          key="referrals"
-          startContent={<TbGift />}
-          onPress={() => navigate("/referrals")}
-        >
-          Referrals
-        </DropdownItem>
-        <DropdownItem
-          key="help"
-          startContent={<IoHelpCircleOutline />}
-          onPress={() => window.open("https://devdocs-21c57.firebaseapp.com", "_blank")}
-        >
-          Help center
-        </DropdownItem>
-        <DropdownItem
-          key="logout"
-          className="text-danger"
-          color="danger"
-          startContent={<FaSignOutAlt />}
-          onPress={handleLogoutClick}
-        >
-          Logout
-        </DropdownItem>
-      </DropdownMenu>
+      
+        <DropdownMenu aria-label="User Actions" variant="flat" className="overflow-visible">
+          <DropdownItem
+            key="profile"
+            startContent={<IoPersonOutline />}
+            onPress={() => {
+              navigate("/profile");
+              setIsDropdownOpen(false);
+            }}
+          >
+            My Profile
+          </DropdownItem>
+          <DropdownItem
+            key="referrals"
+            startContent={<TbGift />}
+            onPress={() => {
+              navigate("/referrals");
+              setIsDropdownOpen(false);
+            }}
+          >
+            Referrals
+          </DropdownItem>
+          <DropdownItem
+            key="help_menu"
+            startContent={<IoHelpCircleOutline />}
+            onPress={openHelpMenu}
+            onMouseEnter={openHelpMenu}
+            onMouseLeave={scheduleCloseHelpMenu}
+            showDivider
+            className="relative overflow-visible"
+            textValue="Help Center"
+          >
+            <div
+              className="relative w-full"
+              onMouseEnter={openHelpMenu}
+              onMouseLeave={scheduleCloseHelpMenu}
+            >
+              <div ref={helpAnchorRef} className="flex items-center justify-between w-full">
+                <span>Help Center</span>
+                <IoChevronBackOutline className="rotate-180 text-gray-400" size={14} />
+              </div>
+              {isHelpOpen && (
+                <>
+                  <div
+                    className={`absolute left-full ${helpPlacement === "up" ? "bottom-0" : "top-0"} w-3 h-10`}
+                  />
+                  <div
+                    className={`absolute left-full ml-2 w-64 rounded-xl border border-gray-100 bg-white shadow-xl p-2 z-50 max-h-[60vh] overflow-auto ${
+                      helpPlacement === "up" ? "bottom-0" : "top-0"
+                    }`}
+                    onClick={(e) => e.stopPropagation()}
+                    onMouseEnter={openHelpMenu}
+                    onMouseLeave={scheduleCloseHelpMenu}
+                  >
+                    <button
+                      className="w-full flex items-center gap-2 px-2 py-2 text-sm text-gray-500 hover:bg-gray-50 rounded-lg"
+                      onClick={() => setIsHelpOpen(false)}
+                    >
+                      <IoChevronBackOutline className="text-gray-400" size={14} />
+                      Back
+                    </button>
+                    <div className="h-px bg-gray-100 my-1" />
+                    <button
+                      className="w-full text-left px-2 py-2 rounded-lg hover:bg-gray-50"
+                      onClick={() => {
+                        window.open("https://devdocs-21c57.firebaseapp.com", "_blank");
+                        setIsDropdownOpen(false);
+                      }}
+                    >
+                      <div className="flex items-center gap-2 text-sm font-medium">
+                        <IoDocumentTextOutline className="text-blue-500" />
+                        Documentation
+                      </div>
+                      <div className="text-xs text-gray-500 mt-0.5">Learn how to use GriidAI</div>
+                    </button>
+                    <button
+                      className="w-full text-left px-2 py-2 rounded-lg hover:bg-gray-50"
+                      onClick={() => {
+                        window.open("https://devdocs-21c57.firebaseapp.com/api", "_blank");
+                        setIsDropdownOpen(false);
+                      }}
+                    >
+                      <div className="flex items-center gap-2 text-sm font-medium">
+                        <IoCodeSlashOutline className="text-purple-500" />
+                        API Reference
+                      </div>
+                      <div className="text-xs text-gray-500 mt-0.5">API & SDK Reference</div>
+                    </button>
+                    <button
+                      className="w-full text-left px-2 py-2 rounded-lg hover:bg-gray-50"
+                      onClick={() => {
+                        window.open("https://discord.gg/griidai", "_blank");
+                        setIsDropdownOpen(false);
+                      }}
+                    >
+                      <div className="flex items-center gap-2 text-sm font-medium">
+                        <IoChatbubblesOutline className="text-green-500" />
+                        Community Support
+                      </div>
+                      <div className="text-xs text-gray-500 mt-0.5">Join our Discord</div>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </DropdownItem>
+          <DropdownItem
+            key="logout"
+            className="text-danger"
+            color="danger"
+            startContent={<FaSignOutAlt />}
+            onPress={() => {
+              handleLogoutClick();
+              setIsDropdownOpen(false);
+            }}
+          >
+            Logout
+          </DropdownItem>
+        </DropdownMenu>
     </Dropdown>
   );
 

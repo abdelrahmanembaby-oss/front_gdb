@@ -47,6 +47,7 @@ const RasterLayers = React.memo(() => {
         return {
           assetId: layer.assetId!,
           token: access.token,
+          internalToken: access.internalToken,
           tileBaseUrl: access.tileBaseUrl,
           expiresAt: access.expiresAt,
           metadata: access.metadata,
@@ -96,6 +97,7 @@ const RasterLayers = React.memo(() => {
           name={raster.assetId} // Keep unique ID as key
           assetId={raster.assetId}
           token={raster.token}
+          internalToken={raster.internalToken}
           tileBaseUrl={raster.tileBaseUrl}
           metadata={raster.metadata}
         />

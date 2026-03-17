@@ -68,6 +68,9 @@ export const useMapClick = () => {
               coord_crs: "EPSG:4326",
               api_key: access.token,
             });
+            if (access.internalToken) {
+              p.set("token", access.internalToken);
+            }
 
             const def = layer.metadata?.definition;
             if (layer.metadata?.titiler_params) {
