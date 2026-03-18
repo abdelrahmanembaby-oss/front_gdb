@@ -2,10 +2,7 @@ import { Skeleton } from "@heroui/react";
 import React, { useMemo } from "react";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
-import { classifyFile } from "../../../../utils/files";
-import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { FileItem } from "./FileItem";
-import { GdbFileItem } from "./GdbFileItem";
 import { MapConfigItem } from "./MapConfigItem";
 
 interface FileListProps {
@@ -31,8 +28,6 @@ export const FileList: React.FC<FileListProps> = ({
   onRename,
   onDelete,
 }) => {
-  const { data: supportedFormats = {} } = useSupportedFormats();
-
   const sortedFiles = useMemo(() => {
     return [...files].sort((a, b) => {
       const dateA = new Date(a.created_at || 0).getTime();
@@ -66,26 +61,6 @@ export const FileList: React.FC<FileListProps> = ({
   return (
     <ul className="space-y-1.5">
       {sortedFiles.map((file) => {
-        const isGdb = classifyFile(file.name, {
-          kind: file.kind,
-          file_format: file.file_format,
-          supportedFormats,
-        }).isGdb;
-
-        if (isGdb) {
-          return (
-            <GdbFileItem
-              key={file.asset_id}
-              file={file}
-              onViewTable={onViewTable}
-              onViewMetadata={onViewMetadata}
-              onDownload={onDownload}
-              onRename={onRename}
-              onDelete={onDelete}
-            />
-          );
-        }
-
         return (
           <FileItem
             key={file.asset_id}

@@ -72,41 +72,20 @@ export const useUploadGrouping = (
       groups,
       primaryExt,
       primaryExts,
-      requiredFiles,
-      cfg?.supportsZip || false
+      requiredFiles
     );
 
     setCompleteGroups(completed);
     setIncompleteGroups(failed);
     setFailedDetails(details);
     setCompletedGroupNames(displayMap);
-    setMissingExts(getMissingExts(renamedFiles, requiredFiles, selectedFormat, primaryExts, cfg?.supportsZip || false));
+    setMissingExts(getMissingExts(renamedFiles, requiredFiles, selectedFormat, primaryExts));
 
     const filesToUpload: File[] = [];
-    const isDirectoryFormat = selectedFormat === "raster_zarr" || selectedFormat === "container_gdb";
-    if (isDirectoryFormat) {
-      const dirExtPattern = selectedFormat === "raster_zarr" ? /\.zarr/i : /\.gdb/i;
-      renamedFiles.forEach(f => {
-        const rel = (f as any).webkitRelativePath as string | undefined;
-        if (rel) {
-          const match = rel.match(new RegExp(`(^|/)([^/]+${dirExtPattern.source})(?=/)`, "i"));
-          if (match) {
-            const original = match[2] || "";
-            const folder = renameMap?.[original.toLowerCase()] || original;
-            if (completed.includes(folder.toLowerCase())) filesToUpload.push(f);
-          }
-        } else if (selectedFormat === "container_gdb" && f.name.toLowerCase().endsWith(".zip")) {
-          // ZIP containing GDB — treat as single-file upload
-          const key = rawBasename(f.name).toLowerCase();
-          if (completed.includes(key)) filesToUpload.push(f);
-        }
-      });
-    } else {
-      renamedFiles.forEach(f => {
-        const key = rawBasename(f.name).toLowerCase();
-        if (completed.includes(key)) filesToUpload.push(f);
-      });
-    }
+    renamedFiles.forEach(f => {
+      const key = rawBasename(f.name).toLowerCase();
+      if (completed.includes(key)) filesToUpload.push(f);
+    });
 
     return { 
         filesToUpload, 

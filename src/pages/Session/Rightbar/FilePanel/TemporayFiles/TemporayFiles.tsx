@@ -403,13 +403,13 @@ import type { RootState } from "@/redux/store";
                                                         Make Permanent
                                                     </DropdownItem>
 
-                                                    <DropdownItem
+                                                      <DropdownItem
                                                         key={`${file.asset_id}-download`}
                                                         startContent={<FaDownload />}
                                                         onClick={() => onDownload(file)}
-                                                    >
-                                                        Download
-                                                    </DropdownItem>
+                                                      >
+                                                        Export
+                                                      </DropdownItem>
 
                                                     <DropdownItem
                                                         key={`${file.asset_id}-delete`}

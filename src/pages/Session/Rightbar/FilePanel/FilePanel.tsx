@@ -55,6 +55,8 @@ const FilePanel = () => {
   const [renameModalOpen, setRenameModalOpen] = useState(false);
   const [fileToRename, setFileToRename] = useState<SessionFile | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const [downloadModalOpen, setDownloadModalOpen] = useState(false);
+  const [fileToDownload, setFileToDownload] = useState<SessionFile | null>(null);
 
   // 🔹 Search state (shared for both sections)
   const [permanentSearchQuery, setPermanentSearchQuery] = useState("");
@@ -188,6 +190,22 @@ const FilePanel = () => {
     cancelRename();
   };
 
+  const openDownloadModal = (file: SessionFile) => {
+    setFileToDownload(file);
+    setDownloadModalOpen(true);
+  };
+
+  const cancelDownload = () => {
+    setDownloadModalOpen(false);
+    setFileToDownload(null);
+  };
+
+  const confirmDownload = () => {
+    if (!fileToDownload || !sessionId) return;
+    triggerDownload(fileToDownload.asset_id, sessionId);
+    cancelDownload();
+  };
+
   const handleViewTable = (file: SessionFile) => {
     setSelectedTableFile(file);
     setIsTableModalOpen(true);
@@ -286,7 +304,7 @@ const FilePanel = () => {
                 searchQuery={permanentSearchQuery}
                 onViewTable={handleViewTable}
                 onViewMetadata={handleViewMetadata}
-                onDownload={(file) => triggerDownload(file.asset_id, sessionId)}
+                onDownload={openDownloadModal}
                 onRename={openRenameModal}
                 onDelete={openDeleteModal}
 
@@ -305,7 +323,7 @@ const FilePanel = () => {
                 onViewTable={handleViewTable}
                 onViewMetadata={handleViewMetadata}
                 onMakePermanent={handleMakePermanent}
-                onDownload={(file) => triggerDownload(file.asset_id, sessionId)}
+                onDownload={openDownloadModal}
                 onDelete={openDeleteModal}
                 onMakeMapPermanent={handleMakeMapPermanent}
                 tempMapConfigs={tempMapConfigs}
@@ -366,6 +384,44 @@ const FilePanel = () => {
         onConfirm={confirmDelete}
         itemName={fileToDelete?.name}
       />
+      {/* 🧱 Export Modal */}
+      <Modal
+        isOpen={downloadModalOpen}
+        onClose={cancelDownload}
+        scrollBehavior="inside"
+        size="lg"
+      >
+        <ModalContent className="w-full p-3">
+          <ModalHeader>
+            <h3 className="text-md font-semibold">Export File</h3>
+          </ModalHeader>
+          <ModalBody className="space-y-4">
+            {fileToDownload?.kind === "raster" ? (
+              <p className="text-sm text-slate-600 leading-relaxed">
+                This raster file will be downloaded in Cloud Optimized GeoTIFF (.tif) format.
+                This format is optimized for web-based geospatial analysis. Custom format exports
+                (e.g., GeoTIFF, NetCDF, PNG, JPEG, etc.) are currently under development and will be
+                available in the next release as a separate export utility.
+              </p>
+            ) : (
+              <p className="text-sm text-slate-600 leading-relaxed">
+                This vector dataset will be downloaded in GeoParquet (.parquet) format. This ensures
+                high-performance data storage and metadata preservation. Custom format exports
+                (e.g., Shapefile, GeoJSON, KML, etc.) are currently under development and will be
+                available in the next release as a separate export utility.
+              </p>
+            )}
+          </ModalBody>
+          <ModalFooter className="justify-end gap-2">
+            <Button variant="flat" onPress={cancelDownload}>
+              Cancel
+            </Button>
+            <Button color="primary" onPress={confirmDownload}>
+              OK
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </>
   );
 };

@@ -55,11 +55,11 @@ export const SessionSelection: React.FC<SessionSelectionProps> = ({
             isPressable 
             disableAnimation={isLoading}
             onPress={() => onSelect(session.id)}
-            className="border-none bg-slate-50 hover:bg-slate-100 transition-colors shadow-none"
+            className="group border-none bg-slate-50 hover:bg-danger-50 transition-all shadow-none ring-1 ring-transparent hover:ring-danger-100"
           >
             <CardBody className="p-3">
               <div className="flex items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm border border-slate-100">
+                <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-sm border border-slate-100 group-hover:border-danger-100">
                   {getDeviceIcon(session.details.user_agent)}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -67,7 +67,7 @@ export const SessionSelection: React.FC<SessionSelectionProps> = ({
                     <p className="text-sm font-bold text-slate-800 truncate">
                       {session.details.device_name || "Unknown Device"}
                     </p>
-                    <span className="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full font-medium">Active</span>
+                    <span className="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded-full font-medium group-hover:bg-danger-100 group-hover:text-danger-700">Active</span>
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1">
                     <div className="flex items-center gap-1 text-[10px] text-slate-500">
@@ -83,7 +83,7 @@ export const SessionSelection: React.FC<SessionSelectionProps> = ({
                     </div>
                   </div>
                 </div>
-                <div className="flex flex-col items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex flex-col items-center gap-1 opacity-40 group-hover:opacity-100 transition-opacity">
                    <FaSignOutAlt className="text-danger-500" />
                    <span className="text-[8px] text-danger-500 font-bold uppercase">Logout</span>
                 </div>

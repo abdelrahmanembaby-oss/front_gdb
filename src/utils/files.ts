@@ -34,7 +34,6 @@ export type FileClassification = {
     isWord: boolean;
     isExcel: boolean;
     isPowerPoint: boolean;
-    isGdb: boolean;
 };
 
 export type FileClassificationOptions = {
@@ -86,9 +85,6 @@ export const classifyFile = (
     const isWord = (knownKind === "document" || knownKind === "other" || format === "docx" || format === "doc") && (lowerName.endsWith(".doc") || lowerName.endsWith(".docx"));
     const isExcel = (knownKind === "tabular" || knownKind === "other" || format === "xlsx" || format === "xls") && (lowerName.endsWith(".xls") || lowerName.endsWith(".xlsx"));
     const isPowerPoint = (knownKind === "document" || knownKind === "other" || format === "pptx" || format === "ppt") && (lowerName.endsWith(".ppt") || lowerName.endsWith(".pptx"));
-    // Covers GDB (directory/ZIP) and GPKG — both are container formats with child layers
-    const isGdb = format === "gdb" || format === "gpkg" || (knownKind === "vector" && (lowerName.endsWith(".gdb") || lowerName.endsWith(".gdb/")));
-
     // Refine based on specific formats
     if (format === "cog" || format === "geotiff") isRaster = true;
     if (format === "geoparquet" || format === "pmtiles" || format === "pbf" || format === "shp") isVector = true;
@@ -151,7 +147,6 @@ export const classifyFile = (
         isWord,
         isExcel,
         isPowerPoint,
-        isGdb,
     };
 };
 

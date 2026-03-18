@@ -6,22 +6,12 @@ import { useCallback, useEffect, useRef } from "react";
 export interface RasterAccess {
   assetId: string;
   token: string;
-  internalToken?: string;
   tileBaseUrl: string;
-  expiresAt?: string;
   metadata?: any;
 }
 
-const isTokenExpired = (access?: RasterAccess | null): boolean => {
-  if (!access?.expiresAt) return true;
-  const expiresAt = Date.parse(access.expiresAt);
-  if (!Number.isFinite(expiresAt)) return true;
-  return expiresAt - Date.now() <= TOKEN_REFRESH_WINDOW_MS;
-};
-
 export const useRasterTileAccess = (sessionId?: string) => {
   const queryClient = useQueryClient();
-  const refreshTimersRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
 
   const fetchRasterAccess = useCallback(
     async (
@@ -43,9 +33,7 @@ export const useRasterTileAccess = (sessionId?: string) => {
         const access: RasterAccess = {
           assetId: assetId,
           token: res.data.token as string,
-          internalToken: res.data.internal_token as string | undefined,
           tileBaseUrl: res.data.url as string,
-          expiresAt: res.data.expires_at as string,
           metadata: res.data.metadata,
         };
         queryClient.setQueryData(["raster", assetId, sessionId], access);
@@ -72,55 +60,11 @@ export const useRasterTileAccess = (sessionId?: string) => {
         assetId,
         sessionId,
       ]);
-      if (cached && !isTokenExpired(cached)) return cached;
+      if (cached) return cached;
       return fetchRasterAccess(assetId);
     },
     [fetchRasterAccess, queryClient, sessionId]
   );
 
-  const scheduleRasterRefresh = useCallback(
-    (rasterData: RasterAccess[]) => {
-      const timers = refreshTimersRef.current;
-      const activeIds = new Set(rasterData.map((r) => r.assetId));
-
-      for (const [id, timer] of timers.entries()) {
-        if (!activeIds.has(id)) {
-          clearTimeout(timer);
-          timers.delete(id);
-        }
-      }
-
-      rasterData.forEach((raster) => {
-        if (!raster.expiresAt) return;
-        const expiresAt = Date.parse(raster.expiresAt);
-        if (!Number.isFinite(expiresAt)) return;
-        const delay = expiresAt - Date.now() - TOKEN_REFRESH_WINDOW_MS;
-        const nextDelay = Math.max(delay, 0);
-
-        if (timers.has(raster.assetId)) {
-          clearTimeout(timers.get(raster.assetId) as NodeJS.Timeout);
-          timers.delete(raster.assetId);
-        }
-
-        const timeout = setTimeout(async () => {
-          await fetchRasterAccess(raster.assetId);
-        }, nextDelay);
-
-        timers.set(raster.assetId, timeout);
-      });
-    },
-    [fetchRasterAccess]
-  );
-
-  useEffect(() => {
-    return () => {
-      const timers = refreshTimersRef.current;
-      for (const timer of timers.values()) {
-        clearTimeout(timer);
-      }
-      timers.clear();
-    };
-  }, []);
-
-  return { fetchRasterAccess, getRasterAccess, scheduleRasterRefresh };
+  return { fetchRasterAccess, getRasterAccess };
 };

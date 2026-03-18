@@ -8,7 +8,6 @@ import { config } from "@/config/config";
 export interface VectorTileSource {
   url: string;
   token: string;
-  expiresAt?: string;
   metadata: any[];
   isLoading: boolean;
   error: any;
@@ -63,9 +62,6 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
       let maxzoom = rawMetadata.maxzoom;
 
       // Fallback for rich layers array (common in vector metadata).
-      // Only use layers[0].geometry_type if the top-level geometry_type is absent —
-      // logical/derived views set geometry_type at the top level and the layers array
-      // still reflects the physical root (e.g. Polygon source for a centroid view).
       if (Array.isArray(rawMetadata.layers) && rawMetadata.layers.length > 0) {
         const firstLayer = rawMetadata.layers[0];
         if (!rawMetadata.geometry_type && firstLayer.geometry_type) detectedGeometry = firstLayer.geometry_type;
@@ -95,25 +91,16 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
       return {
         url: vectorUrl,
         token: tokenData.token,
-        expiresAt: tokenData.expires_at as string | undefined,
         metadata: meta
       };
     },
     enabled: (!!assetId || !!filename) && !!sessionId,
     staleTime: Infinity,
-    refetchInterval: (query) => {
-      const expiresAt = query.state.data?.expiresAt;
-      if (!expiresAt) return false;
-      const ttl = Date.parse(expiresAt) - Date.now() - TOKEN_REFRESH_WINDOW_MS;
-      // Refresh TOKEN_REFRESH_WINDOW_MS before expiry; if already past the window, retry in 30s
-      return ttl > 0 ? ttl : 30_000;
-    },
   });
 
   return {
     url: data?.url || "",
     token: data?.token || "",
-    expiresAt: data?.expiresAt,
     metadata: data?.metadata || [],
     isLoading,
     error

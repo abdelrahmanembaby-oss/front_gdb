@@ -7,7 +7,6 @@ import {
 import React from "react";
 import type { SessionFile } from "../../../../types/session.types";
 import { getBasename } from "../../../../utils/files";
-import { parseGdbLayerName } from "../../../../utils/gdb";
 
 interface MetadataModalProps {
   file: SessionFile | null;
@@ -99,7 +98,7 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
     ...meta,
     ...lineageMeta,
   }).filter(([key, value]) => !ignoredKeys.includes(key) && value !== null && value !== undefined);
-  const displayName = file?.name ? parseGdbLayerName(file.name)?.layer ?? getBasename(file.name) : null;
+  const displayName = file?.name ? getBasename(file.name) : null;
 
   return (
     <Modal scrollBehavior="inside" isOpen={isOpen} onClose={onClose} size="3xl">
@@ -107,7 +106,7 @@ const MetadataModal: React.FC<MetadataModalProps> = ({ file, isOpen, onClose }) 
         <ModalHeader className="pb-0">
           <div className="flex flex-col">
             <h3 className="text-lg font-bold text-slate-800">
-              {file?.name ? parseGdbLayerName(file.name)?.layer ?? getBasename(file.name) : "Asset Properties"}
+              {file?.name ? getBasename(file.name) : "Asset Properties"}
             </h3>
           </div>
         </ModalHeader>

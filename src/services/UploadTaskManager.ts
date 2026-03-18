@@ -323,33 +323,13 @@ export class UploadTaskManager {
 
         const groupsByBasename = new Map<string, { files: File[]; filenameOverrides: Map<File, string> }>();
 
-        const getGdbPrefix = (f: File): string | null => {
-          const rel = (f as any).webkitRelativePath as string | undefined;
-          if (!rel) return null;
-          const match = rel.match(/(^|\/)([^/]+\.gdb)\//i);
-          return match ? match[2] : null;
-        };
-
         for (const file of files) {
-          const gdbPrefix = getGdbPrefix(file);
-          if (gdbPrefix) {
-            const key = gdbPrefix.toLowerCase();
-            if (!groupsByBasename.has(key)) {
-              groupsByBasename.set(key, { files: [], filenameOverrides: new Map() });
-            }
-            const group = groupsByBasename.get(key)!;
-            group.files.push(file);
-            const rel = (file as any).webkitRelativePath as string;
-            const gdbRelIdx = rel.toLowerCase().indexOf(gdbPrefix.toLowerCase());
-            group.filenameOverrides.set(file, rel.slice(gdbRelIdx));
-          } else {
-            const basename = file.name.replace(/\.[^/.]+$/, "");
-            const key = basename.toLowerCase();
-            if (!groupsByBasename.has(key)) {
-              groupsByBasename.set(key, { files: [], filenameOverrides: new Map() });
-            }
-            groupsByBasename.get(key)!.files.push(file);
+          const basename = file.name.replace(/\.[^/.]+$/, "");
+          const key = basename.toLowerCase();
+          if (!groupsByBasename.has(key)) {
+            groupsByBasename.set(key, { files: [], filenameOverrides: new Map() });
           }
+          groupsByBasename.get(key)!.files.push(file);
         }
 
         const allInstructions: Array<{ file: File; instruction: UploadInstruction; assetId: string; isPrimary: boolean }> = [];
@@ -379,12 +359,7 @@ export class UploadTaskManager {
             if (selectedFormat.includes("shapefile")) {
               isPrimary = ext === ".shp";
             } else if (cfg && !primaryExts.includes(ext)) {
-              // If format supports Zip, then .zip is also a primary file
-              if (cfg.supportsZip && ext === ".zip") {
-                isPrimary = true;
-              } else {
-                isPrimary = false;
-              }
+              isPrimary = false;
             }
 
             allInstructions.push({

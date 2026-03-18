@@ -8,7 +8,6 @@ import {
 } from "@/redux/slices/mapSlice";
 import { getColorForLayer } from "@/utils/colors";
 import { getBasename } from "@/utils/files";
-import { parseGdbLayerName } from "@/utils/gdb";
 import { resolveGeometryType } from "@/utils/mapUtils";
 import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
@@ -35,12 +34,11 @@ const Legend: React.FC = () => {
     queries: vectorLayers.map((layer) => ({
       queryKey: ["vector-legend", layer.assetId, sessionId],
       queryFn: async () => {
-        const gdbInfo = parseGdbLayerName(layer.name);
         return {
           name: layer.name,
           assetId: layer.assetId,
           assetName: getBasename(layer.name),
-          displayName: gdbInfo?.layer ?? getBasename(layer.name),
+          displayName: getBasename(layer.name),
         };
       },
       enabled:

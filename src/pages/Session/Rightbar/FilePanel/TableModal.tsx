@@ -21,7 +21,6 @@ import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import type { SessionFile } from "../../../../types/session.types";
 import { getBasename } from "../../../../utils/files";
-import { parseGdbLayerName } from "../../../../utils/gdb";
 import { TABLE_HIDDEN_COLUMNS } from "../../../../utils/data";
 import { useDispatch } from "react-redux";
 import { setSelectedFeatures } from "@/redux/slices/mapSlice";
@@ -57,12 +56,10 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
     queryFn: async () => {
       if (!file) return { rows: [], page: 1, total: 0 };
 
-      const gdbInfo = parseGdbLayerName(file.name);
       const { data } = await api.get("/files/rows", {
         params: {
           session_id: sessionId,
           asset_id: file.asset_id,
-          layer: gdbInfo?.layer,
           page,
           page_size: pageSize,
         },
@@ -88,7 +85,6 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
     const fidValue = row?.[fidField] ?? row?.griidai_fid;
     if (fidValue === undefined || fidValue === null || fidValue === "") return;
 
-    const gdbInfo = parseGdbLayerName(file.name);
     zoomToLayer({ layerType: LayerType.VECTOR, assetId: file.asset_id, name: file.name, metadata: file.metadata });
 
     try {
@@ -97,7 +93,6 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
           session_id: sessionId,
           asset_id: file.asset_id,
           fid: String(fidValue),
-          layer: gdbInfo?.layer,
         },
       });
       console.debug("[TableModal] Highlight feature response", {
@@ -125,7 +120,7 @@ const TableModal: React.FC<TableModalProps> = ({ file, isOpen, onClose }) => {
         <ModalHeader>
           <h3 className="text-md font-semibold">
             Table View:{" "}
-            {file?.name ? parseGdbLayerName(file.name)?.layer ?? getBasename(file.name) : ""}
+            {file?.name ? getBasename(file.name) : ""}
           </h3>
         </ModalHeader>
         <ModalBody>

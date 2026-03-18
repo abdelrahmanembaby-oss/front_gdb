@@ -1,9 +1,6 @@
 import { useEffect } from "react";
-import { useDispatch } from "react-redux";
 import api from "@/axios/Axios";
 import { updateLayerProgress } from "@/redux/slices/mapSlice";
-import { getBasename } from "@/utils/files";
-import { encodeGdbLayerName } from "@/utils/gdb";
 import { TaskStatus } from "@/constants/taskStatus";
 import { UploadTaskManager } from "@/services/UploadTaskManager";
 
@@ -25,8 +22,6 @@ interface TaskDetails {
 }
 
 export const useInitialTaskSync = (sessionId?: string) => {
-  const dispatch = useDispatch();
-
   useEffect(() => {
     if (!sessionId) return;
 
@@ -53,5 +48,5 @@ export const useInitialTaskSync = (sessionId?: string) => {
     };
 
     syncTasks();
-  }, [sessionId, dispatch]);
+  }, [sessionId]);
 };

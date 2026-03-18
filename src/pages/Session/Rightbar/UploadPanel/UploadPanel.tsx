@@ -340,9 +340,9 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             {phase === "preparing" && (
               <div className="flex flex-col items-center justify-center py-8 space-y-4">
                 <FiLoader className="text-blue-500 animate-spin" size={32} />
-                <p className="text-sm text-gray-600 font-medium">Generating secure tokens...</p>
+                <p className="text-sm text-gray-600 font-medium">Preparing your upload...</p>
                 <p className="text-xs text-gray-400 text-center px-4">
-                  Negotiating with cloud storage for {files.length} {files.length === 1 ? "file" : "files"}. This may take a moment.
+                  Initializing {files.length} {files.length === 1 ? "file" : "files"}. This may take a moment.
                 </p>
               </div>
             )}

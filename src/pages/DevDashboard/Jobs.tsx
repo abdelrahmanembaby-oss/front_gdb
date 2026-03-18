@@ -55,7 +55,7 @@ export default function Jobs() {
         base_fee: number;
         default_memory_mib: number;
         default_cpu: number;
-      }>("/dev/jobs/defaults");
+      }>("/dev/config/defaults");
       return res.data;
     },
   });

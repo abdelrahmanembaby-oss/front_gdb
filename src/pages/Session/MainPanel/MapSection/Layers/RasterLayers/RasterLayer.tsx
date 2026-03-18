@@ -7,7 +7,6 @@ interface RasterLayerProps {
   name: string;
   assetId: string;
   token: string;
-  internalToken?: string;
   tileBaseUrl: string;
   fitOnLoad?: boolean;
   colormap?: string;
@@ -28,7 +27,6 @@ const RasterLayer: FC<RasterLayerProps> = ({
   name,
   assetId,
   token,
-  internalToken,
   tileBaseUrl,
   fitOnLoad = false,
   colormap,
@@ -117,7 +115,6 @@ const RasterLayer: FC<RasterLayerProps> = ({
       if (logicalDef?.unscale) params.set("unscale", "true");
       if (cogInfo?.nodata_value != null) params.set("nodata", String(cogInfo.nodata_value));
       params.set("api_key", token);
-      if (internalToken) params.set("token", internalToken);
 
       const res = await fetch(`${statsBaseUrl}/statistics?${params}`);
       if (!res.ok) return null;
@@ -312,12 +309,10 @@ const RasterLayer: FC<RasterLayerProps> = ({
     }
 
     const apiKeyParam = `api_key=${encodeURIComponent(token)}`;
-    const tokenParam = internalToken ? `token=${encodeURIComponent(internalToken)}` : "";
-    const extra = [apiKeyParam, tokenParam].filter(Boolean).join("&");
-    const finalQuery = queryString ? `${queryString}&${extra}` : extra;
+    const finalQuery = queryString ? `${queryString}&${apiKeyParam}` : apiKeyParam;
 
     return `${baseUrl}/{z}/{x}/{y}.png${finalQuery ? `?${finalQuery}` : ""}`;
-  }, [cogInfo, baseUrl, token, internalToken, isRGB, isSingleBand, isPalette, colormap, rescale, metadata,
+  }, [cogInfo, baseUrl, token, isRGB, isSingleBand, isPalette, colormap, rescale, metadata,
       needsRescale, singleBandRescale, rgbRescaleList, isDiscreteColormap]);
 
   // Fit map on load
