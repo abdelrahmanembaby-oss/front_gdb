@@ -13,7 +13,7 @@ import {
   TableCell,
 } from "@heroui/react";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FaChevronRight, FaChevronDown } from "react-icons/fa";
 import {
@@ -139,7 +139,7 @@ const COMPONENT_META: Record<
     borderColor: "border-l-emerald-400",
   },
   cloud_run: {
-    label: "Cloud Run",
+    label: "Cloud run services",
     icon: <HiOutlineCloud className="w-4 h-4" />,
     iconBg: "bg-amber-100 text-amber-600",
     textColor: "text-amber-700",
@@ -176,6 +176,7 @@ const EXPANDABLE = new Set([
   "upload",
   "processing",
   "mapbox",
+  "cloud_run",
   "infrastructure",
   "bucket",
 ]);
@@ -189,7 +190,7 @@ const INDENT = {
   table: "pl-24 pr-4",
 };
 
-export default function CostReport() {
+export default function UserHierarchyReport() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const toggle = (key: string) =>
@@ -198,6 +199,13 @@ export default function CostReport() {
       next.has(key) ? next.delete(key) : next.add(key);
       return next;
     });
+
+  // Calculate tomorrow's date for max date constraint
+  const getTomorrowDate = () => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return tomorrow.toISOString().slice(0, 10);
+  };
 
   const [startDate, setStartDate] = useState(() => {
     const d = new Date();
@@ -208,18 +216,46 @@ export default function CostReport() {
   const [endDate, setEndDate] = useState(() =>
     new Date().toISOString().slice(0, 10),
   );
-  const [hasFetched, setHasFetched] = useState(false);
-  const [fetchRequested, setFetchRequested] = useState(false);
+
+  const [dateError, setDateError] = useState<string>("");
+
+  // Maximum date allowed (tomorrow)
+  const maxDate = getTomorrowDate();
+
+  // Handle start date change with validation
+  const handleStartDateChange = (value: string) => {
+    setStartDate(value);
+    setDateError("");
+
+    // Check if start date is after end date
+    if (value > endDate) {
+      setDateError("Start date cannot be after end date");
+    }
+  };
+
+  // Handle end date change with validation
+  const handleEndDateChange = (value: string) => {
+    setEndDate(value);
+    setDateError("");
+
+    // Check if end date is before start date
+    if (value < startDate) {
+      setDateError("End date cannot be before start date");
+    }
+  };
+
+  // Check if fetch button should be disabled
+  const isFetchDisabled = useMemo(() => {
+    return startDate > endDate || !!dateError;
+  }, [startDate, endDate, dateError]);
 
   /* ─── fetch performance ─── */
   const {
     data: performanceData = [],
-    isLoading: perfLoading,
-    isFetching: perfFetching,
+    isLoading,
     refetch,
   } = useQuery({
     queryKey: ["performance", startDate, endDate],
-    enabled: false,
     queryFn: async () => {
       const res = await api.post("/dev/reports/performance", {
         start_date: new Date(`${startDate}T00:00:00Z`).toISOString(),
@@ -229,17 +265,13 @@ export default function CostReport() {
       });
       return res.data?.items || [];
     },
+    enabled: !isFetchDisabled,
   });
 
   /* ─── fetch billing ─── */
-  const {
-    data: billingSummaries = [],
-    isLoading: billingLoading,
-    isFetching: billingFetching,
-    refetch: billingRefetch,
-  } = useQuery({
+  const { data: billingSummaries = [] } = useQuery({
     queryKey: ["billing-summary", startDate, endDate],
-    enabled: false,
+    enabled: performanceData.length > 0 && !isFetchDisabled,
     queryFn: async () => {
       const users = [
         ...new Set(performanceData.map((p: PerformanceItem) => p.user.id)),
@@ -260,34 +292,6 @@ export default function CostReport() {
     },
   });
 
-  const isLoading = perfLoading || billingLoading || perfFetching || billingFetching || fetchRequested;
-
-  const onFetch = async () => {
-    setHasFetched(true);
-    setFetchRequested(true);
-    await refetch();
-  };
-
-  useEffect(() => {
-    if (!fetchRequested) return;
-    if (perfFetching) return;
-    if (performanceData.length === 0) {
-      setFetchRequested(false);
-      return;
-    }
-    let cancelled = false;
-    (async () => {
-      try {
-        await billingRefetch();
-      } finally {
-        if (!cancelled) setFetchRequested(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [fetchRequested, perfFetching, performanceData.length, billingRefetch]);
-
   /* ─── build hierarchy ─── */
   const hierarchy = useMemo(() => {
     const company = { totalCost: 0, users: {} as Record<string, UserNode> };
@@ -295,7 +299,8 @@ export default function CostReport() {
     performanceData.forEach((item: PerformanceItem) => {
       const email = item.user.email;
       const name = item.user.full_name;
-      const toolName = (item.tool_name || "").toLowerCase().trim();
+      const toolName = item.tool_name?.toLowerCase().replace(/\s+/g, "_");
+
       const component =
         toolName === "preprocess_asset" ? "upload" : "processing";
 
@@ -323,10 +328,9 @@ export default function CostReport() {
 
       const user = company.users[email];
       const cost = item.estimated_cost || 0;
-      
-      // We still add to component cost for the breakdown, 
-      // but we DON'T add to user.cost/company.totalCost here because 
-      // they will be added via cloudRunCost (GIS_TASKS) in the billing summary.
+      user.cost += cost;
+      company.totalCost += cost;
+
       const comp = user.components[component];
       comp.cost += cost;
       if (!comp.sessions![item.session_id]) {
@@ -362,11 +366,10 @@ export default function CostReport() {
       user.components.mapbox.cost += mapboxCost;
       user.components.mapbox.tile_count =
         (user.components.mapbox.tile_count || 0) + mapboxTiles;
-      user.components.mapbox.vector_tile =
-        (user.components.mapbox.vector_tile || 0) + vectorCost;
-      user.components.mapbox.raster_tile =
-        (user.components.mapbox.raster_tile || 0) + rasterCost;
-      user.components.bucket.cost += bucketCost;
+      user.components.cloud_run.vector_tile =
+        (user.components.cloud_run.vector_tile || 0) + vectorCost;
+      user.components.cloud_run.raster_tile =
+        (user.components.cloud_run.raster_tile || 0) + rasterCost;
 
       Object.entries(storageBySession).forEach(
         ([sessionId, storageData]: any) => {
@@ -387,14 +390,13 @@ export default function CostReport() {
       user.components.infrastructure.redis_vm =
         (user.components.infrastructure.redis_vm || 0) + redisCost;
       user.components.cloud_run.cost += cloudRunCost;
+
       user.components.infrastructure.cost += infraTotal;
       user.components.infrastructure.server_vm! += vmCost;
       user.components.infrastructure.database_vm! += dbCost;
 
-      // Master totals come from billing summary
-      const userTotal = mapboxCost + bucketCost + cloudRunCost + infraTotal;
-      user.cost += userTotal;
-      company.totalCost += userTotal;
+      user.cost += mapboxCost + bucketCost + cloudRunCost + infraTotal;
+      company.totalCost += mapboxCost + bucketCost + cloudRunCost + infraTotal;
     });
 
     return company;
@@ -459,47 +461,13 @@ export default function CostReport() {
             </TableCell>
             <TableCell>
               <span className="font-bold text-slate-800">
-                ${job.estimated_cost?.toFixed(5)}
+                ${job.estimated_cost?.toFixed(2)}
               </span>
             </TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
-  );
-
-  const LoadingSkeleton = () => (
-    <Card shadow="none" className="border border-slate-200 bg-white">
-      <CardBody className="p-0">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-          <div className="space-y-2">
-            <div className="h-4 w-40 bg-slate-200/70 rounded animate-pulse" />
-            <div className="h-3 w-56 bg-slate-100 rounded animate-pulse" />
-          </div>
-          <div className="h-8 w-24 bg-slate-200/70 rounded-lg animate-pulse" />
-        </div>
-        <div className="p-5 space-y-4">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="border border-slate-100 rounded-xl overflow-hidden">
-              <div className="flex items-center justify-between px-4 py-3 bg-slate-50">
-                <div className="flex items-center gap-3">
-                  <div className="h-8 w-8 bg-slate-200/70 rounded-full animate-pulse" />
-                  <div className="space-y-2">
-                    <div className="h-3 w-32 bg-slate-200/70 rounded animate-pulse" />
-                    <div className="h-3 w-44 bg-slate-100 rounded animate-pulse" />
-                  </div>
-                </div>
-                <div className="h-4 w-16 bg-slate-200/70 rounded animate-pulse" />
-              </div>
-              <div className="px-4 py-3 space-y-2">
-                <div className="h-3 w-64 bg-slate-100 rounded animate-pulse" />
-                <div className="h-3 w-52 bg-slate-100 rounded animate-pulse" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </CardBody>
-    </Card>
   );
 
   /* ─── render ─── */
@@ -512,7 +480,7 @@ export default function CostReport() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              Cost Report
+              Job Cost Report
             </h1>
             <p className="text-sm text-slate-400 mt-0.5">
               Breakdown by user, service, and session
@@ -522,7 +490,7 @@ export default function CostReport() {
             <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-sm">
               <HiOutlineCurrencyDollar className="w-4 h-4 text-slate-400" />
               <span className="text-lg font-bold text-slate-900">
-                ${hierarchy.totalCost.toFixed(5)}
+                ${hierarchy.totalCost.toFixed(2)}
               </span>
               <span className="text-xs text-slate-400 ml-0.5">total</span>
             </div>
@@ -531,54 +499,96 @@ export default function CostReport() {
 
         {/* ── Date filter ── */}
         <Card shadow="none" className="border border-slate-200 bg-white">
-          <CardBody className="flex flex-row flex-wrap gap-3 items-end py-3 px-4">
-            <HiOutlineCalendar className="w-4 h-4 text-slate-400 self-center shrink-0" />
-            <Input
-              type="date"
-              label="Start Date"
-              labelPlacement="outside"
-              size="sm"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              classNames={{
-                label: "text-xs font-medium text-slate-500 mb-0.5",
-                inputWrapper:
-                  "bg-slate-50 border border-slate-200 shadow-none h-9 hover:border-slate-400 focus-within:border-slate-700",
-                input: "text-sm text-slate-800",
-              }}
-            />
-            <Input
-              type="date"
-              label="End Date"
-              labelPlacement="outside"
-              size="sm"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              classNames={{
-                label: "text-xs font-medium text-slate-500 mb-0.5",
-                inputWrapper:
-                  "bg-slate-50 border border-slate-200 shadow-none h-9 hover:border-slate-400 focus-within:border-slate-700",
-                input: "text-sm text-slate-800",
-              }}
-            />
-            <Button
-              size="sm"
-              onPress={onFetch}
-              startContent={<HiOutlineRefresh className="w-3.5 h-3.5" />}
-              className="bg-slate-800 text-white font-medium h-9 px-4 rounded-lg self-end"
-            >
-              Fetch
-            </Button>
-            {!hasFetched && !isLoading && (
-              <div className="w-full text-xs text-slate-400 mt-1">
-                Click Fetch to load data for the selected date range.
+          <CardBody className="flex flex-col gap-3 py-3 px-4">
+            <div className="flex flex-row flex-wrap gap-3 items-end">
+              <HiOutlineCalendar className="w-4 h-4 text-slate-400 self-center shrink-0" />
+              <Input
+                type="date"
+                label="Start Date"
+                labelPlacement="outside"
+                size="sm"
+                value={startDate}
+                max={maxDate}
+                onChange={(e) => handleStartDateChange(e.target.value)}
+                classNames={{
+                  label: "text-xs font-medium text-slate-500 mb-0.5",
+                  inputWrapper: `bg-slate-50 border ${dateError && startDate > endDate ? "border-red-300" : "border-slate-200"} shadow-none h-9 hover:border-slate-400 focus-within:border-slate-700`,
+                  input: "text-sm text-slate-800",
+                }}
+              />
+              <Input
+                type="date"
+                label="End Date"
+                labelPlacement="outside"
+                size="sm"
+                value={endDate}
+                min={startDate}
+                max={maxDate}
+                onChange={(e) => handleEndDateChange(e.target.value)}
+                classNames={{
+                  label: "text-xs font-medium text-slate-500 mb-0.5",
+                  inputWrapper: `bg-slate-50 border ${dateError && endDate < startDate ? "border-red-300" : "border-slate-200"} shadow-none h-9 hover:border-slate-400 focus-within:border-slate-700`,
+                  input: "text-sm text-slate-800",
+                }}
+              />
+              <Button
+                size="sm"
+                onPress={() => refetch()}
+                isDisabled={isFetchDisabled}
+                startContent={<HiOutlineRefresh className="w-3.5 h-3.5" />}
+                className={`${isFetchDisabled ? "bg-slate-300 text-slate-500 cursor-not-allowed" : "bg-slate-800 text-white"} font-medium h-9 px-4 rounded-lg self-end`}
+              >
+                Fetch
+              </Button>
+            </div>
+            {dateError && (
+              <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-lg">
+                <svg
+                  className="w-4 h-4 text-red-500 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
+                <p className="text-xs text-red-600 font-medium">{dateError}</p>
               </div>
             )}
+            <div className="flex items-center gap-2 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg">
+              <svg
+                className="w-4 h-4 text-blue-500 shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
+              </svg>
+              <p className="text-xs text-blue-600">
+                Dates cannot be selected after tomorrow
+              </p>
+            </div>
           </CardBody>
         </Card>
 
         {/* ── Loading ── */}
-        {isLoading && <LoadingSkeleton />}
+        {isLoading && (
+          <Card shadow="none" className="border border-slate-200 bg-white">
+            <CardBody className="flex flex-col items-center justify-center py-20 gap-3">
+              <Spinner size="lg" color="default" />
+              <p className="text-sm text-slate-400">Loading cost data…</p>
+            </CardBody>
+          </Card>
+        )}
 
         {/* ── Empty ── */}
         {!isLoading && users.length === 0 && (
@@ -607,7 +617,7 @@ export default function CostReport() {
                   </div>
                   <div>
                     <div className="text-white font-semibold text-sm leading-tight">
-                      Company
+                      Companyz
                     </div>
                     <div className="text-slate-400 text-xs">
                       {users.length} {users.length === 1 ? "user" : "users"}
@@ -615,7 +625,7 @@ export default function CostReport() {
                   </div>
                 </div>
                 <span className="text-white font-bold text-base">
-                  ${hierarchy.totalCost.toFixed(5)}
+                  ${hierarchy.totalCost.toFixed(2)}
                 </span>
               </div>
 
@@ -676,7 +686,7 @@ export default function CostReport() {
                         )}
                       </div>
                       <span className="font-bold text-slate-800 text-sm">
-                        ${user.cost.toFixed(5)}
+                        ${user.cost.toFixed(2)}
                       </span>
                     </div>
 
@@ -751,7 +761,7 @@ export default function CostReport() {
                                     )}
                                 </div>
                                 <span className="text-sm font-bold text-slate-700">
-                                  ${comp.cost.toFixed(5)}
+                                  ${comp.cost.toFixed(2)}
                                 </span>
                               </div>
 
@@ -851,7 +861,7 @@ export default function CostReport() {
                                     )}
 
                                   {/* Mapbox → tile breakdown table */}
-                                  {compKey === "mapbox" && (
+                                  {compKey === "cloud_run" && (
                                     <div
                                       className="px-5 py-3"
                                       style={{ paddingLeft: "6.5rem" }}
@@ -872,7 +882,7 @@ export default function CostReport() {
                                             </div>
                                           </div>
                                           <div className="ml-auto font-bold text-emerald-700">
-                                            ${comp.cost.toFixed(5)}
+                                            ${comp.cost.toFixed(2)}
                                           </div>
                                         </div>
                                       )}
@@ -906,7 +916,7 @@ export default function CostReport() {
                                                 {row.label}
                                               </TableCell>
                                               <TableCell className="font-bold text-slate-800">
-                                                ${row.value.toFixed(5)}
+                                                ${row.value.toFixed(2)}
                                               </TableCell>
                                             </TableRow>
                                           ))}
@@ -917,7 +927,7 @@ export default function CostReport() {
                                           Total
                                         </span>
                                         <span className="font-bold text-slate-800">
-                                          ${comp.cost.toFixed(5)}
+                                          ${comp.cost.toFixed(2)}
                                         </span>
                                       </div>
                                     </div>
@@ -963,7 +973,7 @@ export default function CostReport() {
                                                 {row.label}
                                               </TableCell>
                                               <TableCell className="font-bold text-slate-800">
-                                                ${row.value.toFixed(5)}
+                                                ${row.value.toFixed(2)}
                                               </TableCell>
                                             </TableRow>
                                           ))}
@@ -974,7 +984,7 @@ export default function CostReport() {
                                           Total
                                         </span>
                                         <span className="font-bold text-slate-800">
-                                          ${comp.cost.toFixed(5)}
+                                          ${comp.cost.toFixed(2)}
                                         </span>
                                       </div>
                                     </div>
@@ -994,7 +1004,7 @@ export default function CostReport() {
                             User Total
                           </span>
                           <span className="text-sm font-bold text-slate-700">
-                            ${user.cost.toFixed(5)}
+                            ${user.cost.toFixed(2)}
                           </span>
                         </div>
                       </div>

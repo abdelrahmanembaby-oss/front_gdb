@@ -10,6 +10,7 @@ import {
   TableColumn,
   TableHeader,
   TableRow,
+  Progress,
 } from "@heroui/react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import React, { useMemo, useState } from "react";
@@ -26,6 +27,14 @@ import type {
 export default function DevUsage() {
   const navigate = useNavigate();
 
+  type RangePayload = {
+    start_date: string;
+    end_date: string;
+    users?: string[];
+    models?: string[];
+    providers?: string[];
+    include_prompts: boolean;
+  };
   // Date State
   const now = new Date();
   const [startDate, setStartDate] = useState(() => {
@@ -46,9 +55,7 @@ export default function DevUsage() {
     new Set(),
   );
   const [expandedModels, setExpandedModels] = useState<Set<string>>(new Set());
-  const [sessionPrompts, setSessionPrompts] = useState<Record<string, any[]>>(
-    {},
-  );
+
   const [expandedCompany, setExpandedCompany] = useState(true);
   const toggleSet = <T,>(
     setter: React.Dispatch<React.SetStateAction<Set<T>>>,
@@ -116,42 +123,26 @@ export default function DevUsage() {
     providers: selectedProvider === "all" ? undefined : [selectedProvider],
     include_prompts: false,
   });
-  const [appliedFilters, setAppliedFilters] = useState(null);
-
+  const [appliedFilters, setAppliedFilters] = useState<RangePayload | null>(
+    null,
+  );
   const {
     data: reportData,
     isError,
     isFetching,
   } = useQuery({
-    queryKey: [
-      "llm-usage-report",
-       appliedFilters
-    ],
+    queryKey: ["llm-usage-report", appliedFilters],
     queryFn: async () => {
       const res = await api.post<LLMUsageRangeReportResponse>(
         "/dev/llm-usage/range-report",
-        appliedFilters,
+        appliedFilters as RangePayload,
       );
       return res.data;
     },
     enabled: !!appliedFilters,
     placeholderData: keepPreviousData,
   });
-  const fetchSessionPrompts = async (sessionId: string) => {
-    if (sessionPrompts[sessionId]) return;
 
-    const res = await api.post("/dev/llm-usage/session-prompts", {
-      ...getRangePayload(),
-      session_id: sessionId,
-      page: 1,
-      page_size: 100,
-    });
-
-    setSessionPrompts((prev) => ({
-      ...prev,
-      [sessionId]: res.data.items || [],
-    }));
-  };
   const companyStats = useMemo(() => {
     if (!reportData?.items) return null;
 
@@ -347,6 +338,10 @@ export default function DevUsage() {
                 isDisabled={isDateRangeInvalid}
                 startContent={<FaFilter />}
                 onPress={() => {
+                  setExpandedUsers(new Set());
+                  setExpandedSessions(new Set());
+                  setExpandedModels(new Set());
+                  setExpandedCompany(true);
                   setAppliedFilters(getRangePayload());
                 }}
               >
@@ -369,7 +364,7 @@ export default function DevUsage() {
                   a.href = url;
                   a.download = "llm_prompt_usage.csv";
                   a.click();
-                  window.URL.revokeObjectURL(url);
+                  window.URL.revokeURL(url);
                 }}
               >
                 Generate CSV
@@ -392,6 +387,11 @@ export default function DevUsage() {
           <div className="flex flex-col gap-4">
             <Skeleton className="h-32 w-full rounded-lg" />
             <Skeleton className="h-64 w-full rounded-lg" />
+          </div>
+        )}
+        {isFetching && reportData && (
+          <div className="mb-4">
+            <Progress size="sm" isIndeterminate aria-label="Loading..." />
           </div>
         )}
 
@@ -431,6 +431,7 @@ export default function DevUsage() {
                                   setExpandedUsers(new Set());
                                   setExpandedSessions(new Set());
                                   setExpandedModels(new Set());
+                                  setExpandedCompany(true);
                                 }
                               }}
                             >
@@ -501,7 +502,7 @@ export default function DevUsage() {
                                             user.by_session || {},
                                           ).forEach((sessionId) => {
                                             [...next].forEach((key) => {
-                                              if (key.startsWith(sessionId))
+                                              if (key.startsWith(`${sessionId}-`))
                                                 next.delete(key);
                                             });
                                           });
@@ -554,19 +555,20 @@ export default function DevUsage() {
                                           <TableCell className="pl-8">
                                             <button
                                               onClick={() => {
+                                                const isExpanded = expandedSessions.has(sessionId);
                                                 toggleSet(
                                                   setExpandedSessions,
                                                   sessionId,
                                                 );
 
-                                                if (isSessionExpanded) {
+                                                if (isExpanded) {
                                                   setExpandedModels((prev) => {
                                                     const next = new Set(prev);
 
                                                     for (const key of next) {
                                                       if (
                                                         key.startsWith(
-                                                          sessionId,
+                                                          `${sessionId}-`,
                                                         )
                                                       ) {
                                                         next.delete(key);
@@ -624,7 +626,7 @@ export default function DevUsage() {
 
                                             return (
                                               <React.Fragment
-                                                key={`model-${modelKey}`}
+                                                key={`model-${sessionId}-${modelName}`}
                                               >
                                                 {/* MODEL ROW */}
                                                 <TableRow>
@@ -673,12 +675,9 @@ export default function DevUsage() {
                                                 {/* PROMPTS */}
                                                 {isModelExpanded &&
                                                   model.prompts?.map(
-                                                    (
-                                                      prompt: any,
-                                                      index: number,
-                                                    ) => (
+                                                    (prompt: any, promptIndex: number) => (
                                                       <TableRow
-                                                        key={`prompt-${sessionId}-${modelName}-${index}`}
+                                                        key={`prompt-${sessionId}-${modelName}-${promptIndex}`}
                                                       >
                                                         <TableCell className="pl-16 text-xs text-slate-600">
                                                           {prompt.prompt}
