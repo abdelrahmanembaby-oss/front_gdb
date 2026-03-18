@@ -473,12 +473,14 @@ export interface PaginatedJobPerformanceResponse {
 // ------------------------------------------------------------------
 
 export interface Dependency {
-  id: number; // Internal remains number
+  id: number;
   name: string;
   category: "package" | "api" | "system" | "static";
   status: "native" | "pending" | "approved" | "rejected";
   license?: string | null;
   citation?: string | null;
+  rejection_reason?: string | null;
+  usage_count: number;
   first_seen_at: string;
   last_reported_at: string;
   version_hint?: string | null;
@@ -489,10 +491,42 @@ export interface DependencyUpdateRequest {
   status?: string;
   license?: string;
   citation?: string;
+  rejection_reason?: string;
+}
+
+export interface DependencyCreateRequest {
+  name: string;
+  category: "package" | "api" | "system" | "static";
+  status: "native" | "pending" | "approved" | "rejected";
+  license?: string;
+  citation?: string;
+  rejection_reason?: string;
+  version_hint?: string;
 }
 
 export interface PaginatedDependencyResponse {
   items: Dependency[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+export interface DependencyUsageLog {
+  id: number;
+  dependency_id: number;
+  dependency_name_snapshot: string;
+  action: string;
+  purpose?: string | null;
+  prompt_excerpt?: string | null;
+  version_hint?: string | null;
+  blocked_reason?: string | null;
+  user_id?: string | null;
+  session_id?: string | null;
+  created_at: string;
+}
+
+export interface PaginatedDependencyUsageLogResponse {
+  items: DependencyUsageLog[];
   total: number;
   page: number;
   page_size: number;

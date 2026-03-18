@@ -208,7 +208,7 @@ const Rightbar: React.FC<RightbarProps> = () => {
           >
             <FiMessageSquare size={16} strokeWidth={2} />
           </button>
-        )}
+        )}  
       </aside>
 
       <FeedbackModal
