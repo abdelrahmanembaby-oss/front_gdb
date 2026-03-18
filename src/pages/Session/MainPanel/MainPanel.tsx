@@ -2,14 +2,15 @@ import api from "@/axios/Axios";
 import { useAuth } from "@/hooks/useAuth";
 import { useSSE } from "@/hooks/useSSE";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Rightbar from "../Rightbar/Rightbar";
 import ChatSection from "./ChatSection/ChatSection";
 import InputBar from "./InputBar/InputBar";
 import MapSection from "./MapSection/MapSection";
+import TableSection from "./TableSection/TableSection";
 import { useInitialTaskSync } from "@/hooks/useInitialTaskSync";
-import { useMapResizer } from "../hooks/useMapResizer";
+import { useDrawerLayout } from "../hooks/useDrawerLayout";
 import { useSession } from "../context/SessionContext";
 
 import type { SessionInfo } from "../../../types/session.types";
@@ -17,16 +18,6 @@ import type { SessionInfo } from "../../../types/session.types";
 export default function MainPanel() {
   const { 
     sessionId, 
-    messages, 
-    setMessages, 
-    isSessionReady, 
-    isStreaming, 
-    cancelStream, 
-    handleSendMessage, 
-    showToolCalls, 
-    setShowToolCalls,
-    forceScrollToken,
-    isLoading
   } = useSession();
 
   useInitialTaskSync(sessionId);
@@ -39,12 +30,13 @@ export default function MainPanel() {
 
   const {
     mapHeight,
+    tableHeight,
     isDragging,
-    isMapExpanded,
+    handleMapMouseDown,
+    handleTableMouseDown,
+    toggleMap,
     shouldRenderMap,
-    handleMouseDown,
-    toggleMap
-  } = useMapResizer(containerRef);
+  } = useDrawerLayout(containerRef);
 
   // Mutation: Create session
   const createSession = useMutation({
@@ -69,61 +61,64 @@ export default function MainPanel() {
   }, [isAuthenticated, openLogin, createSession]);
 
   return (
-    <>
-      <div className="flex flex-col flex-1 overflow-hidden transition-all duration-300">
-        <div className="flex w-full h-full overflow-hidden">
-          {/* Left main section (map + chat) */}
-          <div
-            ref={containerRef}
-            className="relative w-full flex-1 flex flex-col overflow-hidden h-full"
-          >
-            {isAuthenticated && sessionId && (
-              <MapSection
-                isMapExpanded={isMapExpanded}
-                shouldRenderMap={shouldRenderMap}
-                mapHeight={mapHeight}
-                isDragging={isDragging}
-                handleMouseDown={handleMouseDown}
-                toggleMap={toggleMap}
-              />
-            )}
-
-            <div className="flex-1 flex flex-col overflow-hidden h-full">
-              <ChatSection
-                onCreateSession={handleCreateSession}
-                isCreatingSession={createSession.isPending}
-              />
-            </div>
+    <div 
+      ref={containerRef}
+      className="flex flex-col flex-1 overflow-hidden transition-all duration-300 relative bg-white"
+    >
+      {/* 🚀 Uniform Layout Container */}
+      <div className="flex w-full h-full overflow-hidden relative">
+        {/* Main Content (Chat + Rightbar) */}
+        <div className="relative w-full flex-1 flex flex-col overflow-hidden h-full">
+          <div className="flex-1 flex flex-col overflow-hidden h-full">
+            <ChatSection
+              onCreateSession={handleCreateSession}
+              isCreatingSession={createSession.isPending}
+            />
           </div>
-
+          
+          {/* Input Bar is inside the main flex stack */}
           {sessionId && (
-            <Rightbar />
+            <InputBar key={sessionId} />
           )}
         </div>
 
-        {streamStatus === "degraded" && (
-          <div className="mx-6 mb-3 flex items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-            <span>
-              {streamError || "Stream paused; retrying."}
-            </span>
-            <button
-              type="button"
-              className="rounded-md border border-amber-400 bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-200"
-              onClick={reconnect}
-            >
-              Reconnect now
-            </button>
-          </div>
-        )}
-
         {sessionId && (
-          <InputBar
-            key={sessionId}
-          />
+          <Rightbar />
         )}
 
-
+        {/* Drawers sit on top of everything inside the shared container */}
+        {isAuthenticated && sessionId && (
+          <>
+            <MapSection
+              isMapExpanded={shouldRenderMap}
+              shouldRenderMap={shouldRenderMap}
+              mapHeight={mapHeight}
+              isDragging={isDragging}
+              handleMouseDown={handleMapMouseDown}
+              toggleMap={toggleMap}
+            />
+            
+            <TableSection
+              tableHeight={tableHeight}
+              isDragging={isDragging}
+              handleMouseDown={handleTableMouseDown}
+            />
+          </>
+        )}
       </div>
-    </>
+
+      {streamStatus === "degraded" && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[100] flex items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50/90 backdrop-blur-md px-4 py-2 text-sm text-amber-900 shadow-lg">
+          <span>{streamError || "Stream paused; retrying."}</span>
+          <button
+            type="button"
+            className="rounded-md border border-amber-400 bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-200"
+            onClick={reconnect}
+          >
+            Reconnect now
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

@@ -155,9 +155,6 @@ export const useSuggestions = ({
   const getFileIcon = useCallback((filename: string) => {
     const ext = getBasename(filename)?.toLowerCase();
     const colors: Record<string, string> = {
-      pdf: "text-red-500",
-      doc: "text-blue-500",
-      docx: "text-blue-500",
       xls: "text-green-500",
       xlsx: "text-green-500",
       txt: "text-gray-500",

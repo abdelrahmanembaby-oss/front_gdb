@@ -78,10 +78,6 @@ const UserCard = () => {
   const { data: storageUsage, isLoading: isLoadingStorage } = useQuery<{
     total_bytes: number;
     total_size: string;
-    temporary_files_bytes: number;
-    temporary_files_size: string;
-    permanent_files_bytes: number;
-    permanent_files_size: string;
     session_count: number;
     max_storage_gb: number;
   }>({
@@ -98,11 +94,8 @@ const UserCard = () => {
   const STORAGE_LIMIT_GB = storageUsage?.max_storage_gb || 50;
   const STORAGE_LIMIT_BYTES = STORAGE_LIMIT_GB * 1024 * 1024 * 1024;
 
-  const permanentPercentage = storageUsage
-    ? (storageUsage.permanent_files_bytes / STORAGE_LIMIT_BYTES) * 100
-    : 0;
-  const temporaryPercentage = storageUsage
-    ? (storageUsage.temporary_files_bytes / STORAGE_LIMIT_BYTES) * 100
+  const usedPercentage = storageUsage
+    ? (storageUsage.total_bytes / STORAGE_LIMIT_BYTES) * 100
     : 0;
 
   const fullName = user
@@ -300,28 +293,14 @@ const UserCard = () => {
                   </span>
                 </div>
 
-                <div className="h-3 w-full overflow-hidden rounded-full bg-gray-100 relative mb-3">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100 relative mb-1">
                   <div
                     className="h-full absolute left-0 top-0 transition-all duration-500 rounded-full"
                     style={{
-                      width: `${Math.min(
-                        permanentPercentage + temporaryPercentage,
-                        100
-                      )}%`,
+                      width: `${Math.min(usedPercentage, 100)}%`,
                       backgroundColor: "#2C798C",
                     }}
                   />
-                </div>
-
-                <div className="flex items-center gap-6 text-xs whitespace-nowrap">
-                  <div className="flex items-center gap-2">
-                    <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: "#2C798C" }} />
-                    <span className="text-[#2C798C] font-medium">Permanent</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-2.5 h-2.5 rounded-full bg-orange-400" />
-                    <span className="text-[#2C798C] font-medium">Temporary</span>
-                  </div>
                 </div>
               </motion.div>
             )}
@@ -341,7 +320,7 @@ const UserCard = () => {
                  <div className="mx-auto w-10 h-1.5 rounded-full bg-gray-100 overflow-hidden">
                     <div 
                       className="h-full bg-[#2C798C]" 
-                      style={{ width: `${Math.min(permanentPercentage + temporaryPercentage, 100)}%` }} 
+                      style={{ width: `${Math.min(usedPercentage, 100)}%` }} 
                     />
                  </div>
                </Tooltip>

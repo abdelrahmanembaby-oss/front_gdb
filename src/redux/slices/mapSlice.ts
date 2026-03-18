@@ -6,6 +6,7 @@ import {
 import type { MapLayer } from "../../types/map.types";
 import type { RootState } from "../store";
 import { LayerType } from "../../constants/layerTypes";
+import type { SessionFile } from "../../types/session.types";
 
 
 interface LayerProgress {
@@ -44,6 +45,8 @@ interface ZoomRequest {
 interface MapSlice {
   selectedLayers: MapLayer[];
   isExpanded: boolean;
+  isTableExpanded: boolean;
+  activeTableFile: SessionFile | null;
   layerProgress: LayerProgress;
   thematicLoading: {
     [mapId: string]: {
@@ -73,6 +76,8 @@ interface MapSlice {
 const initialState: MapSlice = {
   selectedLayers: [],
   isExpanded: false,
+  isTableExpanded: false,
+  activeTableFile: null,
   layerProgress: {},
   thematicLoading: {},
   vectorLayersMetadata: {},
@@ -141,15 +146,35 @@ const mapSlice = createSlice({
     },
     setIsExpanded: (state, action: PayloadAction<boolean>) => {
       state.isExpanded = action.payload;
+      // Close table if map is maximizing and there isn't enough space
     },
 
     toggleExpanded: (state) => {
       state.isExpanded = !state.isExpanded;
     },
 
+    openTable: (state, action: PayloadAction<SessionFile>) => {
+      state.isTableExpanded = true;
+      state.activeTableFile = action.payload;
+    },
+
+    closeTable: (state) => {
+      state.isTableExpanded = false;
+      state.activeTableFile = null;
+    },
+
+    toggleTable: (state) => {
+      state.isTableExpanded = !state.isTableExpanded;
+      if (!state.isTableExpanded) {
+        state.activeTableFile = null;
+      }
+    },
+
     clearLayers: (state) => {
       state.selectedLayers = [];
       state.isExpanded = false;
+      state.isTableExpanded = false;
+      state.activeTableFile = null;
       state.layerProgress = {};
       state.vectorLayersMetadata = {};
       state.layerStyles = {};
@@ -262,6 +287,9 @@ export const {
   updateThematicLayerConfig,
   setIsExpanded,
   toggleExpanded,
+  openTable,
+  closeTable,
+  toggleTable,
   clearLayers,
   setLayerProgress,
   updateLayerProgress,
@@ -295,6 +323,16 @@ export const selectSelectedLayers = createSelector(
 export const selectIsExpanded = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.isExpanded
+);
+
+export const selectIsTableExpanded = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.isTableExpanded
+);
+
+export const selectActiveTableFile = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.activeTableFile
 );
 
 export const selectThematicLayers = createSelector(

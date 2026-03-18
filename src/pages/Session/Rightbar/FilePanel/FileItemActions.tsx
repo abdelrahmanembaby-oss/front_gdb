@@ -51,7 +51,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           <DropdownItem
             key={`${file.name}-view-table`}
             startContent={<FaTable />}
-            onClick={onViewTable}
+            onPress={onViewTable}
           >
             View Table
           </DropdownItem>
@@ -60,7 +60,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
         <DropdownItem
           key={`${file.name}-view-metadata`}
           startContent={<FaInfoCircle />}
-          onClick={onViewMetadata}
+          onPress={onViewMetadata}
         >
           View Metadata
         </DropdownItem>
@@ -69,7 +69,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           <DropdownItem
             key={`${file.name}-zoom-layer`}
             startContent={<FaCrosshairs />}
-            onClick={onZoomToLayer}
+            onPress={onZoomToLayer}
           >
             Zoom to Layer
           </DropdownItem>
@@ -78,7 +78,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
         <DropdownItem
           key={`${file.name}-rename`}
           startContent={<FaPen />}
-          onClick={onRename}
+          onPress={onRename}
         >
           Rename
         </DropdownItem>
@@ -86,7 +86,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
         <DropdownItem
           key={`${file.name}-download`}
           startContent={<FaDownload />}
-          onClick={onDownload}
+          onPress={onDownload}
         >
           Export
         </DropdownItem>
@@ -95,7 +95,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           key={`${file.name}-delete`}
           className="text-danger"
           startContent={<FaTrash />}
-          onClick={onDelete}
+          onPress={onDelete}
         >
           Delete
         </DropdownItem>

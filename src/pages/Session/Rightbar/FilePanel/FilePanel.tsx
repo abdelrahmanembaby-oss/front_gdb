@@ -7,10 +7,11 @@ import {
   ModalContent,
   ModalFooter,
   ModalHeader,
+  Tooltip
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { FiSearch, FiX, FiFolder } from "react-icons/fi";
+import { FiSearch, FiX, FiFolder, FiGrid, FiLayers, FiTable, FiLayout } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -25,10 +26,9 @@ import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { FileSection } from "./FileSection";
 import { useFileDownload } from "./hooks/useFileDownload";
 import { useFileOperations } from "./hooks/useFileOperations";
-import TableModal from "./TableModal";
-import MetadataModal from "./MetadataModal";
-import TemporaryFilesHeader from "./TemporayFiles/TemporaryFilesHeader";
-import TemporayFiles from "./TemporayFiles/TemporayFiles";
+import MetadataPanel from "./MetadataModal";
+
+import { openTable } from "../../../../redux/slices/mapSlice";
 
 const FilePanel = () => {
   const { id: sessionId } = useParams<{ id: string }>();
@@ -39,13 +39,9 @@ const FilePanel = () => {
   
   const { data: supportedFormats = {} } = useSupportedFormats();
 
-  const [selectedTableFile, setSelectedTableFile] =
-    useState<SessionFile | null>(null);
-  const [isTableModalOpen, setIsTableModalOpen] = useState(false);
-
   const [selectedMetadataFile, setSelectedMetadataFile] =
     useState<SessionFile | null>(null);
-  const [isMetadataModalOpen, setIsMetadataModalOpen] = useState(false);
+  const [isMetadataPanelOpen, setIsMetadataPanelOpen] = useState(false);
 
   // 🔹 Delete confirmation modal
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -58,13 +54,16 @@ const FilePanel = () => {
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
   const [fileToDownload, setFileToDownload] = useState<SessionFile | null>(null);
 
-  // 🔹 Search state (shared for both sections)
-  const [permanentSearchQuery, setPermanentSearchQuery] = useState("");
+  // 🔹 Filter state
+  const [activeFilter, setActiveFilter] = useState<string>("all");
+
+  // 🔹 Search state
+  const [searchQuery, setSearchQuery] = useState("");
   const queryClient = useQueryClient();
 
   const { triggerDownload } = useFileDownload();
 
-  const { handleDelete: deleteFile, handleMakePermanent, handleRename } = useFileOperations(
+  const { handleDelete: deleteFile, handleRename } = useFileOperations(
     sessionId,
     selectedLayers
   );
@@ -103,39 +102,38 @@ const FilePanel = () => {
 
   // 🔹 Consolidated Filtering and Memoization
   const {
-    filteredPermanentFiles,
-    filteredPermanentMapConfigs,
-    hasTemporaryItems,
-    tempMapConfigs
+    filteredFiles,
+    filteredMapConfigs
   } = useMemo(() => {
-    const query = permanentSearchQuery.toLowerCase().trim();
+    const query = searchQuery.toLowerCase().trim();
     
-    // 1. Split files into permanent and temp
-    const permanentFiles = allFiles.filter(f => !f.is_temp);
-    const hasTempFiles = allFiles.some(f => f.is_temp);
+    // 1. Kind filtering
+    let kindFiles = allFiles;
+    let kindMaps = allMapConfigs;
+    
+    if (activeFilter !== "all") {
+      kindFiles = allFiles.filter(f => f.kind === activeFilter);
+      // Maps are typically vector based
+      kindMaps = activeFilter === "vector" ? allMapConfigs : [];
+    }
 
-    // 2. Split map configs into permanent and temp
-    const permanentMaps = allMapConfigs.filter(m => m.is_permanent);
-    const temporaryMaps = allMapConfigs.filter(m => !m.is_permanent);
-
-    // 3. Apply search filter to permanent items
+    // 2. Search filtering
     // 🚀 Pass dynamic formats to filter logic
-    const primaryOnly = filterToPrimaryFiles(permanentFiles, supportedFormats);
-    const filteredFiles = query 
+    const primaryOnly = filterToPrimaryFiles(kindFiles, supportedFormats);
+    
+    const fFiles = query 
       ? primaryOnly.filter(f => f.name.toLowerCase().includes(query) || getBasename(f.name).toLowerCase().includes(query))
       : primaryOnly;
 
-    const filteredMaps = query
-      ? permanentMaps.filter(m => m.name.toLowerCase().includes(query) || m.dataset.toLowerCase().includes(query))
-      : permanentMaps;
+    const fMaps = query
+      ? kindMaps.filter(m => m.name.toLowerCase().includes(query) || m.dataset.toLowerCase().includes(query))
+      : kindMaps;
 
     return {
-      filteredPermanentFiles: filteredFiles,
-      filteredPermanentMapConfigs: filteredMaps,
-      hasTemporaryItems: hasTempFiles || temporaryMaps.length > 0,
-      tempMapConfigs: temporaryMaps
+      filteredFiles: fFiles,
+      filteredMapConfigs: fMaps
     };
-  }, [allFiles, allMapConfigs, permanentSearchQuery, supportedFormats]);
+  }, [allFiles, allMapConfigs, searchQuery, activeFilter, supportedFormats]);
 
   // 🔸 Open delete confirmation modal
   const openDeleteModal = (file: SessionFile) => {
@@ -207,56 +205,28 @@ const FilePanel = () => {
   };
 
   const handleViewTable = (file: SessionFile) => {
-    setSelectedTableFile(file);
-    setIsTableModalOpen(true);
-  };
-
-  const closeTableModal = () => {
-    setSelectedTableFile(null);
-    setIsTableModalOpen(false);
+    dispatch(openTable(file));
   };
 
   const handleViewMetadata = (file: SessionFile) => {
     setSelectedMetadataFile(file);
-    setIsMetadataModalOpen(true);
+    setIsMetadataPanelOpen(true);
   };
 
-  const closeMetadataModal = () => {
-    setSelectedMetadataFile(null);
-    setIsMetadataModalOpen(false);
+  const closeMetadataPanel = () => {
+    setIsMetadataPanelOpen(false);
   };
 
-  // 🔸 Make map config permanent
-  const handleMakeMapPermanent = async (mapConfig: MapConfig) => {
-    try {
-      // Call API to mark map config as permanent
-      await api.patch(
-        `/visualizations/maps/config/${mapConfig.id}/make-permanent`,
-        {},
-        { params: { session_id: sessionId } }
-      );
-
-      // Invalidate queries to refresh the list
-      await queryClient.invalidateQueries({
-        queryKey: ["thematicMaps", sessionId],
-      });
-
-      addToast({
-        title: `Map "${mapConfig.name}" made permanent`,
-        color: "success",
-      });
-    } catch (err) {
-      console.error("Failed to make map permanent:", err);
-      addToast({
-        title: `Failed to make map permanent`,
-        color: "danger",
-      });
-    }
-  };
+  const filterOptions = [
+    { id: "all", label: "All Types", icon: FiLayout },
+    { id: "vector", label: "Vector Layers", icon: FiLayers },
+    { id: "raster", label: "Raster Imagery", icon: FiGrid },
+    { id: "tabular", label: "Tabular Data", icon: FiTable },
+  ];
 
   return (
     <>
-      <div className="w-80 h-full bg-white shadow-sm flex flex-col font-sans">
+      <div className="w-80 h-full bg-white shadow-sm flex flex-col font-sans relative overflow-hidden">
         {/* Header */}
         <div className="flex justify-between items-center py-4 px-5 bg-white border-b border-gray-100">
           <div className="flex items-center gap-2">
@@ -271,76 +241,70 @@ const FilePanel = () => {
           </button>
         </div>
 
-        {/* Top-level Search Bar */}
-        <div className="px-5 pb-2">
+        {/* Search Bar */}
+        <div className="px-5 py-3">
           <Input
             size="sm"
             placeholder="Search files..."
-            value={permanentSearchQuery}
-            onValueChange={setPermanentSearchQuery}
+            value={searchQuery}
+            onValueChange={setSearchQuery}
             startContent={<FiSearch className="text-gray-400 ml-1" size={16} />}
             classNames={{
               input: "text-sm text-gray-700",
-              inputWrapper: "h-10 bg-gray-50 border-1 border-gray-100 hover:bg-gray-100 focus-within:bg-white rounded-xl shadow-sm transition-all",
+              inputWrapper: "h-9 bg-gray-50 border-1 border-gray-100 hover:bg-gray-100 focus-within:bg-white rounded-xl shadow-sm transition-all",
               innerWrapper: "gap-3",
             }}
           />
         </div>
 
-        <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Permanent Files Section - 50% height */}
-          <div className="flex-1  flex flex-col overflow-hidden border-b border-gray-200">
-            <div className="px-5 pt-2">
-              <h3 className="text-sm font-semibold text-[#2C798C] mb-3">Permanent Files</h3>
-            </div>
-            <div className="flex-1 overflow-y-auto px-5 pb-4">
-              <FileSection
-                title=""
-                files={filteredPermanentFiles}
-                mapConfigs={filteredPermanentMapConfigs}
-                isLoading={
-                  isLoading || isFetching || isLoadingMaps || isFetchingMaps
-                }
-                searchQuery={permanentSearchQuery}
-                onViewTable={handleViewTable}
-                onViewMetadata={handleViewMetadata}
-                onDownload={openDownloadModal}
-                onRename={openRenameModal}
-                onDelete={openDeleteModal}
-
-              />
-            </div>
-          </div>
-
-          {/* Temporary Files Section - 50% height */}
-          <div className="flex-1 flex flex-col overflow-hidden">
-            <div className="px-5 pt-2">
-              <TemporaryFilesHeader hasTemporaryItems={hasTemporaryItems} />
-            </div>
-            <div className="flex-1 overflow-y-auto px-5 pb-4">
-              <TemporayFiles
-                searchQuery={permanentSearchQuery}
-                onViewTable={handleViewTable}
-                onViewMetadata={handleViewMetadata}
-                onMakePermanent={handleMakePermanent}
-                onDownload={openDownloadModal}
-                onDelete={openDeleteModal}
-                onMakeMapPermanent={handleMakeMapPermanent}
-                tempMapConfigs={tempMapConfigs}
-              />
-            </div>
+        {/* Compact Type Filters */}
+        <div className="px-5 pb-3 flex items-center justify-between">
+          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-tight">Type</span>
+          <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200">
+            {filterOptions.map((opt) => {
+              const Icon = opt.icon;
+              const isActive = activeFilter === opt.id;
+              return (
+                <Tooltip key={opt.id} content={opt.label} placement="bottom" size="sm" delay={500}>
+                  <button
+                    onClick={() => setActiveFilter(opt.id)}
+                    className={`
+                      p-1.5 rounded-md transition-all cursor-pointer
+                      ${isActive 
+                        ? "bg-white text-[#2C798C] shadow-sm ring-1 ring-black/5" 
+                        : "text-gray-400 hover:text-gray-600"
+                      }
+                    `}
+                  >
+                    <Icon size={14} />
+                  </button>
+                </Tooltip>
+              );
+            })}
           </div>
         </div>
 
-        <TableModal
-          file={selectedTableFile}
-          isOpen={isTableModalOpen}
-          onClose={closeTableModal}
-        />
-        <MetadataModal
+        <div className="flex-1 overflow-y-auto px-5 pb-4 border-t border-gray-50 pt-2">
+          <FileSection
+            title=""
+            files={filteredFiles}
+            mapConfigs={filteredMapConfigs}
+            isLoading={
+              isLoading || isFetching || isLoadingMaps || isFetchingMaps
+            }
+            searchQuery={searchQuery}
+            onViewTable={handleViewTable}
+            onViewMetadata={handleViewMetadata}
+            onDownload={openDownloadModal}
+            onRename={openRenameModal}
+            onDelete={openDeleteModal}
+          />
+        </div>
+
+        <MetadataPanel
           file={selectedMetadataFile}
-          isOpen={isMetadataModalOpen}
-          onClose={closeMetadataModal}
+          isOpen={isMetadataPanelOpen}
+          onClose={closeMetadataPanel}
         />
       </div>
       {/* 🧱 Rename Asset Modal */}

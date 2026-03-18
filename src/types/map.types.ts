@@ -11,7 +11,6 @@ export interface MapConfig {
   bounds?: [number, number, number, number];
   pmtiles_url?: string | null;
   pmtiles_asset?: string;
-  is_permanent: boolean;
   column: string;
   legend: any;
   map_type?: string;

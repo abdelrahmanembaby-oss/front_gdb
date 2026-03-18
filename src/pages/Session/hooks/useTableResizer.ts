@@ -1,63 +1,87 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { selectIsTableExpanded, selectIsExpanded } from "@/redux/slices/mapSlice";
 
-export const useTableResizer = (containerRef: React.RefObject<HTMLDivElement | null>, isOpen: boolean) => {
-  const [tableHeight, setTableHeight] = useState(40);
+export const useTableResizer = (
+  containerRef: React.RefObject<HTMLDivElement | null>,
+  mapHeightRef: React.MutableRefObject<number>,
+  tableHeightRef: React.MutableRefObject<number>
+) => {
+  const dispatch = useDispatch();
+  const isTableExpanded = useSelector(selectIsTableExpanded);
+  const isMapExpanded = useSelector(selectIsExpanded);
+  
+  const [tableHeight, setTableHeight] = useState(tableHeightRef.current);
   const [isDragging, setIsDragging] = useState(false);
-
+  
   const dragStartYRef = useRef(0);
-  const dragStartHeightRef = useRef(40);
-  const currentHeightRef = useRef(40);
+  const dragStartHeightRef = useRef(tableHeightRef.current);
 
+  // Initialize CSS variable on mount
   useEffect(() => {
     if (containerRef.current) {
-      const clamped = Math.min(tableHeight, 50);
-      containerRef.current.style.setProperty("--table-panel-height", `${clamped}%`);
-      currentHeightRef.current = clamped;
+      containerRef.current.style.setProperty("--table-panel-height", `${tableHeightRef.current}%`);
     }
-  }, [containerRef, tableHeight]);
+  }, [containerRef]);
 
-  useEffect(() => {
-    if (!containerRef.current) return;
-    if (isOpen) {
-      const clamped = Math.min(tableHeight, 50);
-      containerRef.current.style.setProperty("--table-panel-height", `${clamped}%`);
-      currentHeightRef.current = clamped;
-    } else {
-      containerRef.current.style.setProperty("--table-panel-height", "0%");
-    }
-  }, [containerRef, isOpen]);
+  const handleMouseDown = useCallback(
+    (e: React.MouseEvent) => {
+      e.preventDefault();
+      setIsDragging(true);
+      dragStartYRef.current = e.clientY;
+      dragStartHeightRef.current = tableHeightRef.current;
+    },
+    [tableHeightRef]
+  );
 
-  const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-    dragStartYRef.current = e.clientY;
-    dragStartHeightRef.current = currentHeightRef.current;
-  }, []);
+  const handleMouseMove = useCallback(
+    (e: MouseEvent) => {
+      if (!isDragging || !containerRef.current) return;
 
-  const handleMouseMove = useCallback((e: MouseEvent) => {
-    if (!isDragging || !containerRef.current) return;
+      requestAnimationFrame(() => {
+        const containerRect = containerRef.current?.getBoundingClientRect();
+        if (!containerRect) return;
 
-    requestAnimationFrame(() => {
-      const containerRect = containerRef.current?.getBoundingClientRect();
-      if (!containerRect) return;
+        const deltaY = e.clientY - dragStartYRef.current;
+        const deltaPercent = (deltaY / containerRect.height) * 100;
 
-      const deltaY = dragStartYRef.current - e.clientY;
-      const deltaPercent = (deltaY / containerRect.height) * 100;
+        // For bottom drawer, moving UP (negative delta) INCREASES height
+        let newHeight = dragStartHeightRef.current - deltaPercent;
+        
+        // 🚀 Dynamic Constraints: 90% if alone, 70% if shared
+        const maxHeight = isMapExpanded ? 70 : 90;
+        newHeight = Math.max(30, Math.min(maxHeight, newHeight));
 
-      let newHeight = dragStartHeightRef.current + deltaPercent;
-      newHeight = Math.max(20, Math.min(50, newHeight));
+        // Co-resizing constraint: 
+        // If Table is expanding and pushing into Map's space
+        if (isMapExpanded) {
+          // 🚀 Precision Collision: Use a 0.1% buffer
+          const tableTopBoundary = 100 - newHeight;
+          if (tableTopBoundary < mapHeightRef.current + 0.1) {
+            const pushedMapHeight = tableTopBoundary;
+            mapHeightRef.current = Math.max(30, pushedMapHeight);
+            containerRef.current?.style.setProperty("--map-panel-height", `${mapHeightRef.current}%`);
 
-      currentHeightRef.current = newHeight;
-      containerRef.current?.style.setProperty("--table-panel-height", `${newHeight}%`);
-    });
-  }, [containerRef, isDragging]);
+            // Final check to prevent Table from going past Map's minimum
+            if ((100 - newHeight) < mapHeightRef.current) {
+                newHeight = 100 - mapHeightRef.current;
+            }
+          }
+        }
+
+        tableHeightRef.current = newHeight;
+        containerRef.current?.style.setProperty("--table-panel-height", `${newHeight}%`);
+      });
+    },
+    [isDragging, containerRef, isMapExpanded, mapHeightRef, tableHeightRef]
+  );
 
   const handleMouseUp = useCallback(() => {
     if (isDragging) {
       setIsDragging(false);
-      setTableHeight(currentHeightRef.current);
+      setTableHeight(tableHeightRef.current);
     }
-  }, [isDragging]);
+  }, [isDragging, tableHeightRef]);
 
   useEffect(() => {
     if (isDragging) {
@@ -76,7 +100,10 @@ export const useTableResizer = (containerRef: React.RefObject<HTMLDivElement | n
   }, [isDragging, handleMouseMove, handleMouseUp]);
 
   return {
+    tableHeight,
+    setTableHeight,
     isDragging,
+    isTableExpanded,
     handleMouseDown,
   };
 };

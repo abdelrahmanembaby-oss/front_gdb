@@ -30,15 +30,12 @@ export type FileClassification = {
     isVector: boolean;
     isTable: boolean;
     isMap: boolean;
-    isPdf: boolean;
-    isWord: boolean;
     isExcel: boolean;
-    isPowerPoint: boolean;
 };
 
 export type FileClassificationOptions = {
     isGeoParquet?: boolean;
-    kind?: string;  // Logical type from backend: vector | raster | tabular | document
+    kind?: string;  // Logical type from backend: vector | raster | tabular
     file_format?: string; // Canonical format from backend
     supportedFormats?: Record<string, FormatConfig>; // Optional dynamic formats
 };
@@ -81,10 +78,8 @@ export const classifyFile = (
         format === "parquet" || 
         (format === "logical" && knownKind !== "raster");
     
-    const isPdf = (knownKind === "document" || knownKind === "other" || format === "pdf") && lowerName.endsWith(".pdf");
-    const isWord = (knownKind === "document" || knownKind === "other" || format === "docx" || format === "doc") && (lowerName.endsWith(".doc") || lowerName.endsWith(".docx"));
     const isExcel = (knownKind === "tabular" || knownKind === "other" || format === "xlsx" || format === "xls") && (lowerName.endsWith(".xls") || lowerName.endsWith(".xlsx"));
-    const isPowerPoint = (knownKind === "document" || knownKind === "other" || format === "pptx" || format === "ppt") && (lowerName.endsWith(".ppt") || lowerName.endsWith(".pptx"));
+    
     // Refine based on specific formats
     if (format === "cog" || format === "geotiff") isRaster = true;
     if (format === "geoparquet" || format === "pmtiles" || format === "pbf" || format === "shp") isVector = true;
@@ -97,14 +92,8 @@ export const classifyFile = (
         fileType = "RASTER";
     } else if (isVector) {
         fileType = "VECTOR";
-    } else if (isPdf) {
-        fileType = "PDF";
-    } else if (isWord) {
-        fileType = "WORD";
     } else if (isExcel) {
         fileType = "EXCEL";
-    } else if (isPowerPoint) {
-        fileType = "POWERPOINT";
     }
 
     let label = "File";
@@ -114,14 +103,8 @@ export const classifyFile = (
         label = "Vector";
     } else if (isTable) {
         label = "Table";
-    } else if (isPdf) {
-        label = "PDF";
-    } else if (isWord) {
-        label = "Word";
     } else if (isExcel) {
         label = "Excel";
-    } else if (isPowerPoint) {
-        label = "PowerPoint";
     }
 
     // Special handling for GeoParquet (always Vector/Map)
@@ -143,10 +126,7 @@ export const classifyFile = (
         isVector,
         isTable,
         isMap,
-        isPdf,
-        isWord,
         isExcel,
-        isPowerPoint,
     };
 };
 

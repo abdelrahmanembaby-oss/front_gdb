@@ -8,7 +8,6 @@ import {
 } from "../../../../../redux/slices/mapSlice";
 import type { SessionFile } from "../../../../../types/session.types";
 import type { MapLayer } from "../../../../../types/map.types";
-import { getBasename } from "../../../../../utils/files";
 import { LayerType } from "@/constants/layerTypes";
 
 export const useFileOperations = (
@@ -64,30 +63,6 @@ export const useFileOperations = (
     }
   };
 
-  const handleMakePermanent = async (file: SessionFile) => {
-    try {
-      const res = await api.patch(
-        "/files/tmp/make-permanent",
-        { asset_id: file.asset_id },
-        { params: { session_id: sessionId } }
-      );
-
-      const { moved } = res.data;
-
-      if (moved) {
-        addToast({
-          title: `${file.name} made permanent`,
-          color: "success",
-        });
-
-        queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
-      }
-    } catch (err) {
-      console.error(err);
-      addToast({ title: `Failed to move ${file.name}`, color: "danger" });
-    }
-  };
-
   const handleRename = async (file: SessionFile, newName: string) => {
     if (!sessionId) return;
     const trimmed = newName.trim();
@@ -130,5 +105,5 @@ export const useFileOperations = (
     }
   };
 
-  return { handleDelete, handleMakePermanent, handleRename };
+  return { handleDelete, handleRename };
 };

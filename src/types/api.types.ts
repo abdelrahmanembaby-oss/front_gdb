@@ -316,7 +316,6 @@ export interface MapConfig {
   name: string;
   description?: string | null;
   config: Record<string, any>;
-  is_permanent: boolean;
   created_at?: string;
   filename?: string; // Legacy/Compat
 }

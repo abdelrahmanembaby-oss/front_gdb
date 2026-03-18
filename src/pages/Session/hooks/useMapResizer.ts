@@ -1,25 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { selectIsExpanded, setIsExpanded, toggleExpanded } from "@/redux/slices/mapSlice";
+import { selectIsExpanded, setIsExpanded, toggleExpanded, selectIsTableExpanded } from "@/redux/slices/mapSlice";
 
-export const useMapResizer = (containerRef: React.RefObject<HTMLDivElement | null>) => {
+export const useMapResizer = (
+  containerRef: React.RefObject<HTMLDivElement | null>,
+  mapHeightRef: React.MutableRefObject<number>,
+  tableHeightRef: React.MutableRefObject<number>
+) => {
   const dispatch = useDispatch();
   const isMapExpanded = useSelector(selectIsExpanded);
+  const isTableExpanded = useSelector(selectIsTableExpanded);
   
-  const [mapHeight, setMapHeight] = useState(60);
+  const [mapHeight, setMapHeight] = useState(mapHeightRef.current);
   const [isDragging, setIsDragging] = useState(false);
   
   const dragStartYRef = useRef(0);
-  const dragStartHeightRef = useRef(60);
-  const currentHeightRef = useRef(60);
-  
-  const [shouldRenderMap, setShouldRenderMap] = useState(false);
+  const dragStartHeightRef = useRef(mapHeightRef.current);
 
-  // Initialize CSS variable on mount or expanded change
+  // Initialize CSS variable on mount
   useEffect(() => {
     if (containerRef.current) {
-      containerRef.current.style.setProperty("--map-panel-height", `${mapHeight}%`);
-      currentHeightRef.current = mapHeight;
+      containerRef.current.style.setProperty("--map-panel-height", `${mapHeightRef.current}%`);
     }
   }, [containerRef]);
 
@@ -32,18 +33,20 @@ export const useMapResizer = (containerRef: React.RefObject<HTMLDivElement | nul
     }
   }, [isMapExpanded]);
 
+  const [shouldRenderMap, setShouldRenderMap] = useState(isMapExpanded);
+
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
       e.preventDefault();
       setIsDragging(true);
       dragStartYRef.current = e.clientY;
-      dragStartHeightRef.current = currentHeightRef.current;
+      dragStartHeightRef.current = mapHeightRef.current;
 
       if (!isMapExpanded) {
         dispatch(setIsExpanded(true));
       }
     },
-    [isMapExpanded, dispatch]
+    [isMapExpanded, dispatch, mapHeightRef]
   );
 
   const handleMouseMove = useCallback(
@@ -58,21 +61,39 @@ export const useMapResizer = (containerRef: React.RefObject<HTMLDivElement | nul
         const deltaPercent = (deltaY / containerRect.height) * 100;
 
         let newHeight = dragStartHeightRef.current + deltaPercent;
-        newHeight = Math.max(10, Math.min(90, newHeight));
 
-        currentHeightRef.current = newHeight;
+        // 🚀 Dynamic Constraints: 90% if alone, 70% if shared
+        const maxHeight = isTableExpanded ? 70 : 90;
+        newHeight = Math.max(30, Math.min(maxHeight, newHeight));
+
+        if (isTableExpanded) {
+          // 🚀 Precision Collision: Use a 0.1% buffer to prevent jitter
+          const tableTopBoundary = 100 - tableHeightRef.current;
+          if (newHeight > tableTopBoundary - 0.1) {
+            const pushedTableHeight = 100 - newHeight;
+            tableHeightRef.current = Math.max(30, pushedTableHeight);
+            containerRef.current?.style.setProperty("--table-panel-height", `${tableHeightRef.current}%`);
+
+            // Re-cap Map if it hits the Table's floor
+            if (newHeight > (100 - tableHeightRef.current)) {
+                newHeight = 100 - tableHeightRef.current;
+            }
+          }
+        }
+
+        mapHeightRef.current = newHeight;
         containerRef.current?.style.setProperty("--map-panel-height", `${newHeight}%`);
       });
     },
-    [isDragging, containerRef]
+    [isDragging, containerRef, isTableExpanded, mapHeightRef, tableHeightRef]
   );
 
   const handleMouseUp = useCallback(() => {
     if (isDragging) {
       setIsDragging(false);
-      setMapHeight(currentHeightRef.current);
+      setMapHeight(mapHeightRef.current);
     }
-  }, [isDragging]);
+  }, [isDragging, mapHeightRef]);
 
   const toggleMap = useCallback(() => dispatch(toggleExpanded()), [dispatch]);
 
@@ -94,10 +115,11 @@ export const useMapResizer = (containerRef: React.RefObject<HTMLDivElement | nul
 
   return {
     mapHeight,
+    setMapHeight,
     isDragging,
     isMapExpanded,
     shouldRenderMap,
     handleMouseDown,
-    toggleMap
+    toggleMap,
   };
 };
