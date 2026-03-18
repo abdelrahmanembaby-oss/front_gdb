@@ -9,7 +9,7 @@ import {
   TableCell,
 } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import api from "@/axios/Axios";
 import { getBasename } from "@/utils/files";
@@ -19,7 +19,7 @@ import { setSelectedFeatures, selectActiveTableFile } from "@/redux/slices/mapSl
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { LayerType } from "@/constants/layerTypes";
 
-const TableDrawer: React.FC = () => {
+const TableDrawer: React.FC = React.memo(() => {
   const { id: sessionId } = useParams<{ id: string }>();
   const dispatch = useDispatch();
   const file = useSelector(selectActiveTableFile);
@@ -63,9 +63,18 @@ const TableDrawer: React.FC = () => {
       };
     },
     enabled: !!file && !!sessionId,
+    staleTime: 30000, // Cache for 30s
   });
 
-  const handleHighlight = async (row: any) => {
+  // 🚀 Memoize columns to prevent recalculation
+  const columns = useMemo(() => {
+    if (!rowsData?.rows?.[0]) return [];
+    return Object.keys(rowsData.rows[0]).filter(
+      (key) => !TABLE_HIDDEN_COLUMNS.includes(key)
+    );
+  }, [rowsData?.rows]);
+
+  const handleHighlight = useCallback(async (row: any) => {
     if (!file || !sessionId) return;
     const fidField = file.metadata?.join_field || "griidai_fid";
     const fidValue = row?.[fidField] ?? row?.griidai_fid;
@@ -81,11 +90,6 @@ const TableDrawer: React.FC = () => {
           fid: String(fidValue),
         },
       });
-      console.debug("[TableDrawer] Highlight feature response", {
-        assetId: file.asset_id,
-        fid: String(fidValue),
-        geometryType: data?.geometry?.type,
-      });
 
       dispatch(setSelectedFeatures({
         type: "FeatureCollection",
@@ -98,6 +102,16 @@ const TableDrawer: React.FC = () => {
     } catch (err) {
       console.error("Failed to highlight feature", err);
     }
+  }, [file, sessionId, dispatch, zoomToLayer]);
+
+  const renderCell = (val: any, key: string) => {
+    if (val === null || val === undefined || val === "") return "-";
+    if (key === "geometry") {
+      if (typeof val === "string") return val.match(/^\s*(\w+)/)?.[1] ?? "-";
+      return "-";
+    }
+    if (typeof val === "string" && val.length > 300) return val.slice(0, 300) + "...";
+    return String(val);
   };
 
   return (
@@ -131,6 +145,7 @@ const TableDrawer: React.FC = () => {
           <Table
             aria-label="Table view rows"
             isStriped
+            isHeaderSticky
             selectionMode="single"
             onRowAction={(key) => {
               const row = rowsData.rows[Number(key)];
@@ -139,37 +154,25 @@ const TableDrawer: React.FC = () => {
             className="min-w-max text-xs w-full"
             classNames={{
               base: "max-h-full",
-              wrapper: "rounded-none shadow-none p-0 bg-transparent", // Keep it flush but keep the logic
+              wrapper: "rounded-none shadow-none p-0 bg-transparent overflow-visible", 
               th: "sticky top-0 z-10 bg-white/95 backdrop-blur-sm border-b border-slate-200 font-bold text-slate-600 h-10 px-4 uppercase text-[10px]",
               td: "py-2.5 px-4 text-slate-600 cursor-pointer border-b border-slate-100/30",
               tr: "hover:bg-blue-50/40 transition-colors",
             }}
           >
             <TableHeader>
-              {Object.keys(rowsData.rows[0])
-                .filter((key) => !TABLE_HIDDEN_COLUMNS.includes(key))
-                .map((key) => (
-                  <TableColumn key={key}>{key}</TableColumn>
-                ))}
+              {columns.map((key) => (
+                <TableColumn key={key}>{key}</TableColumn>
+              ))}
             </TableHeader>
             <TableBody>
               {rowsData.rows.map((row, i) => (
                 <TableRow key={i}>
-                  {Object.entries(row)
-                    .filter(([key]) => !TABLE_HIDDEN_COLUMNS.includes(key))
-                    .map(([key, val], j) => (
-                      <TableCell key={j}>
-                        {val === null || val === undefined || val === ""
-                          ? "-"
-                          : key === "geometry"
-                            ? typeof val === "string"
-                              ? val.match(/^\s*(\w+)/)?.[1] ?? "-"
-                              : "-"
-                            : typeof val === "string" && val.length > 300
-                              ? val.slice(0, 300) + "..."
-                              : String(val)}
-                      </TableCell>
-                    ))}
+                  {columns.map((key, j) => (
+                    <TableCell key={j}>
+                      {renderCell(row[key], key)}
+                    </TableCell>
+                  ))}
                 </TableRow>
               ))}
             </TableBody>
@@ -202,6 +205,8 @@ const TableDrawer: React.FC = () => {
       </div>
     </div>
   );
-};
+});
+
+TableDrawer.displayName = "TableDrawer";
 
 export default TableDrawer;

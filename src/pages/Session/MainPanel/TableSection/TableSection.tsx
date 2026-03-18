@@ -1,6 +1,6 @@
 import React from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { selectIsTableExpanded, toggleTable } from "@/redux/slices/mapSlice";
+import { toggleTable } from "@/redux/slices/mapSlice";
 import { FiX } from "react-icons/fi";
 import { Button } from "@heroui/react";
 
@@ -9,18 +9,21 @@ import { selectActivePanel } from "@/redux/slices/sessionSlice";
 const TableDrawer = React.lazy(() => import("./TableDrawer"));
 
 interface TableSectionProps {
+  isTableExpanded: boolean;
+  shouldRenderTable: boolean;
   tableHeight: number;
   isDragging: boolean;
   handleMouseDown: (e: React.MouseEvent) => void;
 }
 
 export const TableSection: React.FC<TableSectionProps> = ({
+  isTableExpanded,
+  shouldRenderTable,
   tableHeight,
   isDragging,
   handleMouseDown,
 }) => {
   const dispatch = useDispatch();
-  const isTableExpanded = useSelector(selectIsTableExpanded);
   const activePanel = useSelector(selectActivePanel);
 
   // Rightbar: 56px (sidebar) + 320px (panel if active)
@@ -35,7 +38,7 @@ export const TableSection: React.FC<TableSectionProps> = ({
           height: isTableExpanded ? `var(--table-panel-height, ${tableHeight}%)` : "0%",
           transition: isDragging ? "none" : "height 0.2s ease-in-out, right 0.2s ease-in-out",
           overflow: "visible", 
-          visibility: isTableExpanded ? "visible" : "hidden",
+          visibility: isTableExpanded || shouldRenderTable ? "visible" : "hidden",
         }}
       >
         {isTableExpanded && (
@@ -50,7 +53,7 @@ export const TableSection: React.FC<TableSectionProps> = ({
           </div>
         )}
 
-        {isTableExpanded && (
+        {shouldRenderTable && (
           <React.Suspense
             fallback={<div className="w-full h-full bg-gray-100 animate-pulse" />}
           >

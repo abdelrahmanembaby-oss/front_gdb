@@ -30,7 +30,20 @@ export const MapSection: React.FC<MapSectionProps> = ({
 
   return (
     <>
-      <ToggleMapButton isMapExpanded={isMapExpanded} toggleMap={toggleMap} />
+      {/* 🚀 Button Wrapper: Handles width/offset but doesn't clip */}
+      <div 
+        className="absolute top-0 left-0 z-50 pointer-events-none"
+        style={{ 
+          right: `${rightOffset}px`, 
+          height: '0px', 
+          overflow: 'visible',
+          transition: "right 0.2s ease-in-out" 
+        }}
+      >
+        <div className="pointer-events-auto">
+           <ToggleMapButton isMapExpanded={isMapExpanded} toggleMap={toggleMap} />
+        </div>
+      </div>
 
       <div
         className="absolute top-0 left-0 z-20 bg-white shadow-lg border-b border-gray-200"

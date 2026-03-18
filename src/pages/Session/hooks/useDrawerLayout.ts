@@ -10,6 +10,18 @@ export const useDrawerLayout = (containerRef: React.RefObject<HTMLDivElement | n
   const [mapHeight, setMapHeight] = useState(60);
   const [tableHeight, setTableHeight] = useState(40);
   const [activeDrag, setActiveDrag] = useState<"map" | "table" | null>(null);
+  
+  // 🚀 Keep drawers mounted once opened to allow smooth closing animations
+  const [hasMapBeenOpened, setHasMapBeenOpened] = useState(isMapExpanded);
+  const [hasTableBeenOpened, setHasTableBeenOpened] = useState(isTableExpanded);
+
+  useEffect(() => {
+    if (isMapExpanded) setHasMapBeenOpened(true);
+  }, [isMapExpanded]);
+
+  useEffect(() => {
+    if (isTableExpanded) setHasTableBeenOpened(true);
+  }, [isTableExpanded]);
 
   // Use refs for the animation loop to ensure zero-latency
   const mapHeightRef = useRef(60);
@@ -58,6 +70,7 @@ export const useDrawerLayout = (containerRef: React.RefObject<HTMLDivElement | n
       const correctedPos = mousePosPercent - dragOffsetRef.current;
 
       if (activeDrag === "map") {
+        // Map grows from top down (mousePosPercent is the height)
         let newMapHeight = Math.max(30, Math.min(90, correctedPos));
         
         if (isTableExpanded) {
@@ -71,7 +84,7 @@ export const useDrawerLayout = (containerRef: React.RefObject<HTMLDivElement | n
         }
         mapHeightRef.current = newMapHeight;
       } else {
-        // Table drag (Bottom-up)
+        // Table drag (Bottom-up): height is (100 - mousePosPercent)
         let newTableHeight = Math.max(30, Math.min(90, 100 - correctedPos));
 
         if (isMapExpanded) {
@@ -124,6 +137,7 @@ export const useDrawerLayout = (containerRef: React.RefObject<HTMLDivElement | n
     handleMapMouseDown: handleMouseDown("map"),
     handleTableMouseDown: handleMouseDown("table"),
     toggleMap: () => dispatch(toggleExpanded()),
-    shouldRenderMap: isMapExpanded
+    shouldRenderMap: hasMapBeenOpened,
+    shouldRenderTable: hasTableBeenOpened,
   };
 };

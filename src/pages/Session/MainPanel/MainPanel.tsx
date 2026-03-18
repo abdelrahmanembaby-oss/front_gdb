@@ -12,6 +12,8 @@ import TableSection from "./TableSection/TableSection";
 import { useInitialTaskSync } from "@/hooks/useInitialTaskSync";
 import { useDrawerLayout } from "../hooks/useDrawerLayout";
 import { useSession } from "../context/SessionContext";
+import { useSelector } from "react-redux";
+import { selectIsExpanded, selectIsTableExpanded } from "@/redux/slices/mapSlice";
 
 import type { SessionInfo } from "../../../types/session.types";
 
@@ -36,7 +38,11 @@ export default function MainPanel() {
     handleTableMouseDown,
     toggleMap,
     shouldRenderMap,
+    shouldRenderTable,
   } = useDrawerLayout(containerRef);
+
+  const isMapExpanded = useSelector(selectIsExpanded);
+  const isTableExpanded = useSelector(selectIsTableExpanded);
 
   // Mutation: Create session
   const createSession = useMutation({
@@ -90,7 +96,7 @@ export default function MainPanel() {
         {isAuthenticated && sessionId && (
           <>
             <MapSection
-              isMapExpanded={shouldRenderMap}
+              isMapExpanded={isMapExpanded}
               shouldRenderMap={shouldRenderMap}
               mapHeight={mapHeight}
               isDragging={isDragging}
@@ -99,6 +105,8 @@ export default function MainPanel() {
             />
             
             <TableSection
+              isTableExpanded={isTableExpanded}
+              shouldRenderTable={shouldRenderTable}
               tableHeight={tableHeight}
               isDragging={isDragging}
               handleMouseDown={handleTableMouseDown}
