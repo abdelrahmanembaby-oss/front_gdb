@@ -309,7 +309,7 @@ export class UploadTaskManager {
     }
 
     this.setState(sessionId, {
-      phase: "uploading",
+      phase: "preparing",
       primaryExt,
       selectedFormat,
       startTime: Date.now(),
@@ -423,6 +423,8 @@ export class UploadTaskManager {
           fileMap!.set(file.name, progress);
         });
 
+        // 🚀 Transition to uploading phase
+        this.setState(sessionId, { phase: "uploading" });
         this.syncProgressToRedux(sessionId, true);
 
         const fileToInstructionMap = new Map<string, UploadInstruction>();

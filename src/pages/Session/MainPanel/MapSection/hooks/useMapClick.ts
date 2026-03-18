@@ -62,7 +62,7 @@ export const useMapClick = () => {
             return { name: layer.name, bands: [], hit: false };
           }
 
-          // Remove bidx to fetch all bands, but include expression/algorithm if present
+          // Remove bidx to fetch all bands, but include algorithm if present
           const buildParams = () => {
             const p = new URLSearchParams({
               coord_crs: "EPSG:4326",
@@ -77,7 +77,6 @@ export const useMapClick = () => {
               const extra = new URLSearchParams(layer.metadata.titiler_params);
               extra.forEach((value, key) => p.append(key, value));
             } else if (def) {
-              if (def.expression) p.set("expression", def.expression);
               if (def.algorithm) p.set("algorithm", def.algorithm);
               if (def.algorithm_params) {
                 p.set(

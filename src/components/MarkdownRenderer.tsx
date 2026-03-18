@@ -13,12 +13,8 @@ type MarkdownRendererProps = {
  */
 function normalizeMarkdownContent(content: any): string {
   if (!content) return "";
-  
-  // Debug log for the console
-  console.log("[MarkdownDebug] type:", typeof content, "isArray:", Array.isArray(content), "val:", content);
 
-  if (typeof content === "string") return content;
-  
+  if (typeof content === "string") return content;  
   if (Array.isArray(content)) {
     return content
       .map((block) => {
@@ -41,15 +37,9 @@ function normalizeMarkdownContent(content: any): string {
 
 export function MarkdownRenderer({ children }: MarkdownRendererProps) {
   const content = normalizeMarkdownContent(children);
-  const isComplex = children && typeof children !== "string";
 
   return (
     <div className="markdown-content overflow-x-auto w-full scrollbar-thin scrollbar-thumb-gray-300">
-      {isComplex && (
-        <div className="text-[9px] text-orange-500 font-mono mb-1 border-b border-orange-100 pb-0.5">
-          [Debug: {Array.isArray(children) ? "Array" : typeof children}]
-        </div>
-      )}
       <Markdown
 
         remarkPlugins={[remarkGfm]}

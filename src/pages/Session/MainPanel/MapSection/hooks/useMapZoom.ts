@@ -125,30 +125,13 @@ export const useMapZoom = () => {
         const access = await getRasterAccess(handle);
         if (!access) { finish(); return; }
 
-        const bounds = parseBounds(access.metadata?.bounds || access.metadata?.wgs84_bounds);
-        if (bounds) { fitBounds(bounds); return; }
+        // Use the consolidated bounds from the backend metadata
+        const bounds = parseBounds(access.metadata?.bounds_wgs84 || access.metadata?.bounds || access.metadata?.wgs84_bounds);
+        if (bounds) {
+          fitBounds(bounds);
+          return;
+        }
 
-        const baseUrl = access.tileBaseUrl.replace(/\/$/, "");
-        const infoBaseUrl = baseUrl.replace(/\/tiles\/[^/]+$/, "");
-        const buildUrl = (apiKey: string, internalToken?: string) =>
-          `${infoBaseUrl}/info.geojson?${new URLSearchParams({
-            api_key: apiKey,
-            ...(internalToken ? { token: internalToken } : {}),
-            crs: "EPSG:4326",
-          })}`;
-
-        try {
-          let res = await fetch(buildUrl(access.token, access.internalToken));
-          if (res.status === 401 || res.status === 403) {
-            const refreshed = await fetchRasterAccess(handle);
-            if (refreshed) res = await fetch(buildUrl(refreshed.token, refreshed.internalToken));
-          }
-          if (res.ok) {
-            const payload = await res.json();
-            const bbox = parseBounds(payload?.bbox ?? payload?.properties?.bounds);
-            if (bbox) { fitBounds(bbox); return; }
-          }
-        } catch (e) { /* silent */ }
         finish();
       };
 

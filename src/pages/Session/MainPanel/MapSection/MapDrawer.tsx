@@ -105,10 +105,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         tracker.increment(isRaster ? "RASTER_TILE" : "VECTOR_TILE");
       }
 
-      if (isRasterTile) {
-        urlObj.searchParams.set("v", String(Date.now()));
-      }
-
       const apiKey = sessionStorage.getItem(`ext_tile_key_${host}`);
       if (apiKey) {
         return { url: urlObj.toString(), headers: { "x-api-key": apiKey } };
@@ -120,12 +116,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       // Track internal dynamic tiles as VECTOR_TILE
       if (url.includes("/tiles/dynamic/") && resourceType === "Tile") {
         tracker.increment("VECTOR_TILE");
-      }
-
-      if (resourceType === "Tile" && url.toLowerCase().includes(".png")) {
-        const apiUrl = new URL(url, window.location.origin);
-        apiUrl.searchParams.set("v", String(Date.now()));
-        url = apiUrl.toString();
       }
 
       const token = localStorage.getItem("access_token");

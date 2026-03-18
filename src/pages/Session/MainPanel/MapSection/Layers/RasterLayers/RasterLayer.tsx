@@ -76,7 +76,6 @@ const RasterLayer: FC<RasterLayerProps> = ({
 
   const logicalDef = metadata?.definition ?? null;
   const visuals = metadata?.visuals ?? null;
-  const expression = logicalDef?.expression ?? null;
   const algorithm = logicalDef?.algorithm ?? null;
   const algorithmParams = logicalDef?.algorithm_params ?? null;
   const defColormap = visuals?.colormap ?? null;
@@ -87,20 +86,18 @@ const RasterLayer: FC<RasterLayerProps> = ({
   }, [defColormap]);
 
   // Fetch stats for ALL non-discrete rasters that need rescale (non-uint8).
-  // This covers: plain COGs, expression views, algorithm views, and bidx-only views.
+  // This covers: plain COGs, algorithm views, and bidx-only views.
   const needsRescale = !isDiscreteColormap && cogInfo?.dtype !== "uint8";
 
   const { data: exprStats, isError: statsError } = useQuery({
-    queryKey: ["tile-statistics", statsBaseUrl, assetId, expression, algorithm, algorithmParams, logicalDef?.bidx],
+    queryKey: ["tile-statistics", statsBaseUrl, assetId, algorithm, algorithmParams, logicalDef?.bidx],
     enabled: needsRescale && !!statsBaseUrl && !!token,
     staleTime: Infinity,
     retry: 1,
     queryFn: async () => {
       const params = new URLSearchParams();
 
-      if (expression) {
-        params.set("expression", expression);
-      } else if (algorithm === "numpy_expression" && algorithmParams?.expression) {
+      if (algorithm === "numpy_expression" && algorithmParams?.expression) {
         params.set("algorithm", "numpy_expression");
         params.set("algorithm_params", JSON.stringify(algorithmParams));
       } else if (algorithm) {
@@ -121,7 +118,6 @@ const RasterLayer: FC<RasterLayerProps> = ({
       if (cogInfo?.nodata_value != null) params.set("nodata", String(cogInfo.nodata_value));
       params.set("api_key", token);
       if (internalToken) params.set("token", internalToken);
-      params.set("v", String(Date.now()));
 
       const res = await fetch(`${statsBaseUrl}/statistics?${params}`);
       if (!res.ok) return null;
@@ -217,7 +213,6 @@ const RasterLayer: FC<RasterLayerProps> = ({
 
       if (metadata?.definition) {
         const def = metadata.definition;
-        if (def.expression) params.set("expression", def.expression);
         if (def.algorithm) params.set("algorithm", def.algorithm);
         if (def.algorithm_params) {
           params.set("algorithm_params", typeof def.algorithm_params === "string"

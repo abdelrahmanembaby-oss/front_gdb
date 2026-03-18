@@ -1,7 +1,7 @@
 import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useState } from "react";
-import { FiX, FiPaperclip, FiAlertCircle, FiCheckCircle, FiXCircle, FiHardDrive } from "react-icons/fi";
+import { FiX, FiPaperclip, FiAlertCircle, FiCheckCircle, FiXCircle, FiHardDrive, FiLoader } from "react-icons/fi";
 import { useParams, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import api from "../../../../axios/Axios";
@@ -323,11 +323,31 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
         )}
 
         {/* 🚀 6. PROGRESS UI */}
-        {(phase === "uploading" || phase === "processing") && selectedFormat && (
+        {(phase === "preparing" || phase === "uploading" || phase === "processing") && selectedFormat && (
           <div className="mt-2">
-            <div className="flex gap-2 mb-4"><Button isDisabled={true} className="flex-1 bg-gray-300 text-white font-medium transition-colors">{buttonConfig.label}</Button><Button onPress={() => { if (sessionId) UploadTaskManager.instance.cancelUpload(sessionId, files); }} variant="bordered" className="flex-1 border-red-300 text-red-600 hover:bg-red-50">Cancel</Button></div>
+            <div className="flex gap-2 mb-4">
+              <Button isDisabled={true} className="flex-1 bg-gray-300 text-white font-medium transition-colors">
+                {phase === "preparing" ? "Preparing..." : buttonConfig.label}
+              </Button>
+              <Button 
+                onPress={() => { if (sessionId) UploadTaskManager.instance.cancelUpload(sessionId, files); }} 
+                variant="bordered" 
+                className="flex-1 border-red-300 text-red-600 hover:bg-red-50"
+              >
+                Cancel
+              </Button>
+            </div>
+            {phase === "preparing" && (
+              <div className="flex flex-col items-center justify-center py-8 space-y-4">
+                <FiLoader className="text-blue-500 animate-spin" size={32} />
+                <p className="text-sm text-gray-600 font-medium">Generating secure tokens...</p>
+                <p className="text-xs text-gray-400 text-center px-4">
+                  Negotiating with cloud storage for {files.length} {files.length === 1 ? "file" : "files"}. This may take a moment.
+                </p>
+              </div>
+            )}
             {isResuming && phase === "uploading" && <div className="flex items-center gap-2 mb-3 p-2 bg-blue-50 border border-blue-200 rounded-lg"><span className="text-blue-500 text-sm">↻</span><p className="text-xs text-blue-700">Resuming previous upload...</p></div>}
-            <UploadProgress uploadPct={uploadPct} processingPct={processingPct} phase={phase} fileProgresses={fileProgresses} />
+            {phase !== "preparing" && <UploadProgress uploadPct={uploadPct} processingPct={processingPct} phase={phase} fileProgresses={fileProgresses} />}
           </div>
         )}
       </div>

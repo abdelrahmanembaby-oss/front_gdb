@@ -4,6 +4,7 @@ export interface UploadPanelProps {
 
 export type UploadPhase =
   | "idle"
+  | "preparing"
   | "uploading"
   | "processing"
   | "done"
