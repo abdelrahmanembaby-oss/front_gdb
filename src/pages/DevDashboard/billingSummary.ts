@@ -42,11 +42,10 @@ export function applyBillingSummaryToUser(user: UserNode, summary: BillingSummar
   const redisCost = summary.breakdown?.INFRA_REDIS || 0;
   const bucketCost = summary.breakdown?.GCS_STORAGE_GB_MONTH || 0;
   const storageBySession = summary.storage_by_session || {};
-  const taskCost = summary.breakdown?.GIS_TASKS || 0;
   const infraTotal = summary.breakdown?.INFRA_TOTAL || 0;
   const vmCost = summary.breakdown?.INFRA_VM || 0;
   const dbCost = summary.breakdown?.INFRA_DB || 0;
-  const cloudRunTotal = taskCost + vectorCost + rasterCost;
+  const cloudRunTotal = vectorCost + rasterCost;
 
   user.components.mapbox.cost += mapboxCost;
   user.components.mapbox.tile_count = (user.components.mapbox.tile_count || 0) + mapboxTiles;

@@ -270,7 +270,10 @@ export default function UserHierarchyReport() {
   });
 
   /* ─── fetch billing ─── */
-  const { data: billingSummaries = [] } = useQuery({
+  const {
+    data: billingSummaries = [],
+    isLoading: isBillingLoading,
+  } = useQuery({
     queryKey: ["billing-summary", startDate, endDate],
     enabled: performanceData.length > 0 && !isFetchDisabled,
     queryFn: async () => {
@@ -292,6 +295,8 @@ export default function UserHierarchyReport() {
       return results;
     },
   });
+
+  const isReportLoading = isLoading || (performanceData.length > 0 && isBillingLoading);
 
   /* ─── build hierarchy ─── */
   const hierarchy = useMemo(() => {
@@ -541,7 +546,7 @@ export default function UserHierarchyReport() {
         </Card>
 
         {/* ── Loading ── */}
-        {isLoading && (
+        {isReportLoading && (
           <Card shadow="none" className="border border-slate-200 bg-white">
             <CardBody className="flex flex-col items-center justify-center py-20 gap-3">
               <Spinner size="lg" color="default" />
@@ -551,7 +556,7 @@ export default function UserHierarchyReport() {
         )}
 
         {/* ── Empty ── */}
-        {!isLoading && users.length === 0 && (
+        {!isReportLoading && users.length === 0 && (
           <Card shadow="none" className="border border-slate-200 bg-white">
             <CardBody className="flex flex-col items-center justify-center py-20 gap-2">
               <HiOutlineCurrencyDollar className="w-10 h-10 text-slate-200" />
@@ -563,7 +568,7 @@ export default function UserHierarchyReport() {
         )}
 
         {/* ── Hierarchy tree ── */}
-        {!isLoading && users.length > 0 && (
+        {!isReportLoading && users.length > 0 && (
           <Card
             shadow="none"
             className="border border-slate-200 bg-white overflow-hidden"
