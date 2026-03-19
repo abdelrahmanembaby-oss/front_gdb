@@ -115,61 +115,78 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
 
   return (
     <>
-      <li className="group flex items-center justify-between p-2 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer border border-transparent hover:border-gray-100">
-         <div className="flex items-center gap-3 min-w-0 flex-1">
-             {/* Icon Box - Using Orange/Yellow for Thematic Maps to distinguish */}
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-orange-100 text-orange-600">
-                <FaMap size={18} />
-            </div>
+      <li className="bg-orange-50/40 p-1.5 rounded-md relative border-l-2 border-orange-400 transition-all hover:bg-orange-50/60">
+        <div className="flex justify-between items-center">
+          <div className="flex items-center space-x-1.5 min-w-0 flex-1">
+            <div className="w-1" />
 
-             <div className="flex flex-col min-w-0 flex-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-sm font-semibold text-gray-800 truncate" title={mapConfig.name}>
-                      {mapConfig.name}
-                  </span>
-                  {isLoading && <Spinner size="sm" className="shrink-0" />}
-                </div>
-                <div className="flex items-center text-[11px] text-gray-500 gap-1.5">
-                    <span className="truncate">{isLoading ? "Setting up..." : "Thematic Map"}</span>
-                </div>
-            </div>
-         </div>
-
-         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
             <button
-                onClick={(e) => { e.stopPropagation(); handleToggle(); }}
-                className={`p-1.5 rounded-md hover:bg-gray-200 transition ${isSelected ? 'text-blue-600' : 'text-gray-400'}`}
-                title={isSelected ? "Hide layer" : "Show layer"}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleToggle();
+              }}
+              className="flex-shrink-0 cursor-pointer text-gray-500 hover:text-blue-600"
+              title={isSelected ? "Hide layer" : "Show layer"}
             >
-                {isLoading ? <Spinner size="sm" /> : (isSelected ? <FaEye size={14} /> : <FaEyeSlash size={14} />)}
+              {isLoading ? (
+                <Spinner size="sm" />
+              ) : isSelected ? (
+                <FaEye size={13} />
+              ) : (
+                <FaEyeSlash size={13} />
+              )}
             </button>
 
-            <Dropdown>
-                <DropdownTrigger>
-                <button className="p-1.5 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-200 transition outline-none">
-                    <FaEllipsisH size={14} />
-                </button>
-                </DropdownTrigger>
-                <DropdownMenu aria-label="Map actions">
-                <DropdownItem
-                    key={`${mapConfig.id}-zoom-layer`}
-                    startContent={<FaCrosshairs />}
-                    onClick={handleZoomToLayer}
+            <div className="flex-shrink-0 ml-0.5 text-orange-600">
+              <FaMap size={13} />
+            </div>
+
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-1 min-w-0">
+                <span
+                  className="text-xs font-medium text-gray-800 truncate"
+                  title={mapConfig.name}
                 >
-                    Zoom to Layer
+                  {mapConfig.name}
+                </span>
+                {isLoading && <Spinner size="sm" className="shrink-0" />}
+              </div>
+              <div className="flex items-center text-[10px] text-gray-500 gap-1">
+                <span className="truncate">
+                  {isLoading ? "Setting up..." : "Thematic Map"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <Dropdown>
+              <DropdownTrigger>
+                <button className="cursor-pointer p-1 text-gray-500 hover:text-gray-800 outline-none">
+                  <FaEllipsisH size={13} />
+                </button>
+              </DropdownTrigger>
+              <DropdownMenu aria-label="Map actions">
+                <DropdownItem
+                  key={`${mapConfig.id}-zoom-layer`}
+                  startContent={<FaCrosshairs size={13} />}
+                  onPress={handleZoomToLayer}
+                >
+                  Zoom to Layer
                 </DropdownItem>
 
                 <DropdownItem
-                    key="delete"
-                    className="text-danger"
-                    startContent={<FaTrash />}
-                    onClick={() => setDeleteModalOpen(true)}
+                  key="delete"
+                  className="text-danger"
+                  startContent={<FaTrash size={13} />}
+                  onPress={() => setDeleteModalOpen(true)}
                 >
-                    Delete
+                  Delete
                 </DropdownItem>
-                </DropdownMenu>
+              </DropdownMenu>
             </Dropdown>
-         </div>
+          </div>
+        </div>
       </li>
 
       <ConfirmationModal

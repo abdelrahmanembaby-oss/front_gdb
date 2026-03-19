@@ -11,7 +11,7 @@ import {
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { FiSearch, FiX, FiFolder, FiGrid, FiLayers, FiTable, FiLayout } from "react-icons/fi";
+import { FiSearch, FiX, FiFolder, FiGrid, FiLayers, FiTable, FiLayout, FiMap } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -111,10 +111,12 @@ const FilePanel = () => {
     let kindFiles = allFiles;
     let kindMaps = allMapConfigs;
     
-    if (activeFilter !== "all") {
+    if (activeFilter === "thematic") {
+      kindFiles = [];
+      kindMaps = allMapConfigs;
+    } else if (activeFilter !== "all") {
       kindFiles = allFiles.filter(f => f.kind === activeFilter);
-      // Maps are typically vector based
-      kindMaps = activeFilter === "vector" ? allMapConfigs : [];
+      kindMaps = [];
     }
 
     // 2. Search filtering
@@ -219,6 +221,7 @@ const FilePanel = () => {
 
   const filterOptions = [
     { id: "all", label: "All Types", icon: FiLayout },
+    { id: "thematic", label: "Thematic Maps", icon: FiMap },
     { id: "vector", label: "Vector Layers", icon: FiLayers },
     { id: "raster", label: "Raster Imagery", icon: FiGrid },
     { id: "tabular", label: "Tabular Data", icon: FiTable },

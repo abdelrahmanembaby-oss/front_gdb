@@ -426,7 +426,7 @@ export default function UserHierarchyReport() {
             </TableCell>
             <TableCell>
               <span className="font-bold text-slate-800">
-                ${job.estimated_cost?.toFixed(2)}
+                ${job.estimated_cost?.toFixed(4)}
               </span>
             </TableCell>
           </TableRow>
@@ -455,7 +455,7 @@ export default function UserHierarchyReport() {
             <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-sm">
               <HiOutlineCurrencyDollar className="w-4 h-4 text-slate-400" />
               <span className="text-lg font-bold text-slate-900">
-                ${hierarchy.totalCost.toFixed(2)}
+                ${hierarchy.totalCost.toFixed(4)}
               </span>
               <span className="text-xs text-slate-400 ml-0.5">total</span>
             </div>
@@ -590,7 +590,7 @@ export default function UserHierarchyReport() {
                   </div>
                 </div>
                 <span className="text-white font-bold text-base">
-                  ${hierarchy.totalCost.toFixed(2)}
+                  ${hierarchy.totalCost.toFixed(4)}
                 </span>
               </div>
 
@@ -651,7 +651,7 @@ export default function UserHierarchyReport() {
                         )}
                       </div>
                       <span className="font-bold text-slate-800 text-sm">
-                        ${user.cost.toFixed(2)}
+                        ${user.cost.toFixed(4)}
                       </span>
                     </div>
 
@@ -726,7 +726,7 @@ export default function UserHierarchyReport() {
                                     )}
                                 </div>
                                 <span className="text-sm font-bold text-slate-700">
-                                  ${comp.cost.toFixed(2)}
+                                  ${comp.cost.toFixed(4)}
                                 </span>
                               </div>
 
@@ -802,7 +802,7 @@ export default function UserHierarchyReport() {
                                                 )}
                                               </div>
                                               <span className="text-sm font-bold text-slate-700">
-                                                ${session.cost.toFixed(5)}
+                                                ${session.cost.toFixed(4)}
                                               </span>
                                             </div>
 
@@ -847,7 +847,7 @@ export default function UserHierarchyReport() {
                                             </div>
                                           </div>
                                           <div className="ml-auto font-bold text-emerald-700">
-                                            ${comp.cost.toFixed(2)}
+                                            ${comp.cost.toFixed(4)}
                                           </div>
                                         </div>
                                       )}
@@ -881,7 +881,7 @@ export default function UserHierarchyReport() {
                                                 {row.label}
                                               </TableCell>
                                               <TableCell className="font-bold text-slate-800">
-                                                ${row.value.toFixed(2)}
+                                                ${row.value.toFixed(4)}
                                               </TableCell>
                                             </TableRow>
                                           ))}
@@ -892,7 +892,7 @@ export default function UserHierarchyReport() {
                                           Total
                                         </span>
                                         <span className="font-bold text-slate-800">
-                                          ${comp.cost.toFixed(2)}
+                                          ${comp.cost.toFixed(4)}
                                         </span>
                                       </div>
                                     </div>
@@ -938,7 +938,7 @@ export default function UserHierarchyReport() {
                                                 {row.label}
                                               </TableCell>
                                               <TableCell className="font-bold text-slate-800">
-                                                ${row.value.toFixed(2)}
+                                                ${row.value.toFixed(4)}
                                               </TableCell>
                                             </TableRow>
                                           ))}
@@ -949,7 +949,7 @@ export default function UserHierarchyReport() {
                                           Total
                                         </span>
                                         <span className="font-bold text-slate-800">
-                                          ${comp.cost.toFixed(2)}
+                                          ${comp.cost.toFixed(4)}
                                         </span>
                                       </div>
                                     </div>
@@ -969,7 +969,7 @@ export default function UserHierarchyReport() {
                             User Total
                           </span>
                           <span className="text-sm font-bold text-slate-700">
-                            ${user.cost.toFixed(2)}
+                            ${user.cost.toFixed(4)}
                           </span>
                         </div>
                       </div>
