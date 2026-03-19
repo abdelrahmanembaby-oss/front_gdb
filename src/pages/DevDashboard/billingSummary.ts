@@ -1,0 +1,85 @@
+export type BillingSessionData = {
+  cost?: number;
+  files?: number;
+};
+
+export type BillingSummary = {
+  user_id: number | string;
+  breakdown?: Record<string, number>;
+  usage?: Record<string, number>;
+  storage_by_session?: Record<string, BillingSessionData>;
+};
+
+type SessionNode = {
+  id: string;
+  cost: number;
+  file_count?: number;
+  jobs: unknown[];
+};
+
+type ComponentNode = {
+  cost: number;
+  sessions?: Record<string, SessionNode>;
+  server_vm?: number;
+  database_vm?: number;
+  redis_vm?: number;
+  vector_tile?: number;
+  raster_tile?: number;
+  tile_count?: number;
+};
+
+type UserNode = {
+  id: number | string;
+  cost: number;
+  components: Record<string, ComponentNode>;
+};
+
+export function applyBillingSummaryToUser(user: UserNode, summary: BillingSummary) {
+  const mapboxCost = summary.breakdown?.MAPBOX_TILE || 0;
+  const mapboxTiles = summary.usage?.MAPBOX_TILE || 0;
+  const vectorCost = summary.breakdown?.VECTOR_TILE || 0;
+  const rasterCost = summary.breakdown?.RASTER_TILE || 0;
+  const redisCost = summary.breakdown?.INFRA_REDIS || 0;
+  const bucketCost = summary.breakdown?.GCS_STORAGE_GB_MONTH || 0;
+  const storageBySession = summary.storage_by_session || {};
+  const taskCost = summary.breakdown?.GIS_TASKS || 0;
+  const infraTotal = summary.breakdown?.INFRA_TOTAL || 0;
+  const vmCost = summary.breakdown?.INFRA_VM || 0;
+  const dbCost = summary.breakdown?.INFRA_DB || 0;
+  const cloudRunTotal = taskCost + vectorCost + rasterCost;
+
+  user.components.mapbox.cost += mapboxCost;
+  user.components.mapbox.tile_count = (user.components.mapbox.tile_count || 0) + mapboxTiles;
+
+  user.components.cloud_run.vector_tile = (user.components.cloud_run.vector_tile || 0) + vectorCost;
+  user.components.cloud_run.raster_tile = (user.components.cloud_run.raster_tile || 0) + rasterCost;
+  user.components.cloud_run.cost += cloudRunTotal;
+
+  Object.entries(storageBySession).forEach(([sessionId, storageData]) => {
+    const bucketComp = user.components.bucket;
+    if (!bucketComp.sessions![sessionId]) {
+      bucketComp.sessions![sessionId] = {
+        id: sessionId,
+        cost: 0,
+        file_count: 0,
+        jobs: [],
+      };
+    }
+    bucketComp.sessions![sessionId].cost += storageData.cost || 0;
+    bucketComp.sessions![sessionId].file_count = storageData.files || 0;
+  });
+
+  user.components.infrastructure.redis_vm = (user.components.infrastructure.redis_vm || 0) + redisCost;
+  user.components.infrastructure.cost += infraTotal;
+  user.components.infrastructure.server_vm = (user.components.infrastructure.server_vm || 0) + vmCost;
+  user.components.infrastructure.database_vm = (user.components.infrastructure.database_vm || 0) + dbCost;
+
+  user.cost += mapboxCost + bucketCost + cloudRunTotal + infraTotal;
+
+  return {
+    mapboxCost,
+    bucketCost,
+    cloudRunTotal,
+    infraTotal,
+  };
+}
