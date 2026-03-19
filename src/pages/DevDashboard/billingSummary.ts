@@ -53,6 +53,7 @@ export function applyBillingSummaryToUser(user: UserNode, summary: BillingSummar
   user.components.cloud_run.vector_tile = (user.components.cloud_run.vector_tile || 0) + vectorCost;
   user.components.cloud_run.raster_tile = (user.components.cloud_run.raster_tile || 0) + rasterCost;
   user.components.cloud_run.cost += cloudRunTotal;
+  user.components.bucket.cost += bucketCost;
 
   Object.entries(storageBySession).forEach(([sessionId, storageData]) => {
     const bucketComp = user.components.bucket;
