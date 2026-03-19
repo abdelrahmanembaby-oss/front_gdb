@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useMemo } from "react";
-import { useParams } from "react-router-dom";
 import type { Message } from "../../../../types/chat.types";
 import Disclaimer from "./Disclaimer";
 import MessageWithTools from "./MessageWithTools";
 import MessageWithoutTools from "./MessageWithoutTools";
 import RunningTasks from "./RunningTasks";
-import { useSession } from "../../context/SessionContext";
+import { useSessionChat, useSessionControls } from "../../context/SessionContext";
 
 interface ChatSectionProps {
   onCreateSession: () => void;
@@ -49,12 +48,13 @@ const ChatSection = React.memo<ChatSectionProps>(({
   isCreatingSession,
 }) => {
   const { 
-    messages, 
-    showToolCalls, 
-    setMessages, 
-    forceScrollToken, 
-    sessionId 
-  } = useSession();
+    messages,
+    forceScrollToken,
+  } = useSessionChat();
+  const {
+    showToolCalls,
+    sessionId,
+  } = useSessionControls();
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);

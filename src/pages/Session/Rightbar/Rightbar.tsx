@@ -8,7 +8,7 @@ import { lazy, Suspense, useEffect } from "react";
 import { FiDatabase, FiFolder, FiPaperclip, FiTool, FiMessageSquare } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
-import { useSession } from "../context/SessionContext";
+import { useSessionControls } from "../context/SessionContext";
 import FeedbackModal from "@/components/feedback/FeedbackModal";
 import { useState } from "react";
 
@@ -22,7 +22,7 @@ interface RightbarProps {
 }
 
 const Rightbar: React.FC<RightbarProps> = () => {
-  const { isStreaming, isLoading, sessionId } = useSession();
+  const { isStreaming, isLoading, sessionId } = useSessionControls();
   const { isAuthenticated } = useAuth();
 
   const activePanel = useSelector(selectActivePanel);

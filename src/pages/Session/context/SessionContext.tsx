@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDispatch } from "react-redux";
 import api from "@/axios/Axios";
@@ -9,29 +9,32 @@ import type { Message } from "@/types/chat.types";
 import type { SessionInfo } from "@/types/session.types";
 import { clearLayers, setIsExpanded } from "@/redux/slices/mapSlice";
 
-interface SessionContextType {
+interface SessionControlsContextType {
   sessionId: string | undefined;
-  messages: Message[];
-  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   isSessionReady: boolean;
   isStreaming: boolean;
   showToolCalls: boolean;
   setShowToolCalls: React.Dispatch<React.SetStateAction<boolean>>;
-  forceScrollToken: number;
   handleSendMessage: (text: string) => Promise<void>;
   cancelStream: () => void;
   triggerAutoName: (sid: string, prompt: string) => Promise<void>;
   isLoading: boolean;
 }
 
-const SessionContext = createContext<SessionContextType | undefined>(undefined);
+interface SessionChatContextType {
+  messages: Message[];
+  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
+  forceScrollToken: number;
+}
+
+const SessionControlsContext = createContext<SessionControlsContextType | undefined>(undefined);
+const SessionChatContext = createContext<SessionChatContextType | undefined>(undefined);
 
 export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
   const dispatch = useDispatch();
-  const navigate = useNavigate();
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [showToolCalls, setShowToolCalls] = useState<boolean>(() => {
@@ -40,6 +43,11 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   });
   const [forceScrollToken, setForceScrollToken] = useState(0);
   const currentSessionIdRef = useRef<string | undefined>(sessionId);
+  const messagesRef = useRef<Message[]>(messages);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   // Sync showToolCalls to localStorage
   useEffect(() => {
@@ -72,13 +80,6 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const currentSession = sessions?.find(s => s.session_id === sessionId);
 
-  // Sync initialMessages to local state
-  useEffect(() => {
-    if (isFetched && initialMessages) {
-      setMessages(initialMessages);
-    }
-  }, [isFetched, initialMessages, sessionId]);
-
   // Handle session change cleanup
   useEffect(() => {
     if (currentSessionIdRef.current !== sessionId) {
@@ -88,6 +89,13 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       dispatch(clearLayers());
     }
   }, [sessionId, dispatch]);
+
+  // Sync initialMessages to local state after session-change cleanup has run
+  useEffect(() => {
+    if (isFetched && initialMessages) {
+      setMessages(initialMessages);
+    }
+  }, [isFetched, initialMessages, sessionId]);
 
   const onStreamComplete = useCallback(() => {
     queryClient.invalidateQueries({
@@ -131,7 +139,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (!text.trim() || isStreaming || !sessionId) return;
 
       try {
-        const isFirstMessage = messages.length === 0;
+        const isFirstMessage = messagesRef.current.length === 0;
         const isDefaultName = !currentSession || currentSession.name === "New Session";
 
         const humanMessage: Message = {
@@ -154,31 +162,57 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         console.error("Send message error:", error);
       }
     },
-    [sessionId, isStreaming, messages.length, currentSession, streamResponse, triggerAutoName]
+    [sessionId, isStreaming, currentSession, streamResponse, triggerAutoName]
   );
 
-  const value = {
+  const controlsValue = useMemo<SessionControlsContextType>(() => ({
     sessionId,
-    messages,
-    setMessages,
     isSessionReady: isFetched || !sessionId,
     isStreaming,
     showToolCalls,
     setShowToolCalls,
-    forceScrollToken,
     handleSendMessage,
     cancelStream,
     triggerAutoName,
     isLoading: isQueryLoading && !!sessionId,
-  };
+  }), [
+    sessionId,
+    isFetched,
+    isStreaming,
+    showToolCalls,
+    handleSendMessage,
+    cancelStream,
+    triggerAutoName,
+    isQueryLoading,
+  ]);
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  const chatValue = useMemo<SessionChatContextType>(() => ({
+    messages,
+    setMessages,
+    forceScrollToken,
+  }), [messages, forceScrollToken]);
+
+  return (
+    <SessionControlsContext.Provider value={controlsValue}>
+      <SessionChatContext.Provider value={chatValue}>
+        {children}
+      </SessionChatContext.Provider>
+    </SessionControlsContext.Provider>
+  );
 };
 
-export const useSession = () => {
-  const context = useContext(SessionContext);
+export const useSessionControls = () => {
+  const context = useContext(SessionControlsContext);
   if (context === undefined) {
-    throw new Error("useSession must be used within a SessionProvider");
+    throw new Error("useSessionControls must be used within a SessionProvider");
+  }
+  return context;
+};
+
+export const useSessionChat = () => {
+  const context = useContext(SessionChatContext);
+  if (context === undefined) {
+    throw new Error("useSessionChat must be used within a SessionProvider");
   }
   return context;
 };

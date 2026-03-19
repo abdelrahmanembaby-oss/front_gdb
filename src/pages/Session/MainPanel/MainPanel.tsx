@@ -11,7 +11,7 @@ import MapSection from "./MapSection/MapSection";
 import TableSection from "./TableSection/TableSection";
 import { useInitialTaskSync } from "@/hooks/useInitialTaskSync";
 import { useDrawerLayout } from "../hooks/useDrawerLayout";
-import { useSession } from "../context/SessionContext";
+import { useSessionControls } from "../context/SessionContext";
 import { useSelector } from "react-redux";
 import { selectIsExpanded, selectIsTableExpanded } from "@/redux/slices/mapSlice";
 
@@ -20,7 +20,7 @@ import type { SessionInfo } from "../../../types/session.types";
 export default function MainPanel() {
   const { 
     sessionId, 
-  } = useSession();
+  } = useSessionControls();
 
   useInitialTaskSync(sessionId);
   const navigate = useNavigate();

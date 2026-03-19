@@ -10,7 +10,7 @@ import { useSSE } from "../../../../hooks/useSSE";
 import { useSessionTasks } from "../../../../hooks/useSessionTasks";
 import type { PaginatedToolResponse, TaskDetails } from "../../../../types/api.types";
 import { ACTIVE_TASK_STATUSES } from "../../../../constants/taskStatus";
-import { useSession } from "../../context/SessionContext";
+import { useSessionControls } from "../../context/SessionContext";
 import { useSuggestions } from "../../hooks/useSuggestions";
 import { BehindThePromptToggle } from "./components/BehindThePromptToggle";
 import { InputBarActions } from "./components/InputBarActions";
@@ -30,7 +30,7 @@ const InputBar = React.memo(() => {
     isLoading,
     handleSendMessage: onSend,
     cancelStream,
-  } = useSession();
+  } = useSessionControls();
 
   const { data: publicConfig } = usePublicConfig();
   const maxChars = publicConfig?.max_input_chars || 16000;
