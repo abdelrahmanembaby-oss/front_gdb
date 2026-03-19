@@ -72,9 +72,12 @@ export const useMapClick = () => {
               p.set("token", access.internalToken);
             }
 
-            const def = layer.metadata?.definition;
-            if (layer.metadata?.titiler_params) {
-              const extra = new URLSearchParams(layer.metadata.titiler_params);
+            // Use the same backend-resolved metadata that RasterLayer uses for rendering.
+            // This keeps point inspection consistent with logical raster views.
+            const rasterMeta = access.metadata ?? layer.metadata;
+            const def = rasterMeta?.definition;
+            if (rasterMeta?.titiler_params) {
+              const extra = new URLSearchParams(rasterMeta.titiler_params);
               extra.forEach((value, key) => p.append(key, value));
             } else if (def) {
               if (def.algorithm) p.set("algorithm", def.algorithm);
