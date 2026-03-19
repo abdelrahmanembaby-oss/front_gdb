@@ -7,10 +7,6 @@ export const useDrawerLayout = (containerRef: React.RefObject<HTMLDivElement | n
   const isMapExpanded = useSelector(selectIsExpanded);
   const isTableExpanded = useSelector(selectIsTableExpanded);
 
-  const [mapHeight, setMapHeight] = useState(60);
-  const [tableHeight, setTableHeight] = useState(40);
-  const [activeDrag, setActiveDrag] = useState<"map" | "table" | null>(null);
-  
   // Keep the map mounted once opened so MapLibre state survives drawer toggles.
   const [hasMapBeenOpened, setHasMapBeenOpened] = useState(isMapExpanded);
 
@@ -25,6 +21,7 @@ export const useDrawerLayout = (containerRef: React.RefObject<HTMLDivElement | n
   // Use refs for the animation loop to ensure zero-latency
   const mapHeightRef = useRef(60);
   const tableHeightRef = useRef(40);
+  const activeDragRef = useRef<"map" | "table" | null>(null);
   
   // 🚀 Grab Offset: Remembers where you clicked on the handle to prevent jumping
   const dragOffsetRef = useRef(0);
@@ -34,31 +31,12 @@ export const useDrawerLayout = (containerRef: React.RefObject<HTMLDivElement | n
     if (containerRef.current) {
       containerRef.current.style.setProperty("--map-panel-height", `${mapHeightRef.current}%`);
       containerRef.current.style.setProperty("--table-panel-height", `${tableHeightRef.current}%`);
+      containerRef.current.style.setProperty("--drawer-transition", "height 0.2s ease-in-out, right 0.2s ease-in-out");
     }
   }, [containerRef]);
 
-  const handleMouseDown = useCallback((type: "map" | "table") => (e: React.MouseEvent) => {
-    e.preventDefault();
-    const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-
-    const mousePosPercent = ((e.clientY - rect.top) / rect.height) * 100;
-    
-    // Calculate how far the mouse is from the current boundary
-    if (type === "map") {
-      dragOffsetRef.current = mousePosPercent - mapHeightRef.current;
-    } else {
-      dragOffsetRef.current = mousePosPercent - (100 - tableHeightRef.current);
-    }
-
-    setActiveDrag(type);
-    if (type === "map" && !expansionStateRef.current.isMapExpanded) {
-      dispatch(setIsExpanded(true));
-    }
-  }, [dispatch, containerRef]);
-
   const handleMouseMove = useCallback((e: MouseEvent) => {
-    if (!activeDrag || !containerRef.current) return;
+    if (!activeDragRef.current || !containerRef.current) return;
 
     requestAnimationFrame(() => {
       const rect = containerRef.current?.getBoundingClientRect();
@@ -70,7 +48,7 @@ export const useDrawerLayout = (containerRef: React.RefObject<HTMLDivElement | n
       const mousePosPercent = ((e.clientY - rect.top) / rect.height) * 100;
       const correctedPos = mousePosPercent - dragOffsetRef.current;
 
-      if (activeDrag === "map") {
+      if (activeDragRef.current === "map") {
         // Map grows from top down
         let newMapHeight = Math.max(30, Math.min(tableExp ? 70 : 90, correctedPos));
         
@@ -103,35 +81,62 @@ export const useDrawerLayout = (containerRef: React.RefObject<HTMLDivElement | n
       containerRef.current?.style.setProperty("--map-panel-height", `${mapHeightRef.current}%`);
       containerRef.current?.style.setProperty("--table-panel-height", `${tableHeightRef.current}%`);
     });
-  }, [activeDrag, containerRef]); // 🚀 NO REDUX DEPENDENCIES HERE = STABLE LISTENER
+  }, [containerRef]); 
 
   const handleMouseUp = useCallback(() => {
-    if (activeDrag) {
-      setActiveDrag(null);
-      setMapHeight(mapHeightRef.current);
-      setTableHeight(tableHeightRef.current);
+    if (activeDragRef.current) {
+      activeDragRef.current = null;
+      document.body.classList.remove("is-dragging-drawers");
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      if (containerRef.current) {
+        containerRef.current.style.setProperty("--drawer-transition", "height 0.2s ease-in-out, right 0.2s ease-in-out");
+      }
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
     }
-  }, [activeDrag]);
+  }, [handleMouseMove, containerRef]);
 
-  useEffect(() => {
-    if (activeDrag) {
-      document.addEventListener("mousemove", handleMouseMove);
-      document.addEventListener("mouseup", handleMouseUp);
-      document.body.style.cursor = "ns-resize";
-      document.body.style.userSelect = "none";
-      return () => {
-        document.removeEventListener("mousemove", handleMouseMove);
-        document.removeEventListener("mouseup", handleMouseUp);
-        document.body.style.cursor = "";
-        document.body.style.userSelect = "";
-      };
+  const handleMouseDown = useCallback((type: "map" | "table") => (e: React.MouseEvent) => {
+    e.preventDefault();
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    const mousePosPercent = ((e.clientY - rect.top) / rect.height) * 100;
+    
+    // Calculate how far the mouse is from the current boundary
+    if (type === "map") {
+      dragOffsetRef.current = mousePosPercent - mapHeightRef.current;
+    } else {
+      dragOffsetRef.current = mousePosPercent - (100 - tableHeightRef.current);
     }
-  }, [activeDrag, handleMouseMove, handleMouseUp]);
+
+    activeDragRef.current = type;
+    document.body.classList.add("is-dragging-drawers");
+    document.body.style.cursor = "ns-resize";
+    document.body.style.userSelect = "none";
+    if (containerRef.current) {
+      containerRef.current.style.setProperty("--drawer-transition", "none");
+    }
+
+    document.addEventListener("mousemove", handleMouseMove);
+    document.addEventListener("mouseup", handleMouseUp);
+
+    if (type === "map" && !expansionStateRef.current.isMapExpanded) {
+      dispatch(setIsExpanded(true));
+    }
+  }, [dispatch, containerRef, handleMouseMove, handleMouseUp]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
+      document.body.classList.remove("is-dragging-drawers");
+    };
+  }, [handleMouseMove, handleMouseUp]);
 
   return {
-    mapHeight,
-    tableHeight,
-    isDragging: !!activeDrag,
     handleMapMouseDown: handleMouseDown("map"),
     handleTableMouseDown: handleMouseDown("table"),
     toggleMap: () => dispatch(toggleExpanded()),

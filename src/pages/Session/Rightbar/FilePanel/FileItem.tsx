@@ -1,16 +1,15 @@
-import React, { useCallback } from "react";
-import { FaEye, FaEyeSlash, FaChevronDown, FaChevronRight } from "react-icons/fa";
+import React, { useCallback, useMemo } from "react";
+import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   addLayer,
   removeLayer,
   selectLayerProgress,
-  selectSelectedLayers,
   setIsExpanded,
 } from "../../../../redux/slices/mapSlice";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
-import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
+import type { SupportedFormatsMap } from "../../../../hooks/useSupportedFormats";
 import type { MapLayer } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
 import { classifyFile, getStem } from "../../../../utils/files";
@@ -22,6 +21,8 @@ import { LayerType } from "@/constants/layerTypes";
 
 interface FileItemProps {
   file: SessionFile;
+  supportedFormats: SupportedFormatsMap;
+  isSelected: boolean;
   onViewTable: () => void;
   onViewMetadata: () => void;
   onDownload: () => void;
@@ -29,36 +30,31 @@ interface FileItemProps {
   onDelete: () => void;
 }
 
-export const FileItem: React.FC<FileItemProps> = ({
+const FileItemComponent: React.FC<FileItemProps> = ({
   file,
+  supportedFormats,
+  isSelected,
   onViewTable,
   onViewMetadata,
   onDownload,
   onRename,
   onDelete,
 }) => {
-  const { data: supportedFormats = {} } = useSupportedFormats();
-  const classification = classifyFile(file.name, { 
-    kind: file.kind, 
+  const classification = useMemo(() => classifyFile(file.name, {
+    kind: file.kind,
     file_format: file.file_format,
-    supportedFormats 
-  });
+    supportedFormats,
+  }), [file.name, file.kind, file.file_format, supportedFormats]);
   const isTableFile = classification.isTable;
   const isMapFile = classification.isMap;
   const isRasterFile = classification.isRaster;
-  const isVectorFile = classification.isVector;
 
-  const selectedLayers = useSelector(selectSelectedLayers);
   const layerProgress = useSelector(selectLayerProgress);
   const dispatch = useDispatch();
   const queryClient = useQueryClient();
   const { zoomToLayer } = useZoomToLayer();
   const { id: sessionId } = useParams<{ id: string }>();
   const layerType: MapLayer["layerType"] = isRasterFile ? LayerType.RASTER : LayerType.VECTOR;
-
-  const isSelected = selectedLayers.some(
-    (f) => f.assetId === file.asset_id && f.layerType === layerType
-  );
 
   const getFileTypeIcon = () => {
     const IconComponent = classification.icon.icon;
@@ -91,10 +87,7 @@ export const FileItem: React.FC<FileItemProps> = ({
   );
 
   const toggleSelection = async (file: SessionFile) => {
-    const isCurrentlySelected = selectedLayers.some(
-      (f) => f.assetId === file.asset_id && f.layerType === layerType
-    );
-    if (isCurrentlySelected) {
+    if (isSelected) {
       if (layerProgress[file.asset_id]?.isProcessing) {
         await cancelTask(file.asset_id);
       }
@@ -130,7 +123,6 @@ export const FileItem: React.FC<FileItemProps> = ({
     >
       <div className="flex justify-between items-center">
         <div className="flex items-center space-x-1.5 min-w-0">
-          {/* Subtle spacer for flat alignment */}
           <div className="w-1" />
 
           {canMap && (
@@ -182,3 +174,15 @@ export const FileItem: React.FC<FileItemProps> = ({
     </li>
   );
 };
+
+const areFileItemPropsEqual = (prev: FileItemProps, next: FileItemProps) => {
+  return (
+    prev.file === next.file &&
+    prev.supportedFormats === next.supportedFormats &&
+    prev.isSelected === next.isSelected
+  );
+};
+
+export const FileItem = React.memo(FileItemComponent, areFileItemPropsEqual);
+
+FileItem.displayName = "FileItem";

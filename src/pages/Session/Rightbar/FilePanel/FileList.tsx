@@ -1,5 +1,6 @@
 import { Skeleton } from "@heroui/react";
 import React, { useMemo } from "react";
+import type { SupportedFormatsMap } from "../../../../hooks/useSupportedFormats";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
 import { FileItem } from "./FileItem";
@@ -10,6 +11,8 @@ interface FileListProps {
   mapConfigs?: MapConfig[];
   isLoading: boolean;
   searchQuery?: string;
+  supportedFormats: SupportedFormatsMap;
+  selectedLayerKeys: Set<string>;
   onViewTable: (file: SessionFile) => void;
   onViewMetadata: (file: SessionFile) => void;
   onDownload: (file: SessionFile) => void;
@@ -22,6 +25,8 @@ export const FileList: React.FC<FileListProps> = ({
   mapConfigs = [],
   isLoading,
   searchQuery = "",
+  supportedFormats,
+  selectedLayerKeys,
   onViewTable,
   onViewMetadata,
   onDownload,
@@ -65,6 +70,8 @@ export const FileList: React.FC<FileListProps> = ({
           <FileItem
             key={file.asset_id}
             file={file}
+            supportedFormats={supportedFormats}
+            isSelected={selectedLayerKeys.has(file.asset_id)}
             onViewTable={() => onViewTable(file)}
             onViewMetadata={() => onViewMetadata(file)}
             onDownload={() => onDownload(file)}

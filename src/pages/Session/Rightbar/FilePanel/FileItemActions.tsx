@@ -88,7 +88,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           startContent={<FaDownload />}
           onPress={onDownload}
         >
-          Export
+          Download
         </DropdownItem>
 
         <DropdownItem

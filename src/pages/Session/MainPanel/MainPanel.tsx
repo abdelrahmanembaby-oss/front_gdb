@@ -31,9 +31,6 @@ export default function MainPanel() {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const {
-    mapHeight,
-    tableHeight,
-    isDragging,
     handleMapMouseDown,
     handleTableMouseDown,
     toggleMap,
@@ -97,16 +94,12 @@ export default function MainPanel() {
             <MapSection
               isMapExpanded={isMapExpanded}
               shouldRenderMap={shouldRenderMap}
-              mapHeight={mapHeight}
-              isDragging={isDragging}
               handleMouseDown={handleMapMouseDown}
               toggleMap={toggleMap}
             />
             
             <TableSection
               isTableExpanded={isTableExpanded}
-              tableHeight={tableHeight}
-              isDragging={isDragging}
               handleMouseDown={handleTableMouseDown}
             />
           </>

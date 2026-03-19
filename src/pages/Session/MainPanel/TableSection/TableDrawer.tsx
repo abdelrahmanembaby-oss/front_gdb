@@ -10,9 +10,7 @@ import { setSelectedFeatures, selectActiveTableFile } from "@/redux/slices/mapSl
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { LayerType } from "@/constants/layerTypes";
 
-interface TableDrawerProps {
-  isDragging?: boolean;
-}
+interface TableDrawerProps {}
 
 const PAGE_SIZE = 10;
 
@@ -39,7 +37,7 @@ const formatCellValue = (value: unknown, key: string) => {
   return String(value);
 };
 
-const TableDrawer: React.FC<TableDrawerProps> = React.memo(({ isDragging }) => {
+const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const { id: sessionId } = useParams<{ id: string }>();
   const dispatch = useDispatch();
   const file = useSelector(selectActiveTableFile);
@@ -122,7 +120,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(({ isDragging }) => {
       </div>
 
       <div
-        className={`flex-1 overflow-auto custom-scrollbar relative ${isDragging ? "pointer-events-none opacity-20" : ""}`}
+        className="table-content flex-1 overflow-auto custom-scrollbar relative transition-opacity"
         style={{ contentVisibility: "auto", containIntrinsicSize: "480px" }}
       >
         {isLoading ? (

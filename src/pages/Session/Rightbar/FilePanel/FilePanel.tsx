@@ -137,6 +137,10 @@ const FilePanel = () => {
     };
   }, [allFiles, allMapConfigs, searchQuery, activeFilter, supportedFormats]);
 
+  const selectedLayerKeys = useMemo(() => {
+    return new Set(selectedLayers.map((layer) => layer.assetId));
+  }, [selectedLayers]);
+
   // 🔸 Open delete confirmation modal
   const openDeleteModal = (file: SessionFile) => {
     setFileToDelete(file);
@@ -296,6 +300,8 @@ const FilePanel = () => {
               isLoading || isFetching || isLoadingMaps || isFetchingMaps
             }
             searchQuery={searchQuery}
+            supportedFormats={supportedFormats}
+            selectedLayerKeys={selectedLayerKeys}
             onViewTable={handleViewTable}
             onViewMetadata={handleViewMetadata}
             onDownload={openDownloadModal}
@@ -351,7 +357,7 @@ const FilePanel = () => {
         onConfirm={confirmDelete}
         itemName={fileToDelete?.name}
       />
-      {/* 🧱 Export Modal */}
+      {/* 🧱 Download Modal */}
       <Modal
         isOpen={downloadModalOpen}
         onClose={cancelDownload}
@@ -360,7 +366,7 @@ const FilePanel = () => {
       >
         <ModalContent className="w-full p-3">
           <ModalHeader>
-            <h3 className="text-md font-semibold">Export File</h3>
+            <h3 className="text-md font-semibold">Download File</h3>
           </ModalHeader>
           <ModalBody className="space-y-4">
             {fileToDownload?.kind === "raster" ? (

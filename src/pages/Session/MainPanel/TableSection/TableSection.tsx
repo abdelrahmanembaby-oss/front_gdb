@@ -10,15 +10,11 @@ const TableDrawer = React.lazy(() => import("./TableDrawer"));
 
 interface TableSectionProps {
   isTableExpanded: boolean;
-  tableHeight: number;
-  isDragging: boolean;
   handleMouseDown: (e: React.MouseEvent) => void;
 }
 
 export const TableSection: React.FC<TableSectionProps> = ({
   isTableExpanded,
-  tableHeight,
-  isDragging,
   handleMouseDown,
 }) => {
   const dispatch = useDispatch();
@@ -33,8 +29,8 @@ export const TableSection: React.FC<TableSectionProps> = ({
         className="absolute bottom-0 left-0 z-40 bg-white shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] border-t border-gray-200"
         style={{
           right: `${rightOffset}px`,
-          height: isTableExpanded ? `var(--table-panel-height, ${tableHeight}%)` : "0%",
-          transition: isDragging ? "none" : "height 0.2s ease-in-out, right 0.2s ease-in-out",
+          height: isTableExpanded ? `var(--table-panel-height, 40%)` : "0%",
+          transition: `var(--drawer-transition, height 0.2s ease-in-out, right 0.2s ease-in-out)`,
           overflow: "hidden",
           visibility: isTableExpanded ? "visible" : "hidden",
         }}
@@ -45,7 +41,7 @@ export const TableSection: React.FC<TableSectionProps> = ({
             onMouseDown={handleMouseDown}
           >
             {/* 🚀 Crisp 2px highlight bar during drag */}
-            {isDragging && <div className="absolute inset-x-0 top-0 h-[2px] bg-blue-400/40" />}
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-blue-400/0 active:bg-blue-400/40 group-active:bg-blue-400/40 transition-colors" />
 
             <div className="w-16 h-1.5 bg-gray-300 rounded-full group-hover:bg-gray-500 transition-colors duration-200 z-10"></div>
           </div>
@@ -55,7 +51,7 @@ export const TableSection: React.FC<TableSectionProps> = ({
           <React.Suspense
             fallback={<div className="w-full h-full bg-gray-100 animate-pulse" />}
           >
-            <TableDrawer isDragging={isDragging} />
+            <TableDrawer />
           </React.Suspense>
         )}
         
