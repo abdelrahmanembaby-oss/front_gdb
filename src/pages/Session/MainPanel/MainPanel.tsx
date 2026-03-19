@@ -38,7 +38,6 @@ export default function MainPanel() {
     handleTableMouseDown,
     toggleMap,
     shouldRenderMap,
-    shouldRenderTable,
   } = useDrawerLayout(containerRef);
 
   const isMapExpanded = useSelector(selectIsExpanded);
@@ -106,7 +105,6 @@ export default function MainPanel() {
             
             <TableSection
               isTableExpanded={isTableExpanded}
-              shouldRenderTable={shouldRenderTable}
               tableHeight={tableHeight}
               isDragging={isDragging}
               handleMouseDown={handleTableMouseDown}

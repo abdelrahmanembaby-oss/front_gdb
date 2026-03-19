@@ -49,13 +49,6 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
 
       let vectorUrl = tokenData.url;
 
-      // 🚀 DYNAMIC MVT ENHANCEMENT
-      // If the URL points to our internal dynamic tile server, we need to append
-      // the asset ID and the tile coordinate template.
-      if (vectorUrl.includes("/tiles/dynamic")) {
-        vectorUrl = `${vectorUrl.replace(/\/$/, "")}/${targetId}/{z}/{x}/{y}.pbf?session_id=${sessionId}`;
-      }
-
       // 3. Extract metadata directly from response
       let detectedGeometry = rawMetadata.geometry_type || rawMetadata.kind || "Polygon";
       let minzoom = rawMetadata.minzoom;

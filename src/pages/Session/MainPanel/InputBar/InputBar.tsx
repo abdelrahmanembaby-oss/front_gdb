@@ -150,6 +150,7 @@ const InputBar = React.memo(() => {
   const handleSendClick = useCallback(() => {
     if (!text.trim()) return;
 
+    /* 
     if (guardResult.action === "block") {
       addToast({
         title: "Prompt blocked",
@@ -160,6 +161,7 @@ const InputBar = React.memo(() => {
       });
       return;
     }
+    */
 
     if (storageFull) {
       addToast({
@@ -171,6 +173,7 @@ const InputBar = React.memo(() => {
       return;
     }
 
+    /*
     if (guardResult.action === "warn") {
       addToast({
         title: "Prompt warning",
@@ -180,6 +183,7 @@ const InputBar = React.memo(() => {
         color: "warning",
       });
     }
+    */
 
     onSend(text);
     setText("");

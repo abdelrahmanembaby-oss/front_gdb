@@ -61,7 +61,7 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
     "resolved_sql", "sql_query", "all_geom_cols", "join_field", "geom_col",
     "layer_name", "asset_role", "is_container", "is_logical", "root_asset_id",
     "parent_asset_id", "container_asset_id", "secondary_asset_ids",
-    "has_custom_geometry", "maplibre_filter", "sample_row", "geometry_bbox", "bbox"
+    "maplibre_filter", "sample_row", "geometry_bbox", "bbox"
   ];
 
   const generalInfo = Object.entries({

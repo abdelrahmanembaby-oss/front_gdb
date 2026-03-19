@@ -106,12 +106,6 @@ export const FileItem: React.FC<FileItemProps> = ({
         if (queryState?.status === "error") {
           await queryClient.invalidateQueries({ queryKey });
         }
-      } else {
-        const queryKey = ["dynamic-vector", file.asset_id, sessionId];
-        const queryState = queryClient.getQueryState(queryKey);
-        if (queryState?.status === "error") {
-          await queryClient.invalidateQueries({ queryKey });
-        }
       }
       dispatch(addLayer({ name: file.name, assetId: file.asset_id, layerType }));
       dispatch(setIsExpanded(true));

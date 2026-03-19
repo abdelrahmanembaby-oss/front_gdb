@@ -97,7 +97,8 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     if (
       host === vectorHost ||
       host === rasterHost ||
-      host === "localhost:8002"
+      host === "localhost:8002" ||
+      host === "localhost:8000"
     ) {
       const isRasterTile = resourceType === "Tile" && url.toLowerCase().includes(".png");
       if (resourceType === "Tile") {
@@ -113,11 +114,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
 
     // 3. Internal API Authentication
     if (url.includes(config.apiBaseUrl) || url.startsWith("/api/v1/")) {
-      // Track internal dynamic tiles as VECTOR_TILE
-      if (url.includes("/tiles/dynamic/") && resourceType === "Tile") {
-        tracker.increment("VECTOR_TILE");
-      }
-
       const token = localStorage.getItem("access_token");
       if (token) {
         return { url, headers: { Authorization: `Bearer ${token}` } };

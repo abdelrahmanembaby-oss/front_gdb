@@ -197,9 +197,8 @@ export const useMapClick = () => {
           const layerMetadata = Array.isArray(rawMetadata) ? rawMetadata[0] : rawMetadata;
           
           const isLogical = !!(rawMetadata?.is_logical || layerMetadata?.is_logical);
-          const isDynamic = !!(rawMetadata?.has_custom_geometry || layerMetadata?.has_custom_geometry);
 
-          if (isLogical && !isDynamic) {
+          if (isLogical) {
             const state = map.getFeatureState({
               source: feature.source,
               sourceLayer: feature.sourceLayer,

@@ -4,7 +4,7 @@ import api from "@/axios/Axios";
 import { useParams } from "react-router-dom";
 
 /**
- * Fetches visibility for a logical (zero-materialization) layer and injects
+ * Fetches visibility for a logical vector layer and injects
  * _isVisible=true into MapLibre feature-state for each visible feature ID.
  *
  * Features NOT in the response default to hidden via the opacity expression
@@ -19,7 +19,6 @@ export const useLogicalLayerData = (assetId: string, sourceLayer: string, metada
   useEffect(() => {
     if (!map || !assetId || !metadata || metadata.length === 0) return;
     if (!metadata[0].is_logical) return;
-    if (metadata[0].has_custom_geometry) return;
 
     const sourceId = assetId;
     const targetLayerId = sourceLayer;

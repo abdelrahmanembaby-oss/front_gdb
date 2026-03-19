@@ -61,19 +61,14 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
     };
   }, [map, sourceId]);
 
-  // Get min/max zoom and bounds from metadata (use first layer's values or defaults)
+  // Get min/max zoom and bounds from metadata
   const sourceMinZoom = metadata[0]?.minzoom !== undefined ? Number(metadata[0].minzoom) : 0;
-
-  // 🔹 Overzooming Strategy:
-  // We cap the source's maxzoom (where it stops requesting data) at a reasonable limit (14)
-  // for STATIC layers to improve performance.
-  // BUT for DYNAMIC layers (geometric views), we lift the cap to 24 so users can see
-  // high-precision geometric math at all zoom levels.
-  const isDynamic = metadata.some(m => !!m.has_custom_geometry);
-  const DEFAULT_MAX_DATA_ZOOM = isDynamic ? 24 : 14;
+  
+  // 🔹 Standard Max Zoom for Static PMTiles
+  // We allow overzooming up to 24, but data requests stop at the source's maxzoom.
   const sourceMaxZoom = metadata[0]?.maxzoom !== undefined
     ? Math.min(Number(metadata[0].maxzoom), 24)
-    : DEFAULT_MAX_DATA_ZOOM;
+    : 14;
 
   let sourceBounds: any = metadata[0]?.bounds_wgs84;
   if (typeof sourceBounds === "string") {
@@ -89,8 +84,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   const sourceProps: any = {
     id: sourceId,
     type: "vector",
-    // 🚀 TEMPLATE HANDLING: MapLibre requires the 'tiles' array for raw templates.
-    // If it's a TileJSON (.json), we use the 'url' property.
+    // PMTiles are served as TileJSON (.json) via our tile server
     ...(isTemplate ? { tiles: [mvtUrl] } : { url: mvtUrl }),
     
     ...(!isTileJson ? {
@@ -120,27 +114,19 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           const geomType = resolveGeometryType(layerMeta);
           const type = getLayerType(geomType);
           
-          // Use the resolved sourceLayer from VectorLayerWrapper (single source of truth).
-          // Falls back to per-meta derivation only when rendered standalone (e.g. in tests).
-          const isDynamic = !!layerMeta.has_custom_geometry;
-          const sourceLayer = isDynamic ? "default" : (resolvedSourceLayer || layerMeta.layer_name || layerMeta.id);
+          const sourceLayer = resolvedSourceLayer || layerMeta.layer_name || layerMeta.id;
           const isLogical = !!layerMeta.is_logical;
 
-          // For logical layers: opacity is driven by _isVisible feature-state injected
-          // by useLogicalLayerData. Features without _isVisible default to hidden (null != true).
-          // 🛡️ DYNAMIC OVERRIDE: If the layer is a dynamic geometric view, we do NOT use 
-          // feature-state filtering because the MVT stream itself is already filtered/transformed.
-          const rawFilter = Array.isArray(layerMeta.maplibre_filter) ? layerMeta.maplibre_filter : null;
-          const mapFilter = !isLogical ? (rawFilter || undefined) : undefined;
-          const stateFilter = (isLogical && !isDynamic) ? ["==", ["feature-state", "_isVisible"], true] : null;
+          // For logical layers: visibility is driven by _isVisible feature-state
+          // injected by useLogicalLayerData (matching the "Filter Boundary").
+          const stateFilter = isLogical ? ["==", ["feature-state", "_isVisible"], true] : null;
 
           // Default stroke width differs per geometry type
           const strokeWidth = customStyle?.strokeWidth !== undefined
             ? customStyle.strokeWidth
             : (type === "line" ? 2 : 1);
 
-          // stateFilter is the INCLUSION condition (true = feature is in this view = show it).
-          // case: stateFilter=true → baseOpacity (shown), stateFilter=false → 0 (hidden).
+          // Inclusion condition: show if not logical, or if logical and _isVisible is true
           const getOpacity = (baseOpacity: number) => {
             if (!stateFilter) return baseOpacity;
             return ["case", stateFilter, baseOpacity, 0];
@@ -156,7 +142,6 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
                 type="fill"
                 source={sourceId}
                 source-layer={sourceLayer}
-                {...(mapFilter ? { filter: mapFilter } : {})}
                 paint={{
                   "fill-color": color,
                   "fill-opacity": getOpacity(fillOpacity),
@@ -170,7 +155,6 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
                 type="line"
                 source={sourceId}
                 source-layer={sourceLayer}
-                {...(mapFilter ? { filter: mapFilter } : {})}
                 paint={{
                   "line-color": strokeColor,
                   "line-width": strokeWidth,
@@ -190,7 +174,6 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
                 type="line"
                 source={sourceId}
                 source-layer={sourceLayer}
-                {...(mapFilter ? { filter: mapFilter } : {})}
                 paint={{
                   "line-color": strokeColor,
                   "line-width": strokeWidth,
@@ -210,7 +193,6 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
               type="circle"
               source={sourceId}
               source-layer={sourceLayer}
-              {...(mapFilter ? { filter: mapFilter } : {})}
               paint={{
                 "circle-color": color,
                 "circle-opacity": getOpacity(fillOpacity > 0 ? 1 : 0),

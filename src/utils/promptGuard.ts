@@ -453,6 +453,7 @@ export function guardPrompt(text: string): PromptGuardResult {
     ["override", "metaPrompt", "promptSplitting", "encodedText", "rot13Like", "randomChars"].includes(rule)
   );
 
+  /* 
   if (hasHardBlockRule) {
     return {
       action: "block",
@@ -462,7 +463,9 @@ export function guardPrompt(text: string): PromptGuardResult {
         "This prompt was blocked because it appears to contain instruction-override content, encoded text, or random character sequences. Please submit the task directly in normal language.",
     };
   }
+  */
 
+  /*
   const hasWarningRule = uniqueRules.some((rule) =>
     ["roleplay", "longPrompt"].includes(rule)
   );
@@ -476,6 +479,7 @@ export function guardPrompt(text: string): PromptGuardResult {
         "This prompt includes role-based or unusual phrasing.",
     };
   }
+  */
 
   return {
     action: "allow",

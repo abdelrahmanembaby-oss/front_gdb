@@ -10,7 +10,6 @@ const TableDrawer = React.lazy(() => import("./TableDrawer"));
 
 interface TableSectionProps {
   isTableExpanded: boolean;
-  shouldRenderTable: boolean;
   tableHeight: number;
   isDragging: boolean;
   handleMouseDown: (e: React.MouseEvent) => void;
@@ -18,7 +17,6 @@ interface TableSectionProps {
 
 export const TableSection: React.FC<TableSectionProps> = ({
   isTableExpanded,
-  shouldRenderTable,
   tableHeight,
   isDragging,
   handleMouseDown,
@@ -37,8 +35,8 @@ export const TableSection: React.FC<TableSectionProps> = ({
           right: `${rightOffset}px`,
           height: isTableExpanded ? `var(--table-panel-height, ${tableHeight}%)` : "0%",
           transition: isDragging ? "none" : "height 0.2s ease-in-out, right 0.2s ease-in-out",
-          overflow: "visible", 
-          visibility: isTableExpanded || shouldRenderTable ? "visible" : "hidden",
+          overflow: "hidden",
+          visibility: isTableExpanded ? "visible" : "hidden",
         }}
       >
         {isTableExpanded && (
@@ -53,11 +51,11 @@ export const TableSection: React.FC<TableSectionProps> = ({
           </div>
         )}
 
-        {shouldRenderTable && (
+        {isTableExpanded && (
           <React.Suspense
             fallback={<div className="w-full h-full bg-gray-100 animate-pulse" />}
           >
-            <TableDrawer />
+            <TableDrawer isDragging={isDragging} />
           </React.Suspense>
         )}
         
