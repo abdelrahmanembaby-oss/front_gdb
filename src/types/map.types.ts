@@ -8,6 +8,8 @@ export interface MapConfig {
   id: string;
   name: string;
   asset_id: string;
+  tile_url?: string;
+  tile_source_layer?: string;
   bounds?: [number, number, number, number];
   pmtiles_url?: string | null;
   pmtiles_asset?: string;

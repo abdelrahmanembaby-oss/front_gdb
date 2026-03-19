@@ -28,6 +28,9 @@ export interface LayerStyle {
   fillColor?: string;
   fillOpacity?: number;
   showFill?: boolean;
+  markerColor?: string;
+  markerOpacity?: number;
+  showMarkers?: boolean;
   strokeColor?: string;
   strokeWidth?: number;
   showStroke?: boolean;

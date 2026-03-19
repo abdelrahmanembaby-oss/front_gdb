@@ -1,7 +1,16 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Skeleton, Pagination } from "@heroui/react";
+import {
+  Skeleton,
+  Pagination,
+  Table,
+  TableHeader,
+  TableColumn,
+  TableBody,
+  TableRow,
+  TableCell,
+} from "@heroui/react";
 import api from "@/axios/Axios";
 import { getBasename } from "@/utils/files";
 import { TABLE_HIDDEN_COLUMNS } from "@/utils/data";
@@ -35,6 +44,47 @@ const formatCellValue = (value: unknown, key: string) => {
   }
 
   return String(value);
+};
+
+const getGeometryBounds = (geometry: GeoJSON.Geometry | null | undefined): [number, number, number, number] | null => {
+  if (!geometry) return null;
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  const visit = (coords: any): void => {
+    if (!Array.isArray(coords)) return;
+    if (typeof coords[0] === "number" && typeof coords[1] === "number") {
+      const [x, y] = coords as [number, number];
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+      return;
+    }
+    coords.forEach(visit);
+  };
+
+  const visitGeometry = (geom: GeoJSON.Geometry): void => {
+    if (geom.type === "GeometryCollection") {
+      geom.geometries.forEach(visitGeometry);
+      return;
+    }
+    visit(geom.coordinates);
+  };
+
+  visitGeometry(geometry);
+
+  if (![minX, minY, maxX, maxY].every(Number.isFinite)) return null;
+
+  if (minX === maxX && minY === maxY) {
+    const pad = 0.0025;
+    return [minX - pad, minY - pad, maxX + pad, maxY + pad];
+  }
+
+  return [minX, minY, maxX, maxY];
 };
 
 const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
@@ -82,17 +132,25 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     const fidValue = row?.[fidField] ?? row?.griidai_fid;
     if (fidValue === undefined || fidValue === null || fidValue === "") return;
 
-    zoomToLayer({ layerType: LayerType.VECTOR, assetId: file.asset_id, name: file.name, metadata: file.metadata });
-
     try {
       const { data } = await api.get("/files/feature", {
         params: { session_id: sessionId, asset_id: file.asset_id, fid: String(fidValue) },
       });
 
+      const featureBounds = getGeometryBounds(data.geometry);
+
       dispatch(setSelectedFeatures({
         type: "FeatureCollection",
         features: [{ type: "Feature", geometry: data.geometry, properties: row }],
       }));
+
+      zoomToLayer({
+        layerType: LayerType.VECTOR,
+        assetId: file.asset_id,
+        name: file.name,
+        metadata: file.metadata,
+        bounds: featureBounds,
+      });
     } catch (err) {
       console.error("Failed to highlight feature", err);
     }
@@ -106,11 +164,6 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
 
   const rows = rowsData?.rows ?? [];
   const pageCount = rowsData ? Math.max(1, Math.ceil(rowsData.total / PAGE_SIZE)) : 1;
-
-  const gridTemplateColumns = useMemo(() => {
-    if (!columns.length) return "minmax(220px, 1fr)";
-    return `repeat(${columns.length}, minmax(160px, 1fr))`;
-  }, [columns.length]);
 
   return (
     <div className="h-full w-full bg-white flex flex-col overflow-hidden relative">
@@ -128,44 +181,53 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
         ) : isError ? (
           <div className="p-10 text-center text-red-500">⚠️ Data unavailable</div>
         ) : rows.length > 0 ? (
-          <div className="min-w-max">
-            <div
-              className="sticky top-0 z-20 grid bg-white/95 backdrop-blur-sm border-b border-slate-200"
-              style={{ gridTemplateColumns }}
+          <div className="min-w-0">
+            <Table
+              aria-label="Asset rows"
+              removeWrapper
+              isHeaderSticky
+              isStriped
+              classNames={{
+                base: "min-w-max",
+                table: "min-w-max",
+                thead: "[&>tr]:bg-white/95 [&>tr]:backdrop-blur-sm",
+                th: "h-10 whitespace-nowrap border-b border-slate-200 bg-white/95 px-3 text-[10px] font-bold uppercase tracking-wide text-slate-600",
+                td: "max-w-[280px] whitespace-nowrap px-3 py-2 text-[11px] text-slate-600",
+                tr: "border-b border-slate-100/60 data-[hover=true]:bg-blue-50/40",
+              }}
+              selectionMode="none"
+              onRowAction={(key) => {
+                const rowIndex = Number(key);
+                if (Number.isInteger(rowIndex) && rowIndex >= 0 && rowIndex < rows.length) {
+                  void handleHighlight(rows[rowIndex]);
+                }
+              }}
             >
-              {columns.map((column) => (
-                <div
-                  key={column}
-                  className="flex h-10 items-center border-r border-slate-100 px-4 text-[10px] font-bold uppercase tracking-wide text-slate-600"
-                >
-                  <span className="truncate">{column}</span>
-                </div>
-              ))}
-            </div>
-
-            <div>
-              {rows.map((row, rowIndex) => (
-                <button
-                  key={`${file?.asset_id ?? "table"}-${page}-${rowIndex}`}
-                  type="button"
-                  onClick={() => handleHighlight(row)}
-                  className="grid w-full border-b border-slate-100/60 text-left transition-colors hover:bg-blue-50/40"
-                  style={{
-                    gridTemplateColumns,
-                    backgroundColor: rowIndex % 2 === 0 ? "white" : "rgba(248, 250, 252, 0.8)",
-                  }}
-                >
-                  {columns.map((column) => (
-                    <div
-                      key={`${rowIndex}-${column}`}
-                      className="flex min-h-10 items-center overflow-hidden border-r border-slate-100/40 px-4 py-2 text-[11px] text-slate-600"
-                    >
-                      <span className="truncate">{formatCellValue(row[column], column)}</span>
-                    </div>
-                  ))}
-                </button>
-              ))}
-            </div>
+              <TableHeader>
+                {columns.map((column) => (
+                  <TableColumn key={column}>{column}</TableColumn>
+                ))}
+              </TableHeader>
+              <TableBody items={rows}>
+                {(row) => {
+                  const rowIndex = rows.indexOf(row);
+                  return (
+                    <TableRow key={String(rowIndex)}>
+                      {columns.map((column) => (
+                        <TableCell key={`${rowIndex}-${column}`}>
+                          <span
+                            className="block truncate"
+                            title={formatCellValue(row[column], column)}
+                          >
+                            {formatCellValue(row[column], column)}
+                          </span>
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  );
+                }}
+              </TableBody>
+            </Table>
           </div>
         ) : (
           <div className="p-10 text-center text-slate-400 italic h-full flex items-center justify-center">No rows found.</div>

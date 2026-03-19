@@ -33,6 +33,28 @@ const getLayerType = (geomType: string): "fill" | "line" | "circle" => {
   return "circle";
 };
 
+const defaultLineWidthExpression = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  4, 0.75,
+  8, 1.25,
+  12, 2,
+  16, 3.5,
+  20, 6,
+] as const;
+
+const defaultCircleRadiusExpression = [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  4, 1.5,
+  8, 2.5,
+  12, 4.5,
+  16, 7,
+  20, 10,
+] as const;
+
 const VectorLayer: React.FC<VectorLayerProps> = ({
   layerData,
   layerIndex,
@@ -97,10 +119,15 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
 
   // Resolve shared style values once
   const color = customStyle?.fillColor || defaultColor;
+  const markerColor = customStyle?.markerColor || color;
   const strokeColor = customStyle?.strokeColor || color;
   const showFill = customStyle?.showFill !== undefined ? customStyle.showFill : true;
   const fillOpacity = showFill
     ? (customStyle?.fillOpacity !== undefined ? customStyle.fillOpacity : 0.4)
+    : 0;
+  const showMarkers = customStyle?.showMarkers !== undefined ? customStyle.showMarkers : true;
+  const markerOpacity = showMarkers
+    ? (customStyle?.markerOpacity !== undefined ? customStyle.markerOpacity : 1)
     : 0;
   const showStroke = customStyle?.showStroke !== undefined ? customStyle.showStroke : true;
   const strokeOpacity = showStroke ? 1 : 0;
@@ -124,7 +151,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           // Default stroke width differs per geometry type
           const strokeWidth = customStyle?.strokeWidth !== undefined
             ? customStyle.strokeWidth
-            : (type === "line" ? 2 : 1);
+            : (type === "line" ? defaultLineWidthExpression : 1);
 
           // Inclusion condition: show if not logical, or if logical and _isVisible is true
           const getOpacity = (baseOpacity: number) => {
@@ -191,16 +218,18 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
               minzoom={sourceMinZoom}
               maxzoom={24}
               type="circle"
-              source={sourceId}
-              source-layer={sourceLayer}
-              paint={{
-                "circle-color": color,
-                "circle-opacity": getOpacity(fillOpacity > 0 ? 1 : 0),
-                "circle-radius": circleRadius,
-                "circle-stroke-width": strokeWidth,
-                "circle-stroke-color": strokeColor,
-                "circle-stroke-opacity": getOpacity(strokeOpacity),
-              }}
+                source={sourceId}
+                source-layer={sourceLayer}
+                paint={{
+                  "circle-color": markerColor,
+                  "circle-opacity": getOpacity(markerOpacity),
+                  "circle-radius": customStyle?.circleRadius !== undefined
+                    ? circleRadius
+                    : defaultCircleRadiusExpression,
+                  "circle-stroke-width": strokeWidth,
+                  "circle-stroke-color": strokeColor,
+                  "circle-stroke-opacity": getOpacity(strokeOpacity),
+                }}
             />,
           ];
         })}

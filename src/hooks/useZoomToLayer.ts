@@ -20,6 +20,7 @@ type ZoomTarget =
       name: string;
       assetId?: string;
       metadata?: any;
+      bounds?: any;
     }
   | { layerType: typeof LayerType.THEMATIC; mapConfig: MapConfig };
 
@@ -105,7 +106,7 @@ const zoomToLayer = useCallback(
     if (target.layerType === LayerType.VECTOR) {
       const assetId = target.assetId || target.name;
       const metadata = target.metadata || (assetId ? vectorLayersMetadata[assetId] : null);
-      const bounds = getBoundsFromMetadata(metadata);
+      const bounds = target.bounds || getBoundsFromMetadata(metadata);
 
       dispatch(
         requestZoomToLayer({

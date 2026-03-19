@@ -28,6 +28,9 @@ const SymbologyEditor: React.FC<SymbologyEditorProps> = ({
   const fillColor = currentStyle.fillColor || defaultColor;
   const fillOpacity = currentStyle.fillOpacity !== undefined ? currentStyle.fillOpacity : 0.4;
   const showFill = currentStyle.showFill !== undefined ? currentStyle.showFill : true;
+  const markerColor = currentStyle.markerColor || fillColor;
+  const markerOpacity = currentStyle.markerOpacity !== undefined ? currentStyle.markerOpacity : 1;
+  const showMarkers = currentStyle.showMarkers !== undefined ? currentStyle.showMarkers : true;
 
   const strokeColor = currentStyle.strokeColor || fillColor;
   const strokeWidth = currentStyle.strokeWidth !== undefined ? currentStyle.strokeWidth : 1;
@@ -41,7 +44,8 @@ const SymbologyEditor: React.FC<SymbologyEditorProps> = ({
 
   const showAll = geometryTypes.length === 0 || (!hasPolygon && !hasLine && !hasPoint);
 
-  const showFillSection = showAll || hasPolygon || hasPoint;
+  const showFillSection = showAll || hasPolygon;
+  const showMarkerSection = showAll || hasPoint;
   const showRadiusSection = showAll || hasPoint;
   const borderLabel = !showAll && !hasPolygon && !hasPoint && hasLine ? "Stroke" : "Border";
 
@@ -124,7 +128,60 @@ const SymbologyEditor: React.FC<SymbologyEditorProps> = ({
             </div>
           )}
 
-          <div className={`flex flex-col gap-3 ${showFillSection ? "border-t pt-3" : ""}`}>
+          {showMarkerSection && (
+            <div className={`flex flex-col gap-3 ${showFillSection ? "border-t pt-3" : ""}`}>
+              <div className="flex justify-between items-center">
+                <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Markers</label>
+                <Checkbox
+                  size="sm"
+                  isSelected={showMarkers}
+                  onValueChange={(val) => handleChange({ showMarkers: val })}
+                >
+                  <span className="text-[10px] text-gray-400">Show</span>
+                </Checkbox>
+              </div>
+
+              {showMarkers && (
+                <>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="color"
+                      value={markerColor}
+                      onChange={(e) => handleChange({ markerColor: e.target.value })}
+                      className="w-8 h-8 rounded cursor-pointer border-none p-0 bg-transparent"
+                    />
+                    <Input
+                      size="sm"
+                      variant="bordered"
+                      className="flex-1"
+                      value={markerColor}
+                      onChange={(e) => handleChange({ markerColor: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] font-medium text-gray-400 uppercase">Opacity</span>
+                      <span className="text-xs font-medium bg-gray-100 px-1.5 py-0.5 rounded text-gray-600">
+                        {Math.round(markerOpacity * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={markerOpacity}
+                      onChange={(e) => handleChange({ markerOpacity: parseFloat(e.target.value) })}
+                      className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          <div className={`flex flex-col gap-3 ${(showFillSection || showMarkerSection) ? "border-t pt-3" : ""}`}>
             <div className="flex justify-between items-center">
               <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">
                 {borderLabel}
@@ -210,6 +267,9 @@ const SymbologyEditor: React.FC<SymbologyEditorProps> = ({
                   fillColor: undefined,
                   fillOpacity: undefined,
                   showFill: undefined,
+                  markerColor: undefined,
+                  markerOpacity: undefined,
+                  showMarkers: undefined,
                   strokeColor: undefined,
                   strokeWidth: undefined,
                   showStroke: undefined,
