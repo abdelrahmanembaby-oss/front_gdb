@@ -19,9 +19,16 @@ import {
   Select,
   SelectItem,
   Tooltip,
+  Spinner,
+  Modal,
+  ModalContent,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
+  useDisclosure,
 } from "@heroui/react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { 
   FaArrowLeft, 
   FaFilter, 
@@ -38,11 +45,14 @@ import {
   FaFileAlt,
   FaInfoCircle,
   FaSync,
-  FaLevelUpAlt
+  FaCalendarAlt,
+  FaRobot,
+  FaCode
 } from "react-icons/fa";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { JobPerformanceReportItem, JobPerformanceReportRequest, PaginatedJobPerformanceResponse, Job } from "../../types/api.types";
+import { addToast } from "@heroui/react";
 
 // Extended item to track nesting level
 interface DisplayItem extends JobPerformanceReportItem {
@@ -67,38 +77,84 @@ const toCpuAllocationPercent = (cpuPercent?: number | null, allocatedCpu?: numbe
   return cpuPercent / allocatedCpu;
 };
 
+const getUtilizationColor = (percent: number) => {
+  if (percent < 10) return "danger"; // Extreme under-utilization (over-paying)
+  if (percent < 30) return "warning"; // Moderate under-utilization
+  return "success"; // Healthy utilization
+};
+
 export default function DevPerformance() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  
+  // 🔹 Sync State with URL Params
   const jobIdFromUrl = searchParams.get("jobId");
   const statusFromUrl = searchParams.get("status") || "all";
+  const pageFromUrl = Number(searchParams.get("p")) || 1;
+  const pageSizeFromUrl = Number(searchParams.get("ps")) || 20;
+  const startFromUrl = searchParams.get("start") || (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 7);
+    return d.toISOString().slice(0, 10);
+  })();
+  const endFromUrl = searchParams.get("end") || new Date().toISOString().slice(0, 10);
+  const searchFromUrl = searchParams.get("q") || "";
 
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
   const [expandedTasks, setExpandedTasks] = useState<Set<string>>(new Set());
   const [subtasksCache, setSubtasksCache] = useState<Record<string, JobPerformanceReportItem[]>>({});
   const [loadingSubtasks, setLoadingSubtasks] = useState<Set<string>>(new Set());
   
-  // Date State (Defaults to last 7 days)
-  const [startDate, setStartDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 7);
-    return d.toISOString().slice(0, 10);
-  });
-  const [endDate, setEndDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [searchInput, setSearchInput] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
+  const { isOpen: isAiModalOpen, onOpen: onAiModalOpen, onClose: onAiModalClose } = useDisclosure();
+  const [viewingAiCall, setViewingAiCall] = useState<{name: string, args: any} | null>(null);
+
+  // UI-only local state for search input responsiveness
+  const [searchInput, setSearchInput] = useState(searchFromUrl);
   
-  // 🔹 Debounced Search Effect
+  // Helper to update URL params and reset page
+  const updateParams = useCallback((updates: Record<string, string | null>, resetPage = true) => {
+    const next = new URLSearchParams(searchParams);
+    Object.entries(updates).forEach(([key, val]) => {
+      if (val === null || val === "all" || val === "") next.delete(key);
+      else next.set(key, val);
+    });
+    if (resetPage) next.delete("p");
+    setSearchParams(next);
+  }, [searchParams, setSearchParams]);
+
+  // 🔹 Debounced Search Sync to URL
   useEffect(() => {
     const handler = setTimeout(() => {
-      setSearchTerm(searchInput);
-      setPage(1);
+      if (searchInput !== searchFromUrl) {
+        updateParams({ q: searchInput || null });
+      }
     }, 500);
     return () => clearTimeout(handler);
-  }, [searchInput]);
+  }, [searchInput, searchFromUrl, updateParams]);
 
-  const [isQueryEnabled, setIsQueryEnabled] = useState(true);
+  // Sync search input if URL changes externally (e.g. back button)
+  useEffect(() => {
+    setSearchInput(searchFromUrl);
+  }, [searchFromUrl]);
+
+  const setDatePreset = useCallback((preset: "24h" | "7d" | "1m") => {
+    const end = new Date();
+    const start = new Date();
+    
+    if (preset === "24h") {
+      start.setDate(start.getDate() - 1);
+    } else if (preset === "7d") {
+      start.setDate(start.getDate() - 7);
+    } else if (preset === "1m") {
+      start.setDate(1); // 1st of current month
+    }
+
+    updateParams({
+      start: start.toISOString().slice(0, 10),
+      end: end.toISOString().slice(0, 10),
+    });
+  }, [updateParams]);
+
+  const [isQueryEnabled] = useState(true);
 
   // Fetch Jobs for the dropdown
   const { data: jobs } = useQuery({
@@ -111,16 +167,16 @@ export default function DevPerformance() {
 
   // Fetch Root Report
   const { data: reportData, isFetching, refetch } = useQuery({
-    queryKey: ["job-performance-report", startDate, endDate, jobIdFromUrl, statusFromUrl, searchTerm, page, pageSize],
+    queryKey: ["job-performance-report", startFromUrl, endFromUrl, jobIdFromUrl, statusFromUrl, searchFromUrl, pageFromUrl, pageSizeFromUrl],
     queryFn: async () => {
       const payload: JobPerformanceReportRequest = {
-        start_date: new Date(`${startDate}T00:00:00Z`).toISOString(),
-        end_date: new Date(`${endDate}T23:59:59Z`).toISOString(),
+        start_date: new Date(`${startFromUrl}T00:00:00Z`).toISOString(),
+        end_date: new Date(`${endFromUrl}T23:59:59Z`).toISOString(),
         job_id: jobIdFromUrl ? Number(jobIdFromUrl) : undefined,
         status: statusFromUrl !== "all" ? statusFromUrl : undefined,
-        search: searchTerm || undefined,
-        page,
-        page_size: pageSize,
+        search: searchFromUrl || undefined,
+        page: pageFromUrl,
+        page_size: pageSizeFromUrl,
       };
       const res = await api.post<PaginatedJobPerformanceResponse>("/dev/reports/performance", payload);
       return res.data;
@@ -136,8 +192,8 @@ export default function DevPerformance() {
     setLoadingSubtasks(prev => new Set(prev).add(parentId));
     try {
       const payload: JobPerformanceReportRequest = {
-        start_date: new Date(`${startDate}T00:00:00Z`).toISOString(),
-        end_date: new Date(`${endDate}T23:59:59Z`).toISOString(),
+        start_date: new Date(`${startFromUrl}T00:00:00Z`).toISOString(),
+        end_date: new Date(`${endFromUrl}T23:59:59Z`).toISOString(),
         parent_id: parentId,
         page: 1,
         page_size: 100
@@ -172,7 +228,6 @@ export default function DevPerformance() {
   const displayItems = useMemo(() => {
     const rawItems = reportData?.items || [];
     
-    // 1. Identify "Retries" (tasks that are escalations of others in the same list)
     const escalatedIds = new Set(rawItems.filter(i => i.escalated_from_id).map(i => i.task_id));
     const retriesBySource: Record<string, JobPerformanceReportItem[]> = {};
     
@@ -187,24 +242,18 @@ export default function DevPerformance() {
 
     const processItem = (item: JobPerformanceReportItem, depth: number) => {
       flat.push({ ...item, depth });
-      
-      // A. Show normal subtasks
       if (expandedTasks.has(item.task_id)) {
         const children = subtasksCache[item.task_id] || [];
         children.forEach(child => processItem(child, depth + 1));
       }
-
-      // B. Show Virtual "Escalation" Thread (Auto-expand escalations for visibility)
       const retries = retriesBySource[item.task_id] || [];
       retries.forEach(retry => {
-        // Only nest if it's not already in the tree (prevent loops)
         if (retry.task_id !== item.task_id) {
           processItem(retry, depth + 1);
         }
       });
     };
 
-    // 2. Only start processing from non-escalated items (the sources)
     rawItems.forEach(rootItem => {
       if (!escalatedIds.has(rootItem.task_id)) {
         processItem(rootItem, 0);
@@ -269,30 +318,51 @@ export default function DevPerformance() {
                   isClearable
                   onClear={() => {
                     setSearchInput("");
-                    setSearchTerm("");
+                    updateParams({ q: null });
                   }}
                   classNames={{label: "text-xs font-semibold uppercase text-slate-500"}}
                 />
               </div>
-              <Input type="date" label="Start Date" labelPlacement="outside" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-44" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} />
-              <Input type="date" label="End Date" labelPlacement="outside" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-44" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} />
-              <Select label="Hardware Tier" labelPlacement="outside" placeholder="All Tiers" selectedKeys={jobIdFromUrl ? [jobIdFromUrl] : []} className="w-48" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} onSelectionChange={(keys) => {
-                const selected = Array.from(keys)[0] as string;
-                if (selected) searchParams.set("jobId", selected);
-                else searchParams.delete("jobId");
-                setSearchParams(searchParams);
-                setPage(page); // keep page
-              }}>
-                {(jobs || []).map(j => <SelectItem key={j.id} textValue={j.name}>{j.name} ({j.cpu} vCPU, {j.memory_mib/1024}GB)</SelectItem>)}
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[10px] font-bold uppercase text-slate-500 tracking-tight">Quick Ranges</span>
+                <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg h-10 border border-slate-200">
+                  <Button size="sm" variant="flat" className="h-full min-w-0 px-2.5 text-[10px] font-black bg-white shadow-sm hover:bg-slate-50" onPress={() => setDatePreset("24h")}>24H</Button>
+                  <Button size="sm" variant="flat" className="h-full min-w-0 px-2.5 text-[10px] font-black bg-white shadow-sm hover:bg-slate-50" onPress={() => setDatePreset("7d")}>7D</Button>
+                  <Button size="sm" variant="flat" className="h-full min-w-0 px-2.5 text-[10px] font-black bg-white shadow-sm hover:bg-slate-50" onPress={() => setDatePreset("1m")}>1M</Button>
+                </div>
+              </div>
+
+              <Input type="date" label="Start Date" labelPlacement="outside" value={startFromUrl} onChange={(e) => updateParams({ start: e.target.value })} className="w-44" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} />
+              <Input type="date" label="End Date" labelPlacement="outside" value={endFromUrl} onChange={(e) => updateParams({ end: e.target.value })} className="w-44" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} />
+              
+              <Select 
+                label="Hardware Tier" 
+                labelPlacement="outside" 
+                placeholder="All Tiers" 
+                selectedKeys={jobIdFromUrl ? [jobIdFromUrl] : []} 
+                className="w-48" 
+                classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} 
+                onSelectionChange={(keys) => {
+                  const selected = Array.from(keys)[0] as string;
+                  updateParams({ jobId: selected || null });
+                }}
+              >
+                {(jobs || []).map(j => <SelectItem key={String(j.id)} textValue={j.name}>{j.name} ({j.cpu} vCPU, {j.memory_mib/1024}GB)</SelectItem>)}
               </Select>
 
-              <Select label="Task Status" labelPlacement="outside" placeholder="All Status" selectedKeys={[statusFromUrl]} className="w-40" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} onSelectionChange={(keys) => {
-                const selected = Array.from(keys)[0] as string;
-                if (selected && selected !== "all") searchParams.set("status", selected);
-                else searchParams.delete("status");
-                setSearchParams(searchParams);
-                setPage(1);
-              }}>
+              <Select 
+                label="Task Status" 
+                labelPlacement="outside" 
+                placeholder="All Status" 
+                selectedKeys={[statusFromUrl]} 
+                className="w-40" 
+                classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} 
+                onSelectionChange={(keys) => {
+                  const selected = Array.from(keys)[0] as string;
+                  updateParams({ status: selected || null });
+                }}
+              >
                 <SelectItem key="all">All</SelectItem>
                 <SelectItem key="SUCCESS">Success</SelectItem>
                 <SelectItem key="FAILURE">Failure</SelectItem>
@@ -310,16 +380,14 @@ export default function DevPerformance() {
                 >
                   <FaSync size={14} className={isFetching ? "animate-spin" : ""} />
                 </Button>
-                {(jobIdFromUrl || statusFromUrl !== "all") && (
+                {(jobIdFromUrl || statusFromUrl !== "all" || searchFromUrl || searchParams.has("start") || searchParams.has("end")) && (
                   <Button 
                     isIconOnly
                     color="danger" 
                     variant="flat" 
                     onPress={() => { 
-                      searchParams.delete("jobId"); 
-                      searchParams.delete("status"); 
-                      setSearchParams(searchParams); 
-                      setPage(1); 
+                      setSearchParams(new URLSearchParams()); 
+                      setSearchInput("");
                     }}
                     className="h-10 w-10"
                     title="Clear Filters"
@@ -392,6 +460,23 @@ export default function DevPerformance() {
                           <span className={`font-bold ${item.depth === 0 ? 'text-slate-900' : 'text-slate-600 text-sm'}`}>
                             {item.tool_name.replace(/_/g, ' ').toUpperCase()}
                           </span>
+                          {item.ai_context && (
+                            <Button
+                              size="sm"
+                              variant="flat"
+                              color="primary"
+                              className="h-5 min-w-0 px-1.5 bg-blue-50 text-blue-600 border border-blue-100"
+                              onPress={() => {
+                                setViewingAiCall(item.ai_context || null);
+                                onAiModalOpen();
+                              }}
+                            >
+                              <div className="flex items-center gap-1">
+                                <FaRobot size={10} />
+                                <span className="text-[9px] font-black tracking-tighter">AI CALL</span>
+                              </div>
+                            </Button>
+                          )}
                           {item.escalated_from_id && (
                             <Chip size="sm" color="warning" variant="flat" className="h-4 text-[8px] font-black uppercase px-1">Auto-Escalated</Chip>
                           )}
@@ -469,7 +554,6 @@ export default function DevPerformance() {
                                 </Button>
                               </PopoverTrigger>
                               <PopoverContent className="p-0 border border-slate-200 shadow-2xl overflow-hidden w-[400px] bg-white rounded-xl">
-                                {/* Clean Audit Header */}
                                 <div className="bg-slate-900 px-5 py-4 flex justify-between items-center w-full">
                                   <div className="flex items-center gap-3">
                                     <div className="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center border border-blue-500/30">
@@ -487,7 +571,6 @@ export default function DevPerformance() {
                                 </div>
 
                                 <div className="max-h-[450px] overflow-y-auto custom-scrollbar w-full">
-                                  {/* Inputs Section */}
                                   {item.io_metrics.inputs?.length > 0 && (
                                     <div className="p-5 border-b border-slate-100 w-full">
                                       <div className="flex items-center gap-2 mb-4 w-full">
@@ -507,7 +590,6 @@ export default function DevPerformance() {
                                     </div>
                                   )}
                                   
-                                  {/* Outputs Section */}
                                   {item.io_metrics.outputs?.length > 0 && (
                                     <div className="p-5 bg-slate-50/30 w-full">
                                       <div className="flex items-center gap-2 mb-4 w-full">
@@ -556,45 +638,62 @@ export default function DevPerformance() {
                     </span>
                   </TableCell>
                   <TableCell>
-                    <div className="flex flex-col gap-2 font-mono">
+                    <div className="flex flex-col gap-3 font-mono min-w-[140px]">
                       {/* Technical CPU */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-1">
-                          <span className="text-slate-400 font-bold text-[9px] uppercase tracking-tighter">CPU</span>
-                          <Tooltip
-                            content={
-                              <div className="max-w-[220px] text-[11px] leading-relaxed">
-                                <div>CPU usage is shown as percent of allocated vCPU.</div>
-                                <div className="mt-1">This task was allocated {item.allocated_cpu} vCPU.</div>
-                                <div className="mt-1">Raw process CPU can exceed 100% when multiple cores are used.</div>
-                              </div>
-                            }
-                            placement="top"
-                          >
-                            <span className="text-slate-300 hover:text-slate-500 cursor-help">
-                              <FaInfoCircle size={10} />
-                            </span>
-                          </Tooltip>
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-start justify-between">
+                          <div className="flex items-center gap-1">
+                            <span className="text-slate-400 font-bold text-[9px] uppercase tracking-tighter">CPU</span>
+                            <Tooltip
+                              content={
+                                <div className="max-w-[220px] text-[11px] leading-relaxed">
+                                  <div>CPU usage is shown as percent of allocated vCPU.</div>
+                                  <div className="mt-1">This task was allocated {item.allocated_cpu} vCPU.</div>
+                                  <div className="mt-1">Raw process CPU can exceed 100% when multiple cores are used.</div>
+                                </div>
+                              }
+                              placement="top"
+                            >
+                              <span className="text-slate-300 hover:text-slate-500 cursor-help">
+                                <FaInfoCircle size={10} />
+                              </span>
+                            </Tooltip>
+                          </div>
+                          <div className="text-right">
+                            <div className={`text-[11px] font-bold ${toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu) < 10 ? 'text-danger' : 'text-slate-700'}`}>
+                              {toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu).toFixed(1)}%
+                            </div>
+                          </div>
                         </div>
-                        <div className="text-right">
-                          <div className="text-[12px] font-bold text-slate-700">
-                            {toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu).toFixed(1)}%
-                          </div>
-                          <div className="text-[10px] text-slate-500 whitespace-nowrap">
-                            min {toCpuAllocationPercent(item.performance_metrics?.cpu_min, item.allocated_cpu).toFixed(0)} – max {toCpuAllocationPercent(item.performance_metrics?.cpu_max, item.allocated_cpu).toFixed(0)}%
-                          </div>
+                        <Progress 
+                          size="sm"
+                          value={Math.min(100, toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu))} 
+                          color={getUtilizationColor(toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu))}
+                          className="h-1"
+                        />
+                        <div className="text-[8px] text-slate-400 text-right uppercase font-bold tracking-tighter">
+                          Peak: {toCpuAllocationPercent(item.performance_metrics?.cpu_max, item.allocated_cpu).toFixed(0)}%
                         </div>
                       </div>
+
                       {/* Technical RAM */}
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="text-slate-400 font-bold text-[9px] uppercase tracking-tighter">RAM</span>
-                        <div className="text-right">
-                          <div className="text-[12px] font-bold text-slate-700">
-                            {((item.performance_metrics?.mem_avg_mib || 0) / item.allocated_mem_mib * 100).toFixed(1)}%
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-start justify-between">
+                          <span className="text-slate-400 font-bold text-[9px] uppercase tracking-tighter">RAM</span>
+                          <div className="text-right">
+                            <div className={`text-[11px] font-bold ${((item.performance_metrics?.mem_avg_mib || 0) / item.allocated_mem_mib * 100) < 10 ? 'text-danger' : 'text-slate-700'}`}>
+                              {((item.performance_metrics?.mem_avg_mib || 0) / item.allocated_mem_mib * 100).toFixed(1)}%
+                            </div>
                           </div>
-                          <div className="text-[10px] text-slate-500 whitespace-nowrap">
-                            min {((item.performance_metrics?.mem_min_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)} – max {((item.performance_metrics?.mem_max_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)}%
-                          </div>
+                        </div>
+                        <Progress 
+                          size="sm"
+                          value={Math.min(100, (item.performance_metrics?.mem_avg_mib || 0) / item.allocated_mem_mib * 100)} 
+                          color={getUtilizationColor((item.performance_metrics?.mem_avg_mib || 0) / item.allocated_mem_mib * 100)}
+                          className="h-1"
+                        />
+                        <div className="text-[8px] text-slate-400 text-right uppercase font-bold tracking-tighter">
+                          Peak: {((item.performance_metrics?.mem_max_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)}%
                         </div>
                       </div>
                     </div>
@@ -688,11 +787,81 @@ export default function DevPerformance() {
         </Card>
 
         {/* Pagination */}
-        {reportData && reportData.total > pageSize && (
+        {reportData && reportData.total > pageSizeFromUrl && (
           <div className="mt-8 flex justify-center">
-            <Pagination total={Math.ceil(reportData.total / pageSize)} page={page} showControls aria-label="Pagination" onChange={(p) => setPage(p)} />
+            <Pagination total={Math.ceil(reportData.total / pageSizeFromUrl)} page={pageFromUrl} showControls aria-label="Pagination" onChange={(p) => updateParams({ p: String(p) }, false)} />
           </div>
         )}
+
+        {/* AI Context Modal */}
+        <Modal 
+          isOpen={isAiModalOpen} 
+          onClose={onAiModalClose}
+          size="2xl"
+          scrollBehavior="inside"
+          backdrop="blur"
+          classNames={{
+            base: "border border-slate-200 shadow-2xl rounded-2xl",
+            header: "border-b border-slate-100 bg-slate-50/50",
+            footer: "border-t border-slate-100 bg-slate-50/50"
+          }}
+        >
+          <ModalContent>
+            {(onClose) => (
+              <>
+                <ModalHeader className="flex flex-col gap-1">
+                  <div className="flex items-center gap-2 text-primary">
+                    <FaRobot />
+                    <span className="text-lg font-black uppercase tracking-tight">AI Tool Call Analysis</span>
+                  </div>
+                  <p className="text-xs text-slate-500 font-normal">Review the exact arguments the Agent generated for this tool.</p>
+                </ModalHeader>
+                <ModalBody className="py-6">
+                  {viewingAiCall && (
+                    <div className="space-y-6">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-slate-100 rounded-lg">
+                          <FaCode className="text-slate-600" />
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Target Tool</span>
+                          <span className="text-lg font-black text-slate-800 font-mono">{viewingAiCall.name}</span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Arguments (JSON)</span>
+                          <Button 
+                            size="sm" 
+                            variant="light" 
+                            className="h-6 text-[10px] font-bold text-primary"
+                            onPress={() => {
+                              navigator.clipboard.writeText(JSON.stringify(viewingAiCall.args, null, 2));
+                              addToast({ title: "Arguments Copied", color: "success", size: "sm" });
+                            }}
+                          >
+                            Copy JSON
+                          </Button>
+                        </div>
+                        <div className="bg-slate-900 rounded-xl p-5 overflow-auto custom-scrollbar border border-slate-800">
+                          <pre className="text-[12px] font-mono text-blue-300 leading-relaxed">
+                            {JSON.stringify(viewingAiCall.args, null, 2)}
+                          </pre>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </ModalBody>
+                <ModalFooter>
+                  <Button color="primary" variant="flat" onPress={onClose} className="font-bold">
+                    Done
+                  </Button>
+                </ModalFooter>
+              </>
+            )}
+          </ModalContent>
+        </Modal>
       </div>
     </div>
   );

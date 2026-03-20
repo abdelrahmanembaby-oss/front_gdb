@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
-import { Button, Input, Popover, PopoverContent, PopoverTrigger, Spinner } from "@heroui/react";
+import { Button, Popover, PopoverContent, PopoverTrigger, Spinner } from "@heroui/react";
 import { FaSlidersH, FaTimes } from "react-icons/fa";
 import api from "@/axios/Axios";
 import { updateThematicLayerConfig } from "@/redux/slices/mapSlice";
@@ -25,20 +25,6 @@ const MAP_TYPES = [
   { value: "categorical", label: "Categorical" },
 ];
 
-const CLASSIFICATION = [
-  { value: "quantile", label: "Quantile" },
-  { value: "equal_interval", label: "Equal Interval" },
-  { value: "jenks", label: "Jenks" },
-  { value: "stddev", label: "Std Dev" },
-];
-
-const NORMALIZE = [
-  { value: "none", label: "None" },
-  { value: "divide", label: "Divide By Field" },
-  { value: "per_area", label: "Per Area" },
-  { value: "per_length", label: "Per Length" },
-];
-
 interface ThematicStyleEditorProps {
   mapConfig: MapConfig;
   sessionId?: string;
@@ -56,56 +42,22 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
   const [saving, setSaving] = useState(false);
 
   const legendType = mapConfig.legend?.type || "binned";
-  const initialBins = useMemo(() => {
-    if (typeof mapConfig.num_bins === "number") return mapConfig.num_bins;
-    const items = mapConfig.legend?.items;
-    if (Array.isArray(items) && items.length > 1) {
-      return legendType === "binned" ? items.length : items.length;
-    }
-    return 5;
-  }, [legendType, mapConfig.num_bins, mapConfig.legend?.items]);
-
   const [mapType, setMapType] = useState(mapConfig.map_type || legendType);
-  const [classification, setClassification] = useState(
-    mapConfig.classification_method || mapConfig.legend?.classification || "quantile"
-  );
-  const [numBins, setNumBins] = useState(initialBins);
   const [colorScheme, setColorScheme] = useState(mapConfig.color_scheme || "YlOrRd");
-  const [normalizeMode, setNormalizeMode] = useState(
-    mapConfig.normalize_mode || mapConfig.legend?.normalize_mode || "none"
-  );
-  const [normalizeBy, setNormalizeBy] = useState(mapConfig.normalize_by || "");
   const [opacity, setOpacity] = useState<number>(mapConfig.opacity ?? 0.7);
 
   useEffect(() => {
     const nextLegendType = mapConfig.legend?.type || "binned";
     setMapType(mapConfig.map_type || nextLegendType);
-    setClassification(mapConfig.classification_method || mapConfig.legend?.classification || "quantile");
-    const items = mapConfig.legend?.items;
-    const nextBins = typeof mapConfig.num_bins === "number"
-      ? mapConfig.num_bins
-      : (Array.isArray(items) && items.length > 1 ? items.length : 5);
-    setNumBins(nextBins);
     setColorScheme(mapConfig.color_scheme || "YlOrRd");
-    setNormalizeMode(mapConfig.normalize_mode || mapConfig.legend?.normalize_mode || "none");
-    setNormalizeBy(mapConfig.normalize_by || "");
     setOpacity(mapConfig.opacity ?? 0.7);
   }, [
     mapConfig.id,
     mapConfig.legend,
     mapConfig.map_type,
-    mapConfig.classification_method,
-    mapConfig.num_bins,
     mapConfig.color_scheme,
-    mapConfig.normalize_mode,
-    mapConfig.normalize_by,
     mapConfig.opacity,
   ]);
-
-  const supportsBins = mapType === "binned" || mapType === "gradient";
-  const supportsClassification = supportsBins;
-  const supportsNormalization = mapType !== "categorical";
-  const canSave = !(supportsNormalization && normalizeMode === "divide" && !normalizeBy.trim());
 
   const handleSave = async () => {
     setSaving(true);
@@ -113,16 +65,8 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
       const payload: Record<string, any> = {
         map_type: mapType,
         color_scheme: colorScheme,
+        opacity: opacity,
       };
-      if (supportsBins) payload.num_bins = numBins;
-      if (supportsClassification) payload.classification_method = classification;
-      if (supportsNormalization) {
-        payload.normalize_mode = normalizeMode;
-        if (normalizeMode === "divide") payload.normalize_by = normalizeBy;
-      } else {
-        payload.normalize_mode = "none";
-      }
-      if (opacity !== undefined) payload.opacity = opacity;
 
       const { data } = await api.patch(
         `/visualizations/maps/config/${mapConfig.id}`,
@@ -181,35 +125,6 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
             </select>
           </div>
 
-          {supportsClassification && (
-            <div className="flex flex-col gap-2">
-              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Classification</label>
-              <select
-                className="w-full rounded-md border border-gray-200 bg-white px-2 py-1.5 text-sm"
-                value={classification}
-                onChange={(e) => setClassification(e.target.value)}
-              >
-                {CLASSIFICATION.map((c) => (
-                  <option key={c.value} value={c.value}>{c.label}</option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {supportsBins && (
-            <div className="flex flex-col gap-2">
-              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Bins</label>
-              <Input
-                size="sm"
-                type="number"
-                min={2}
-                max={12}
-                value={String(numBins)}
-                onChange={(e) => setNumBins(Math.max(2, Math.min(12, Number(e.target.value) || 2)))}
-              />
-            </div>
-          )}
-
           <div className="flex flex-col gap-2">
             <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Color Scheme</label>
             <select
@@ -222,29 +137,6 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
               ))}
             </select>
           </div>
-
-          {supportsNormalization && (
-            <div className="flex flex-col gap-2">
-              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Normalization</label>
-              <select
-                className="w-full rounded-md border border-gray-200 bg-white px-2 py-1.5 text-sm"
-                value={normalizeMode}
-                onChange={(e) => setNormalizeMode(e.target.value)}
-              >
-                {NORMALIZE.map((n) => (
-                  <option key={n.value} value={n.value}>{n.label}</option>
-                ))}
-              </select>
-              {normalizeMode === "divide" && (
-                <Input
-                  size="sm"
-                  placeholder="Normalize by column"
-                  value={normalizeBy}
-                  onChange={(e) => setNormalizeBy(e.target.value)}
-                />
-              )}
-            </div>
-          )}
 
           <div className="flex flex-col gap-2">
             <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Opacity</label>
@@ -263,7 +155,7 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
             <Button size="sm" variant="flat" onPress={() => setIsOpen(false)}>
               Cancel
             </Button>
-            <Button size="sm" color="primary" onPress={handleSave} isDisabled={saving || !canSave}>
+            <Button size="sm" color="primary" onPress={handleSave} isDisabled={saving}>
               {saving ? <Spinner size="sm" /> : "Update Map"}
             </Button>
           </div>

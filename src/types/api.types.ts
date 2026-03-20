@@ -432,6 +432,11 @@ export interface JobPerformanceReportItem {
     files_processed?: number;
   } | null;
 
+  ai_context?: {
+    name: string;
+    args: Record<string, any>;
+  } | null;
+
   // Data Footprint (Legacy compat / derived)
   bytes_processed?: number | null;
   file_count?: number | null;

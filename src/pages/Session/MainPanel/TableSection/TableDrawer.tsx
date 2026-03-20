@@ -149,7 +149,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
       const params: any = { 
         session_id: sessionId, 
         asset_id: file.asset_id, 
-        page, 
+        page: showSelectedOnly ? 1 : page, 
         page_size: PAGE_SIZE 
       };
 
@@ -173,38 +173,48 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     placeholderData: (previousData) => previousData,
   });
 
-  const handleSelection = useCallback(async (selectedRows: Record<string, unknown>[]) => {
-    if (!file || !sessionId || selectedRows.length === 0) {
-      if (selectedRows.length === 0) {
-        dispatch(setSelectedFeatures(null));
-      }
+  const handleMergedSelection = useCallback(async (mergedFids: Set<string>) => {
+    if (!file || !sessionId) return;
+
+    if (mergedFids.size === 0) {
+      dispatch(setSelectedFeatures(null));
       return;
     }
 
-    const fids = selectedRows.map(row => String(row?.[fidField] ?? row?.griidai_fid)).join(",");
+    // Reuse geometries already in Redux — never re-fetch what we have
+    const existingFeatures: GeoJSON.Feature[] = (selectedFeatures?.features ?? []).filter(f => {
+      const fid = String(f.properties?.[fidField] ?? f.properties?.griidai_fid);
+      return mergedFids.has(fid);
+    });
+
+    const existingFidSet = new Set(
+      existingFeatures.map(f => String(f.properties?.[fidField] ?? f.properties?.griidai_fid))
+    );
+
+    const fidsToFetch = Array.from(mergedFids).filter(fid => !existingFidSet.has(fid));
 
     try {
-      const { data } = await api.get("/files/features", {
-        params: { session_id: sessionId, asset_id: file.asset_id, fids },
-      });
-
-      const features = data.features.map((f: any) => {
-        const row = selectedRows.find(r => String(r?.[fidField] ?? r?.griidai_fid) === String(f.fid));
-        return { type: "Feature", geometry: f.geometry, properties: row || {} };
-      });
+      let newFeatures: GeoJSON.Feature[] = [];
+      if (fidsToFetch.length > 0) {
+        const { data } = await api.get("/files/features", {
+          params: { session_id: sessionId, asset_id: file.asset_id, fids: fidsToFetch.join(",") },
+        });
+        newFeatures = (data.features as Array<{ fid: string | number; geometry: GeoJSON.Geometry; properties: Record<string, unknown> }>).map(f => ({
+          type: "Feature" as const,
+          geometry: f.geometry,
+          properties: f.properties ?? {},
+        }));
+      }
 
       dispatch(setSelectedFeatures({
         type: "FeatureCollection",
-        features: features,
+        features: [...existingFeatures, ...newFeatures],
       }));
-
-      // 💡 Professional GIS choice: Disable auto-zoom on click.
-      // Users should use the manual "Zoom to Selection" button instead
-      // to avoid jumping the map repeatedly during batch selection.
     } catch (err) {
+      // Network failure: preserve existing state, do NOT wipe selection
       console.error("Failed to fetch features", err);
     }
-  }, [file, sessionId, dispatch, fidField]);
+  }, [file, sessionId, dispatch, fidField, selectedFeatures]);
 
   const handleZoomToSelection = useCallback(() => {
     if (!file || !selectedFeatures?.features || selectedFeatures.features.length === 0) return;
@@ -231,6 +241,12 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
 
   const rows = rowsData?.rows ?? [];
   const pageCount = rowsData ? Math.max(1, Math.ceil(rowsData.total / PAGE_SIZE)) : 1;
+
+  const currentPageFidSet = useMemo(() => {
+    return new Set(
+      rows.map((r, idx) => String(r?.[fidField] ?? r?.griidai_fid ?? `row-${page}-${idx}`))
+    );
+  }, [rows, fidField, page]);
 
   const handleClearSelection = useCallback(() => {
     dispatch(setSelectedFeatures(null));
@@ -323,16 +339,16 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
               showSelectionCheckboxes={true}
               selectedKeys={selectedFids}
               onSelectionChange={(keys) => {
-                if (keys === "all") {
-                  void handleSelection(rows);
-                  return;
-                }
-                const selectedKeyList = Array.from(keys).map(String);
-                const selectedRows = rows.filter((r, idx) => {
-                  const rFid = String(r?.[fidField] ?? r?.griidai_fid ?? `row-${page}-${idx}`);
-                  return selectedKeyList.includes(rFid);
-                });
-                void handleSelection(selectedRows);
+                const newPageSelection = keys === "all"
+                  ? new Set(currentPageFidSet)
+                  : new Set(Array.from(keys).map(String));
+
+                // Preserve selections from pages not currently visible
+                const crossPageFids = new Set(
+                  Array.from(selectedFids).filter(fid => !currentPageFidSet.has(fid))
+                );
+
+                void handleMergedSelection(new Set([...crossPageFids, ...newPageSelection]));
               }}
               classNames={{
                 base: "min-w-max",

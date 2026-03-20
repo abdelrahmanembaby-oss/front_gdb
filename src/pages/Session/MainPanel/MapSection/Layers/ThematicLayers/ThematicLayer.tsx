@@ -20,11 +20,27 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   const appliedStateRef = useRef<Map<string | number, string | number>>(new Map());
   const appliedScopeRef = useRef<{ sourceId: string; sourceLayer: string } | null>(null);
   const [isApplying, setIsApplying] = useState(false);
+  const [styleTick, setStyleTick] = useState(0);
   const dispatch = useDispatch();
 
   if (!mapConfig?.id) return null;
 
   const { id, maplibre, data_url, join_field = "fid", asset_id } = mapConfig;
+
+  // 0. Listen for style changes (Basemap Toggles)
+  // When setStyle is called, MapLibre wipes all feature states.
+  // We must clear our sync marker and re-apply colors.
+  useEffect(() => {
+    if (!map) return;
+    const onStyleLoad = () => {
+      appliedRef.current = null;
+      setStyleTick(t => t + 1);
+    };
+    map.on("style.load", onStyleLoad);
+    return () => {
+      map.off("style.load", onStyleLoad);
+    };
+  }, [map]);
 
   // 1. Get access token/metadata, but prefer the backend-authored tile URL from the map config.
   const { url: accessUrl, token, isLoading: loadingTiles } = useVectorTileSource(asset_id, sessionId);
@@ -176,7 +192,7 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
       cancelled = true;
       map.off("sourcedata", onData);
     };
-  }, [map, joinData, dataUpdatedAt, id, sourceUrl, maplibre, mapConfig]);
+  }, [map, joinData, dataUpdatedAt, id, sourceUrl, maplibre, mapConfig, styleTick]);
 
   if (loadingTiles || !sourceUrl) return null;
 
