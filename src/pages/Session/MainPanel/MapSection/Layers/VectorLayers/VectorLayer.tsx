@@ -1,7 +1,7 @@
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import { useSelector } from "react-redux";
-import { selectLayerStyles } from "../../../../../../redux/slices/mapSlice";
+import { selectLayerStyles, selectIsIsolated, selectSelectedFeatures, selectActiveTableFile } from "../../../../../../redux/slices/mapSlice";
 import { getColorForLayer } from "../../../../../../utils/colors";
 import { resolveGeometryType } from "../../../../../../utils/mapUtils";
 
@@ -64,6 +64,9 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   const defaultColor = getColorForLayer(layerIndex);
   const layerStyles = useSelector(selectLayerStyles);
   const customStyle = layerData.assetId ? layerStyles[layerData.assetId] : undefined;
+  const isIsolated = useSelector(selectIsIsolated);
+  const selectedFeatures = useSelector(selectSelectedFeatures);
+  const activeTableFile = useSelector(selectActiveTableFile);
 
   const sourceId = layerData.assetId || layerData.name;
   const { current: map } = useMap();
@@ -133,6 +136,20 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   const strokeOpacity = showStroke ? 1 : 0;
   const circleRadius = customStyle?.circleRadius !== undefined ? customStyle.circleRadius : 5;
 
+  // 💡 Map Isolation Logic: Dim unselected features if isolated mode is ON
+  const activeAssetId = activeTableFile?.asset_id;
+  const isThisLayerActive = layerData.assetId === activeAssetId;
+
+  const selectedFids = useMemo(() => {
+    if (!isIsolated || !isThisLayerActive || !selectedFeatures?.features) return [];
+    
+    const fidField = activeTableFile?.metadata?.join_field || "griidai_fid";
+    
+    return selectedFeatures.features
+      .map(f => String(f.properties?.[fidField] ?? f.properties?.griidai_fid))
+      .filter(id => id !== "undefined" && id !== "null");
+  }, [isIsolated, isThisLayerActive, selectedFeatures, activeTableFile]);
+
   return (
     <Source {...sourceProps}>
       {metadata.length > 0 &&
@@ -155,8 +172,32 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
 
           // Inclusion condition: show if not logical, or if logical and _isVisible is true
           const getOpacity = (baseOpacity: number) => {
-            if (!stateFilter) return baseOpacity;
-            return ["case", stateFilter, baseOpacity, 0];
+            let expr: any = baseOpacity;
+            
+            // 1. Handle Logical Visibility
+            if (stateFilter) {
+              expr = ["case", stateFilter, baseOpacity, 0];
+            }
+
+            // 2. Handle Selection Isolation (Map Dimming)
+            if (isIsolated && isThisLayerActive && selectedFids.length > 0) {
+              const fidField = activeTableFile?.metadata?.join_field || "griidai_fid";
+              const isSelectedExpr = ["in", ["to-string", ["get", fidField]], ["literal", selectedFids]];
+              
+              // If it's already a case (from logical), nest it.
+              if (Array.isArray(expr) && expr[0] === "case") {
+                return [
+                  "case",
+                  stateFilter,
+                  ["case", isSelectedExpr, baseOpacity, 0.05],
+                  0
+                ];
+              } else {
+                return ["case", isSelectedExpr, baseOpacity, 0.05];
+              }
+            }
+
+            return expr;
           };
 
           if (type === "fill") {

@@ -74,6 +74,7 @@ interface MapSlice {
     bearing: number;
   } | null;
   currentBasemapId: string;
+  isIsolated: boolean;
 }
 
 const initialState: MapSlice = {
@@ -91,6 +92,7 @@ const initialState: MapSlice = {
   hasInitialLocationZoom: false,
   viewState: null,
   currentBasemapId: "streets",
+  isIsolated: false,
 };
 
 const mapSlice = createSlice({
@@ -99,6 +101,9 @@ const mapSlice = createSlice({
   reducers: {
     setSelectedLayers: (state, action: PayloadAction<MapLayer[]>) => {
       state.selectedLayers = action.payload;
+    },
+    setIsIsolated: (state, action: PayloadAction<boolean>) => {
+      state.isIsolated = action.payload;
     },
     addLayer: (state, action: PayloadAction<MapLayer>) => {
       const { name, assetId, layerType, mapConfig } = action.payload;
@@ -122,6 +127,14 @@ const mapSlice = createSlice({
 
     removeLayer: (state, action: PayloadAction<MapLayer>) => {
       const { name, assetId, layerType, mapConfig } = action.payload;
+
+      // 💡 Cleanup selection if the active table layer is removed
+      if (state.activeTableFile?.asset_id === assetId) {
+        state.activeTableFile = null;
+        state.isTableExpanded = false;
+        state.isIsolated = false;
+        state.selectedFeatures = null;
+      }
 
       if (layerType === LayerType.THEMATIC && mapConfig?.id) {
         state.selectedLayers = state.selectedLayers.filter(
@@ -164,12 +177,16 @@ const mapSlice = createSlice({
     closeTable: (state) => {
       state.isTableExpanded = false;
       state.activeTableFile = null;
+      state.isIsolated = false;
+      state.selectedFeatures = null;
     },
 
     toggleTable: (state) => {
       state.isTableExpanded = !state.isTableExpanded;
       if (!state.isTableExpanded) {
         state.activeTableFile = null;
+        state.isIsolated = false;
+        state.selectedFeatures = null;
       }
     },
 
@@ -178,6 +195,8 @@ const mapSlice = createSlice({
       state.isExpanded = false;
       state.isTableExpanded = false;
       state.activeTableFile = null;
+      state.isIsolated = false;
+      state.selectedFeatures = null;
       state.layerProgress = {};
       state.vectorLayersMetadata = {};
       state.layerStyles = {};
@@ -294,6 +313,7 @@ export const {
   closeTable,
   toggleTable,
   clearLayers,
+  setIsIsolated,
   setLayerProgress,
   updateLayerProgress,
   removeLayerProgress,
@@ -326,6 +346,11 @@ export const selectSelectedLayers = createSelector(
 export const selectIsExpanded = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.isExpanded
+);
+
+export const selectIsIsolated = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.isIsolated
 );
 
 export const selectIsTableExpanded = createSelector(

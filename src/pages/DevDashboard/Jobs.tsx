@@ -64,13 +64,13 @@ export default function Jobs() {
   const [name, setName] = useState("");
   const [executor, setExecutor] = useState("cloud_run");
   const [identifier, setIdentifier] = useState("");
-  const [cpu, setCpu] = useState(1.0);
-  const [memoryMib, setMemoryMib] = useState(2048);
-  const [cpuPrice, setCpuPrice] = useState(0.0);
-  const [memoryPrice, setMemoryPrice] = useState(0.0);
-  const [ssdPrice, setSsdPrice] = useState(0.0);
-  const [ssdCount, setSsdCount] = useState(0);
-  const [baseFee, setBaseFee] = useState(0.0);
+  const [cpu, setCpu] = useState("1.0");
+  const [memoryMib, setMemoryMib] = useState("2048");
+  const [cpuPrice, setCpuPrice] = useState("0.0");
+  const [memoryPrice, setMemoryPrice] = useState("0.0");
+  const [ssdPrice, setSsdPrice] = useState("0.0");
+  const [ssdCount, setSsdCount] = useState("0");
+  const [baseFee, setBaseFee] = useState("0.0");
   const [isActive, setIsActive] = useState(true);
 
   const {
@@ -151,14 +151,14 @@ export default function Jobs() {
     setIdentifier("");
     
     // 💡 Use Backend Defaults if available
-    setCpu(jobDefaults?.default_cpu ?? 1.0);
-    setMemoryMib(jobDefaults?.default_memory_mib ?? 2048);
-    setCpuPrice(jobDefaults?.cpu_rate ?? 0.0);
-    setMemoryPrice(jobDefaults?.mem_rate ?? 0.0);
-    setSsdPrice(jobDefaults?.ssd_rate ?? 0.0);
-    setBaseFee(jobDefaults?.base_fee ?? 0.0);
+    setCpu(String(jobDefaults?.default_cpu ?? 1.0));
+    setMemoryMib(String(jobDefaults?.default_memory_mib ?? 2048));
+    setCpuPrice(formatPrice(jobDefaults?.cpu_rate ?? 0.0));
+    setMemoryPrice(formatPrice(jobDefaults?.mem_rate ?? 0.0));
+    setSsdPrice(formatPrice(jobDefaults?.ssd_rate ?? 0.0));
+    setBaseFee(formatPrice(jobDefaults?.base_fee ?? 0.0));
     
-    setSsdCount(0);
+    setSsdCount("0");
     setIsActive(true);
   };
 
@@ -173,13 +173,13 @@ export default function Jobs() {
     setName(item.name);
     setExecutor(item.executor);
     setIdentifier(item.identifier);
-    setCpu(item.cpu);
-    setMemoryMib(item.memory_mib);
-    setCpuPrice(item.cpu_price_per_sec);
-    setMemoryPrice(item.memory_price_per_sec);
-    setSsdPrice(item.ssd_price_per_gb_sec);
-    setSsdCount(item.ssd_count);
-    setBaseFee(item.base_fee);
+    setCpu(String(item.cpu));
+    setMemoryMib(String(item.memory_mib));
+    setCpuPrice(formatPrice(item.cpu_price_per_sec));
+    setMemoryPrice(formatPrice(item.memory_price_per_sec));
+    setSsdPrice(formatPrice(item.ssd_price_per_gb_sec));
+    setSsdCount(String(item.ssd_count));
+    setBaseFee(formatPrice(item.base_fee));
     setIsActive(item.is_active);
     setModalMode("edit");
     onFormOpen();
@@ -210,13 +210,13 @@ export default function Jobs() {
       name,
       executor,
       identifier,
-      cpu,
-      memory_mib: memoryMib,
-      cpu_price_per_sec: cpuPrice,
-      memory_price_per_sec: memoryPrice,
-      ssd_price_per_gb_sec: ssdPrice,
-      ssd_count: ssdCount,
-      base_fee: baseFee,
+      cpu: Number(cpu),
+      memory_mib: Number(memoryMib),
+      cpu_price_per_sec: Number(cpuPrice),
+      memory_price_per_sec: Number(memoryPrice),
+      ssd_price_per_gb_sec: Number(ssdPrice),
+      ssd_count: Number(ssdCount),
+      base_fee: Number(baseFee),
       is_active: isActive,
       config: editingItem?.config || {}
     };
@@ -438,15 +438,15 @@ export default function Jobs() {
                 <Input
                   type="number"
                   label="vCPU Cores"
-                  value={String(cpu)}
-                  onChange={(e) => setCpu(Number(e.target.value))}
+                  value={cpu}
+                  onChange={(e) => setCpu(e.target.value)}
                   startContent={<FaMicrochip className="text-slate-400" />}
                 />
                 <Input
                   type="number"
                   label="Memory (MiB)"
-                  value={String(memoryMib)}
-                  onChange={(e) => setMemoryMib(Number(e.target.value))}
+                  value={memoryMib}
+                  onChange={(e) => setMemoryMib(e.target.value)}
                   startContent={<FaMemory className="text-slate-400" />}
                 />
               </div>
@@ -459,22 +459,22 @@ export default function Jobs() {
                   <Input
                     type="number"
                     label="CPU $/sec"
-                    value={formatPrice(cpuPrice)}
-                    onChange={(e) => setCpuPrice(Number(e.target.value))}
+                    value={cpuPrice}
+                    onChange={(e) => setCpuPrice(e.target.value)}
                     step="0.00000001"
                   />
                   <Input
                     type="number"
                     label="Mem $/sec"
-                    value={formatPrice(memoryPrice)}
-                    onChange={(e) => setMemoryPrice(Number(e.target.value))}
+                    value={memoryPrice}
+                    onChange={(e) => setMemoryPrice(e.target.value)}
                     step="0.00000001"
                   />
                   <Input
                     type="number"
                     label="SSD $/GB/sec"
-                    value={formatPrice(ssdPrice)}
-                    onChange={(e) => setSsdPrice(Number(e.target.value))}
+                    value={ssdPrice}
+                    onChange={(e) => setSsdPrice(e.target.value)}
                     step="0.0000000001"
                   />
                 </div>
@@ -482,14 +482,14 @@ export default function Jobs() {
                   <Input
                     type="number"
                     label="Base Fee $"
-                    value={String(baseFee)}
-                    onChange={(e) => setBaseFee(Number(e.target.value))}
+                    value={baseFee}
+                    onChange={(e) => setBaseFee(e.target.value)}
                   />
                   <Input
                     type="number"
                     label="Local SSD Count (375GB ea)"
-                    value={String(ssdCount)}
-                    onChange={(e) => setSsdCount(Number(e.target.value))}
+                    value={ssdCount}
+                    onChange={(e) => setSsdCount(e.target.value)}
                     startContent={<FaDatabase className="text-slate-400" />}
                   />
                 </div>

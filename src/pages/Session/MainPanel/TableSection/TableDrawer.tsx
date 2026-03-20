@@ -10,14 +10,19 @@ import {
   TableBody,
   TableRow,
   TableCell,
+  Button,
+  Tooltip,
+  Divider,
+  Switch,
 } from "@heroui/react";
 import api from "@/axios/Axios";
 import { getBasename } from "@/utils/files";
 import { TABLE_HIDDEN_COLUMNS } from "@/utils/data";
 import { useDispatch, useSelector } from "react-redux";
-import { setSelectedFeatures, selectActiveTableFile } from "@/redux/slices/mapSlice";
+import { setSelectedFeatures, selectActiveTableFile, selectSelectedFeatures, setIsIsolated } from "@/redux/slices/mapSlice";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { LayerType } from "@/constants/layerTypes";
+import { FaTimes, FaSearchPlus, FaFilter } from "react-icons/fa";
 
 interface TableDrawerProps {}
 
@@ -46,8 +51,8 @@ const formatCellValue = (value: unknown, key: string) => {
   return String(value);
 };
 
-const getGeometryBounds = (geometry: GeoJSON.Geometry | null | undefined): [number, number, number, number] | null => {
-  if (!geometry) return null;
+const getGeometryBounds = (geometries: (GeoJSON.Geometry | null | undefined)[]): [number, number, number, number] | null => {
+  if (!geometries || geometries.length === 0) return null;
 
   let minX = Infinity;
   let minY = Infinity;
@@ -75,7 +80,9 @@ const getGeometryBounds = (geometry: GeoJSON.Geometry | null | undefined): [numb
     visit(geom.coordinates);
   };
 
-  visitGeometry(geometry);
+  geometries.forEach(geometry => {
+    if (geometry) visitGeometry(geometry);
+  });
 
   if (![minX, minY, maxX, maxY].every(Number.isFinite)) return null;
 
@@ -91,13 +98,40 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const { id: sessionId } = useParams<{ id: string }>();
   const dispatch = useDispatch();
   const file = useSelector(selectActiveTableFile);
+  const selectedFeatures = useSelector(selectSelectedFeatures);
   const { zoomToLayer } = useZoomToLayer();
 
   const [page, setPage] = useState(1);
+  const [showSelectedOnly, setShowSelectedOnly] = useState(false);
 
   useEffect(() => {
     setPage(1);
-  }, [file?.asset_id]);
+    // 💡 Professional cleanup: Clear selection when switching assets
+    dispatch(setSelectedFeatures(null));
+    dispatch(setIsIsolated(false));
+    setShowSelectedOnly(false);
+  }, [file?.asset_id, dispatch]);
+
+  useEffect(() => {
+    dispatch(setIsIsolated(showSelectedOnly));
+  }, [showSelectedOnly, dispatch]);
+
+  const fidField = useMemo(() => file?.metadata?.join_field || "griidai_fid", [file]);
+
+  const selectedFids = useMemo(() => {
+    if (!selectedFeatures?.features) return new Set<string>();
+    return new Set(
+      selectedFeatures.features
+        .map(f => String(f.properties?.[fidField] ?? f.properties?.griidai_fid))
+        .filter(id => id !== "undefined")
+    );
+  }, [selectedFeatures, fidField]);
+
+  useEffect(() => {
+    if (selectedFids.size === 0 && showSelectedOnly) {
+      setShowSelectedOnly(false);
+    }
+  }, [selectedFids.size, showSelectedOnly]);
 
   const {
     data: rowsData,
@@ -108,12 +142,25 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     page: number;
     total: number;
   }>({
-    queryKey: ["tableRows", sessionId, file?.asset_id, page, PAGE_SIZE],
+    queryKey: ["tableRows", sessionId, file?.asset_id, page, PAGE_SIZE, showSelectedOnly, Array.from(selectedFids)],
     queryFn: async () => {
       if (!file) return { rows: [], page: 1, total: 0 };
+      
+      const params: any = { 
+        session_id: sessionId, 
+        asset_id: file.asset_id, 
+        page, 
+        page_size: PAGE_SIZE 
+      };
+
+      if (showSelectedOnly && selectedFids.size > 0) {
+        params.fids = Array.from(selectedFids).join(",");
+      }
+
       const { data } = await api.get("/files/rows", {
-        params: { session_id: sessionId, asset_id: file.asset_id, page, page_size: PAGE_SIZE },
+        params,
       });
+
       return {
         rows: Array.isArray(data.rows) ? data.rows : [],
         page: data.page ?? 1,
@@ -126,35 +173,55 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     placeholderData: (previousData) => previousData,
   });
 
-  const handleHighlight = useCallback(async (row: Record<string, unknown>) => {
-    if (!file || !sessionId) return;
-    const fidField = file.metadata?.join_field || "griidai_fid";
-    const fidValue = row?.[fidField] ?? row?.griidai_fid;
-    if (fidValue === undefined || fidValue === null || fidValue === "") return;
+  const handleSelection = useCallback(async (selectedRows: Record<string, unknown>[]) => {
+    if (!file || !sessionId || selectedRows.length === 0) {
+      if (selectedRows.length === 0) {
+        dispatch(setSelectedFeatures(null));
+      }
+      return;
+    }
+
+    const fids = selectedRows.map(row => String(row?.[fidField] ?? row?.griidai_fid)).join(",");
 
     try {
-      const { data } = await api.get("/files/feature", {
-        params: { session_id: sessionId, asset_id: file.asset_id, fid: String(fidValue) },
+      const { data } = await api.get("/files/features", {
+        params: { session_id: sessionId, asset_id: file.asset_id, fids },
       });
 
-      const featureBounds = getGeometryBounds(data.geometry);
+      const features = data.features.map((f: any) => {
+        const row = selectedRows.find(r => String(r?.[fidField] ?? r?.griidai_fid) === String(f.fid));
+        return { type: "Feature", geometry: f.geometry, properties: row || {} };
+      });
 
       dispatch(setSelectedFeatures({
         type: "FeatureCollection",
-        features: [{ type: "Feature", geometry: data.geometry, properties: row }],
+        features: features,
       }));
 
+      // 💡 Professional GIS choice: Disable auto-zoom on click.
+      // Users should use the manual "Zoom to Selection" button instead
+      // to avoid jumping the map repeatedly during batch selection.
+    } catch (err) {
+      console.error("Failed to fetch features", err);
+    }
+  }, [file, sessionId, dispatch, fidField]);
+
+  const handleZoomToSelection = useCallback(() => {
+    if (!file || !selectedFeatures?.features || selectedFeatures.features.length === 0) return;
+    
+    const geometries = selectedFeatures.features.map(f => f.geometry);
+    const bounds = getGeometryBounds(geometries);
+    
+    if (bounds) {
       zoomToLayer({
         layerType: LayerType.VECTOR,
         assetId: file.asset_id,
         name: file.name,
         metadata: file.metadata,
-        bounds: featureBounds,
+        bounds: bounds,
       });
-    } catch (err) {
-      console.error("Failed to highlight feature", err);
     }
-  }, [file, sessionId, dispatch, zoomToLayer]);
+  }, [file, selectedFeatures, zoomToLayer]);
 
   const columns = useMemo(() => {
     const firstRow = rowsData?.rows?.[0];
@@ -165,11 +232,74 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const rows = rowsData?.rows ?? [];
   const pageCount = rowsData ? Math.max(1, Math.ceil(rowsData.total / PAGE_SIZE)) : 1;
 
+  const handleClearSelection = useCallback(() => {
+    dispatch(setSelectedFeatures(null));
+  }, [dispatch]);
+
   return (
     <div className="h-full w-full bg-white flex flex-col overflow-hidden relative">
-      <div className="flex-shrink-0 h-9 flex items-center px-4 bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-        <span className="opacity-70 mr-2">Viewing Asset:</span>
-        <span className="text-slate-800">{file?.name ? getBasename(file.name) : "None"}</span>
+      <div className="flex-shrink-0 h-9 flex items-center justify-between px-4 pr-14 bg-slate-50 border-b border-slate-200">
+        <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center">
+          <span className="opacity-70 mr-2">Viewing Asset:</span>
+          <span className="text-slate-800 truncate max-w-[200px]">{file?.name ? getBasename(file.name) : "None"}</span>
+        </div>
+        
+        {selectedFids.size > 0 && (
+          <div className="flex items-center gap-1 animate-in fade-in slide-in-from-right-2 duration-200">
+            <div className="flex items-center gap-2 mr-1">
+              <Switch
+                size="sm"
+                isSelected={showSelectedOnly}
+                onValueChange={setShowSelectedOnly}
+                classNames={{
+                  wrapper: "h-4 w-8 group-data-[selected=true]:bg-blue-600",
+                  thumb: "w-3 h-3 group-data-[selected=true]:ml-4",
+                }}
+              >
+                <span className="text-[9px] font-bold text-slate-500 uppercase flex items-center gap-1">
+                  <FaFilter size={8} className={showSelectedOnly ? "text-blue-600" : ""} />
+                  Show Selected
+                </span>
+              </Switch>
+            </div>
+
+            <Divider orientation="vertical" className="h-4 mx-1" />
+
+            <span className="text-[10px] font-bold text-blue-600 bg-blue-600/10 px-2 py-0.5 rounded-full border border-blue-600/20 flex items-center gap-1">
+              {selectedFids.size} {selectedFids.size === 1 ? "feature" : "features"} selected
+            </span>
+            
+            <Divider orientation="vertical" className="h-4 mx-1" />
+
+            <div className="flex items-center gap-0.5">
+              <Tooltip content="Zoom to selected features" size="sm" closeDelay={0}>
+                <Button
+                  isIconOnly
+                  size="sm"
+                  variant="flat"
+                  color="primary"
+                  className="h-6 w-6 min-w-6"
+                  onPress={handleZoomToSelection}
+                >
+                  <FaSearchPlus size={10} />
+                </Button>
+              </Tooltip>
+
+              <Tooltip content="Clear selection" size="sm" closeDelay={0}>
+                <Button
+                  isIconOnly
+                  size="sm"
+                  variant="flat"
+                  color="danger"
+                  className="h-6 w-6 min-w-6"
+                  onPress={handleClearSelection}
+                >
+                  <FaTimes size={10} />
+                </Button>
+              </Tooltip>
+            </div>
+          </div>
+        )}
       </div>
 
       <div
@@ -187,20 +317,30 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
               removeWrapper
               isHeaderSticky
               isStriped
+              color="primary"
+              selectionMode="multiple"
+              selectionBehavior="toggle"
+              showSelectionCheckboxes={true}
+              selectedKeys={selectedFids}
+              onSelectionChange={(keys) => {
+                if (keys === "all") {
+                  void handleSelection(rows);
+                  return;
+                }
+                const selectedKeyList = Array.from(keys).map(String);
+                const selectedRows = rows.filter((r, idx) => {
+                  const rFid = String(r?.[fidField] ?? r?.griidai_fid ?? `row-${page}-${idx}`);
+                  return selectedKeyList.includes(rFid);
+                });
+                void handleSelection(selectedRows);
+              }}
               classNames={{
                 base: "min-w-max",
                 table: "min-w-max",
                 thead: "[&>tr]:bg-white/95 [&>tr]:backdrop-blur-sm",
                 th: "h-10 whitespace-nowrap border-b border-slate-200 bg-white/95 px-3 text-[10px] font-bold uppercase tracking-wide text-slate-600",
                 td: "max-w-[280px] whitespace-nowrap px-3 py-2 text-[11px] text-slate-600",
-                tr: "border-b border-slate-100/60 data-[hover=true]:bg-blue-50/40",
-              }}
-              selectionMode="none"
-              onRowAction={(key) => {
-                const rowIndex = Number(key);
-                if (Number.isInteger(rowIndex) && rowIndex >= 0 && rowIndex < rows.length) {
-                  void handleHighlight(rows[rowIndex]);
-                }
+                tr: "border-b border-slate-100/60 cursor-pointer data-[selected=true]:bg-blue-50/60 transition-colors",
               }}
             >
               <TableHeader>
@@ -208,13 +348,14 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
                   <TableColumn key={column}>{column}</TableColumn>
                 ))}
               </TableHeader>
-              <TableBody items={rows}>
+              <TableBody items={rows} emptyContent="No rows found.">
                 {(row) => {
                   const rowIndex = rows.indexOf(row);
+                  const rowFid = String(row?.[fidField] ?? row?.griidai_fid ?? `row-${page}-${rowIndex}`);
                   return (
-                    <TableRow key={String(rowIndex)}>
+                    <TableRow key={rowFid}>
                       {columns.map((column) => (
-                        <TableCell key={`${rowIndex}-${column}`}>
+                        <TableCell key={`${rowFid}-${column}`}>
                           <span
                             className="block truncate"
                             title={formatCellValue(row[column], column)}
