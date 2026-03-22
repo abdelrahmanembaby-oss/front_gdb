@@ -177,7 +177,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         {(showVectorWarmup || showRasterWarmup) && (
           <div className="flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-xs text-gray-700 shadow-sm border border-gray-200">
             <Spinner size="sm" />
-            <span>Connecting to tile service…</span>
+            <span>Preparing visualization…</span>
           </div>
         )}
       </div>

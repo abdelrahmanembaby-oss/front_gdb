@@ -5,7 +5,8 @@ import {
   setIsUploading,
 } from "@/redux/slices/sessionSlice";
 import { lazy, Suspense, useEffect } from "react";
-import { FiDatabase, FiFolder, FiPaperclip, FiTool, FiMessageSquare } from "react-icons/fi";
+import { FiFolder, FiPaperclip, FiTool, FiMessageSquare } from "react-icons/fi";
+import { FaMagic } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSessionControls } from "../context/SessionContext";
@@ -195,10 +196,9 @@ const Rightbar: React.FC<RightbarProps> = () => {
             className={`${buttonBase} ${activePanel === "llm_select" ? activeClass : inactiveClass
               }`}
             title="Model Selection"
-          >
-            <FiDatabase size={16} strokeWidth={activePanel === "llm_select" ? 2.5 : 2} />
-          </button>
-        )}
+            >
+            <FaMagic size={16} strokeWidth={activePanel === "llm_select" ? 2.5 : 2} />
+            </button>        )}
 
                 {isAuthenticated && sessionId && (
           <button

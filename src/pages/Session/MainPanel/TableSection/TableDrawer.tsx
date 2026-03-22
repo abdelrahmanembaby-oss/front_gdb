@@ -353,7 +353,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
             <Skeleton className="h-4 w-5/6 rounded-md bg-slate-100" />
             {!hasLoadedOnce && (
               <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3 py-2 mt-1">
-                First load may take a few seconds for large files.
+                Preparing data for display... this may take a few seconds.
               </p>
             )}
           </div>

@@ -54,6 +54,22 @@ export const useMapClick = () => {
           if (!access) {
             return { name: layer.name, bands: [], hit: false };
           }
+
+          // 🔹 Client-side hit test: only query if click is within bounds
+          const metadata = access.metadata || layer.metadata;
+          const bbox = metadata?.bounds_wgs84 || metadata?.bbox;
+          if (bbox) {
+            const [minLng, minLat, maxLng, maxLat] = bbox;
+            if (lng < minLng || lng > maxLng || lat < minLat || lat > maxLat) {
+              console.log("Skipping raster point fetch (out of bounds)", {
+                layer: layer.name,
+                lng,
+                lat,
+                bbox,
+              });
+              return { name: layer.name, bands: [], hit: false };
+            }
+          }
           
           const baseUrl = (access.tileBaseUrl || "").replace(/\/tiles\/WebMercatorQuad$/, "").replace(/\/$/, "");
 
@@ -255,17 +271,41 @@ export const useMapClick = () => {
       const lng = e.lngLat.lng;
       const lat = e.lngLat.lat;
 
+      // 🔹 Preliminary check: Is this click likely to hit any raster?
+      // If we are clicking on empty space (no vector info), and no raster bbox contains the point, close popup immediately.
+      let mayHitRaster = false;
+      if (rasterLayers.length > 0) {
+        const checks = await Promise.all(rasterLayers.map(async (l) => {
+          const access = await getRasterAccess(l.assetId || l.name);
+          const meta = access?.metadata || l.metadata;
+          const bbox = meta?.bounds_wgs84 || meta?.bbox;
+
+          if (bbox) {
+            const [minLng, minLat, maxLng, maxLat] = bbox;
+            return lng >= minLng && lng <= maxLng && lat >= minLat && lat <= maxLat;
+          }
+          return true; // Default to true if no metadata to be safe
+        }));
+        mayHitRaster = checks.some(c => c);
+      }
+
+      if (vectorInfos.length === 0 && !mayHitRaster) {
+        setPopupInfo(null);
+        dispatch(setSelectedFeatures(null));
+        return;
+      }
+
       if (vectorInfos.length > 0) {
         setPopupInfo({
           lng,
           lat,
           vector: vectorInfos,
           rasterValues: [],
-          rasterValuesLoading: rasterLayers.length > 0,
+          rasterValuesLoading: mayHitRaster,
         });
       }
 
-      if (rasterLayers.length) {
+      if (mayHitRaster) {
         const rasterValues = await fetchRasterValues(lng, lat);
         if (clickRequestIdRef.current !== requestId) return;
         const hits = rasterValues.filter((row) => row.hit);

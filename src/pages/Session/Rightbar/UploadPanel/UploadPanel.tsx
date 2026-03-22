@@ -55,6 +55,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const errorCode = uploadState?.errorCode;
   const errorDetails = uploadState?.errorDetails;
+  const errorMessage = uploadState?.errorMessage || errorDetails?.user_message || null;
 
   // Format Selection State
   const [selectedFormat, setSelectedFormat] = useState<string>(uploadState?.selectedFormat ?? "");
@@ -106,6 +107,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   
   const isResuming = fileProgresses.some(f => f.isResumed && f.status !== "completed");
   const failedFiles = fileProgresses.filter(f => f.status === "failed").map(f => f.filename);
+  const failedFileDetails = fileProgresses.filter(f => f.status === "failed");
 
   // 🚀 Pre-flight Quota Logic
   const usedBytes = storageUsage?.total_bytes || 0;
@@ -235,8 +237,21 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             <p className={`text-xs ml-6 mb-3 ${errorCode === "STORAGE_QUOTA_EXCEEDED" ? "text-amber-600" : "text-red-600"}`}>
               {errorCode === "STORAGE_QUOTA_EXCEEDED" 
                 ? `You are using ${formatBytes(errorDetails?.used_bytes || usedBytes)} of your ${storageUsage?.max_storage_gb}GB limit. Please delete some files to continue.` 
-                : "Something went wrong. Please try again or check your connection."}
+                : (errorMessage || "Something went wrong. Please try again or check your connection.")}
             </p>
+            {errorCode !== "STORAGE_QUOTA_EXCEEDED" && failedFileDetails.length > 0 && (
+              <div className="ml-6 mb-3 bg-white/60 border border-red-100 rounded-md p-2">
+                <p className="text-[11px] text-red-600 font-semibold mb-1">Failed files</p>
+                <ul className="space-y-1">
+                  {failedFileDetails.map((f) => (
+                    <li key={f.filename} className="text-[11px] text-red-700">
+                      <span className="font-medium">{f.filename}</span>
+                      {f.error && <span className="text-red-500"> — {f.error}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div className="flex gap-2 ml-6">
               <Button size="sm" onPress={() => { UploadTaskManager.instance.clear(sessionId!); clearFiles(); setSelectedFormat(""); setPrimaryExt(""); }} className={`flex-1 font-medium h-8 ${errorCode === "STORAGE_QUOTA_EXCEEDED" ? "bg-amber-600 hover:bg-amber-700" : "bg-red-600 hover:bg-red-700"} text-white`}>
@@ -277,6 +292,19 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
               <div className="flex items-center gap-2"><FiAlertCircle className="text-amber-600" size={16} /><span className="text-sm font-semibold text-amber-700">Partial upload</span></div>
             </div>
             <p className="text-xs text-amber-700 ml-6 mb-2">{fileProgresses.filter(f => f.status === "completed").length} file(s) success, {failedFiles.length} failed.</p>
+            {failedFileDetails.length > 0 && (
+              <div className="ml-6 mb-2 bg-amber-50 border border-amber-200 rounded-md p-2">
+                <p className="text-[11px] text-amber-700 font-semibold mb-1">Failed files</p>
+                <ul className="space-y-1">
+                  {failedFileDetails.map((f) => (
+                    <li key={f.filename} className="text-[11px] text-amber-800">
+                      <span className="font-medium">{f.filename}</span>
+                      {f.error && <span className="text-amber-700"> — {f.error}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="flex gap-2 ml-6"><Button size="sm" onPress={handleUpload} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-medium h-8">Retry</Button><Button size="sm" variant="bordered" onPress={() => { UploadTaskManager.instance.clear(sessionId!); clearFiles(); setSelectedFormat(""); setPrimaryExt(""); }} className="flex-1 border-amber-200 text-amber-700 h-8">Dismiss</Button></div>
           </div>
         )}

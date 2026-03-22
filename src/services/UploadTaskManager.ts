@@ -34,6 +34,7 @@ export class UploadTaskManager {
   private inFlight = new Map<string, Promise<void>>();
   private controllers = new Map<string, Map<string, AbortController>>();
   private fileProgressMaps = new Map<string, Map<string, FileProgress>>(); // Temp storage during upload
+  private _safetyTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   private defaultState: UploadSessionState = {
     phase: "idle",
@@ -62,6 +63,23 @@ export class UploadTaskManager {
     store.dispatch(setSessionState({ sessionId, patch }));
   }
 
+  private getTaskFailureInfo(task: any): { message: string; code?: string | null; details?: any | null } {
+    const result = task?.result || {};
+    const errorDetails = result?.error_details || task?.error_details || task?.errorDetails || null;
+    const message =
+      errorDetails?.user_message ||
+      result?.message ||
+      task?.message ||
+      task?.progress_message ||
+      "Processing failed";
+    const code =
+      result?.failure_code ||
+      task?.failure_code ||
+      errorDetails?.code ||
+      null;
+    return { message, code, details: errorDetails };
+  }
+
   subscribe(sessionId: string, fn: (state: UploadSessionState) => void) {
     return () => {};
   }
@@ -75,7 +93,21 @@ export class UploadTaskManager {
     this.inFlight.delete(sessionId);
     this.controllers.delete(sessionId);
     this.fileProgressMaps.delete(sessionId);
+    this.clearSafetyTimer(sessionId);
     store.dispatch(clearSession(sessionId));
+  }
+
+  private armSafetyTimer(sessionId: string) {
+    this.clearSafetyTimer(sessionId);
+    const timer = setTimeout(() => {
+      this.checkPhaseTransition(sessionId);
+    }, 30_000);
+    this._safetyTimers.set(sessionId, timer);
+  }
+
+  private clearSafetyTimer(sessionId: string) {
+    const t = this._safetyTimers.get(sessionId);
+    if (t) { clearTimeout(t); this._safetyTimers.delete(sessionId); }
   }
 
   /**
@@ -86,7 +118,16 @@ export class UploadTaskManager {
     const fileMap = this.fileProgressMaps.get(sessionId);
     if (!fileMap) return;
 
-    const fileProgresses = Array.from(fileMap.values());
+    // Protect terminal file states already in Redux from being overwritten by stale fileMap entries
+    const currentState = this.getState(sessionId);
+    const terminalByFilename = new Map(
+      (currentState.fileProgresses || [])
+        .filter(f => ["completed", "failed", "cancelled"].includes(f.status))
+        .map(f => [f.filename, f])
+    );
+    const fileProgresses = Array.from(fileMap.values()).map(fp =>
+      terminalByFilename.has(fp.filename) ? terminalByFilename.get(fp.filename)! : fp
+    );
     const uploadPct = UploadProgressCalculator.calculateOverallProgress(fileProgresses);
 
     // Throttle updates: only sync every 500ms unless forced
@@ -113,6 +154,7 @@ export class UploadTaskManager {
    */
   handleSSEEvent(sessionId: string, event: { event_type: string; data: any }) {
     if (event.event_type !== SSEEventType.TASK_STATE) return;
+    const task = event.data;
     this.updateFileProgressFromTask(sessionId, event.data);
     this.checkPhaseTransition(sessionId);
   }
@@ -138,10 +180,12 @@ export class UploadTaskManager {
     }
 
     const fileProgresses = state.fileProgresses || [];
+    const isEscalating =
+      task?.progress_message?.toLowerCase().includes("escalating") ||
+      task?.retry_count > 0 ||
+      task?.escalated_from_id != null;
 
     if (taskName !== "preprocess_asset" || !assetId) {
-      // If we added a task ID but it's not a preprocess_asset task we care about for a specific file,
-      // we still want to update the overall processing tasks list.
       if (currentProcessingTasks.length !== (state.processingTasks || []).length) {
           this.setState(sessionId, { processingTasks: currentProcessingTasks });
       }
@@ -151,7 +195,6 @@ export class UploadTaskManager {
     // Find all files for this asset
     const assetFiles = fileProgresses.filter(fp => fp.assetId === assetId);
     if (assetFiles.length === 0) {
-      // Even if no files match yet (unlikely), update the tasks list
       if (currentProcessingTasks.length !== (state.processingTasks || []).length) {
           this.setState(sessionId, { processingTasks: currentProcessingTasks });
       }
@@ -172,15 +215,12 @@ export class UploadTaskManager {
         // 🔹 INDUSTRIAL ESCALATION GUARD:
         // If the backend is escalating (OOM retry), do NOT mark as failed.
         // Instead, stay in 'processing' and reset visual to 70% (the start of processing).
-        const isEscalating = task.progress_message?.toLowerCase().includes("escalating") || 
-                            task.retry_count > 0 || 
-                            task.escalated_from_id != null;
-
         if (isEscalating) {
            const baseLoaded = UploadProgressCalculator.calculateLoaded(fp, 0, true);
            updatedFp = { ...fp, status: "processing" as const, loaded: baseLoaded };
         } else {
-           updatedFp = { ...fp, status: "failed" as const, error: "Processing failed" };
+           const failure = this.getTaskFailureInfo(task);
+           updatedFp = { ...fp, status: "failed" as const, error: failure.message };
         }
       } else {
         const newLoaded = UploadProgressCalculator.calculateLoaded(fp, progress, true);
@@ -207,6 +247,7 @@ export class UploadTaskManager {
     );
 
     // Batch update Redux
+    const failureInfo = status === "FAILURE" && !isEscalating ? this.getTaskFailureInfo(task) : null;
     this.setState(sessionId, {
       fileProgresses: updatedFiles,
       taskProgresses: newTaskProgresses,
@@ -214,6 +255,11 @@ export class UploadTaskManager {
       processingTasks: currentProcessingTasks,
       uploadPct,
       processingPct,
+      ...(failureInfo ? {
+        errorMessage: failureInfo.message,
+        errorCode: failureInfo.code ?? "PROCESSING_FAILED",
+        errorDetails: failureInfo.details ?? null,
+      } : {}),
     });
   }
 
@@ -227,7 +273,6 @@ export class UploadTaskManager {
     const processingPct = state.processingPct || 0;
     const hasTasks = state.processingTasks.length > 0;
 
-    // Transition if 100% complete OR if we have no tasks to track (prevents getting stuck)
     if (processingPct < 100 && hasTasks) return;
 
     // All preprocessing done or no tasks - determine final phase from file statuses
@@ -251,6 +296,7 @@ export class UploadTaskManager {
         finalPhase = "done";
       }
 
+      this.clearSafetyTimer(sessionId);
       const duration = state.startTime ? Date.now() - state.startTime : null;
       this.setState(sessionId, { phase: finalPhase, duration });
     }
@@ -287,19 +333,19 @@ export class UploadTaskManager {
 
     this.fileProgressMaps.delete(sessionId);
 
-    const prevState = this.getState(sessionId);
-    const hasOldFiles = prevState.fileProgresses && prevState.fileProgresses.length > 0;
-
-    if (prevState.phase === "idle" && hasOldFiles) {
-        this.setState(sessionId, {
-            uploadPct: 0,
-            processingPct: 0,
-            processingTasks: [],
-            taskProgresses: {},
-            taskStatuses: {},
-            fileProgresses: [],
-        });
-    }
+    // Always reset task tracking state before a new upload so stale task IDs from
+    // previous uploads don't dilute processingPct calculations and prevent phase transitions.
+    this.setState(sessionId, {
+        uploadPct: 0,
+        processingPct: 0,
+        processingTasks: [],
+        taskProgresses: {},
+        taskStatuses: {},
+        fileProgresses: [],
+        errorMessage: undefined,
+        errorCode: undefined,
+        errorDetails: undefined,
+    });
 
     if (!this.controllers.has(sessionId)) {
         this.controllers.set(sessionId, new Map());
@@ -453,6 +499,11 @@ export class UploadTaskManager {
                 processingTasks: Array.from(new Set([...current, ...res.data.processing_tasks])),
                 phase: "processing"
             });
+            // Safety: SSE FAILURE may have already arrived before phase="processing" was set.
+            // checkPhaseTransition guards on phase==="processing", so re-check immediately here.
+            this.checkPhaseTransition(sessionId);
+            // Arm a 30s safety timer in case SSE is dropped entirely.
+            this.armSafetyTimer(sessionId);
           } else {
             const currentFp = fileMap!.get(file.name)!;
             const assetReady = res.data.asset_status === "ready";

@@ -198,17 +198,6 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
                                   code={val as string}
                                   className="rounded-lg shadow-sm border border-purple-100"
                                 />
-                              ) : key === "compute" && typeof val === "object" && val !== null ? (
-                                <div className="p-2 bg-slate-50 rounded-lg border border-slate-200/60 shadow-sm flex items-start gap-3">
-                                  <div className="px-2 py-1 bg-emerald-100 text-emerald-700 rounded text-[10px] font-mono font-black uppercase tracking-wider border border-emerald-200 shadow-sm flex-shrink-0">
-                                    {(val as any).tier}
-                                  </div>
-                                  {(val as any).reasoning && (
-                                    <p className="text-[11px] text-slate-600 leading-tight italic border-l-2 border-emerald-200 pl-2 py-0.5 mt-0.5">
-                                      {(val as any).reasoning}
-                                    </p>
-                                  )}
-                                </div>
                               ) : Array.isArray(val) ? (
                                 <div className="flex flex-wrap gap-1.5 mt-1">
                                   {val.map((item, i) => (

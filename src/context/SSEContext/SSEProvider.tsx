@@ -66,8 +66,10 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
         }
 
         // Forward task state updates to UploadTaskManager if needed
-        if (data.event_type === SSEEventType.TASK_STATE && data.session_id) {
-          UploadTaskManager.instance.handleSSEEvent(data.session_id, data);
+        if (data.event_type === SSEEventType.TASK_STATE) {
+          if (data.session_id) {
+            UploadTaskManager.instance.handleSSEEvent(data.session_id, data);
+          }
         }
 
         listenersRef.current.forEach((cb) => cb(data));
