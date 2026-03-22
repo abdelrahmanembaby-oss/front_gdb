@@ -61,59 +61,41 @@ export const classifyFile = (
     const knownKind = options.kind?.toLowerCase() || formatInfo?.kind;
     const format = options.file_format?.toLowerCase();
 
-    let isRaster = knownKind === "raster" || format === "cog" || format === "geotiff" || (format === "logical" && knownKind === "raster");
-    let isVector = 
+    const isRaster = knownKind === "raster" || format === "cog" || format === "geotiff" || (format === "logical" && knownKind === "raster");
+    const isVector = 
         knownKind === "vector" || 
         format === "geoparquet" || 
         format === "pmtiles" || 
         format === "pbf" || 
         format === "shp" || 
-        (format === "logical" && knownKind === "vector");
+        (format === "logical" && knownKind === "vector") ||
+        (ext === ".parquet" && (knownKind === "vector" || options.isGeoParquet)) || 
+        format === "geoparquet";
     
     // Vector and tabular files both have tables (attribute tables for vector, data tables for tabular)
-    let isTable = 
+    const isTable = 
+        isVector ||
         knownKind === "tabular" || 
-        knownKind === "vector" || 
         format === "csv" || 
         format === "parquet" || 
         (format === "logical" && knownKind !== "raster");
     
-    const isExcel = (knownKind === "tabular" || knownKind === "other" || format === "xlsx" || format === "xls") && (lowerName.endsWith(".xls") || lowerName.endsWith(".xlsx"));
+    const isExcel = (knownKind === "tabular" || knownKind === "other" || format === "xlsx" || format === "xls") && 
+                    (lowerName.endsWith(".xls") || lowerName.endsWith(".xlsx"));
     
-    // Refine based on specific formats
-    if (format === "cog" || format === "geotiff") isRaster = true;
-    if (format === "geoparquet" || format === "pmtiles" || format === "pbf" || format === "shp") isVector = true;
-    if (format === "csv" || format === "parquet") isTable = true;
-
-    let isMap = isRaster || isVector;
+    const isMap = isRaster || isVector;
 
     let fileType: FileType = "DEFAULT";
-    if (isRaster) {
-        fileType = "RASTER";
-    } else if (isVector) {
-        fileType = "VECTOR";
-    } else if (isExcel) {
-        fileType = "EXCEL";
-    }
+    if (isRaster) fileType = "RASTER";
+    else if (isVector) fileType = "VECTOR";
+    else if (isExcel) fileType = "EXCEL";
+    else if (isTable) fileType = "TABULAR";
 
     let label = "File";
-    if (isRaster) {
-        label = "Raster";
-    } else if (isVector) {
-        label = "Vector";
-    } else if (isTable) {
-        label = "Table";
-    } else if (isExcel) {
-        label = "Excel";
-    }
-
-    // Special handling for GeoParquet (always Vector/Map)
-    if ((ext === ".parquet" && (knownKind === "vector" || options.isGeoParquet)) || format === "geoparquet") {
-        isVector = true;
-        isMap = true;
-        fileType = "VECTOR";
-        label = "Vector";
-    }
+    if (isRaster) label = "Raster";
+    else if (isVector) label = "Vector";
+    else if (isExcel) label = "Excel";
+    else if (isTable) label = "Table";
 
     const icon = FILE_TYPE_ICONS[fileType];
 

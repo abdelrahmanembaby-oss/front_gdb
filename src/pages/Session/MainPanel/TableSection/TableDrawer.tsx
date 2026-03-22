@@ -19,7 +19,7 @@ import api from "@/axios/Axios";
 import { getBasename } from "@/utils/files";
 import { TABLE_HIDDEN_COLUMNS } from "@/utils/data";
 import { useDispatch, useSelector } from "react-redux";
-import { setSelectedFeatures, selectActiveTableFile, selectSelectedFeatures, setIsIsolated } from "@/redux/slices/mapSlice";
+import { setSelectedFeatures, selectActiveTableFile, selectSelectedFeatures, setIsIsolated, selectJumpToFeature, setJumpToFeature } from "@/redux/slices/mapSlice";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { LayerType } from "@/constants/layerTypes";
 import { FaTimes, FaSearchPlus, FaFilter } from "react-icons/fa";
@@ -99,13 +99,16 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const dispatch = useDispatch();
   const file = useSelector(selectActiveTableFile);
   const selectedFeatures = useSelector(selectSelectedFeatures);
+  const jumpToFeature = useSelector(selectJumpToFeature);
   const { zoomToLayer } = useZoomToLayer();
 
   const [page, setPage] = useState(1);
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
   useEffect(() => {
     setPage(1);
+    setHasLoadedOnce(false);
     // 💡 Professional cleanup: Clear selection when switching assets
     dispatch(setSelectedFeatures(null));
     dispatch(setIsIsolated(false));
@@ -117,6 +120,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   }, [showSelectedOnly, dispatch]);
 
   const fidField = useMemo(() => file?.metadata?.join_field || "griidai_fid", [file]);
+
 
   const selectedFids = useMemo(() => {
     if (!selectedFeatures?.features) return new Set<string>();
@@ -132,6 +136,21 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
       setShowSelectedOnly(false);
     }
   }, [selectedFids.size, showSelectedOnly]);
+
+  // Jump to a specific feature triggered from map popup
+  useEffect(() => {
+    if (!jumpToFeature || jumpToFeature.assetId !== file?.asset_id) return;
+    dispatch(setSelectedFeatures({
+      type: "FeatureCollection",
+      features: [{
+        type: "Feature",
+        geometry: null as any,
+        properties: { [fidField]: jumpToFeature.fid, griidai_fid: jumpToFeature.fid },
+      }],
+    }));
+    setShowSelectedOnly(true);
+    dispatch(setJumpToFeature(null));
+  }, [jumpToFeature, file?.asset_id, fidField, dispatch]);
 
   const {
     data: rowsData,
@@ -173,6 +192,10 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     placeholderData: (previousData) => previousData,
   });
 
+  useEffect(() => {
+    if (rowsData && !hasLoadedOnce) setHasLoadedOnce(true);
+  }, [rowsData, hasLoadedOnce]);
+
   const handleMergedSelection = useCallback(async (mergedFids: Set<string>) => {
     if (!file || !sessionId) return;
 
@@ -210,6 +233,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
         type: "FeatureCollection",
         features: [...existingFeatures, ...newFeatures],
       }));
+
     } catch (err) {
       // Network failure: preserve existing state, do NOT wipe selection
       console.error("Failed to fetch features", err);
@@ -323,7 +347,16 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
         style={{ contentVisibility: "auto", containIntrinsicSize: "480px" }}
       >
         {isLoading ? (
-          <div className="p-6 space-y-4"><Skeleton className="h-6 w-1/3 rounded-md bg-slate-100" /></div>
+          <div className="p-6 space-y-4">
+            <Skeleton className="h-6 w-1/3 rounded-md bg-slate-100" />
+            <Skeleton className="h-4 w-full rounded-md bg-slate-100" />
+            <Skeleton className="h-4 w-5/6 rounded-md bg-slate-100" />
+            {!hasLoadedOnce && (
+              <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3 py-2 mt-1">
+                First load may take a few seconds for large files.
+              </p>
+            )}
+          </div>
         ) : isError ? (
           <div className="p-10 text-center text-red-500">⚠️ Data unavailable</div>
         ) : rows.length > 0 ? (
@@ -334,22 +367,21 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
               isHeaderSticky
               isStriped
               color="primary"
-              selectionMode="multiple"
+              selectionMode={file?.kind === "vector" ? "multiple" : "none"}
               selectionBehavior="toggle"
-              showSelectionCheckboxes={true}
-              selectedKeys={selectedFids}
-              onSelectionChange={(keys) => {
-                const newPageSelection = keys === "all"
-                  ? new Set(currentPageFidSet)
-                  : new Set(Array.from(keys).map(String));
-
-                // Preserve selections from pages not currently visible
-                const crossPageFids = new Set(
-                  Array.from(selectedFids).filter(fid => !currentPageFidSet.has(fid))
-                );
-
-                void handleMergedSelection(new Set([...crossPageFids, ...newPageSelection]));
-              }}
+              showSelectionCheckboxes={file?.kind === "vector"}
+              {...(file?.kind === "vector" ? {
+                selectedKeys: selectedFids,
+                onSelectionChange: (keys: any) => {
+                  const newPageSelection = keys === "all"
+                    ? new Set(currentPageFidSet)
+                    : new Set(Array.from(keys).map(String));
+                  const crossPageFids = new Set(
+                    Array.from(selectedFids).filter(fid => !currentPageFidSet.has(fid))
+                  );
+                  void handleMergedSelection(new Set([...crossPageFids, ...newPageSelection]));
+                },
+              } : {})}
               classNames={{
                 base: "min-w-max",
                 table: "min-w-max",

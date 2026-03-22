@@ -4,7 +4,7 @@ import {
   removeLayer,
   removeLayerProgress,
   selectIsExpanded,
-  selectSelectedLayers,
+  selectRasterLayers,
 } from "@/redux/slices/mapSlice";
 import { getBasename } from "@/utils/files";
 import { addToast } from "@heroui/react";
@@ -12,19 +12,14 @@ import { useQueries } from "@tanstack/react-query";
 import React, { useEffect, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import { LayerType } from "@/constants/layerTypes";
 import RasterLayer from "./RasterLayer";
 
 type RasterData = RasterAccess;
 
 const RasterLayers = React.memo(() => {
   const dispatch = useDispatch();
-  const selectedLayers = useSelector(selectSelectedLayers);
   const isExpanded = useSelector(selectIsExpanded);
-  const rasterLayers = useMemo(
-    () => selectedLayers.filter((l) => l.layerType === LayerType.RASTER),
-    [selectedLayers]
-  );
+  const rasterLayers = useSelector(selectRasterLayers);
   const { id: sessionId } = useParams<{ id: string }>();
   const handleTileServerUnavailable = useTileServerUnavailable();
 
@@ -63,13 +58,9 @@ const RasterLayers = React.memo(() => {
         if (layer.assetId) dispatch(removeLayerProgress(layer.assetId));
         dispatch(removeLayer({ name: layer.name, assetId: layer.assetId, layerType: LayerType.RASTER }));
       },
-      enabled:
-        isExpanded &&
-        !!sessionId &&
-        selectedLayers.some((l) => l.assetId === layer.assetId),
+      enabled: isExpanded && !!sessionId && !!layer.assetId,
       refetchInterval: (query) => (query.state.data === null ? 5000 : false), // Poll if pending (null)
       staleTime: Infinity,
-      cacheTime: Infinity,
       gcTime: Infinity,
     })),
   });

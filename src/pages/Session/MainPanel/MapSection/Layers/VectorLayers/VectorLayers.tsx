@@ -1,5 +1,6 @@
 import {
   selectSelectedLayers,
+  selectVectorLayers,
   selectVectorLayersMetadata,
   setVectorLayerMetadata,
 } from "@/redux/slices/mapSlice";
@@ -7,7 +8,6 @@ import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import VectorLayer from "./VectorLayer";
-import { LayerType } from "@/constants/layerTypes";
 import { useVectorTileSource } from "@/hooks/useVectorTileSource";
 import { useLogicalLayerData } from "../../hooks/useLogicalLayerData";
 
@@ -55,7 +55,7 @@ const VectorLayerWrapper: React.FC<VectorLayerWrapperProps> = ({ assetId, layerI
 
 const VectorLayers: React.FC = () => {
   const selectedLayers = useSelector(selectSelectedLayers);
-  const vectorLayers = selectedLayers.filter((l) => l.layerType === LayerType.VECTOR);
+  const vectorLayers = useSelector(selectVectorLayers);
 
   return (
     <>

@@ -128,9 +128,7 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
               className="flex-shrink-0 cursor-pointer text-gray-500 hover:text-blue-600"
               title={isSelected ? "Hide layer" : "Show layer"}
             >
-              {isLoading ? (
-                <Spinner size="sm" />
-              ) : isSelected ? (
+              {isSelected ? (
                 <FaEye size={13} />
               ) : (
                 <FaEyeSlash size={13} />

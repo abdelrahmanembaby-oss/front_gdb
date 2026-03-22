@@ -1,7 +1,5 @@
 import rasterGrid from "@/assets/images/grid.svg";
-import api from "@/axios/Axios";
 import {
-  selectIsExpanded,
   selectLayerStyles,
   selectSelectedLayers,
   selectVectorLayersMetadata,
@@ -9,79 +7,37 @@ import {
 import { getColorForLayer } from "@/utils/colors";
 import { getBasename } from "@/utils/files";
 import { resolveGeometryType } from "@/utils/mapUtils";
-import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaChevronDown, FaChevronUp } from "react-icons/fa";
 import { useSelector } from "react-redux";
-import { useParams } from "react-router-dom";
 import { LayerType } from "@/constants/layerTypes";
 import SymbologyEditor from "./Layers/VectorLayers/SymbologyEditor";
 import ThematicStyleEditor from "./Layers/ThematicLayers/ThematicStyleEditor";
+import { useParams } from "react-router-dom";
 
 const Legend: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
+  const { id: sessionId } = useParams<{ id: string }>();
   const selectedLayers = useSelector(selectSelectedLayers);
   const layerStyles = useSelector(selectLayerStyles);
-  const isExpanded = useSelector(selectIsExpanded);
-  const { id: sessionId } = useParams<{ id: string }>();
-
-  const vectorLayers = selectedLayers.filter((l) => l.layerType === LayerType.VECTOR);
-  const rasterLayers = selectedLayers.filter((l) => l.layerType === LayerType.RASTER);
   const vectorLayersMetadata = useSelector(selectVectorLayersMetadata);
 
-  // Vector queries (Pure UI display, no task triggers)
-  const vectorQueries = useQueries({
-    queries: vectorLayers.map((layer) => ({
-      queryKey: ["vector-legend", layer.assetId, sessionId],
-      queryFn: async () => {
-        return {
-          name: layer.name,
-          assetId: layer.assetId,
-          assetName: getBasename(layer.name),
-          displayName: getBasename(layer.name),
-        };
-      },
-      enabled:
-        isExpanded &&
-        !!sessionId &&
-        !!layer.assetId &&
-        selectedLayers.some((l) => l.assetId === layer.assetId),
-      staleTime: Infinity,
-    })),
-  });
+  const vectorItems = selectedLayers
+    .filter((l) => l.layerType === LayerType.VECTOR && l.assetId)
+    .map((l) => ({
+      name: l.name,
+      assetId: l.assetId!,
+      assetName: getBasename(l.name),
+      displayName: getBasename(l.name),
+    }));
 
-  // Raster queries (Pure UI display, no task triggers)
-  const rasterQueries = useQueries({
-    queries: rasterLayers.map((layer) => ({
-      queryKey: ["raster-legend", layer.assetId, sessionId],
-      queryFn: async () => {
-        return {
-          name: layer.name,
-          assetId: layer.assetId,
-          assetName: getBasename(layer.name),
-        };
-      },
-      enabled:
-        isExpanded &&
-        !!sessionId &&
-        !!layer.assetId &&
-        selectedLayers.some((l) => l.assetId === layer.assetId),
-      staleTime: Infinity,
-    })),
-  });
-
-
-
-  const vectorItems = vectorQueries
-    .map((q) => q.data)
-    .filter(
-      (d): d is { name: string; assetId: string; displayName: string; assetName: string } =>
-        d !== null && d !== undefined
-    );
-
-  const rasterItems = rasterQueries
-    .map((q) => q.data)
-    .filter((d): d is { name: string; assetId: string; assetName: string } => d !== null && d !== undefined);
+  const rasterItems = selectedLayers
+    .filter((l) => l.layerType === LayerType.RASTER && l.assetId)
+    .map((l) => ({
+      name: l.name,
+      assetId: l.assetId!,
+      assetName: getBasename(l.name),
+    }));
 
   const thematicItems = selectedLayers
     .filter((l) => l.layerType === LayerType.THEMATIC && l.mapConfig)
@@ -127,7 +83,16 @@ const Legend: React.FC = () => {
           );
           const defaultColor = getColorForLayer(colorIndex);
           const customStyle = layerStyles[v.assetId] || {};
-          const fillColor = customStyle.fillColor || defaultColor;
+          const firstMeta = (vectorLayersMetadata[v.assetId] || [])[0];
+          const geometryType = firstMeta ? resolveGeometryType(firstMeta) : "";
+          const isPoint = geometryType === "Point" || geometryType === "MultiPoint";
+          const isLineOnly = (geometryType === "LineString" || geometryType === "MultiLineString");
+          const baseColor = customStyle.fillColor || defaultColor;
+          const fillColor = isPoint
+            ? (customStyle.markerColor || baseColor)
+            : isLineOnly
+            ? (customStyle.strokeColor || baseColor)
+            : baseColor;
 
           return (
             <div key={`vector-${v.assetId}`} className="mb-1.5 flex items-center justify-between gap-1.5 group">

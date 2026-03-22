@@ -3,6 +3,7 @@ import { BsGrid3X3Gap } from "react-icons/bs";
 import { TbVectorTriangle } from "react-icons/tb";
 import { FaMap, FaFileExcel } from "react-icons/fa";
 import { AiOutlineFile } from "react-icons/ai";
+import { FiTable } from "react-icons/fi";
 import type { IconType } from "react-icons";
 import { config } from "@/config/config";
 
@@ -23,6 +24,7 @@ export type FileType =
   | "VECTOR"
   | "THEMATIC"
   | "EXCEL"
+  | "TABULAR"
   | "DEFAULT";
 
 export interface FileTypeIconConfig {
@@ -56,6 +58,12 @@ export const FILE_TYPE_ICONS: Record<FileType, FileTypeIconConfig> = {
     size: 14,
     className: "text-green-600",
     title: "Excel",
+  },
+  TABULAR: {
+    icon: FiTable,
+    size: 14,
+    className: "text-blue-600",
+    title: "Table",
   },
   DEFAULT: {
     icon: AiOutlineFile,

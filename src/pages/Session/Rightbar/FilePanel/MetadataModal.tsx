@@ -178,6 +178,40 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
               </section>
             )}
 
+            {/* Section: Bands */}
+            {bands.length > 0 && (
+              <section>
+                <h4 className="text-[10px] font-bold text-amber-600 uppercase tracking-widest mb-3 flex items-center gap-2">
+                  <span className="w-1 h-1 rounded-full bg-amber-600" />
+                  Bands ({bands.length})
+                </h4>
+                <div className="border border-slate-100 rounded-xl overflow-hidden bg-white">
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="bg-slate-50 border-b border-slate-100">
+                      <tr>
+                        <th className="px-3 py-2 font-bold text-slate-500">#</th>
+                        <th className="px-3 py-2 font-bold text-slate-500">Type</th>
+                        <th className="px-3 py-2 font-bold text-slate-500">Interp</th>
+                        <th className="px-3 py-2 font-bold text-slate-500">NoData</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50">
+                      {bands.map((b: any, i: number) => (
+                        <tr key={i} className="hover:bg-slate-50/50 transition-colors">
+                          <td className="px-3 py-2 font-mono text-slate-500">{b.band ?? i + 1}</td>
+                          <td className="px-3 py-2 font-mono text-slate-700">{b.type ?? "—"}</td>
+                          <td className="px-3 py-2 text-slate-500">{b.colorInterpretation ?? "—"}</td>
+                          <td className="px-3 py-2 font-mono text-slate-500">
+                            {b.noDataValue != null ? String(b.noDataValue) : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
             {/* Section: Extent */}
             {bounds && (
               <section>

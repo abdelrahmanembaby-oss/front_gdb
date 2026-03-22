@@ -56,6 +56,7 @@ interface MapSlice {
       isLoading: boolean;
     };
   };
+  tileServicesWarmed: { vector: boolean; raster: boolean };
   vectorLayersMetadata: {
     [assetId: string]: VectorLayerMetadata[];
   };
@@ -75,6 +76,7 @@ interface MapSlice {
   } | null;
   currentBasemapId: string;
   isIsolated: boolean;
+  jumpToFeature: { assetId: string; fid: string } | null;
 }
 
 const initialState: MapSlice = {
@@ -84,6 +86,7 @@ const initialState: MapSlice = {
   activeTableFile: null,
   layerProgress: {},
   thematicLoading: {},
+  tileServicesWarmed: { vector: false, raster: false },
   vectorLayersMetadata: {},
   selectedFeatures: null,
   layerStyles: {},
@@ -93,6 +96,7 @@ const initialState: MapSlice = {
   viewState: null,
   currentBasemapId: "streets",
   isIsolated: false,
+  jumpToFeature: null,
 };
 
 const mapSlice = createSlice({
@@ -284,6 +288,12 @@ const mapSlice = createSlice({
         state.zoomRequest = null;
       }
     },
+    setTileServiceWarmed: (state, action: PayloadAction<"vector" | "raster">) => {
+      state.tileServicesWarmed[action.payload] = true;
+    },
+    setJumpToFeature: (state, action: PayloadAction<{ assetId: string; fid: string } | null>) => {
+      state.jumpToFeature = action.payload;
+    },
   },
 });
 
@@ -328,6 +338,8 @@ export const {
   setViewState,
   setCurrentBasemapId,
   clearZoomRequest,
+  setTileServiceWarmed,
+  setJumpToFeature,
 } = mapSlice.actions;
 
 // Selectors
@@ -403,6 +415,11 @@ export const selectZoomRequest = createSelector(
   (mapSlice) => mapSlice.zoomRequest
 );
 
+export const selectTileServicesWarmed = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.tileServicesWarmed
+);
+
 export const selectLastManualZoomAt = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.lastManualZoomAt
@@ -416,6 +433,11 @@ export const selectHasInitialLocationZoom = createSelector(
 export const selectViewState = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.viewState
+);
+
+export const selectJumpToFeature = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.jumpToFeature
 );
 
 export type { LayerProgress, VectorLayerMetadata, ZoomRequest };

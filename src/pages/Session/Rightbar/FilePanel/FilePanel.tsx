@@ -21,7 +21,7 @@ import { selectSelectedLayers } from "../../../../redux/slices/mapSlice";
 import { setActivePanel } from "../../../../redux/slices/sessionSlice";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
-import { filterToPrimaryFiles, getBasename, getStem } from "../../../../utils/files";
+import { classifyFile, filterToPrimaryFiles, getBasename, getStem } from "../../../../utils/files";
 import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { FileSection } from "./FileSection";
 import { useFileDownload } from "./hooks/useFileDownload";
@@ -111,9 +111,25 @@ const FilePanel = () => {
     let kindFiles = allFiles;
     let kindMaps = allMapConfigs;
     
+    const FILTER_MAP: Record<string, (c: any) => boolean> = {
+      vector: (c) => c.isVector,
+      raster: (c) => c.isRaster,
+      tabular: (c) => c.isTable && !c.isVector && !c.isRaster,
+    };
+
     if (activeFilter === "thematic") {
       kindFiles = [];
       kindMaps = allMapConfigs;
+    } else if (activeFilter !== "all" && FILTER_MAP[activeFilter]) {
+      kindFiles = allFiles.filter(f => {
+        const c = classifyFile(f.name, {
+          kind: f.kind,
+          file_format: f.file_format,
+          supportedFormats
+        });
+        return FILTER_MAP[activeFilter](c);
+      });
+      kindMaps = [];
     } else if (activeFilter !== "all") {
       kindFiles = allFiles.filter(f => f.kind === activeFilter);
       kindMaps = [];

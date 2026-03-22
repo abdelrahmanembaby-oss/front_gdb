@@ -159,7 +159,6 @@ export const useMapClick = () => {
 
       const requestId = ++clickRequestIdRef.current;
       const features = map.queryRenderedFeatures(e.point);
-
       const customFeatures = features.filter(
         (f) => f.source && APP_SOURCE_IDS.has(f.source)
       );
