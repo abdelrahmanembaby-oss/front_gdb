@@ -70,7 +70,7 @@ export const useLogicalLayerData = (assetId: string, sourceLayer: string, metada
         injectFromCache(data);
       } catch (err: any) {
         if (err?.name === "AbortError" || err?.code === "ERR_CANCELED") return;
-        console.error(`[useLogicalLayerData] Failed to fetch visibility for ${assetId}:`, err);
+        console.error("LogicalLayerData error:", assetId, err);
       }
     };
 

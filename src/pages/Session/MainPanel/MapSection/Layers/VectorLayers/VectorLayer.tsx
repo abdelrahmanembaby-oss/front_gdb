@@ -76,7 +76,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
 
     const onError = (e: any) => {
       if (e.sourceId === sourceId) {
-        console.error(`[VectorLayer] MapLibre source error — source=${sourceId}`, e.error);
+        console.error("VectorLayer error:", sourceId, e.error);
       }
     };
 

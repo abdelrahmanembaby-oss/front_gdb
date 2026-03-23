@@ -75,12 +75,21 @@ export const useSuggestions = ({
       }
     });
   }, [uploadedFiles, workflows, tools, setText]);
-
+  function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+   }
   const handleSuggestionSelect = useCallback((
     item: string,
     type: "file" | "workflow" | "tool"
   ) => {
-    const regex = new RegExp(`\\b(${type}):\\s*\\S*$`, "i");
+    const escapedType = escapeRegex(type);
+
+    // Optional strict validation (BEST)
+    if (!/^[a-zA-Z0-9_-]+$/.test(type)) {
+      return null; // or handle safely
+    }
+
+  const regex = new RegExp(`\\b(${escapedType}):\\s*\\S*$`, "i");
     const newText = text.replace(regex, `${type}:${item} `);
     setText(newText);
 
