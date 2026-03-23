@@ -4,10 +4,14 @@ import {
   DropdownItem,
   DropdownMenu,
   DropdownTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
 } from "@heroui/react";
 import { useMutation } from "@tanstack/react-query";
 import React, { useCallback, useState } from "react";
 import { FaCheckCircle, FaSave } from "react-icons/fa";
+import { LuBrainCircuit } from "react-icons/lu";
 import { motion, AnimatePresence } from "framer-motion";
 import api from "../../../../axios/Axios";
 import { CodeBlock } from "../../../../components/CodeBlock";
@@ -22,10 +26,23 @@ type MessageWithToolsProps = {
   msg: Message;
 };
 
+const extractReasoning = (content: string): { clean: string; reasoning: string | null } => {
+  const match = content.match(/<reasoning>([\s\S]*?)<\/reasoning>/i);
+  if (!match) return { clean: content, reasoning: null };
+  return {
+    clean: content.replace(match[0], "").trim(),
+    reasoning: match[1].trim(),
+  };
+};
+
 const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
   const [expandedToolCalls, setExpandedToolCalls] = useState<Set<string>>(
     new Set()
   );
+  const [reasoningOpen, setReasoningOpen] = useState(false);
+
+  const rawContent = typeof msg.content === "string" ? msg.content : "";
+  const { clean: cleanContent, reasoning } = extractReasoning(rawContent);
 
   const toggleToolCall = useCallback((toolCallId: string) => {
     setExpandedToolCalls((prev) => {
@@ -235,7 +252,34 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
     );
   };
 
+  const renderReasoningIcon = (reasoning: string) => (
+    <div className="flex justify-end mb-1">
+      <Popover
+        isOpen={reasoningOpen}
+        onOpenChange={setReasoningOpen}
+        placement="top-end"
+        showArrow
+      >
+        <PopoverTrigger>
+          <button
+            className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#2C798C]/10 text-[#2C798C] hover:bg-[#2C798C]/20 transition-colors"
+            aria-label="Show reasoning"
+          >
+            <LuBrainCircuit size={12} />
+            <span className="text-[10px] font-semibold tracking-wide">Reasoning</span>
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className="max-w-sm p-3">
+          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Agent Reasoning</p>
+          <p className="text-xs text-gray-700 whitespace-pre-wrap leading-relaxed">{reasoning}</p>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+
   const renderAiMessage = () => {
+    const content = cleanContent;
+
     if (
       msg.isStreaming &&
       !msg.content &&
@@ -248,7 +292,8 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
     if (msg.isAnalyzing) {
       return (
         <div className="space-y-3">
-          {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
+          {reasoning && renderReasoningIcon(reasoning)}
+          {content && <MarkdownRenderer>{content}</MarkdownRenderer>}
           {renderToolCalls(msg.tool_calls)}
         </div>
       );
@@ -257,9 +302,10 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
     if (msg.isStreaming) {
       return (
         <div className="space-y-3">
-          {msg.content && (
+          {reasoning && renderReasoningIcon(reasoning)}
+          {content && (
             <div>
-              <MarkdownRenderer>{msg.content}</MarkdownRenderer>
+              <MarkdownRenderer>{content}</MarkdownRenderer>
               {!msg.tool_calls?.length && <StreamingCursor />}
             </div>
           )}
@@ -270,7 +316,8 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
 
     return (
       <div className="space-y-3">
-        {msg.content && <MarkdownRenderer>{msg.content}</MarkdownRenderer>}
+        {reasoning && renderReasoningIcon(reasoning)}
+        {content && <MarkdownRenderer>{content}</MarkdownRenderer>}
         {renderToolCalls(msg.tool_calls)}
       </div>
     );

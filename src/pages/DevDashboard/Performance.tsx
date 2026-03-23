@@ -46,10 +46,11 @@ import {
   FaInfoCircle,
   FaSync,
   FaCalendarAlt,
-  FaRobot,
+  FaList,
   FaCode
 } from "react-icons/fa";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { CodeBlock } from "../../components/CodeBlock";
 import api from "../../axios/Axios";
 import type { JobPerformanceReportItem, JobPerformanceReportRequest, PaginatedJobPerformanceResponse, Job } from "../../types/api.types";
 import { addToast } from "@heroui/react";
@@ -104,8 +105,8 @@ export default function DevPerformance() {
   const [subtasksCache, setSubtasksCache] = useState<Record<string, JobPerformanceReportItem[]>>({});
   const [loadingSubtasks, setLoadingSubtasks] = useState<Set<string>>(new Set());
   
-  const { isOpen: isAiModalOpen, onOpen: onAiModalOpen, onClose: onAiModalClose } = useDisclosure();
-  const [viewingAiCall, setViewingAiCall] = useState<{name: string, args: any} | null>(null);
+  const { isOpen: isInputModalOpen, onOpen: onInputModalOpen, onClose: onInputModalClose } = useDisclosure();
+  const [viewingTaskInput, setViewingTaskInput] = useState<{name: string, args: any} | null>(null);
 
   // UI-only local state for search input responsiveness
   const [searchInput, setSearchInput] = useState(searchFromUrl);
@@ -460,20 +461,20 @@ export default function DevPerformance() {
                           <span className={`font-bold ${item.depth === 0 ? 'text-slate-900' : 'text-slate-600 text-sm'}`}>
                             {item.tool_name.replace(/_/g, ' ').toUpperCase()}
                           </span>
-                          {item.ai_context && (
+                          {item.task_input && (
                             <Button
                               size="sm"
                               variant="flat"
                               color="primary"
                               className="h-5 min-w-0 px-1.5 bg-blue-50 text-blue-600 border border-blue-100"
                               onPress={() => {
-                                setViewingAiCall(item.ai_context || null);
-                                onAiModalOpen();
+                                setViewingTaskInput(item.task_input || null);
+                                onInputModalOpen();
                               }}
                             >
                               <div className="flex items-center gap-1">
-                                <FaRobot size={10} />
-                                <span className="text-[9px] font-black tracking-tighter">AI CALL</span>
+                                <FaList size={10} />
+                                <span className="text-[9px] font-black tracking-tighter">INPUTS</span>
                               </div>
                             </Button>
                           )}
@@ -793,10 +794,10 @@ export default function DevPerformance() {
           </div>
         )}
 
-        {/* AI Context Modal */}
-        <Modal 
-          isOpen={isAiModalOpen} 
-          onClose={onAiModalClose}
+        {/* Task Inputs Modal */}
+        <Modal
+          isOpen={isInputModalOpen}
+          onClose={onInputModalClose}
           size="2xl"
           scrollBehavior="inside"
           backdrop="blur"
@@ -811,44 +812,47 @@ export default function DevPerformance() {
               <>
                 <ModalHeader className="flex flex-col gap-1">
                   <div className="flex items-center gap-2 text-primary">
-                    <FaRobot />
-                    <span className="text-lg font-black uppercase tracking-tight">AI Tool Call Analysis</span>
+                    <FaList />
+                    <span className="text-lg font-black uppercase tracking-tight">Task Inputs</span>
                   </div>
-                  <p className="text-xs text-slate-500 font-normal">Review the exact arguments the Agent generated for this tool.</p>
+                  <p className="text-xs text-slate-500 font-normal">Review the input arguments this task was called with.</p>
                 </ModalHeader>
                 <ModalBody className="py-6">
-                  {viewingAiCall && (
+                  {viewingTaskInput && (
                     <div className="space-y-6">
                       <div className="flex items-center gap-3">
                         <div className="p-2 bg-slate-100 rounded-lg">
                           <FaCode className="text-slate-600" />
                         </div>
                         <div className="flex flex-col">
-                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Target Tool</span>
-                          <span className="text-lg font-black text-slate-800 font-mono">{viewingAiCall.name}</span>
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Tool</span>
+                          <span className="text-lg font-black text-slate-800 font-mono">{viewingTaskInput.name}</span>
                         </div>
                       </div>
 
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Arguments (JSON)</span>
-                          <Button 
-                            size="sm" 
-                            variant="light" 
-                            className="h-6 text-[10px] font-bold text-primary"
-                            onPress={() => {
-                              navigator.clipboard.writeText(JSON.stringify(viewingAiCall.args, null, 2));
-                              addToast({ title: "Arguments Copied", color: "success", size: "sm" });
-                            }}
-                          >
-                            Copy JSON
-                          </Button>
-                        </div>
-                        <div className="bg-slate-900 rounded-xl p-5 overflow-auto custom-scrollbar border border-slate-800">
-                          <pre className="text-[12px] font-mono text-blue-300 leading-relaxed">
-                            {JSON.stringify(viewingAiCall.args, null, 2)}
-                          </pre>
-                        </div>
+                      <div className="space-y-4">
+                        {Object.entries(viewingTaskInput.args).map(([key, value]) => {
+                          const isCode = key === "code" || (typeof value === "string" && value.includes("\n") && value.length > 80);
+                          const lang = key === "code" ? "python" : "json";
+                          return (
+                            <div key={key} className="space-y-1">
+                              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{key}</span>
+                              {isCode ? (
+                                <CodeBlock
+                                  code={String(value)}
+                                  language={lang}
+                                  className="rounded-xl text-[12px]"
+                                />
+                              ) : (
+                                <div className="bg-slate-900 rounded-lg px-4 py-2.5 overflow-auto custom-scrollbar border border-slate-800">
+                                  <pre className="text-[12px] font-mono text-blue-300 leading-relaxed whitespace-pre-wrap">
+                                    {typeof value === "string" ? value : JSON.stringify(value, null, 2)}
+                                  </pre>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}

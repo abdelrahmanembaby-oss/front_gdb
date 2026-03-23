@@ -432,7 +432,7 @@ export interface JobPerformanceReportItem {
     files_processed?: number;
   } | null;
 
-  ai_context?: {
+  task_input?: {
     name: string;
     args: Record<string, any>;
   } | null;
