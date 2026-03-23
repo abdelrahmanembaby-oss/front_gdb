@@ -362,7 +362,8 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
 
   const getTimestamp = () => {
     const createdAt = msg.additional_kwargs?.created_at;
-    const date = createdAt ? new Date(createdAt) : new Date();
+    if (!createdAt) return "";
+    const date = new Date(createdAt);
     return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 

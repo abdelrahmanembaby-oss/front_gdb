@@ -477,6 +477,12 @@ export interface PaginatedJobPerformanceResponse {
 // Dependency Registry Types
 // ------------------------------------------------------------------
 
+export interface DependencyLinks {
+  github?: string;
+  homepage?: string;
+  [key: string]: string | undefined;
+}
+
 export interface Dependency {
   id: number;
   name: string;
@@ -489,6 +495,7 @@ export interface Dependency {
   first_seen_at: string;
   last_reported_at: string;
   version_hint?: string | null;
+  links?: DependencyLinks | null;
 }
 
 export interface DependencyUpdateRequest {
@@ -497,6 +504,7 @@ export interface DependencyUpdateRequest {
   license?: string;
   citation?: string;
   rejection_reason?: string;
+  links?: DependencyLinks | null;
 }
 
 export interface DependencyCreateRequest {
@@ -507,6 +515,7 @@ export interface DependencyCreateRequest {
   citation?: string;
   rejection_reason?: string;
   version_hint?: string;
+  links?: DependencyLinks | null;
 }
 
 export interface PaginatedDependencyResponse {

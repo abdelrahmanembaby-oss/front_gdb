@@ -40,12 +40,14 @@ import {
   FaCode,
   FaPlus,
   FaTrash,
+  FaGithub,
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import DependencyLogsModal from "../../components/dev/DependencyLogsModal";
 import type {
   Dependency,
+  DependencyLinks,
   PaginatedDependencyResponse,
   DependencyUpdateRequest,
   DependencyCreateRequest,
@@ -150,6 +152,7 @@ export default function ThirdPartyGovernanceHub() {
       license: dep.license || "",
       citation: dep.citation || "",
       rejection_reason: dep.rejection_reason || "",
+      links: dep.links || {},
     });
     onEditOpen();
   };
@@ -163,8 +166,16 @@ export default function ThirdPartyGovernanceHub() {
       citation: "",
       rejection_reason: "",
       version_hint: "",
+      links: {},
     });
     onCreateOpen();
+  };
+
+  const setLink = (key: keyof DependencyLinks, value: string) => {
+    setFormState((prev) => ({
+      ...prev,
+      links: { ...(prev.links || {}), [key]: value || undefined },
+    }));
   };
 
   const openLogsModal = (dep: Dependency) => {
@@ -377,12 +388,26 @@ export default function ThirdPartyGovernanceHub() {
                       <div className="rounded-lg bg-slate-100 p-2 text-slate-500">
                         {getCategoryIcon(item.category)}
                       </div>
-                      <div className="flex flex-col">
+                      <div className="flex flex-col gap-0.5">
                         <span className="font-bold text-slate-900">{item.name}</span>
                         {item.version_hint && (
                           <span className="text-[10px] font-mono text-slate-400">
                             Hint: {item.version_hint}
                           </span>
+                        )}
+                        {item.links && Object.keys(item.links).length > 0 && (
+                          <div className="flex items-center gap-2 mt-0.5">
+                            {item.links.github && (
+                              <a href={item.links.github} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-slate-700 transition-colors">
+                                <FaGithub size={12} />
+                              </a>
+                            )}
+                            {item.links.homepage && (
+                              <a href={item.links.homepage} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-slate-700 transition-colors" title="Homepage">
+                                <FaGlobe size={11} />
+                              </a>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>
@@ -577,6 +602,25 @@ export default function ThirdPartyGovernanceHub() {
               value={formState.citation || ""}
               onChange={(e) => setFormState({ ...formState, citation: e.target.value })}
             />
+
+            <div className="grid grid-cols-2 gap-4">
+              <Input
+                label="GitHub URL"
+                placeholder="https://github.com/..."
+                variant="bordered"
+                startContent={<FaGithub className="text-slate-400" size={13} />}
+                value={formState.links?.github || ""}
+                onChange={(e) => setLink("github", e.target.value)}
+              />
+              <Input
+                label="Homepage"
+                placeholder="https://example.com"
+                variant="bordered"
+                startContent={<FaGlobe className="text-slate-400" size={12} />}
+                value={formState.links?.homepage || ""}
+                onChange={(e) => setLink("homepage", e.target.value)}
+              />
+            </div>
           </ModalBody>
 
           <ModalFooter>
@@ -667,6 +711,25 @@ export default function ThirdPartyGovernanceHub() {
               value={formState.citation || ""}
               onChange={(e) => setFormState({ ...formState, citation: e.target.value })}
             />
+
+            <div className="grid grid-cols-2 gap-4">
+              <Input
+                label="GitHub URL"
+                placeholder="https://github.com/..."
+                variant="bordered"
+                startContent={<FaGithub className="text-slate-400" size={13} />}
+                value={formState.links?.github || ""}
+                onChange={(e) => setLink("github", e.target.value)}
+              />
+              <Input
+                label="Homepage"
+                placeholder="https://example.com"
+                variant="bordered"
+                startContent={<FaGlobe className="text-slate-400" size={12} />}
+                value={formState.links?.homepage || ""}
+                onChange={(e) => setLink("homepage", e.target.value)}
+              />
+            </div>
           </ModalBody>
 
           <ModalFooter>
