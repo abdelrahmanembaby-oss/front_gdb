@@ -97,12 +97,12 @@ export const useMapZoom = () => {
 
       // 🔹 Robust Fallback: check all possible bounds locations
       const b_top = m0?.bounds;
-      const b_wgs = m0?.wgs84_bounds;
+      const b_wgs = m0?.bounds_wgs84 || m0?.wgs84_bounds;
       const b_bbox = m0?.bbox;
       const b_layer_top = m0?.layers?.[0]?.bounds;
       const b_layer_wgs = m0?.layers?.[0]?.bounds_wgs84;
 
-      const boundsArr = b_top || b_wgs || b_bbox || b_layer_top || b_layer_wgs;
+      const boundsArr = b_wgs || b_top || b_bbox || b_layer_top || b_layer_wgs;
       const bounds = parseBounds(boundsArr);
       
       if (bounds) {
