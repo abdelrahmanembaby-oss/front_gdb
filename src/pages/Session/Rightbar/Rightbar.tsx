@@ -5,25 +5,29 @@ import {
   setActivePanel,
   setIsUploading,
 } from "@/redux/slices/sessionSlice";
-import { lazy, Suspense, useEffect } from "react";
-import { FiFolder, FiPaperclip, FiTool, FiMessageSquare } from "react-icons/fi";
+import { lazy, Suspense, useEffect, useState } from "react";
+import {
+  FiFolder,
+  FiPaperclip,
+  FiTool,
+  FiMessageSquare,
+  FiHelpCircle,
+} from "react-icons/fi";
 import { FaMagic } from "react-icons/fa";
 import { TbGift } from "react-icons/tb";
 import { useDispatch, useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSessionControls } from "../context/SessionContext";
 import FeedbackModal from "@/components/feedback/FeedbackModal";
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-
+import SupportModal from "@/components/support/SupportModal";
 
 const FilePanel = lazy(() => import("./FilePanel/FilePanel"));
 const LLMSelectPanel = lazy(() => import("./LLMSelectPanel/LLMSelectPanel"));
 const ToolsPanel = lazy(() => import("./ToolsPanel/ToolsPanel"));
 const UploadPanel = lazy(() => import("./UploadPanel/UploadPanel"));
 
-interface RightbarProps {
-}
+interface RightbarProps {}
 
 const Rightbar: React.FC<RightbarProps> = () => {
   const { isStreaming, isLoading, sessionId } = useSessionControls();
@@ -31,19 +35,20 @@ const Rightbar: React.FC<RightbarProps> = () => {
 
   const activePanel = useSelector(selectActivePanel);
   const dispatch = useDispatch();
-  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const navigate = useNavigate();
 
-  // Reset UI when auth changes
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const [isSupportOpen, setIsSupportOpen] = useState(false);
+
   useEffect(() => {
     if (!isAuthenticated) {
       dispatch(setIsUploading(false));
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, dispatch]);
 
-  const disableUploadButton = isLoading || isStreaming || !isAuthenticated || !sessionId;
+  const disableUploadButton =
+    isLoading || isStreaming || !isAuthenticated || !sessionId;
 
-  // Exact styling from the image: Rounded square (squircle), shadow, white bg for inactive
   const buttonBase =
     "cursor-pointer group flex items-center justify-center w-10 h-10 rounded-2xl transition-all duration-200 shadow-sm border border-transparent";
 
@@ -51,9 +56,8 @@ const Rightbar: React.FC<RightbarProps> = () => {
     "bg-white text-slate-500 border-gray-100 hover:border-gray-200 hover:shadow-md hover:text-slate-700";
 
   const activeClass =
-    "bg-[#2C798C] text-white shadow-md ring-2 ring-offset-2 ring-[#2C798C]/20"; // Teal active state
+    "bg-[#2C798C] text-white shadow-md ring-2 ring-offset-2 ring-[#2C798C]/20";
 
-  // Container variants handle the overall open/close (width)
   const containerVariants = {
     closed: { width: 0, opacity: 0 },
     open: {
@@ -61,22 +65,20 @@ const Rightbar: React.FC<RightbarProps> = () => {
       opacity: 1,
       transition: {
         type: "spring",
-        stiffness: 400, // Faster spring
+        stiffness: 400,
         damping: 35,
-      }
-    }
+      },
+    },
   };
 
-  // Content variants handle the swap between panels (fade/slide)
   const contentVariants = {
-    initial: { opacity: 0, x: 8 }, // Smaller slide distance
+    initial: { opacity: 0, x: 8 },
     animate: { opacity: 1, x: 0 },
     exit: { opacity: 0, x: -8 },
   };
 
   return (
     <>
-      {/* Right panels container */}
       <motion.div
         initial="closed"
         animate={activePanel ? "open" : "closed"}
@@ -94,7 +96,9 @@ const Rightbar: React.FC<RightbarProps> = () => {
               className="absolute inset-0"
               transition={{ duration: 0.15, ease: "easeOut" }}
             >
-              <Suspense fallback={<div className="w-full h-full bg-white animate-pulse" />}>
+              <Suspense
+                fallback={<div className="w-full h-full bg-white animate-pulse" />}
+              >
                 <FilePanel />
               </Suspense>
             </motion.div>
@@ -110,10 +114,10 @@ const Rightbar: React.FC<RightbarProps> = () => {
               className="absolute inset-0"
               transition={{ duration: 0.15, ease: "easeOut" }}
             >
-              <Suspense fallback={<div className="w-full h-full bg-white animate-pulse" />}>
-                <UploadPanel
-                  onClose={() => dispatch(setActivePanel(null))}
-                />
+              <Suspense
+                fallback={<div className="w-full h-full bg-white animate-pulse" />}
+              >
+                <UploadPanel onClose={() => dispatch(setActivePanel(null))} />
               </Suspense>
             </motion.div>
           )}
@@ -128,7 +132,9 @@ const Rightbar: React.FC<RightbarProps> = () => {
               className="absolute inset-0"
               transition={{ duration: 0.15, ease: "easeOut" }}
             >
-              <Suspense fallback={<div className="w-full h-full bg-white animate-pulse" />}>
+              <Suspense
+                fallback={<div className="w-full h-full bg-white animate-pulse" />}
+              >
                 <ToolsPanel />
               </Suspense>
             </motion.div>
@@ -144,7 +150,9 @@ const Rightbar: React.FC<RightbarProps> = () => {
               className="absolute inset-0"
               transition={{ duration: 0.15, ease: "easeOut" }}
             >
-              <Suspense fallback={<div className="w-full h-full bg-white animate-pulse" />}>
+              <Suspense
+                fallback={<div className="w-full h-full bg-white animate-pulse" />}
+              >
                 <LLMSelectPanel />
               </Suspense>
             </motion.div>
@@ -152,10 +160,9 @@ const Rightbar: React.FC<RightbarProps> = () => {
         </AnimatePresence>
       </motion.div>
 
-      {/* Sidebar Container */}
       <aside className="w-14 flex-shrink-0 h-full bg-gray-50/50 border-l border-gray-200 py-6 flex flex-col items-center gap-5 z-20">
-
         {isAuthenticated && sessionId && (
+<<<<<<< HEAD
           <Tooltip content="Data Catalog" placement="left" closeDelay={50}>
             <button
               onClick={() => dispatch(setActivePanel("files"))}
@@ -169,6 +176,71 @@ const Rightbar: React.FC<RightbarProps> = () => {
         )}
 
         <Tooltip content="Upload Files" placement="left" closeDelay={50}>
+=======
+          <button
+            onClick={() => dispatch(setActivePanel("files"))}
+            className={`${buttonBase} ${
+              activePanel === "files" ? activeClass : inactiveClass
+            }`}
+            title="Data Catalog"
+          >
+            <FiFolder
+              size={16}
+              strokeWidth={activePanel === "files" ? 2.5 : 2}
+            />
+          </button>
+        )}
+
+        <button
+          onClick={() => {
+            if (disableUploadButton) return;
+            dispatch(setActivePanel("upload"));
+          }}
+          className={`${buttonBase} ${
+            disableUploadButton
+              ? "bg-gray-100 text-gray-300 shadow-none cursor-not-allowed"
+              : activePanel === "upload"
+              ? activeClass
+              : inactiveClass
+          }`}
+          title="Upload Files"
+          disabled={disableUploadButton}
+        >
+          <FiPaperclip
+            size={16}
+            strokeWidth={activePanel === "upload" ? 2.5 : 2}
+          />
+        </button>
+
+        {isAuthenticated && sessionId && (
+          <button
+            onClick={() => dispatch(setActivePanel("library"))}
+            className={`${buttonBase} ${
+              activePanel === "library" ? activeClass : inactiveClass
+            }`}
+            title="Tools Library"
+          >
+            <FiTool
+              size={16}
+              strokeWidth={activePanel === "library" ? 2.5 : 2}
+            />
+          </button>
+        )}
+
+        {isAuthenticated && sessionId && (
+          <button
+            onClick={() => dispatch(setActivePanel("llm_select"))}
+            className={`${buttonBase} ${
+              activePanel === "llm_select" ? activeClass : inactiveClass
+            }`}
+            title="Model Selection"
+          >
+            <FaMagic size={16} />
+          </button>
+        )}
+
+        {isAuthenticated && sessionId && (
+>>>>>>> 041eb6e (support request form addition)
           <button
             onClick={async () => {
               if (disableUploadButton) return;
@@ -235,6 +307,18 @@ const Rightbar: React.FC<RightbarProps> = () => {
             </button>
           </Tooltip>
         )}
+
+        {isAuthenticated && sessionId && (
+          <Tooltip content="Support Request" placement="left" closeDelay={50}>
+            <button
+              onClick={() => setIsSupportOpen(true)}
+              className={`${buttonBase} ${inactiveClass}`}
+              aria-label="Support Request"
+            >
+              <FiHelpCircle size={16} strokeWidth={2} />
+            </button>
+          </Tooltip>
+        )}
       </aside>
 
       <FeedbackModal
@@ -242,7 +326,10 @@ const Rightbar: React.FC<RightbarProps> = () => {
         onClose={() => setIsFeedbackOpen(false)}
       />
 
-
+      <SupportModal
+        isOpen={isSupportOpen}
+        onClose={() => setIsSupportOpen(false)}
+      />
     </>
   );
 };
