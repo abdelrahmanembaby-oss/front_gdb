@@ -2,7 +2,7 @@ import {
   createSlice,
   type PayloadAction,
 } from "@reduxjs/toolkit";
-import type { UploadSessionState, FileProgress } from "../../types/upload.types";
+import type { UploadSessionState } from "../../types/upload.types";
 
 interface UploadSessionsState {
   sessions: Record<string, UploadSessionState>;
@@ -46,25 +46,11 @@ const uploadSlice = createSlice({
       };
     },
     
-    updateFileProgress: (
-      state,
-      action: PayloadAction<{ sessionId: string; filename: string; patch: Partial<FileProgress> }>
-    ) => {
-      const { sessionId, filename, patch } = action.payload;
-      const session = state.sessions[sessionId];
-      if (!session) return;
-
-      const idx = session.fileProgresses.findIndex(f => f.filename === filename);
-      if (idx !== -1) {
-        session.fileProgresses[idx] = { ...session.fileProgresses[idx], ...patch };
-      }
-    },
-
     clearSession: (state, action: PayloadAction<string>) => {
       delete state.sessions[action.payload];
     },
   },
 });
 
-export const { setSessionState, updateFileProgress, clearSession } = uploadSlice.actions;
+export const { setSessionState, clearSession } = uploadSlice.actions;
 export default uploadSlice.reducer;

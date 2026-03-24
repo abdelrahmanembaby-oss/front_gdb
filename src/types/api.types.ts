@@ -306,7 +306,9 @@ export interface UploadCompleteResponse {
   upload_status: string;
   asset_status: string;
   final_path: string;
-  processing_tasks: string[]; // Changed from number[] to string[]
+  processing_tasks: string[];
+  failure_code?: string | null;
+  failure_message?: string | null;
 }
 
 export interface MapConfig {

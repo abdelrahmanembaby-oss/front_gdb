@@ -1,5 +1,8 @@
 import type { FileProgress } from "../types/upload.types";
 
+export const UPLOAD_WEIGHT = 0.7;
+export const PROCESSING_WEIGHT = 0.3;
+
 /**
  * Progress calculation utilities for upload workflow
  * Handles weighted progress (70% upload, 30% processing) for map files
@@ -20,11 +23,11 @@ export class UploadProgressCalculator {
     // Weighted files: 0-70% during upload, 70-100% during processing
     if (isProcessing) {
       // Map processing progress (0-100%) to visual range (70-100%)
-      const visualPct = 70 + (0.3 * rawProgress);
+      const visualPct = UPLOAD_WEIGHT * 100 + (PROCESSING_WEIGHT * rawProgress);
       return Math.round((visualPct / 100) * file.size);
     } else {
       // Upload progress: scale to 0-70%
-      return Math.round((rawProgress / 100) * 0.7 * file.size);
+      return Math.round((rawProgress / 100) * UPLOAD_WEIGHT * file.size);
     }
   }
 

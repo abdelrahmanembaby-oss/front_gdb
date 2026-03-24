@@ -1,0 +1,115 @@
+import React from "react";
+import { Button } from "@heroui/react";
+import { FiAlertCircle, FiHardDrive } from "react-icons/fi";
+import { formatBytes } from "../../../../utils/uploadUtils";
+import type { FormatConfig } from "../../../../types/upload.types";
+import { FileInput } from "./FileInput";
+import { FileList } from "./FileList";
+import { FormatSelector } from "./FormatSelector";
+
+interface IdlePhaseProps {
+  selectedFormat: string;
+  supportedFormats: Record<string, FormatConfig>;
+  files: File[];
+  missingExts: string[];
+  incompleteGroups: string[];
+  failedDetails: Record<string, string[]>;
+  completedGroupNames: Record<string, string[]>;
+  isPreflightQuotaExceeded: boolean;
+  totalSelectedSize: number;
+  remainingBytes: number;
+  uploadValidationError: string | null;
+  buttonConfig: { label: string; disabled: boolean };
+  onFormatChange: (format: string) => void;
+  onFilesChange: (files: File[]) => void;
+  onUpload: () => void;
+}
+
+export const IdlePhase: React.FC<IdlePhaseProps> = ({
+  selectedFormat,
+  supportedFormats,
+  files,
+  missingExts,
+  incompleteGroups,
+  failedDetails,
+  completedGroupNames,
+  isPreflightQuotaExceeded,
+  totalSelectedSize,
+  remainingBytes,
+  uploadValidationError,
+  buttonConfig,
+  onFormatChange,
+  onFilesChange,
+  onUpload,
+}) => {
+  const hasFiles = files.length > 0;
+
+  return (
+    <>
+      <FormatSelector
+        selectedFormat={selectedFormat}
+        onFormatChange={onFormatChange}
+        supportedFormats={supportedFormats}
+      />
+      {selectedFormat && (
+        <>
+          <FileInput
+            selectedFormat={selectedFormat}
+            supportedFormats={supportedFormats}
+            onFileChange={(f) => onFilesChange(f)}
+          />
+          <FileList files={files} missingExts={missingExts} />
+
+          {isPreflightQuotaExceeded && (
+            <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg animate-in fade-in zoom-in duration-300">
+              <div className="flex items-center gap-2 mb-1.5">
+                <FiHardDrive className="text-amber-600" size={14} />
+                <span className="text-xs font-bold text-amber-700 uppercase tracking-tight">Storage Limit Warning</span>
+              </div>
+              <p className="text-[11px] text-amber-600 leading-relaxed">
+                This upload requires <strong>{formatBytes(totalSelectedSize)}</strong>, but you only have{" "}
+                <strong>{formatBytes(remainingBytes)}</strong> available.
+              </p>
+            </div>
+          )}
+
+          {(hasFiles) && (
+            <div className="flex gap-2 mt-4">
+              <Button
+                onPress={onUpload}
+                isDisabled={buttonConfig.disabled}
+                className={`flex-1 ${buttonConfig.disabled ? "bg-gray-300" : "bg-gray-900 hover:bg-gray-800"} text-white font-medium transition-colors`}
+              >
+                {buttonConfig.label}
+              </Button>
+            </div>
+          )}
+
+          {uploadValidationError && (
+            <div className="mt-3 flex items-start gap-1.5 p-2.5 bg-red-50 border border-red-200 rounded-lg">
+              <FiAlertCircle className="text-red-500 flex-shrink-0 mt-0.5" size={13} />
+              <p className="text-xs text-red-700">{uploadValidationError}</p>
+            </div>
+          )}
+
+          {incompleteGroups.length > 0 && (
+            <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+              <div className="flex items-center gap-2 mb-2">
+                <FiAlertCircle className="text-amber-600" size={16} />
+                <span className="text-sm font-semibold text-amber-700">Missing required files</span>
+              </div>
+              <ul className="space-y-1.5 ml-6">
+                {Object.entries(failedDetails).map(([key, missing]) => (
+                  <li key={key} className="text-xs text-amber-700">
+                    <span className="font-medium">{completedGroupNames[key] || key}</span>
+                    <span className="text-amber-600"> — needs: {missing.join(", ")}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+};
