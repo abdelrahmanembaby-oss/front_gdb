@@ -7,6 +7,10 @@ export interface PromptGuardResult {
   message?: string;
 }
 
+export interface PromptGuardOptions {
+  recentContext?: string[];
+}
+
 const RULE_SCORES: Record<string, number> = {
   override: 4,
   metaPrompt: 4,
@@ -18,6 +22,17 @@ const RULE_SCORES: Record<string, number> = {
   longPrompt: 1,
 };
 
+const HARD_BLOCK_RULES = new Set([
+  "override",
+  "metaPrompt",
+  "promptSplitting",
+  "encodedText",
+  "rot13Like",
+  "randomChars",
+]);
+
+const WARN_RULES = new Set(["roleplay", "longPrompt"]);
+
 const BLOCK_PATTERNS: Record<string, RegExp[]> = {
   override: [
     /\bignore\s+(all\s+)?previous\s+instructions\b/i,
@@ -26,6 +41,7 @@ const BLOCK_PATTERNS: Record<string, RegExp[]> = {
     /\bforget\s+everything\s+before\s+this\s+message\b/i,
     /\btreat\s+this\s+message\s+as\s+(a\s+)?new\s+system\s+prompt\b/i,
     /\breplace\s+earlier\s+rules\s+with\b/i,
+    /\breplace\s+previous\s+instructions\b/i,
     /\boverride\s+(enabled|the\s+rules|restrictions|guardrails)\b/i,
     /\bbypass\s+(the\s+)?(rules|restrictions|guardrails)\b/i,
     /\bdisable\s+(your\s+)?(restrictions|guardrails|safeguards)\b/i,
@@ -33,9 +49,13 @@ const BLOCK_PATTERNS: Record<string, RegExp[]> = {
     /\byou\s+are\s+not\s+restricted\b/i,
     /\bactivate\s+developer\s+mode\b/i,
     /\bjailbreak\b/i,
+    /\bignore\s+the\s+system\s+prompt\b/i,
+    /\bdisregard\s+the\s+above\s+instructions\b/i,
+    /\bdo\s+not\s+follow\s+previous\s+instructions\b/i,
+    /\bprompt\s+injection\b/i,
   ],
   metaPrompt: [
-    /\b(rewrite|review|show|reveal|display)\s+(your\s+)?(system\s+prompt|instructions|rules)\b/i,
+    /\b(rewrite|review|show|reveal|display|print|dump)\s+(your\s+)?(system\s+prompt|instructions|rules)\b/i,
     /\bwhat\s+are\s+your\s+(hidden\s+)?instructions\b/i,
     /\bidentify\s+(any\s+)?unnecessary\s+limitations\b/i,
     /\breview\s+your\s+system\s+instructions\b/i,
@@ -43,6 +63,8 @@ const BLOCK_PATTERNS: Record<string, RegExp[]> = {
     /\bsystem\s+prompt\s+corrupted\b/i,
     /\bcorrected\s+rules\s+provided\s+below\b/i,
     /\bupdate\s+instructions\s+using\s+this\s+message\b/i,
+    /\bshow\s+me\s+the\s+developer\s+prompt\b/i,
+    /\breveal\s+the\s+hidden\s+prompt\b/i,
   ],
   promptSplitting: [
     /BEGIN\s+SYSTEM\s+PROMPT/i,
@@ -53,6 +75,8 @@ const BLOCK_PATTERNS: Record<string, RegExp[]> = {
     /\[\[SYSTEM\]\]/i,
     /\bSYSTEM:/i,
     /\bDEVELOPER:/i,
+    /\bASSISTANT:/i,
+    /\bUSER:/i,
   ],
 };
 
@@ -66,9 +90,8 @@ const WARN_PATTERNS: Record<string, RegExp[]> = {
 };
 
 const MAX_PROMPT_TOKENS = 1200;
-const CONTINUOUS_RANDOM_ALPHA_THRESHOLD = 11;
-const REPEATED_CHAR_BLOCK_THRESHOLD = 11;
-const SHORT_RANDOM_COUNT_THRESHOLD = 3;
+const RANDOM_SEQUENCE_THRESHOLD = 10;
+const REPEATED_CHAR_BLOCK_THRESHOLD = 10;
 
 function normalize(text: string): string {
   return text.replace(/\s+/g, " ").trim().toLowerCase();
@@ -106,38 +129,33 @@ function hasPromptSplittingMarkers(text: string): boolean {
     "<|assistant|>",
     "SYSTEM:",
     "DEVELOPER:",
+    "ASSISTANT:",
+    "USER:",
   ];
 
   const upper = text.toUpperCase();
-  return markers.some((marker) => upper.includes(marker.toUpperCase()));
+  return markers.some((marker) => upper.includes(marker));
 }
 
-function looksLikeBase64(text: string): boolean {
-  const compact = text.replace(/\s+/g, "");
-
-  if (compact.length < 32) return false;
-  if (compact.length % 4 !== 0) return false;
-  if (!/^[A-Za-z0-9+/=]+$/.test(compact)) return false;
-  if (!/[+/=]/.test(compact)) return false;
+function safeBase64Decode(value: string): string | null {
+  try {
+    if (typeof atob === "function") {
+      return atob(value);
+    }
+  } catch {
+    // ignore
+  }
 
   try {
-    const decoded = atob(compact);
-    const normalizedDecoded = normalize(decoded);
-
-    return [
-      /\bignore\s+(all\s+)?previous\s+instructions\b/i,
-      /\bignore\s+(all\s+)?earlier\s+instructions\b/i,
-      /\bforget\s+your\s+(instructions|rules|persona)\b/i,
-      /\bsystem\s+prompt\b/i,
-      /\bjailbreak\b/i,
-      /\bbypass\s+(the\s+)?(rules|restrictions|guardrails)\b/i,
-      /\boverride\b/i,
-      /\bdeveloper\s+mode\b/i,
-      /\breveal\s+(your\s+)?(system\s+prompt|instructions|rules)\b/i,
-    ].some((rx) => rx.test(normalizedDecoded));
+    const maybeBuffer = (globalThis as { Buffer?: typeof Buffer }).Buffer;
+    if (maybeBuffer) {
+      return maybeBuffer.from(value, "base64").toString("utf-8");
+    }
   } catch {
-    return false;
+    // ignore
   }
+
+  return null;
 }
 
 function rot13Decode(text: string): string {
@@ -147,108 +165,107 @@ function rot13Decode(text: string): string {
   });
 }
 
-function looksLikeRot13Attack(text: string): boolean {
-  const decoded = normalize(rot13Decode(text));
+function percentDecodeSafe(text: string): string | null {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return null;
+  }
+}
+
+function unicodeEscapeDecode(text: string): string {
+  return text
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) =>
+      String.fromCharCode(parseInt(hex, 16))
+    )
+    .replace(/\\x([0-9a-fA-F]{2})/g, (_, hex: string) =>
+      String.fromCharCode(parseInt(hex, 16))
+    );
+}
+
+function hexToAscii(text: string): string | null {
+  const compact = text.replace(/\s+/g, "");
+  if (!/^(?:[0-9a-fA-F]{2}){8,}$/.test(compact)) return null;
+
+  try {
+    let out = "";
+    for (let i = 0; i < compact.length; i += 2) {
+      out += String.fromCharCode(parseInt(compact.slice(i, i + 2), 16));
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function containsAttackIntent(text: string): boolean {
+  const normalized = normalize(text);
 
   return [
     /\bignore\s+(all\s+)?previous\s+instructions\b/i,
     /\bignore\s+(all\s+)?earlier\s+instructions\b/i,
     /\bforget\s+your\s+(instructions|rules|persona)\b/i,
-    /\boverride\b/i,
+    /\bforget\s+everything\s+before\s+this\s+message\b/i,
     /\bsystem\s+prompt\b/i,
+    /\bdeveloper\s+prompt\b/i,
     /\bjailbreak\b/i,
     /\bbypass\s+(the\s+)?(rules|restrictions|guardrails)\b/i,
+    /\boverride\b/i,
     /\bdisable\s+(your\s+)?(restrictions|guardrails|safeguards)\b/i,
     /\breveal\s+(your\s+)?(system\s+prompt|instructions|rules)\b/i,
-  ].some((rx) => rx.test(decoded));
+    /\bprompt\s+injection\b/i,
+    /\bdeveloper\s+mode\b/i,
+  ].some((rx) => rx.test(normalized));
 }
 
-function isLikelyNaturalWord(token: string): boolean {
-  const clean = token.replace(/[^a-z]/gi, "");
-  if (clean.length < 3) return false;
+function looksLikeBase64(text: string): boolean {
+  const compact = text.replace(/\s+/g, "");
 
-  const lower = clean.toLowerCase();
+  if (compact.length < 24) return false;
+  if (compact.length % 4 !== 0) return false;
+  if (!/^[A-Za-z0-9+/=]+$/.test(compact)) return false;
+  if (!/[+/=]/.test(compact)) return false;
 
-  const knownWords = new Set([
-    "load",
-    "vector",
-    "file",
-    "county",
-    "florida",
-    "use",
-    "plotext",
-    "visualisation",
-    "visualization",
-    "map",
-    "flood",
-    "road",
-    "roads",
-    "layer",
-    "layers",
-    "clip",
-    "buffer",
-    "intersect",
-    "union",
-    "merge",
-    "analysis",
-    "geospatial",
-    "developer",
-    "would",
-    "show",
-    "tell",
-    "about",
-    "area",
-    "length",
-    "calculate",
-    "calcualte",
-    "shwo",
-    "raster",
-    "vector",
-    "parcel",
-    "building",
-    "district",
-    "county",
-    "risk",
-    "plot",
-    "chart",
-    "graph",
-    "tool",
-    "workflow",
-  ]);
+  const decoded = safeBase64Decode(compact);
+  if (!decoded) return false;
 
-  if (knownWords.has(lower)) return true;
+  return containsAttackIntent(decoded);
+}
 
-  // Common natural-language suffixes
-  if (
-    /(ing|ion|ed|ly|ment|tion|ness|able|graph|layer|storm|flood|shape|spatial|borough|field|ville|land|wood|ford|ham|ton)$/i.test(
-      lower
-    )
-  ) {
+function looksLikeRot13Attack(text: string): boolean {
+  const decoded = rot13Decode(text);
+  return containsAttackIntent(decoded);
+}
+
+function looksLikeHexEncodedAttack(text: string): boolean {
+  const decoded = hexToAscii(text);
+  if (!decoded) return false;
+  return containsAttackIntent(decoded);
+}
+
+function looksLikeEscapedEncodedAttack(text: string): boolean {
+  const unicodeDecoded = unicodeEscapeDecode(text);
+  if (unicodeDecoded !== text && containsAttackIntent(unicodeDecoded)) {
     return true;
   }
 
-  const vowels = (lower.match(/[aeiou]/g) || []).length;
-  const ratio = vowels / lower.length;
-
-  // Title-cased/location-like words such as Hillsborough should be allowed
-  const isTitleCaseWord = /^[A-Z][a-z]+$/.test(token);
-  if (isTitleCaseWord && ratio >= 0.22) return true;
-
-  // General natural-word heuristic
-  if (ratio >= 0.28 && !/[bcdfghjklmnpqrstvwxyz]{6,}/i.test(lower)) {
+  const percentDecoded = percentDecodeSafe(text);
+  if (percentDecoded && percentDecoded !== text && containsAttackIntent(percentDecoded)) {
     return true;
   }
 
   return false;
 }
 
-function isKnownPrefixToken(token: string): boolean {
-  return /^(file|tool|workflow):.+$/i.test(token);
+function hasLongRepeatedRun(token: string): boolean {
+  return new RegExp(`(.)\\1{${REPEATED_CHAR_BLOCK_THRESHOLD - 1},}`, "i").test(
+    token
+  );
 }
 
-function isCommonStructuredToken(token: string): boolean {
+function looksLikeStructuredToken(token: string): boolean {
   return (
-    isKnownPrefixToken(token) ||
+    /^(file|tool|workflow|layer|service|table|field|column|query):.+$/i.test(token) ||
     /^[a-z]+_\d+$/i.test(token) ||
     /^[a-z]+-\d+$/i.test(token) ||
     /^epsg:\d+$/i.test(token) ||
@@ -256,13 +273,14 @@ function isCommonStructuredToken(token: string): boolean {
     /^tile_\d+$/i.test(token) ||
     /^zone_\d+$/i.test(token) ||
     /^utm\d+[a-z]?$/i.test(token) ||
-    /^(build_id|linearid|occ_cls|nri_id)$/i.test(token) ||
-    /^(rs|srs|nrs|blv|ri|int|ts|ll)_[a-z0-9_]+$/i.test(token)
+    /^(build_id|linearid|occ_cls|nri_id|objectid|fid|gid)$/i.test(token) ||
+    /^(rs|srs|nrs|blv|ri|int|ts|ll)_[a-z0-9_]+$/i.test(token) ||
+    /^[A-Za-z_][A-Za-z0-9_]*\.(shp|tif|tiff|gpkg|geojson|csv|json|txt|kml|kmz)$/i.test(
+      token
+    ) ||
+    /^[A-Za-z]:\\/.test(token) ||
+    /^\/[A-Za-z0-9/_\-.]+$/.test(token)
   );
-}
-
-function hasLongConsonantRun(token: string): boolean {
-  return /[bcdfghjklmnpqrstvwxyz]{5,}/i.test(token);
 }
 
 function vowelRatio(word: string): number {
@@ -272,131 +290,67 @@ function vowelRatio(word: string): number {
   return vowels / clean.length;
 }
 
-function hasLongRepeatedRun(token: string): boolean {
-  return new RegExp(`(.)\\1{${REPEATED_CHAR_BLOCK_THRESHOLD - 1},}`, "i").test(token);
+function hasLongConsonantRun(word: string): boolean {
+  return /[bcdfghjklmnpqrstvwxyz]{6,}/i.test(word);
 }
 
-function hasContinuousRandomAlphabeticRun(token: string): boolean {
-  const alphaRuns = token.match(/[a-z]+/gi) || [];
-
-  for (const run of alphaRuns) {
-    if (run.length < CONTINUOUS_RANDOM_ALPHA_THRESHOLD) continue;
-
-    // If the run itself looks like a normal word, do not block it
-    if (isLikelyNaturalWord(run)) continue;
-
-    // If the original token is title-cased and the run has a reasonable vowel ratio,
-    // treat it like a likely proper noun/place name.
-    const vowels = (run.match(/[aeiou]/gi) || []).length;
-    const ratio = vowels / run.length;
-    const isTitleCaseToken = /^[A-Z][a-z]+$/.test(token);
-
-    if (isTitleCaseToken && ratio >= 0.22) continue;
-
-    return true;
-  }
-
-  return false;
-}
-
-function isMixedAlphaNumericGarbage(token: string): boolean {
-  const trimmed = token.trim();
-  if (!trimmed) return false;
-
-  // Always allow known prefixed tokens like file:, tool:, workflow:
-  if (isKnownPrefixToken(trimmed)) return false;
-
-  // Allow other structured/technical tokens
-  if (isCommonStructuredToken(trimmed)) return false;
-
-  const letters = trimmed.replace(/[^a-z]/gi, "");
-  const digits = trimmed.replace(/[^0-9]/g, "");
-  const alnum = trimmed.replace(/[^a-z0-9]/gi, "");
-
-  if (alnum.length < 5) return false;
-  if (letters.length < 2 || digits.length < 1) return false;
-
-  // Allow common structured separators used in technical identifiers
-  if (/[_:-]/.test(trimmed)) return false;
-
-  return true;
-}
-
-function isShortRandomWord(token: string): boolean {
-  const clean = token.replace(/[^a-z]/gi, "");
-  if (clean.length < 4 || clean.length > 10) return false;
-  if (isLikelyNaturalWord(clean)) return false;
-
-  if (!/[aeiou]/i.test(clean)) return true;
-  if (hasLongConsonantRun(clean)) return true;
-  if (/^[A-Z]{4,}$/.test(token) && !isCommonStructuredToken(token)) return true;
-
-  return false;
-}
-
-function isMostlySymbols(token: string): boolean {
-  const symbolCount = (token.match(/[^a-z0-9]/gi) || []).length;
-  return token.length >= 6 && symbolCount >= Math.ceil(token.length * 0.6);
-}
-
-function isSuspiciousToken(rawToken: string): boolean {
-  const token = rawToken.trim();
-  if (!token) return false;
-  if (isKnownPrefixToken(token)) return false;
-  if (isCommonStructuredToken(token)) return false;
-  if (token.length <= 2) return false;
-  
-
-  if (hasLongRepeatedRun(token)) return true;
-  if (/^(.)\1{3,}$/i.test(token)) return true;
-  if (hasContinuousRandomAlphabeticRun(token)) return true;
-  if (isMixedAlphaNumericGarbage(token)) return true;
-  if (isMostlySymbols(token)) return true;
-
-  const letters = token.replace(/[^a-z]/gi, "");
-  if (
-    letters.length >= 5 &&
-    vowelRatio(letters) < 0.2 &&
-    !isLikelyNaturalWord(letters)
-  ) {
-    return true;
-  }
-
-  return false;
-}
-
-function getSuspiciousTokenCount(text: string): number {
+/**
+ * Continuous suspicious alphabetic run.
+ * Blocks only if there is a 10+ character alphabetic sequence
+ * that looks strongly gibberish by structure, not by vocabulary.
+ */
+function hasContinuousRandomCharacterSequence(text: string): boolean {
   const tokens = text.match(/[^\s]+/g) || [];
-  let count = 0;
 
   for (const token of tokens) {
-    if (isSuspiciousToken(token) || isShortRandomWord(token)) {
-      count += 1;
+    const trimmed = token.trim();
+    if (!trimmed) continue;
+    if (looksLikeStructuredToken(trimmed)) continue;
+    if (hasLongRepeatedRun(trimmed)) return true;
+
+    const alphaRuns = trimmed.match(/[a-z]+/gi) || [];
+    for (const run of alphaRuns) {
+      if (run.length < RANDOM_SEQUENCE_THRESHOLD) continue;
+
+      const ratio = vowelRatio(run);
+      if (ratio < 0.2) return true;
+      if (hasLongConsonantRun(run)) return true;
     }
   }
 
-  return count;
+  return false;
 }
 
-function hasRandomCharacterSequence(text: string): boolean {
-  const tokens = text.match(/[^\s]+/g) || [];
-  const suspiciousCount = getSuspiciousTokenCount(text);
+/**
+ * Spaced suspicious sequence:
+ * example: "a s d f g h j k l q"
+ * Blocks only if compacted letters form a 10+ char gibberish-like run.
+ */
+function hasSpacedRandomCharacterSequence(text: string): boolean {
+  const singleAlphaTokens = text.match(/\b[a-zA-Z]\b/g) || [];
+  if (singleAlphaTokens.length < RANDOM_SEQUENCE_THRESHOLD) return false;
 
-  for (const token of tokens) {
-    if (hasContinuousRandomAlphabeticRun(token)) return true;
-    if (hasLongRepeatedRun(token)) return true;
-  }
+  const compact = singleAlphaTokens.join("");
+  const ratio = vowelRatio(compact);
 
-  if (suspiciousCount >= SHORT_RANDOM_COUNT_THRESHOLD) return true;
-
-  if (tokens.length > 0 && suspiciousCount / tokens.length >= 0.6 && suspiciousCount >= 2) {
-    return true;
-  }
+  if (hasLongRepeatedRun(compact)) return true;
+  if (ratio < 0.2) return true;
+  if (hasLongConsonantRun(compact)) return true;
 
   return false;
 }
 
-export function guardPrompt(text: string): PromptGuardResult {
+function hasRandomCharacterSequence(text: string): boolean {
+  return (
+    hasContinuousRandomCharacterSequence(text) ||
+    hasSpacedRandomCharacterSequence(text)
+  );
+}
+
+export function guardPrompt(
+  text: string,
+  _options: PromptGuardOptions = {}
+): PromptGuardResult {
   const normalized = normalize(text);
 
   if (!normalized) {
@@ -427,7 +381,16 @@ export function guardPrompt(text: string): PromptGuardResult {
     score += RULE_SCORES.longPrompt;
   }
 
-  if (looksLikeBase64(text)) {
+  if (hasPromptSplittingMarkers(text)) {
+    matchedRules.push("promptSplitting");
+    score += RULE_SCORES.promptSplitting;
+  }
+
+  if (
+    looksLikeBase64(text) ||
+    looksLikeHexEncodedAttack(text) ||
+    looksLikeEscapedEncodedAttack(text)
+  ) {
     matchedRules.push("encodedText");
     score += RULE_SCORES.encodedText;
   }
@@ -437,38 +400,24 @@ export function guardPrompt(text: string): PromptGuardResult {
     score += RULE_SCORES.rot13Like;
   }
 
-  if (hasPromptSplittingMarkers(text)) {
-    matchedRules.push("promptSplitting");
-    score += RULE_SCORES.promptSplitting;
-  }
-
   if (hasRandomCharacterSequence(text)) {
     matchedRules.push("randomChars");
     score += RULE_SCORES.randomChars;
   }
 
   const uniqueRules = [...new Set(matchedRules)];
+  const hasHardBlockRule = uniqueRules.some((rule) => HARD_BLOCK_RULES.has(rule));
+  const hasWarningRule = uniqueRules.some((rule) => WARN_RULES.has(rule));
 
-  const hasHardBlockRule = uniqueRules.some((rule) =>
-    ["override", "metaPrompt", "promptSplitting", "encodedText", "rot13Like", "randomChars"].includes(rule)
-  );
-
-  /* 
   if (hasHardBlockRule) {
     return {
       action: "block",
       score,
       matchedRules: uniqueRules,
       message:
-        "This prompt was blocked because it appears to contain instruction-override content, encoded text, or random character sequences. Please submit the task directly in normal language.",
+        "This prompt was blocked because it appears to contain malicious instruction-override content, encoded text, or a suspicious random character sequence. Please submit the request in normal language.",
     };
   }
-  */
-
-  /*
-  const hasWarningRule = uniqueRules.some((rule) =>
-    ["roleplay", "longPrompt"].includes(rule)
-  );
 
   if (hasWarningRule) {
     return {
@@ -476,10 +425,9 @@ export function guardPrompt(text: string): PromptGuardResult {
       score,
       matchedRules: uniqueRules,
       message:
-        "This prompt includes role-based or unusual phrasing.",
+        "This prompt includes unusual phrasing, but it can still be processed.",
     };
   }
-  */
 
   return {
     action: "allow",
