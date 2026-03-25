@@ -50,6 +50,7 @@ export interface FormatConfig {
   primaryExt: string;
   required: string[];
   optional?: string[];
+  compound?: string[];           // appended to full filename (e.g. ".aux.xml" for GeoTIFF)
   alternatePrimaryExts?: string[];
   active?: boolean;
 }

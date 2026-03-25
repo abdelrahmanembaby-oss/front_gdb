@@ -62,12 +62,13 @@ export const useUploadGrouping = (
         file_format: f.file_format || "raw"
       }));
 
-    const { renamedFiles, renameMessages, renameMap } = handleFileRenaming(realFiles, trulyExistingMetadata);
-    const groups = buildGroupsByRawBasename(renamedFiles, renameMap);
-    
     const cfg = supportedFormats[selectedFormat];
     const primaryExts = cfg ? [cfg.primaryExt, ...(cfg.alternatePrimaryExts || [])] : [];
-    
+    const compoundExts = cfg?.compound || [];
+
+    const { renamedFiles, renameMessages } = handleFileRenaming(realFiles, trulyExistingMetadata);
+    const groups = buildGroupsByRawBasename(renamedFiles, compoundExts);
+
     const { completed, failed, details, displayMap } = validateGroupsPerRaw(
       groups,
       primaryExt,
@@ -83,7 +84,7 @@ export const useUploadGrouping = (
 
     const filesToUpload: File[] = [];
     renamedFiles.forEach(f => {
-      const key = rawBasename(f.name).toLowerCase();
+      const key = rawBasename(f.name, compoundExts).toLowerCase();
       if (completed.includes(key)) filesToUpload.push(f);
     });
 
@@ -151,6 +152,5 @@ export const useUploadGrouping = (
     setShowRenameModal,
     renameMessages,
     confirmRenameUpload,
-    pendingUpload
   };
 };

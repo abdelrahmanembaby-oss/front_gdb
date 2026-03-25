@@ -8,6 +8,7 @@
 
 import api from "../axios/Axios";
 import { type UploadSessionState, type FileProgress, type FormatConfig } from "../types/upload.types";
+import { rawBasename, extOf } from "../utils/uploadUtils";
 import { ResumableUploadEngine } from "./ResumableUploadEngine";
 import type { UploadCompleteResponse } from "../types/api.types";
 import { UploadProgressCalculator, UPLOAD_WEIGHT } from "../utils/uploadProgress";
@@ -182,11 +183,12 @@ export class UploadTaskManager {
     try {
       const cfg = supportedFormats[selectedFormat];
       const primaryExts = [cfg?.primaryExt, ...(cfg?.alternatePrimaryExts || [])].map(e => e?.toLowerCase());
+      const compoundExts = cfg?.compound || [];
 
       // Group files by basename for multi-file assets (e.g. shapefiles)
       const groupsByBasename = new Map<string, { files: File[]; filenameOverrides: Map<File, string> }>();
       for (const file of files) {
-        const basename = file.name.replace(/\.[^/.]+$/, "");
+        const basename = rawBasename(file.name, compoundExts);
         const key = basename.toLowerCase();
         if (!groupsByBasename.has(key)) {
           groupsByBasename.set(key, { files: [], filenameOverrides: new Map() });
@@ -215,7 +217,7 @@ export class UploadTaskManager {
 
         initRes.data.files.forEach((instr, idx) => {
           const file = groupFiles[idx];
-          const ext = "." + file.name.split(".").pop()?.toLowerCase();
+          const ext = extOf(file.name, compoundExts);
           let isPrimary = true;
           if (selectedFormat.includes("shapefile")) {
             isPrimary = ext === ".shp";

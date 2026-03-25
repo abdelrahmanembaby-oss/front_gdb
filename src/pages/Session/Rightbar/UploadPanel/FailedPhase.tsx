@@ -15,6 +15,13 @@ interface FailedPhaseProps {
   onManageAssets: () => void;
 }
 
+const ERROR_TITLES: Record<string, string> = {
+  no_crs: "Missing coordinate system",
+  DATA_VALIDATION: "Data validation failed",
+  PROCESSING_FAILED: "Processing failed",
+  metadata_extraction_timeout: "Metadata extraction timed out",
+};
+
 export const FailedPhase: React.FC<FailedPhaseProps> = ({
   errorCode,
   errorMessage,
@@ -26,6 +33,8 @@ export const FailedPhase: React.FC<FailedPhaseProps> = ({
   onManageAssets,
 }) => {
   const isQuota = errorCode === "STORAGE_QUOTA_EXCEEDED";
+  const title = isQuota ? "Storage Limit Reached"
+    : (errorCode ? ERROR_TITLES[errorCode] ?? "Upload failed" : "Upload failed");
 
   return (
     <div className={`p-3 border rounded-lg ${isQuota ? "bg-amber-50 border-amber-200" : "bg-red-50 border-red-200"}`}>
@@ -34,7 +43,7 @@ export const FailedPhase: React.FC<FailedPhaseProps> = ({
           ? <FiHardDrive className="text-amber-600" size={16} />
           : <FiXCircle className="text-red-600" size={16} />}
         <span className={`text-sm font-semibold ${isQuota ? "text-amber-700" : "text-red-700"}`}>
-          {isQuota ? "Storage Limit Reached" : "Upload failed"}
+          {title}
         </span>
       </div>
 

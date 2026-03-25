@@ -85,7 +85,7 @@ const FileProgressItem: React.FC<{
         </div>
       )}
       {(file.status === "failed" || file.status === "cancelled") && file.error && (
-        <p className="text-[11px] text-red-500 mt-1 truncate w-full" title={file.error}>
+        <p className="text-[11px] text-red-500 mt-1 leading-relaxed" title={file.error}>
           {file.error}
         </p>
       )}

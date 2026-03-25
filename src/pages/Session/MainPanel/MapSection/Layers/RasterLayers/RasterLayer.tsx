@@ -83,9 +83,16 @@ const RasterLayer: FC<RasterLayerProps> = ({
     return true;
   }, [defColormap]);
 
-  // Fetch stats for ALL non-discrete rasters that need rescale (non-uint8).
-  // This covers: plain COGs, algorithm views, and bidx-only views.
-  const needsRescale = !isDiscreteColormap && cogInfo?.dtype !== "uint8";
+  // Fetch stats for rasters that need rescale:
+  // - non-uint8 (any band count): values may span any range, always stretch
+  // - uint8 single-band without embedded stats: values may not fill 0-255
+  //   (e.g. classification/mask rasters with values 0,1,2 appear black without rescale)
+  // RGB and palette handle their own rendering and don't need this path.
+  const hasBandStats = metadata?.bands?.[0]?.stats?.min != null;
+  const needsRescale =
+    !isDiscreteColormap &&
+    !isPalette &&
+    (cogInfo?.dtype !== "uint8" || (!hasBandStats && isSingleBand && !isRGB));
 
   const { data: exprStats, isError: statsError } = useQuery({
     queryKey: ["tile-statistics", statsBaseUrl, assetId, algorithm, algorithmParams, logicalDef?.bidx],

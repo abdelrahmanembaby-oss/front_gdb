@@ -55,12 +55,26 @@ export const getAcceptedFileTypes = (
     ...(cfg.alternatePrimaryExts || []),
     ...cfg.required,
     ...(cfg.optional || []),
+    ...(cfg.compound || []),
   ].join(",");
 };
 
-export const rawBasename = (name: string): string => name.replace(/\.[^.]+$/, "");
+export const rawBasename = (name: string, compoundExts: string[] = []): string => {
+  const lower = name.toLowerCase();
+  for (const ce of compoundExts) {
+    if (lower.endsWith(ce)) {
+      // Strip compound ext (e.g. ".aux.xml"), then strip the remaining single ext
+      return name.slice(0, name.length - ce.length).replace(/\.[^.]+$/, "");
+    }
+  }
+  return name.replace(/\.[^.]+$/, "");
+};
 
-export const extOf = (name: string): string => {
+export const extOf = (name: string, compoundExts: string[] = []): string => {
+  const lower = name.toLowerCase();
+  for (const ce of compoundExts) {
+    if (lower.endsWith(ce)) return ce;
+  }
   const lastDot = name.lastIndexOf(".");
   return lastDot === -1 ? "" : name.slice(lastDot).toLowerCase();
 };
@@ -90,17 +104,17 @@ export type UploadGroup = {
 
 export const buildGroupsByRawBasename = (
   fileList: File[],
-  renameMap?: Record<string, string>
+  compoundExts: string[] = [],
 ): Record<string, UploadGroup> => {
   const groups: Record<string, UploadGroup> = {};
   fileList.forEach((f) => {
-    const raw = rawBasename(f.name);
+    const raw = rawBasename(f.name, compoundExts);
     const key = raw.toLowerCase();
     if (!groups[key]) {
       groups[key] = { files: [], exts: new Set(), displayNames: new Set() };
     }
     groups[key].files.push(f);
-    const ext = extOf(f.name);
+    const ext = extOf(f.name, compoundExts);
     groups[key].exts.add(ext);
     groups[key].displayNames.add(f.name);
   });
@@ -172,7 +186,7 @@ export const getMissingExts = (
 export const handleFileRenaming = (
   files: File[],
   existingFiles: { name: string; kind: string; file_format: string }[]
-): { renamedFiles: File[]; renameMessages: string[]; renameMap?: Record<string, string> } => {
+): { renamedFiles: File[]; renameMessages: string[] } => {
   // The /files API returns asset.name which is the STEM (no extension).
   // The backend sets asset.name = sanitize_filename(stem_of_uploaded_file).
   // We mirror that with normalizeToStem so both sides are in the same key space.

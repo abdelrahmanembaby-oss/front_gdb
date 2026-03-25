@@ -25,6 +25,7 @@ export const FileInput: React.FC<FileInputProps> = ({
   const primaryExts = [config.primaryExt, ...(config.alternatePrimaryExts || [])];
   const primaryLabel = primaryExts.length > 1 ? primaryExts.join(" or ") : primaryExts[0];
   const requiredFiles = primaryLabel ? [primaryLabel, ...config.required] : [...config.required];
+  const optionalFiles = [...(config.optional || []), ...(config.compound || [])];
 
   return (
     <div>
@@ -34,6 +35,12 @@ export const FileInput: React.FC<FileInputProps> = ({
           <span className="text-gray-500">Required:</span>{" "}
           <span className="font-medium text-gray-700">{requiredFiles.join(", ")}</span>
         </div>
+        {optionalFiles.length > 0 && (
+          <div className="text-xs text-gray-600 mt-1">
+            <span className="text-gray-400">Optional:</span>{" "}
+            <span className="text-gray-500">{optionalFiles.join(", ")}</span>
+          </div>
+        )}
       </div>
 
       {/* File picker button */}
