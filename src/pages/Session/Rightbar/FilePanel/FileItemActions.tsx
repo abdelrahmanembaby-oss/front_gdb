@@ -12,7 +12,8 @@ import {
   FaInfoCircle,
   FaPen,
   FaTable,
-  FaTrash
+  FaTrash,
+  FaUndo,
 } from "react-icons/fa";
 import type { SessionFile } from "../../../../types/session.types";
 
@@ -20,24 +21,28 @@ interface FileItemActionsProps {
   file: SessionFile;
   isTableFile: boolean;
   canZoom?: boolean;
+  isTransformed?: boolean;
   onViewTable: () => void;
   onViewMetadata: () => void;
   onDownload: () => void;
   onRename: () => void;
   onDelete: () => void;
   onZoomToLayer?: () => void;
+  onResetView?: () => void;
 }
 
 export const FileItemActions: React.FC<FileItemActionsProps> = ({
   file,
   isTableFile,
   canZoom = false,
+  isTransformed = false,
   onViewTable,
   onViewMetadata,
   onDownload,
   onRename,
   onDelete,
   onZoomToLayer,
+  onResetView,
 }) => {
   return (
     <Dropdown>
@@ -72,6 +77,17 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
             onPress={onZoomToLayer}
           >
             Zoom to Layer
+          </DropdownItem>
+        )}
+
+        {isTransformed && onResetView && (
+          <DropdownItem
+            key={`${file.name}-reset-view`}
+            startContent={<FaUndo />}
+            className="text-amber-600"
+            onPress={onResetView}
+          >
+            Reset to Original
           </DropdownItem>
         )}
 

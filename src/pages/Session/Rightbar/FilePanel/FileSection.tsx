@@ -17,6 +17,7 @@ interface FileSectionProps {
   onDownload: (file: SessionFile) => void;
   onRename: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
+  onResetView: (file: SessionFile) => void;
 }
 
 export const FileSection: React.FC<FileSectionProps> = ({
@@ -32,6 +33,7 @@ export const FileSection: React.FC<FileSectionProps> = ({
   onDownload,
   onRename,
   onDelete,
+  onResetView,
 }) => {
   return (
     <div>
@@ -48,6 +50,7 @@ export const FileSection: React.FC<FileSectionProps> = ({
         onDownload={onDownload}
         onRename={onRename}
         onDelete={onDelete}
+        onResetView={onResetView}
       />
     </div>
   );

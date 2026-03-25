@@ -1,9 +1,10 @@
 import { useState, useCallback } from "react";
-import { 
-  handleFileRenaming, 
-  buildGroupsByRawBasename, 
-  validateGroupsPerRaw, 
-  getMissingExts, 
+import {
+  handleFileRenaming,
+  buildGroupsByRawBasename,
+  validateGroupsPerRaw,
+  getMissingExts,
+  rawBasenameCompound,
   rawBasename,
   normalizeFileExtensions
 } from "../utils/uploadUtils";
@@ -63,9 +64,10 @@ export const useUploadGrouping = (
       }));
 
     const { renamedFiles, renameMessages, renameMap } = handleFileRenaming(realFiles, trulyExistingMetadata);
-    const groups = buildGroupsByRawBasename(renamedFiles, renameMap);
-    
     const cfg = supportedFormats[selectedFormat];
+    const compoundExts = cfg?.compound || [];
+    const groups = buildGroupsByRawBasename(renamedFiles, renameMap, compoundExts);
+
     const primaryExts = cfg ? [cfg.primaryExt, ...(cfg.alternatePrimaryExts || [])] : [];
     
     const { completed, failed, details, displayMap } = validateGroupsPerRaw(
@@ -83,7 +85,9 @@ export const useUploadGrouping = (
 
     const filesToUpload: File[] = [];
     renamedFiles.forEach(f => {
-      const key = rawBasename(f.name).toLowerCase();
+      const key = compoundExts.length
+        ? rawBasenameCompound(f.name, compoundExts).toLowerCase()
+        : rawBasename(f.name).toLowerCase();
       if (completed.includes(key)) filesToUpload.push(f);
     });
 

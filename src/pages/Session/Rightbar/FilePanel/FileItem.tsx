@@ -28,6 +28,7 @@ interface FileItemProps {
   onDownload: () => void;
   onRename: () => void;
   onDelete: () => void;
+  onResetView: () => void;
 }
 
 const FileItemComponent: React.FC<FileItemProps> = ({
@@ -39,6 +40,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   onDownload,
   onRename,
   onDelete,
+  onResetView,
 }) => {
   const classification = useMemo(() => classifyFile(file.name, {
     kind: file.kind,
@@ -111,6 +113,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   };
 
   const isLogical = !!file.is_logical;
+  const isTransformed = !isLogical && !!file.metadata?.resolved_sql;
   const capabilities = file.metadata?.capabilities;
   
   // A file can be mapped if it's a map-friendly format AND (it's physical OR explicitly marked as can_map)
@@ -150,6 +153,11 @@ const FileItemComponent: React.FC<FileItemProps> = ({
                   Summary
                 </span>
               )}
+              {isTransformed && (
+                <span className="px-1 py-0 text-[8px] font-bold bg-amber-100 text-amber-700 rounded-sm uppercase tracking-wider flex-shrink-0">
+                  Transformed
+                </span>
+              )}
             </div>
             <div className="flex items-center text-[10px] text-gray-500 gap-1">
               <span>{isLogical ? "Virtual" : file.size}</span>
@@ -163,12 +171,14 @@ const FileItemComponent: React.FC<FileItemProps> = ({
           file={file}
           isTableFile={isTableFile}
           canZoom={canMap}
+          isTransformed={isTransformed}
           onViewTable={onViewTable}
           onViewMetadata={onViewMetadata}
           onDownload={onDownload}
           onRename={onRename}
           onDelete={onDelete}
           onZoomToLayer={handleZoomToLayer}
+          onResetView={onResetView}
         />
       </div>
     </li>

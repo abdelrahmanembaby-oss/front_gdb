@@ -38,6 +38,10 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
   });
   
   const bands = Array.isArray(meta.bands) ? meta.bands : [];
+  const derivedBandsCount =
+    (file?.is_logical && rasterFacts?.bands_count && bands.length === 0)
+      ? rasterFacts.bands_count
+      : null;
   
   const rasterFactsEntries = Object.entries(rasterFacts)
     .filter(([key, value]) => value !== null && value !== undefined)
@@ -208,6 +212,18 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
                       ))}
                     </tbody>
                   </table>
+                </div>
+              </section>
+            )}
+            {derivedBandsCount && (
+              <section>
+                <h4 className="text-[10px] font-bold text-amber-600 uppercase tracking-widest mb-3 flex items-center gap-2">
+                  <span className="w-1 h-1 rounded-full bg-amber-600" />
+                  Bands
+                </h4>
+                <div className="border border-slate-100 rounded-xl bg-white p-3 text-[11px] text-slate-600">
+                  Derived output ({derivedBandsCount} band{derivedBandsCount === 1 ? "" : "s"}).
+                  Band details are available after materialization.
                 </div>
               </section>
             )}

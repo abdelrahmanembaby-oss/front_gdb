@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { Card, CardBody, Spinner } from "@heroui/react";
@@ -12,16 +12,9 @@ interface ProtectedRouteProps {
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   allowedRoles = [],
-  redirectTo = "/",
+  redirectTo = "/signup",
 }) => {
-  const { isAuthenticated, isLoading, hasRole, openLogin } = useAuth();
-
-  // Open login modal if not authenticated (as a side effect)
-  useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      openLogin();
-    }
-  }, [isAuthenticated, isLoading, openLogin]);
+  const { isAuthenticated, isLoading, hasRole } = useAuth();
 
   // Show loading spinner while checking authentication
   if (isLoading) {

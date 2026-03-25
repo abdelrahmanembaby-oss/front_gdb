@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import LoadingOverlay from "./components/LoadingOverlay";
-import LoginModal from "./components/login";
 import GlobalUploadNotifier from "./components/GlobalUploadNotifier";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { SSEProvider } from "./context/SSEContext/SSEProvider";
@@ -50,7 +49,14 @@ const App = () => {
     <SSEProvider>
       <Suspense fallback={<LoadingOverlay />}>
         <Routes>
-          <Route path="/" element={<Session />} />
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <Session />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/auth/callback" element={<AuthCallback />} />
           <Route
             path="/profile"
@@ -69,7 +75,14 @@ const App = () => {
             }
           />
           <Route path="/session" element={<Navigate to="/" replace />} />
-          <Route path="/session/:id" element={<Session />} />
+          <Route
+            path="/session/:id"
+            element={
+              <ProtectedRoute>
+                <Session />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/signup" element={<Signup />} />
           <Route
             path="/devdashboard"
@@ -179,7 +192,6 @@ const App = () => {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
-      <LoginModal />
       <GlobalUploadNotifier />
     </SSEProvider>
   );

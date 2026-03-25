@@ -4,12 +4,9 @@ import {
   IoFlash, 
   IoCheckmarkCircle, 
   IoMailOutline, 
-  IoLockClosedOutline, 
   IoPersonOutline, 
   IoArrowForward,
   IoSparkles,
-  IoEyeOutline,
-  IoEyeOffOutline,
   IoArrowBackOutline
 } from 'react-icons/io5';
 import { TbGift } from 'react-icons/tb';
@@ -18,6 +15,7 @@ import { useAuth } from '../hooks/useAuth';
 import { addToast } from '@heroui/react';
 import { SessionSelection } from '../components/login/SessionSelection';
 import { ForgotPasswordForm } from '../components/login/ForgotPasswordForm';
+import { PasswordInput } from '../components/login/PasswordInput';
 import type { LoginTab, ActiveSession } from '../components/login/types';
 import api from '../axios/Axios';
 
@@ -34,7 +32,6 @@ const Signup: React.FC = () => {
   const [mode, setMode] = useState<LoginTab>('register');
   const [isLoading, setIsLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
   
   const [formData, setFormData] = useState({
@@ -43,6 +40,7 @@ const Signup: React.FC = () => {
     email: '',
     password: '',
     confirmPassword: '',
+    referralCode: '',
     otp: '',
     agreeTerms: true,
   });
@@ -63,8 +61,23 @@ const Signup: React.FC = () => {
   useEffect(() => {
     if (refFromUrl) {
       localStorage.setItem(REF_KEY, refFromUrl);
+      setFormData(prev => ({ ...prev, referralCode: refFromUrl }));
+    } else {
+      const stored = localStorage.getItem(REF_KEY);
+      if (stored) {
+        setFormData(prev => ({ ...prev, referralCode: stored }));
+      }
     }
   }, [refFromUrl]);
+
+  // Optional tab override from URL (?tab=referrals|login|register)
+  useEffect(() => {
+    const tabParam = params.get('tab');
+    if (tabParam === 'referrals' || tabParam === 'login' || tabParam === 'register') {
+      setMode(tabParam as LoginTab);
+      setOtpSent(false);
+    }
+  }, [params]);
 
   // Redirect if already authenticated
   useEffect(() => {
@@ -118,7 +131,8 @@ const Signup: React.FC = () => {
              setOtpSent(true);
              addToast({ title: 'Success', description: 'OTP sent to your email.', color: 'success' });
         } else {
-             await register(trimmedEmail, formData.password, formData.firstName, formData.lastName, formData.otp, refCode);
+             const referral = formData.referralCode?.trim() || refCode;
+             await register(trimmedEmail, formData.password, formData.firstName, formData.lastName, formData.otp, referral);
              addToast({ title: 'Success', description: 'Account created successfully!', color: 'success' });
              navigate('/');
         }
@@ -169,6 +183,7 @@ const Signup: React.FC = () => {
     if (mode === "forgot") return "Reset Password";
     if (mode === "login") return "Welcome Back";
     if (mode === "sessions") return "Session Limit";
+    if (mode === "referrals") return "Refer & Earn Credits";
     return "Create Account";
   };
 
@@ -176,6 +191,7 @@ const Signup: React.FC = () => {
     if (mode === "forgot") return "Enter your email to recover your account";
     if (mode === "login") return "Sign in to access your projects";
     if (mode === "sessions") return "You have reached the maximum concurrent sessions";
+    if (mode === "referrals") return "Share GriidAi with your network and unlock usage credits";
     return "Get started with GriidAi in minutes";
   };
 
@@ -250,6 +266,35 @@ const Signup: React.FC = () => {
               </p>
             </div>
 
+            {/* Mode Tabs */}
+            {mode !== "forgot" && mode !== "sessions" && (
+              <div className="mb-8">
+                <div className="flex rounded-2xl bg-gray-50 p-1 border border-gray-100">
+                  {[
+                    { key: "login", label: "Login" },
+                    { key: "register", label: "Register" },
+                    { key: "referrals", label: "Referrals" },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => {
+                        setMode(tab.key as LoginTab);
+                        setOtpSent(false);
+                      }}
+                      className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition-all ${
+                        mode === tab.key
+                          ? "bg-white text-gray-900 shadow-sm"
+                          : "text-gray-500 hover:text-gray-700"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Session Selection Mode */}
             {mode === 'sessions' && (
               <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -294,6 +339,25 @@ const Signup: React.FC = () => {
                 >
                   <IoArrowBackOutline /> Back to Login
                 </button>
+              </div>
+            )}
+
+            {/* Referrals Mode */}
+            {mode === "referrals" && (
+              <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                <button
+                  type="button"
+                  onClick={() => navigate("/referrals")}
+                  className="w-full py-4 bg-gradient-to-r from-[#7c5cff] to-[#7337ff] text-white rounded-xl font-bold text-lg shadow-xl shadow-purple-500/25 hover:shadow-purple-500/40 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
+                >
+                  Refer & Earn Credits
+                </button>
+                <p className="text-sm text-gray-500 text-center">
+                  Share GriidAi with your network and unlock usage credits as they get started
+                </p>
+                <p className="text-xs text-gray-400 text-center">
+                  Sign in required to access referral link and history.
+                </p>
               </div>
             )}
 
@@ -363,59 +427,52 @@ const Signup: React.FC = () => {
                     </div>
 
                     <div className="space-y-1.5">
-                      <div className="flex justify-between items-center ml-1">
-                        <label className="text-sm font-semibold text-gray-700">Password</label>
-                        {mode === 'login' && (
-                          <button 
-                            type="button" 
+                      <PasswordInput
+                        value={formData.password}
+                        onChange={(value) =>
+                          setFormData((prev) => ({ ...prev, password: value }))
+                        }
+                        autoComplete={mode === "login" ? "current-password" : "new-password"}
+                        label="Password"
+                        description={mode === "register" ? PASSWORD_POLICY : undefined}
+                      />
+                      {mode === 'login' && (
+                        <div className="flex justify-end items-center">
+                          <button
+                            type="button"
                             onClick={() => setMode('forgot')}
                             className="text-xs font-bold text-[#7c5cff] hover:underline"
                           >
                             Forgot?
                           </button>
-                        )}
-                      </div>
-                      <div className="relative group">
-                        <IoLockClosedOutline className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#7c5cff] transition-colors" />
-                        <input
-                          type={showPassword ? "text" : "password"}
-                          name="password"
-                          placeholder="••••••••"
-                          value={formData.password}
-                          onChange={handleInputChange}
-                          required
-                          className="w-full pl-11 pr-12 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                        >
-                          {showPassword ? <IoEyeOffOutline size={20} /> : <IoEyeOutline size={20} />}
-                        </button>
-                      </div>
-                      {mode === 'register' && (
-                        <p className="text-[10px] text-gray-400 mt-1 ml-1 leading-tight">
-                          {PASSWORD_POLICY}
-                        </p>
+                        </div>
                       )}
                     </div>
 
                     {mode === 'register' && (
                       <div className="space-y-1.5">
-                        <label className="text-sm font-semibold text-gray-700 ml-1">Confirm Password</label>
-                        <div className="relative group">
-                          <IoLockClosedOutline className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#7c5cff] transition-colors" />
-                          <input
-                            type={showPassword ? "text" : "password"}
-                            name="confirmPassword"
-                            placeholder="••••••••"
-                            value={formData.confirmPassword}
-                            onChange={handleInputChange}
-                            required
-                            className="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
-                          />
-                        </div>
+                        <PasswordInput
+                          value={formData.confirmPassword}
+                          onChange={(value) =>
+                            setFormData((prev) => ({ ...prev, confirmPassword: value }))
+                          }
+                          autoComplete="new-password"
+                          label="Confirm Password"
+                        />
+                      </div>
+                    )}
+
+                    {mode === 'register' && (
+                      <div className="space-y-1.5">
+                        <label className="text-sm font-semibold text-gray-700 ml-1">Referral Code (Optional)</label>
+                        <input
+                          type="text"
+                          name="referralCode"
+                          placeholder="GRIID-XXXXXX"
+                          value={formData.referralCode}
+                          onChange={handleInputChange}
+                          className="w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
+                        />
                       </div>
                     )}
                   </>

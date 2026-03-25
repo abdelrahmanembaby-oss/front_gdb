@@ -1,11 +1,4 @@
-export type LoginTab = "login" | "register" | "forgot" | "sessions";
-
-export interface LoginFormData {
-    email: string;
-    password: string;
-    firstName: string;
-    lastName: string;
-}
+export type LoginTab = "login" | "register" | "forgot" | "sessions" | "referrals";
 
 export interface ActiveSession {
     id: string;
@@ -21,4 +14,3 @@ export interface ActiveSession {
         };
     };
 }
-

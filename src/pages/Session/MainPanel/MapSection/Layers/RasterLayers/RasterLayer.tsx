@@ -83,9 +83,22 @@ const RasterLayer: FC<RasterLayerProps> = ({
     return true;
   }, [defColormap]);
 
-  // Fetch stats for ALL non-discrete rasters that need rescale (non-uint8).
+  // Fetch stats for ALL non-discrete, non-palette rasters that need rescale.
   // This covers: plain COGs, algorithm views, and bidx-only views.
-  const needsRescale = !isDiscreteColormap && cogInfo?.dtype !== "uint8";
+  const narrowUint8Range = useMemo(() => {
+    if (!isSingleBand || cogInfo?.dtype !== "uint8") return false;
+    const band = metadata?.bands?.find((b: any) => b.band === 1 || b.index === 1);
+    if (!band) return false;
+    const s = band.stats ?? band;
+    const min = s.min;
+    const max = s.max;
+    if (min == null || max == null) return false;
+    return (max - min) < 20;
+  }, [isSingleBand, cogInfo, metadata]);
+
+  const needsRescale = !isDiscreteColormap && !isPalette && (
+    cogInfo?.dtype !== "uint8" || narrowUint8Range
+  );
 
   const { data: exprStats, isError: statsError } = useQuery({
     queryKey: ["tile-statistics", statsBaseUrl, assetId, algorithm, algorithmParams, logicalDef?.bidx],
@@ -177,7 +190,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
       const parts: string[] = [];
       if (params.toString()) parts.push(params.toString());
       parts.push(metadata.titiler_params);
-      if (!isDiscreteColormap) {
+      if (!isDiscreteColormap && !isPalette) {
         const isMultiBand = (logicalDef?.bidx?.length ?? 0) > 1 || (bandStatsList?.length ?? 0) > 1;
         if (isMultiBand && rgbRescaleList?.length) {
           rgbRescaleList.forEach(r => parts.push(`rescale=${encodeURIComponent(r)}`));
@@ -192,9 +205,14 @@ const RasterLayer: FC<RasterLayerProps> = ({
         const bandMeta = metadata?.bands;
         if (!bandMeta?.length) return null;
         const band = bandMeta.find((b: any) => b.band === idx || b.index === idx);
-        if (!band?.stats) return null;
-        const s = band.stats;
-        return s.min != null ? { min: s.min, max: s.max, mean: s.mean, std: s.stddev } : null;
+        if (!band) return null;
+        // Support both legacy nested stats and flattened band stats.
+        const s = band.stats ?? band;
+        const min = s.min;
+        const max = s.max;
+        const mean = s.mean;
+        const std = s.stddev ?? s.std;
+        return min != null ? { min, max, mean, std } : null;
       };
 
       const calculateSmartStretch = (idx: number): string | null => {
@@ -226,7 +244,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
           params.set("colormap_name", colormap);
         }
 
-        if (rescale) {
+        if (rescale && !isPalette) {
           params.set("rescale", rescale);
         } else if (singleBandRescale) {
           params.set("rescale", singleBandRescale);
@@ -250,7 +268,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
         if (cogInfo.dtype !== "uint8") {
           if (rgbRescaleList?.length === 3) {
             rgbRescaleList.forEach(r => params.append("rescale", r));
-          } else if (rescale) {
+          } else if (rescale && !isPalette) {
             params.set("rescale", rescale);
           } else {
             // Fallback to per-band metadata stats while TiTiler stats are loading
@@ -268,11 +286,10 @@ const RasterLayer: FC<RasterLayerProps> = ({
         params.set("bidx", "1");
         params.set("resampling", "nearest");
         if (colormap) params.set("colormap_name", colormap);
-        if (rescale) params.set("rescale", rescale);
       } else if (isSingleBand) {
         params.set("bidx", "1");
         params.set("colormap_name", colormap || "gray");
-        if (rescale) {
+        if (rescale && !isPalette) {
           params.set("rescale", rescale);
         } else if (singleBandRescale) {
           params.set("rescale", singleBandRescale);
@@ -289,7 +306,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
         }
         if (rgbRescaleList?.length === numBands) {
           rgbRescaleList.forEach(r => params.append("rescale", r));
-        } else if (rescale) {
+        } else if (rescale && !isPalette) {
           // Single rescale value applied to all bands
           for (let i = 0; i < numBands; i++) params.append("rescale", rescale);
         } else {

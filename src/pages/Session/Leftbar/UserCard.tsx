@@ -14,7 +14,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { FaSignOutAlt } from "react-icons/fa";
 import { IoSettingsOutline, IoPersonOutline, IoHelpCircleOutline, IoChevronBackOutline, IoDocumentTextOutline, IoCodeSlashOutline, IoChatbubblesOutline, IoShieldCheckmarkOutline } from "react-icons/io5";
-import { TbGift } from "react-icons/tb";
 import { useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
@@ -23,7 +22,7 @@ import { useStorageStatus } from "@/hooks/useStorageStatus";
 import React, { useEffect, useRef } from "react";
 
 const UserCard = () => {
-  const { isAuthenticated, user, logout, openLogin } = useAuth();
+  const { isAuthenticated, user, logout } = useAuth();
   const { storageFull, storageUsed, storageQuota } = useStorageStatus(isAuthenticated);
   const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
@@ -136,16 +135,6 @@ const UserCard = () => {
             }}
           >
             My Profile
-          </DropdownItem>
-          <DropdownItem
-            key="referrals"
-            startContent={<TbGift />}
-            onPress={() => {
-              navigate("/referrals");
-              setIsDropdownOpen(false);
-            }}
-          >
-            Referrals
           </DropdownItem>
           <DropdownItem
             key="help_menu"
@@ -269,7 +258,7 @@ const UserCard = () => {
           className={`w-full font-medium bg-[#2C798C]/5 text-[#2C798C] hover:bg-[#2C798C]/10 transition-all rounded-xl ${
             leftbarCollapsed ? "min-w-0 p-0 h-10 w-10 mx-auto" : "h-11"
           }`}
-          onPress={openLogin}
+          onPress={() => navigate("/signup")}
           isIconOnly={leftbarCollapsed}
         >
           {leftbarCollapsed ? <FaSignOutAlt className="rotate-180" /> : "Login / Signup"}

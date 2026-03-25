@@ -30,7 +30,6 @@ export type FileClassification = {
     isVector: boolean;
     isTable: boolean;
     isMap: boolean;
-    isExcel: boolean;
 };
 
 export type FileClassificationOptions = {
@@ -80,22 +79,21 @@ export const classifyFile = (
         format === "parquet" || 
         (format === "logical" && knownKind !== "raster");
     
-    const isExcel = (knownKind === "tabular" || knownKind === "other" || format === "xlsx" || format === "xls") && 
-                    (lowerName.endsWith(".xls") || lowerName.endsWith(".xlsx"));
-    
     const isMap = isRaster || isVector;
 
     let fileType: FileType = "DEFAULT";
     if (isRaster) fileType = "RASTER";
     else if (isVector) fileType = "VECTOR";
-    else if (isExcel) fileType = "EXCEL";
     else if (isTable) fileType = "TABULAR";
 
     let label = "File";
     if (isRaster) label = "Raster";
     else if (isVector) label = "Vector";
-    else if (isExcel) label = "Excel";
-    else if (isTable) label = "Table";
+    else if (isTable) {
+        if (format === "csv") label = "CSV";
+        else if (format === "parquet" && knownKind === "tabular") label = "Parquet";
+        else label = "Table";
+    }
 
     const icon = FILE_TYPE_ICONS[fileType];
 
@@ -108,7 +106,6 @@ export const classifyFile = (
         isVector,
         isTable,
         isMap,
-        isExcel,
     };
 };
 

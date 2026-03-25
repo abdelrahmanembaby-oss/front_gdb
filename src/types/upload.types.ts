@@ -50,6 +50,7 @@ export interface FormatConfig {
   primaryExt: string;
   required: string[];
   optional?: string[];
+  compound?: string[];
   alternatePrimaryExts?: string[];
   active?: boolean;
 }

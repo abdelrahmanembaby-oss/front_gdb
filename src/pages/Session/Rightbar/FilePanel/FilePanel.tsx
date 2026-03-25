@@ -63,7 +63,7 @@ const FilePanel = () => {
 
   const { triggerDownload } = useFileDownload();
 
-  const { handleDelete: deleteFile, handleRename } = useFileOperations(
+  const { handleDelete: deleteFile, handleRename, handleResetView } = useFileOperations(
     sessionId,
     selectedLayers
   );
@@ -323,6 +323,7 @@ const FilePanel = () => {
             onDownload={openDownloadModal}
             onRename={openRenameModal}
             onDelete={openDeleteModal}
+            onResetView={(file) => handleResetView(file)}
           />
         </div>
 

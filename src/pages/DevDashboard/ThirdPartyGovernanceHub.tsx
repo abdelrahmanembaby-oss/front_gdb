@@ -241,6 +241,21 @@ export default function ThirdPartyGovernanceHub() {
     }
   };
 
+  const getCategoryLabel = (category: string) => {
+    switch (category) {
+      case "package":
+        return "Backend Packages";
+      case "api":
+        return "External APIs";
+      case "system":
+        return "System Tools";
+      case "static":
+        return "Frontend Packages";
+      default:
+        return category;
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 p-8 font-sans">
       <div className="mx-auto max-w-7xl space-y-6">
@@ -317,10 +332,10 @@ export default function ThirdPartyGovernanceHub() {
                 classNames={{ label: "text-xs font-semibold uppercase text-slate-500" }}
               >
                 <SelectItem key="all">All Categories</SelectItem>
-                <SelectItem key="package">Python Packages</SelectItem>
+                <SelectItem key="package">Backend Packages</SelectItem>
                 <SelectItem key="api">External APIs</SelectItem>
                 <SelectItem key="system">System Tools</SelectItem>
-                <SelectItem key="static">Frontend Assets</SelectItem>
+                <SelectItem key="static">Frontend Packages</SelectItem>
               </Select>
 
               <Select
@@ -415,7 +430,7 @@ export default function ThirdPartyGovernanceHub() {
 
                   <TableCell>
                     <span className="text-xs font-semibold uppercase text-slate-500">
-                      {item.category}
+                      {getCategoryLabel(item.category)}
                     </span>
                   </TableCell>
 
@@ -538,10 +553,10 @@ export default function ThirdPartyGovernanceHub() {
                   setFormState({ ...formState, category: Array.from(keys)[0] as string })
                 }
               >
-                <SelectItem key="package">Python Package</SelectItem>
+                <SelectItem key="package">Backend Package</SelectItem>
                 <SelectItem key="api">External API</SelectItem>
                 <SelectItem key="system">System Tool</SelectItem>
-                <SelectItem key="static">Frontend Asset</SelectItem>
+                <SelectItem key="static">Frontend Package</SelectItem>
               </Select>
             </div>
 
@@ -657,10 +672,10 @@ export default function ThirdPartyGovernanceHub() {
                   setFormState({ ...formState, category: Array.from(keys)[0] as string })
                 }
               >
-                <SelectItem key="package">Python Package</SelectItem>
+                <SelectItem key="package">Backend Package</SelectItem>
                 <SelectItem key="api">External API</SelectItem>
                 <SelectItem key="system">System Tool</SelectItem>
-                <SelectItem key="static">Frontend Asset</SelectItem>
+                <SelectItem key="static">Frontend Package</SelectItem>
               </Select>
 
               <Select

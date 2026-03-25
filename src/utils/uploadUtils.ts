@@ -55,6 +55,7 @@ export const getAcceptedFileTypes = (
     ...(cfg.alternatePrimaryExts || []),
     ...cfg.required,
     ...(cfg.optional || []),
+    ...(cfg.compound || []),
   ].join(",");
 };
 
@@ -63,6 +64,28 @@ export const rawBasename = (name: string): string => name.replace(/\.[^.]+$/, ""
 export const extOf = (name: string): string => {
   const lastDot = name.lastIndexOf(".");
   return lastDot === -1 ? "" : name.slice(lastDot).toLowerCase();
+};
+
+/** Strip a compound extension (e.g. ".aux.xml") then the remaining last extension. */
+export const rawBasenameCompound = (name: string, compoundExts: string[]): string => {
+  const lower = name.toLowerCase();
+  for (const ce of compoundExts) {
+    if (lower.endsWith(ce.toLowerCase())) {
+      return rawBasename(name.slice(0, name.length - ce.length));
+    }
+  }
+  return rawBasename(name);
+};
+
+/** Return the compound extension if matched, otherwise the last extension. */
+export const extOfCompound = (name: string, compoundExts: string[]): string => {
+  const lower = name.toLowerCase();
+  for (const ce of compoundExts) {
+    if (lower.endsWith(ce.toLowerCase())) {
+      return ce.toLowerCase();
+    }
+  }
+  return extOf(name);
 };
 
 /**
@@ -90,17 +113,20 @@ export type UploadGroup = {
 
 export const buildGroupsByRawBasename = (
   fileList: File[],
-  renameMap?: Record<string, string>
+  renameMap?: Record<string, string>,
+  compoundExts?: string[]
 ): Record<string, UploadGroup> => {
   const groups: Record<string, UploadGroup> = {};
   fileList.forEach((f) => {
-    const raw = rawBasename(f.name);
+    const raw = compoundExts?.length
+      ? rawBasenameCompound(f.name, compoundExts)
+      : rawBasename(f.name);
     const key = raw.toLowerCase();
     if (!groups[key]) {
       groups[key] = { files: [], exts: new Set(), displayNames: new Set() };
     }
     groups[key].files.push(f);
-    const ext = extOf(f.name);
+    const ext = compoundExts?.length ? extOfCompound(f.name, compoundExts) : extOf(f.name);
     groups[key].exts.add(ext);
     groups[key].displayNames.add(f.name);
   });

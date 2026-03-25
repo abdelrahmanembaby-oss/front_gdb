@@ -1,4 +1,5 @@
 import { useAuth } from "@/hooks/useAuth";
+import { Tooltip } from "@heroui/react";
 import {
   selectActivePanel,
   setActivePanel,
@@ -7,11 +8,13 @@ import {
 import { lazy, Suspense, useEffect } from "react";
 import { FiFolder, FiPaperclip, FiTool, FiMessageSquare } from "react-icons/fi";
 import { FaMagic } from "react-icons/fa";
+import { TbGift } from "react-icons/tb";
 import { useDispatch, useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSessionControls } from "../context/SessionContext";
 import FeedbackModal from "@/components/feedback/FeedbackModal";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 
 const FilePanel = lazy(() => import("./FilePanel/FilePanel"));
@@ -29,6 +32,7 @@ const Rightbar: React.FC<RightbarProps> = () => {
   const activePanel = useSelector(selectActivePanel);
   const dispatch = useDispatch();
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const navigate = useNavigate();
 
   // Reset UI when auth changes
   useEffect(() => {
@@ -152,63 +156,85 @@ const Rightbar: React.FC<RightbarProps> = () => {
       <aside className="w-14 flex-shrink-0 h-full bg-gray-50/50 border-l border-gray-200 py-6 flex flex-col items-center gap-5 z-20">
 
         {isAuthenticated && sessionId && (
-          <button
-            onClick={() => dispatch(setActivePanel("files"))}
-            className={`${buttonBase} ${activePanel === "files" ? activeClass : inactiveClass
-              }`}
-            title="Data Catalog"
-          >
-            <FiFolder size={16} strokeWidth={activePanel === "files" ? 2.5 : 2} />
-          </button>
-        )}
-
-        <button
-          onClick={async () => {
-            if (disableUploadButton) return;
-            dispatch(setActivePanel("upload"));
-          }}
-          className={`${buttonBase} ${disableUploadButton
-            ? "bg-gray-100 text-gray-300 shadow-none cursor-not-allowed"
-            : activePanel === "upload"
-              ? activeClass
-              : inactiveClass
-            }`}
-          title="Upload Files"
-          disabled={disableUploadButton}
-        >
-          <FiPaperclip size={16} strokeWidth={activePanel === "upload" ? 2.5 : 2} />
-        </button>
-
-        {isAuthenticated && sessionId && (
-          <button
-            onClick={() => dispatch(setActivePanel("library"))}
-            className={`${buttonBase} ${activePanel === "library" ? activeClass : inactiveClass
-              }`}
-            title="Tools Library"
-          >
-            <FiTool size={16} strokeWidth={activePanel === "library" ? 2.5 : 2} />
-          </button>
-        )}
-
-        {isAuthenticated && sessionId && (
-          <button
-            onClick={() => dispatch(setActivePanel("llm_select"))}
-            className={`${buttonBase} ${activePanel === "llm_select" ? activeClass : inactiveClass
-              }`}
-            title="Model Selection"
+          <Tooltip content="Data Catalog" placement="left" closeDelay={50}>
+            <button
+              onClick={() => dispatch(setActivePanel("files"))}
+              className={`${buttonBase} ${activePanel === "files" ? activeClass : inactiveClass
+                }`}
+              aria-label="Data Catalog"
             >
-            <FaMagic size={16} strokeWidth={activePanel === "llm_select" ? 2.5 : 2} />
-            </button>        )}
+              <FiFolder size={16} strokeWidth={activePanel === "files" ? 2.5 : 2} />
+            </button>
+          </Tooltip>
+        )}
 
-                {isAuthenticated && sessionId && (
+        <Tooltip content="Upload Files" placement="left" closeDelay={50}>
           <button
-            onClick={() => setIsFeedbackOpen(true)}
-            className={`${buttonBase} ${inactiveClass}`}
-            title="Share Feedback"
+            onClick={async () => {
+              if (disableUploadButton) return;
+              dispatch(setActivePanel("upload"));
+            }}
+            className={`${buttonBase} ${disableUploadButton
+              ? "bg-gray-100 text-gray-300 shadow-none cursor-not-allowed"
+              : activePanel === "upload"
+                ? activeClass
+                : inactiveClass
+              }`}
+            aria-label="Upload Files"
+            disabled={disableUploadButton}
           >
-            <FiMessageSquare size={16} strokeWidth={2} />
+            <FiPaperclip size={16} strokeWidth={activePanel === "upload" ? 2.5 : 2} />
           </button>
+        </Tooltip>
+
+        {isAuthenticated && sessionId && (
+          <Tooltip content="Tools Library" placement="left" closeDelay={50}>
+            <button
+              onClick={() => dispatch(setActivePanel("library"))}
+              className={`${buttonBase} ${activePanel === "library" ? activeClass : inactiveClass
+                }`}
+              aria-label="Tools Library"
+            >
+              <FiTool size={16} strokeWidth={activePanel === "library" ? 2.5 : 2} />
+            </button>
+          </Tooltip>
+        )}
+
+        {isAuthenticated && sessionId && (
+          <Tooltip content="Model Selection" placement="left" closeDelay={50}>
+            <button
+              onClick={() => dispatch(setActivePanel("llm_select"))}
+              className={`${buttonBase} ${activePanel === "llm_select" ? activeClass : inactiveClass
+                }`}
+              aria-label="Model Selection"
+            >
+              <FaMagic size={16} strokeWidth={activePanel === "llm_select" ? 2.5 : 2} />
+            </button>
+          </Tooltip>
+        )}
+
+        {isAuthenticated && sessionId && (
+          <Tooltip content="Share Feedback" placement="left" closeDelay={50}>
+            <button
+              onClick={() => setIsFeedbackOpen(true)}
+              className={`${buttonBase} ${inactiveClass}`}
+              aria-label="Share Feedback"
+            >
+              <FiMessageSquare size={16} strokeWidth={2} />
+            </button>
+          </Tooltip>
         )}  
+        {isAuthenticated && sessionId && (
+          <Tooltip content="Refer & Earn Credits" placement="left" closeDelay={50}>
+            <button
+              onClick={() => navigate("/referrals")}
+              className={`${buttonBase} ${inactiveClass}`}
+              aria-label="Refer & Earn Credits"
+            >
+              <TbGift size={16} />
+            </button>
+          </Tooltip>
+        )}
       </aside>
 
       <FeedbackModal

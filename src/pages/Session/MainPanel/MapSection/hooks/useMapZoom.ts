@@ -19,13 +19,11 @@ const parseBounds = (raw: any): maplibregl.LngLatBoundsLike | null => {
   }
   const arr = typeof raw === "string" ? raw.split(",").map(Number) : raw;
   if (Array.isArray(arr) && arr.length === 4 && arr.every(Number.isFinite)) {
-    // 🔹 Strict Latitude Guard: Lat must be in [-90, 90] 🔹
-    // arr[1] is miny (lat), arr[3] is maxy (lat)
-    if (Math.abs(arr[1]) > 90 || Math.abs(arr[3]) > 90) {
-      console.warn("[parseBounds] Rejected invalid latitude in bounds:", arr);
-      return null;
-    }
-    return [[arr[0], arr[1]], [arr[2], arr[3]]];
+    // Clamp latitudes to [-90, 90] — global rasters can have half-pixel overshoot
+    const minLat = Math.max(arr[1], -90);
+    const maxLat = Math.min(arr[3], 90);
+    if (minLat > maxLat) return null;
+    return [[arr[0], minLat], [arr[2], maxLat]];
   }
   return null;
 };
