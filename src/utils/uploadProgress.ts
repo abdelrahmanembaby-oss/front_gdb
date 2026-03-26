@@ -64,4 +64,60 @@ export class UploadProgressCalculator {
 
     return Math.round(totalProgress / uniqueTasks.length);
   }
+
+  /**
+   * Calculate processing progress per-asset (clean pipeline model).
+   * Scout is a gate; once preprocess exists, scout no longer contributes.
+   */
+  static calculateProcessingProgressPerAsset(
+    files: FileProgress[],
+    taskProgresses: Record<string, number>,
+    taskStatuses: Record<string, string>,
+    taskMeta: Record<string, { assetId?: string; name?: string; suggestedStatus?: string | null; alreadyOptimized?: boolean | null }>,
+  ): number {
+    const assetIds = Array.from(new Set((files || []).map(f => f.assetId).filter(Boolean))) as string[];
+    if (assetIds.length === 0) return 0;
+
+    const byAsset: Record<string, { preprocess: string[]; scout: string[] }> = {};
+    assetIds.forEach(a => { byAsset[a] = { preprocess: [], scout: [] }; });
+
+    Object.entries(taskMeta || {}).forEach(([taskId, meta]) => {
+      const assetId = meta?.assetId;
+      if (!assetId || !byAsset[assetId]) return;
+      if (meta?.name === "preprocess_asset") byAsset[assetId].preprocess.push(taskId);
+      if (meta?.name === "scout_asset") byAsset[assetId].scout.push(taskId);
+    });
+
+    const perAssetProgress = assetIds.map(assetId => {
+      const tasks = byAsset[assetId];
+      const preprocessIds = tasks?.preprocess || [];
+      const scoutIds = tasks?.scout || [];
+
+      if (preprocessIds.length > 0) {
+        const anyTerminal = preprocessIds.some(id => ["SUCCESS", "FAILURE", "CANCELLED"].includes(taskStatuses[id]));
+        if (anyTerminal) return 100;
+        const best = Math.max(...preprocessIds.map(id => taskProgresses[id] || 0), 0);
+        return Math.round(best);
+      }
+
+      if (scoutIds.length > 0) {
+        const anyReady = scoutIds.some(id => {
+          const meta = taskMeta[id] || {};
+          const status = taskStatuses[id];
+          const ready = meta.suggestedStatus === "READY" || meta.alreadyOptimized;
+          return status === "SUCCESS" && ready;
+        });
+        if (anyReady) return 100;
+
+        const best = Math.max(...scoutIds.map(id => taskProgresses[id] || 0), 0);
+        // Scout is a gate; cap its contribution to 20% while waiting for preprocess
+        return Math.min(20, Math.round(best * 0.2));
+      }
+
+      return 0;
+    });
+
+    const total = perAssetProgress.reduce((sum, p) => sum + p, 0);
+    return Math.round(total / perAssetProgress.length);
+  }
 }

@@ -55,11 +55,11 @@ ol {
   background-color: rgba(0, 0, 0, 0.04);
 }
 
-.markdown-content p {
+.markdown-content .markdown-paragraph {
   margin-bottom: 0.75rem;
 }
 
-.markdown-content p:last-child {
+.markdown-content .markdown-paragraph:last-child {
   margin-bottom: 0;
 }
 

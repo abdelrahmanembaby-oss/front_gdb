@@ -3,8 +3,8 @@ import { useVectorTileSource } from "@/hooks/useVectorTileSource";
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
 import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useDispatch } from "react-redux";
-import { clearThematicLoading, setThematicLoading } from "@/redux/slices/mapSlice";
+import { useDispatch, useSelector } from "react-redux";
+import { clearThematicLoading, setThematicLoading, selectSelectedFeatureFidsByAsset } from "@/redux/slices/mapSlice";
 import { useParams } from "react-router-dom";
 import type { MapLayer } from "@/types/map.types";
 
@@ -12,20 +12,28 @@ interface ThematicLayerProps {
   layer: MapLayer;
 }
 
+const SELECTED_COLOR = "#ffb200";
+
 const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   const { mapConfig } = layer;
   const { id: sessionId } = useParams<{ id: string }>();
   const { current: map } = useMap();
   const appliedRef = useRef<string | null>(null);
   const appliedStateRef = useRef<Map<string | number, string | number>>(new Map());
+  const prevSelectedByLayerRef = useRef<Record<string, Set<string>>>({});
   const appliedScopeRef = useRef<{ sourceId: string; sourceLayer: string } | null>(null);
   const [isApplying, setIsApplying] = useState(false);
   const [styleTick, setStyleTick] = useState(0);
   const dispatch = useDispatch();
+  const selectedFeatureFidsByAsset = useSelector(selectSelectedFeatureFidsByAsset);
 
   if (!mapConfig?.id) return null;
 
-  const { id, maplibre, data_url, join_field = "fid", asset_id } = mapConfig;
+  const { id, maplibre, data_url, join_field = "griidai_fid", asset_id } = mapConfig;
+  const selectedFids = useMemo(() => {
+    if (!asset_id) return [] as string[];
+    return selectedFeatureFidsByAsset?.[asset_id] || [];
+  }, [selectedFeatureFidsByAsset, asset_id]);
 
   // 0. Listen for style changes (Basemap Toggles)
   // When setStyle is called, MapLibre wipes all feature states.
@@ -90,6 +98,52 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
       dispatch(clearThematicLoading(mapId));
     };
   }, [dispatch, mapConfig?.id]);
+
+  const coerceFeatureId = (fid: string) => {
+    if (fid === "") return fid;
+    const asNumber = Number(fid);
+    if (!Number.isNaN(asNumber) && String(asNumber) === fid) return asNumber;
+    return fid;
+  };
+
+  useEffect(() => {
+    if (!map || !id || !asset_id) return;
+    const sourceLayer =
+      mapConfig?.tile_source_layer ||
+      maplibre?.layers?.[0]?.["source-layer"] ||
+      "default";
+
+    const prev = prevSelectedByLayerRef.current[sourceLayer] || new Set<string>();
+    const next = new Set((selectedFids || []).map(String));
+
+    prev.forEach((fid) => {
+      if (!next.has(fid)) {
+        try {
+          map.setFeatureState({ source: id, sourceLayer, id: coerceFeatureId(fid) }, { selected: false });
+        } catch {}
+      }
+    });
+
+    next.forEach((fid) => {
+      if (!prev.has(fid)) {
+        try {
+          map.setFeatureState({ source: id, sourceLayer, id: coerceFeatureId(fid) }, { selected: true });
+        } catch {}
+      }
+    });
+
+    prevSelectedByLayerRef.current[sourceLayer] = new Set(next);
+
+    return () => {
+      const current = prevSelectedByLayerRef.current[sourceLayer] || new Set<string>();
+      current.forEach((fid) => {
+        try {
+          map.setFeatureState({ source: id, sourceLayer, id: coerceFeatureId(fid) }, { selected: false });
+        } catch {}
+      });
+      delete prevSelectedByLayerRef.current[sourceLayer];
+    };
+  }, [map, id, asset_id, maplibre, mapConfig?.tile_source_layer, selectedFids]);
 
   // 3. Apply Feature State when map and data are ready
   useEffect(() => {
@@ -199,7 +253,61 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   return (
     <Source id={id} type="vector" url={sourceUrl} scheme="xyz" promoteId={join_field}>
       {maplibre?.layers?.map((mlLayer: any) => {
-        return (
+        const highlightLayer = (() => {
+          if (mlLayer.type === "fill") {
+            return (
+              <Layer
+                key={`${mlLayer.id}-selected`}
+                id={`${mlLayer.id}-selected`}
+                type="line"
+                source={id}
+                source-layer={mlLayer["source-layer"]}
+                paint={{
+                  "line-color": SELECTED_COLOR,
+                  "line-width": 2,
+                  "line-opacity": ["case", ["boolean", ["feature-state", "selected"], false], 1, 0],
+                }}
+              />
+            );
+          }
+          if (mlLayer.type === "line") {
+            return (
+              <Layer
+                key={`${mlLayer.id}-selected`}
+                id={`${mlLayer.id}-selected`}
+                type="line"
+                source={id}
+                source-layer={mlLayer["source-layer"]}
+                paint={{
+                  "line-color": SELECTED_COLOR,
+                  "line-width": 4,
+                  "line-opacity": ["case", ["boolean", ["feature-state", "selected"], false], 1, 0],
+                }}
+              />
+            );
+          }
+          if (mlLayer.type === "circle") {
+            return (
+              <Layer
+                key={`${mlLayer.id}-selected`}
+                id={`${mlLayer.id}-selected`}
+                type="circle"
+                source={id}
+                source-layer={mlLayer["source-layer"]}
+                paint={{
+                  "circle-color": SELECTED_COLOR,
+                  "circle-radius": 8,
+                  "circle-opacity": ["case", ["boolean", ["feature-state", "selected"], false], 1, 0],
+                  "circle-stroke-color": SELECTED_COLOR,
+                  "circle-stroke-width": 1,
+                }}
+              />
+            );
+          }
+          return null;
+        })();
+
+        const baseLayer = (
           <Layer
             key={mlLayer.id}
             id={mlLayer.id}
@@ -209,6 +317,12 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
             paint={mlLayer.paint}
           />
         );
+
+        if (highlightLayer) {
+          return [baseLayer, highlightLayer];
+        }
+
+        return baseLayer;
       })}
     </Source>
   );

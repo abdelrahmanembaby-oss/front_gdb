@@ -19,10 +19,11 @@ import api from "@/axios/Axios";
 import { getBasename } from "@/utils/files";
 import { TABLE_HIDDEN_COLUMNS } from "@/utils/data";
 import { useDispatch, useSelector } from "react-redux";
-import { setSelectedFeatures, selectActiveTableFile, selectSelectedFeatures, setIsIsolated, selectJumpToFeature, setJumpToFeature } from "@/redux/slices/mapSlice";
+import { setSelectedFeatureFidsForAsset, clearSelectedFeatureFids, selectActiveTableFile, selectSelectedFeatureFidsByAsset, setIsIsolated, selectJumpToFeature, setJumpToFeature, setFlashFeature } from "@/redux/slices/mapSlice";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { LayerType } from "@/constants/layerTypes";
 import { FaTimes, FaSearchPlus, FaFilter } from "react-icons/fa";
+import AttributeSelectPanel from "./AttributeSelectPanel";
 
 interface TableDrawerProps {}
 
@@ -51,66 +52,24 @@ const formatCellValue = (value: unknown, key: string) => {
   return String(value);
 };
 
-const getGeometryBounds = (geometries: (GeoJSON.Geometry | null | undefined)[]): [number, number, number, number] | null => {
-  if (!geometries || geometries.length === 0) return null;
-
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-
-  const visit = (coords: any): void => {
-    if (!Array.isArray(coords)) return;
-    if (typeof coords[0] === "number" && typeof coords[1] === "number") {
-      const [x, y] = coords as [number, number];
-      minX = Math.min(minX, x);
-      minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x);
-      maxY = Math.max(maxY, y);
-      return;
-    }
-    coords.forEach(visit);
-  };
-
-  const visitGeometry = (geom: GeoJSON.Geometry): void => {
-    if (geom.type === "GeometryCollection") {
-      geom.geometries.forEach(visitGeometry);
-      return;
-    }
-    visit(geom.coordinates);
-  };
-
-  geometries.forEach(geometry => {
-    if (geometry) visitGeometry(geometry);
-  });
-
-  if (![minX, minY, maxX, maxY].every(Number.isFinite)) return null;
-
-  if (minX === maxX && minY === maxY) {
-    const pad = 0.0025;
-    return [minX - pad, minY - pad, maxX + pad, maxY + pad];
-  }
-
-  return [minX, minY, maxX, maxY];
-};
-
 const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const { id: sessionId } = useParams<{ id: string }>();
   const dispatch = useDispatch();
   const file = useSelector(selectActiveTableFile);
-  const selectedFeatures = useSelector(selectSelectedFeatures);
+  const selectedFeatureFidsByAsset = useSelector(selectSelectedFeatureFidsByAsset);
   const jumpToFeature = useSelector(selectJumpToFeature);
   const { zoomToLayer } = useZoomToLayer();
 
   const [page, setPage] = useState(1);
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [showAttributeSelect, setShowAttributeSelect] = useState(false);
 
   useEffect(() => {
     setPage(1);
     setHasLoadedOnce(false);
     // 💡 Professional cleanup: Clear selection when switching assets
-    dispatch(setSelectedFeatures(null));
+    dispatch(clearSelectedFeatureFids(undefined));
     dispatch(setIsIsolated(false));
     setShowSelectedOnly(false);
   }, [file?.asset_id, dispatch]);
@@ -123,13 +82,9 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
 
 
   const selectedFids = useMemo(() => {
-    if (!selectedFeatures?.features) return new Set<string>();
-    return new Set(
-      selectedFeatures.features
-        .map(f => String(f.properties?.[fidField] ?? f.properties?.griidai_fid))
-        .filter(id => id !== "undefined")
-    );
-  }, [selectedFeatures, fidField]);
+    if (!file?.asset_id) return new Set<string>();
+    return new Set(selectedFeatureFidsByAsset[file.asset_id] || []);
+  }, [selectedFeatureFidsByAsset, file?.asset_id]);
 
   useEffect(() => {
     if (selectedFids.size === 0 && showSelectedOnly) {
@@ -140,13 +95,9 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   // Jump to a specific feature triggered from map popup
   useEffect(() => {
     if (!jumpToFeature || jumpToFeature.assetId !== file?.asset_id) return;
-    dispatch(setSelectedFeatures({
-      type: "FeatureCollection",
-      features: [{
-        type: "Feature",
-        geometry: null as any,
-        properties: { [fidField]: jumpToFeature.fid, griidai_fid: jumpToFeature.fid },
-      }],
+    dispatch(setSelectedFeatureFidsForAsset({
+      assetId: file.asset_id,
+      fids: [String(jumpToFeature.fid)],
     }));
     setShowSelectedOnly(true);
     dispatch(setJumpToFeature(null));
@@ -155,13 +106,21 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const {
     data: rowsData,
     isLoading,
+    isFetching,
     isError,
   } = useQuery<{
     rows: Record<string, unknown>[];
     page: number;
     total: number;
   }>({
-    queryKey: ["tableRows", sessionId, file?.asset_id, page, PAGE_SIZE, showSelectedOnly, Array.from(selectedFids)],
+    queryKey: [
+      "tableRows",
+      sessionId,
+      file?.asset_id,
+      page,
+      PAGE_SIZE,
+      showSelectedOnly ? Array.from(selectedFids) : null,
+    ],
     queryFn: async () => {
       if (!file) return { rows: [], page: 1, total: 0 };
       
@@ -200,68 +159,47 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     if (!file || !sessionId) return;
 
     if (mergedFids.size === 0) {
-      dispatch(setSelectedFeatures(null));
+      dispatch(clearSelectedFeatureFids({ assetId: file.asset_id }));
       return;
     }
+    dispatch(setSelectedFeatureFidsForAsset({
+      assetId: file.asset_id,
+      fids: Array.from(mergedFids),
+    }));
+  }, [file, sessionId, dispatch]);
 
-    // Reuse geometries already in Redux — never re-fetch what we have
-    const existingFeatures: GeoJSON.Feature[] = (selectedFeatures?.features ?? []).filter(f => {
-      const fid = String(f.properties?.[fidField] ?? f.properties?.griidai_fid);
-      return mergedFids.has(fid);
-    });
+  const handleZoomToSelection = useCallback(async () => {
+    if (!file) return;
 
-    const existingFidSet = new Set(
-      existingFeatures.map(f => String(f.properties?.[fidField] ?? f.properties?.griidai_fid))
-    );
-
-    const fidsToFetch = Array.from(mergedFids).filter(fid => !existingFidSet.has(fid));
-
-    try {
-      let newFeatures: GeoJSON.Feature[] = [];
-      if (fidsToFetch.length > 0) {
-        const { data } = await api.get("/files/features", {
-          params: { session_id: sessionId, asset_id: file.asset_id, fids: fidsToFetch.join(",") },
-        });
-        newFeatures = (data.features as Array<{ fid: string | number; geometry: GeoJSON.Geometry; properties: Record<string, unknown> }>).map(f => ({
-          type: "Feature" as const,
-          geometry: f.geometry,
-          properties: f.properties ?? {},
-        }));
+    const fids = Array.from(selectedFids);
+    if (fids.length > 0) {
+      try {
+        const { data } = await api.get<{ bounds_wgs84: [number, number, number, number] | null }>(
+          "/files/feature_bounds",
+          { params: { session_id: sessionId, asset_id: file.asset_id, fids: fids.join(",") } }
+        );
+        if (data?.bounds_wgs84 && data.bounds_wgs84.length === 4) {
+          zoomToLayer({
+            layerType: LayerType.VECTOR,
+            assetId: file.asset_id,
+            name: file.name,
+            metadata: file.metadata,
+            bounds: data.bounds_wgs84,
+          });
+          return;
+        }
+      } catch (err) {
+        console.warn("feature_bounds lookup failed", err);
       }
-
-      dispatch(setSelectedFeatures({
-        type: "FeatureCollection",
-        features: [...existingFeatures, ...newFeatures],
-      }));
-
-    } catch (err) {
-      // Network failure: preserve existing state, do NOT wipe selection
-      console.error("Failed to fetch features", err);
     }
-  }, [file, sessionId, dispatch, fidField, selectedFeatures]);
-
-  const handleZoomToSelection = useCallback(() => {
-    if (!file || !selectedFeatures?.features || selectedFeatures.features.length === 0) return;
-    
-    const geometries = selectedFeatures.features.map(f => f.geometry);
-    const bounds = getGeometryBounds(geometries);
-    
-    if (bounds) {
-      zoomToLayer({
-        layerType: LayerType.VECTOR,
-        assetId: file.asset_id,
-        name: file.name,
-        metadata: file.metadata,
-        bounds: bounds,
-      });
-    }
-  }, [file, selectedFeatures, zoomToLayer]);
+  }, [file, selectedFids, sessionId, zoomToLayer]);
 
   const columns = useMemo(() => {
     const firstRow = rowsData?.rows?.[0];
     if (!firstRow) return [];
     return Object.keys(firstRow).filter((key) => !TABLE_HIDDEN_COLUMNS.includes(key));
   }, [rowsData?.rows?.[0]]);
+
 
   const rows = rowsData?.rows ?? [];
   const pageCount = rowsData ? Math.max(1, Math.ceil(rowsData.total / PAGE_SIZE)) : 1;
@@ -273,8 +211,9 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   }, [rows, fidField, page]);
 
   const handleClearSelection = useCallback(() => {
-    dispatch(setSelectedFeatures(null));
-  }, [dispatch]);
+    if (!file?.asset_id) return;
+    dispatch(clearSelectedFeatureFids({ assetId: file.asset_id }));
+  }, [dispatch, file?.asset_id]);
 
   return (
     <div className="h-full w-full bg-white flex flex-col overflow-hidden relative">
@@ -284,6 +223,17 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
           <span className="text-slate-800 truncate max-w-[200px]">{file?.name ? getBasename(file.name) : "None"}</span>
         </div>
         
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="flat"
+            className="h-6 text-[10px] px-2"
+            onPress={() => setShowAttributeSelect(v => !v)}
+          >
+            Select by Attribute
+          </Button>
+        </div>
+
         {selectedFids.size > 0 && (
           <div className="flex items-center gap-1 animate-in fade-in slide-in-from-right-2 duration-200">
             <div className="flex items-center gap-2 mr-1">
@@ -342,11 +292,26 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
         )}
       </div>
 
+      {showAttributeSelect && (
+        <AttributeSelectPanel
+          columns={columns}
+          assetId={file?.asset_id}
+          sessionId={sessionId}
+          onSelected={(fids) => {
+            if (file?.asset_id) {
+              dispatch(setSelectedFeatureFidsForAsset({ assetId: file.asset_id, fids }));
+              setShowSelectedOnly(true);
+            }
+          }}
+          onClose={() => setShowAttributeSelect(false)}
+        />
+      )}
+
       <div
         className="table-content flex-1 overflow-auto custom-scrollbar relative transition-opacity"
         style={{ contentVisibility: "auto", containIntrinsicSize: "480px" }}
       >
-        {isLoading ? (
+        {isLoading || isFetching ? (
           <div className="p-6 space-y-4">
             <Skeleton className="h-6 w-1/3 rounded-md bg-slate-100" />
             <Skeleton className="h-4 w-full rounded-md bg-slate-100" />
@@ -379,7 +344,12 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
                   const crossPageFids = new Set(
                     Array.from(selectedFids).filter(fid => !currentPageFidSet.has(fid))
                   );
-                  void handleMergedSelection(new Set([...crossPageFids, ...newPageSelection]));
+                  const mergedSelection = new Set([...crossPageFids, ...newPageSelection]);
+                  const addedFids = Array.from(mergedSelection).filter(fid => !selectedFids.has(fid));
+                  if (addedFids.length > 0 && file?.asset_id) {
+                    dispatch(setFlashFeature({ assetId: file.asset_id, fid: addedFids[0], nonce: Date.now() }));
+                  }
+                  void handleMergedSelection(mergedSelection);
                 },
               } : {})}
               classNames={{

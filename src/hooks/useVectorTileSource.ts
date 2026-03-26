@@ -67,11 +67,6 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
 
       const meta = [{
         ...rawMetadata,
-        is_logical: tokenData.is_logical,
-        asset_role: tokenData.asset_role,
-        root_asset_id: tokenData.root_asset_id,
-        parent_asset_id: tokenData.parent_asset_id,
-        container_asset_id: tokenData.container_asset_id,
         id: layerName,
         geometry: detectedGeometry,
         minzoom: safeMinZoom,

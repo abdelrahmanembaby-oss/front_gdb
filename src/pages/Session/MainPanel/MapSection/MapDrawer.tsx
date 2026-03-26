@@ -3,7 +3,6 @@ import {
   selectViewState,
   setViewState,
   selectCurrentBasemapId,
-  selectSelectedFeatures,
   selectActiveThematicLoadCount,
   selectTileServicesWarmed,
   selectVectorLayers,
@@ -12,7 +11,7 @@ import {
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 import { isMapboxURL, transformMapboxUrl } from "maplibregl-mapbox-request-transformer";
-import React, { useCallback, useMemo, useRef } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import BasemapToggle from "./BasemapToggle";
@@ -21,7 +20,6 @@ import ThematicLayers from "./Layers/ThematicLayers/ThematicLayers";
 import VectorLayers from "./Layers/VectorLayers/VectorLayers";
 import Popup from "./Popup";
 import MapEffects from "./MapEffects";
-import SelectedFeatureLayer from "./SelectedFeatureLayer";
 import TileServiceWarmupMonitor from "./TileServiceWarmupMonitor";
 import { useMapClick } from "./hooks/useMapClick";
 import { useMapUsageTracker } from "@/hooks/useMapUsageTracker";
@@ -38,13 +36,13 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const persistedViewState = useSelector(selectViewState);
   const currentBasemapId = useSelector(selectCurrentBasemapId);
 
-  const selectedFeatures = useSelector(selectSelectedFeatures);
   const activeThematicLoads = useSelector(selectActiveThematicLoadCount);
   const tileServicesWarmed = useSelector(selectTileServicesWarmed);
   const vectorLayers = useSelector(selectVectorLayers);
   const rasterLayers = useSelector(selectRasterLayers);
   const showVectorWarmup = vectorLayers.length > 0 && !tileServicesWarmed.vector;
   const showRasterWarmup = rasterLayers.length > 0 && !tileServicesWarmed.raster;
+  const [useDynamicTiles, setUseDynamicTiles] = useState(false);
   const { popupInfo, handleFeatureClick, handleClosePopup } = useMapClick();
   const tracker = useMapUsageTracker(sessionId, currentBasemapId);
   const { data: publicConfig } = usePublicConfig();
@@ -162,11 +160,22 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         <NavigationControl position="top-right" />
         <BasemapToggle />
         <ThematicLayers />
-        <VectorLayers />
-        <SelectedFeatureLayer selectedFeatures={selectedFeatures} />
+        <VectorLayers useDynamicTiles={useDynamicTiles} />
         <RasterLayers />
         <Popup popupInfo={popupInfo} onClose={handleClosePopup} />
       </ReactMap>
+      <button
+        onClick={() => setUseDynamicTiles(v => !v)}
+        className={`absolute bottom-8 left-4 z-10 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold shadow-md border transition-colors ${
+          useDynamicTiles
+            ? "bg-blue-600 text-white border-blue-700"
+            : "bg-white text-slate-600 border-slate-200 hover:border-blue-300 hover:text-blue-600"
+        }`}
+        title={useDynamicTiles ? "Switch to PMTiles" : "Switch to Dynamic Tiles"}
+      >
+        <span className={`w-1.5 h-1.5 rounded-full ${useDynamicTiles ? "bg-white" : "bg-slate-400"}`} />
+        {useDynamicTiles ? "Dynamic Tiles" : "PMTiles"}
+      </button>
       <div className="absolute left-4 top-4 z-10 flex flex-col gap-2">
         {activeThematicLoads > 0 && (
           <div className="flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-xs text-gray-700 shadow-sm border border-gray-200">

@@ -1,7 +1,7 @@
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { useSelector } from "react-redux";
-import { selectLayerStyles, selectIsIsolated, selectSelectedFeatures, selectActiveTableFile } from "../../../../../../redux/slices/mapSlice";
+import { selectLayerStyles, selectIsIsolated, selectSelectedFeatureFidsByAsset, selectActiveTableFile, selectFlashFeature } from "../../../../../../redux/slices/mapSlice";
 import { getColorForLayer } from "../../../../../../utils/colors";
 import { resolveGeometryType } from "../../../../../../utils/mapUtils";
 
@@ -55,6 +55,37 @@ const defaultCircleRadiusExpression = [
   20, 10,
 ] as const;
 
+const SELECTED_COLOR = "#ffb200";
+const FLASH_COLOR = "#22d3ee";
+
+const coerceFeatureId = (fid: string) => {
+  if (fid === "") return fid;
+  const asNumber = Number(fid);
+  if (!Number.isNaN(asNumber) && String(asNumber) === fid) return asNumber;
+  return fid;
+};
+
+const flashFeatureState = (
+  map: any,
+  sourceId: string,
+  sourceLayer: string,
+  fid: string | number,
+  timeoutsRef: React.MutableRefObject<Record<string, ReturnType<typeof setTimeout>>>
+) => {
+  const key = `${sourceLayer}:${fid}`;
+  try {
+    map.setFeatureState({ source: sourceId, sourceLayer, id: fid }, { flash: true });
+  } catch {}
+  if (timeoutsRef.current[key]) {
+    clearTimeout(timeoutsRef.current[key]);
+  }
+  timeoutsRef.current[key] = setTimeout(() => {
+    try {
+      map.setFeatureState({ source: sourceId, sourceLayer, id: fid }, { flash: false });
+    } catch {}
+  }, 650);
+};
+
 const VectorLayer: React.FC<VectorLayerProps> = ({
   layerData,
   layerIndex,
@@ -65,11 +96,17 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   const layerStyles = useSelector(selectLayerStyles);
   const customStyle = layerData.assetId ? layerStyles[layerData.assetId] : undefined;
   const isIsolated = useSelector(selectIsIsolated);
-  const selectedFeatures = useSelector(selectSelectedFeatures);
+  const selectedFeatureFidsByAsset = useSelector(selectSelectedFeatureFidsByAsset);
   const activeTableFile = useSelector(selectActiveTableFile);
+  const flashFeature = useSelector(selectFlashFeature);
 
   const sourceId = layerData.assetId || layerData.name;
   const { current: map } = useMap();
+
+  const fidField = useMemo(() => {
+    const metaJoin = metadata?.[0]?.join_field;
+    return metaJoin || activeTableFile?.metadata?.join_field || "griidai_fid";
+  }, [metadata, activeTableFile?.metadata?.join_field]);
 
   useEffect(() => {
     if (!map) return;
@@ -118,6 +155,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
       bounds: Array.isArray(sourceBounds) && sourceBounds.length === 4 ? sourceBounds : undefined,
     } : {}),
     scheme: "xyz",
+    promoteId: fidField,
   };
 
   // Resolve shared style values once
@@ -140,15 +178,82 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   const activeAssetId = activeTableFile?.asset_id;
   const isThisLayerActive = layerData.assetId === activeAssetId;
 
-  const selectedFids = useMemo(() => {
-    if (!isIsolated || !isThisLayerActive || !selectedFeatures?.features) return [];
-    
-    const fidField = activeTableFile?.metadata?.join_field || "griidai_fid";
-    
-    return selectedFeatures.features
-      .map(f => String(f.properties?.[fidField] ?? f.properties?.griidai_fid))
-      .filter(id => id !== "undefined" && id !== "null");
-  }, [isIsolated, isThisLayerActive, selectedFeatures, activeTableFile]);
+  const selectedFidsForLayer = useMemo(() => {
+    const assetId = layerData.assetId;
+    if (!assetId) return [];
+    return selectedFeatureFidsByAsset?.[assetId] || [];
+  }, [selectedFeatureFidsByAsset, layerData.assetId]);
+
+  const selectedFidsForIsolation = useMemo(() => {
+    if (!isIsolated || !isThisLayerActive) return [];
+    return selectedFeatureFidsByAsset?.[activeAssetId || ""] || [];
+  }, [isIsolated, isThisLayerActive, selectedFeatureFidsByAsset, activeAssetId]);
+
+  const prevSelectedByLayerRef = useRef<Record<string, Set<string>>>({});
+  const flashTimeoutsRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  useEffect(() => {
+    if (!map || !sourceId) return;
+    if (!metadata || metadata.length === 0) return;
+
+    const nextSet = new Set((selectedFidsForLayer || []).map(String));
+
+    metadata.forEach((layerMeta) => {
+      const sourceLayer = resolvedSourceLayer || layerMeta.layer_name || layerMeta.id;
+      if (!sourceLayer) return;
+
+      const prev = prevSelectedByLayerRef.current[sourceLayer] || new Set<string>();
+
+      // Clear deselected
+      prev.forEach((id) => {
+        if (!nextSet.has(id)) {
+          try {
+            map.setFeatureState({ source: sourceId, sourceLayer, id }, { selected: false });
+          } catch {}
+        }
+      });
+
+      // Set newly selected
+      nextSet.forEach((id) => {
+        if (!prev.has(id)) {
+          try {
+            map.setFeatureState({ source: sourceId, sourceLayer, id }, { selected: true });
+          } catch {}
+        }
+      });
+
+      prevSelectedByLayerRef.current[sourceLayer] = new Set(nextSet);
+    });
+
+    return () => {
+      // Cleanup selected state when layer unmounts or source changes
+      metadata.forEach((layerMeta) => {
+        const sourceLayer = resolvedSourceLayer || layerMeta.layer_name || layerMeta.id;
+        if (!sourceLayer) return;
+        const prev = prevSelectedByLayerRef.current[sourceLayer] || new Set<string>();
+        prev.forEach((id) => {
+          try {
+            map.setFeatureState({ source: sourceId, sourceLayer, id }, { selected: false });
+          } catch {}
+        });
+        delete prevSelectedByLayerRef.current[sourceLayer];
+      });
+    };
+  }, [map, sourceId, metadata, resolvedSourceLayer, selectedFidsForLayer]);
+
+  useEffect(() => {
+    if (!map || !sourceId) return;
+    if (!metadata || metadata.length === 0) return;
+    if (!flashFeature || flashFeature.assetId !== layerData.assetId) return;
+
+    const fid = coerceFeatureId(String(flashFeature.fid));
+
+    metadata.forEach((layerMeta) => {
+      const sourceLayer = resolvedSourceLayer || layerMeta.layer_name || layerMeta.id;
+      if (!sourceLayer) return;
+      flashFeatureState(map, sourceId, sourceLayer, fid, flashTimeoutsRef);
+    });
+  }, [map, sourceId, metadata, resolvedSourceLayer, flashFeature, layerData.assetId]);
 
   return (
     <Source {...sourceProps}>
@@ -159,48 +264,29 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
           const type = getLayerType(geomType);
           
           const sourceLayer = resolvedSourceLayer || layerMeta.layer_name || layerMeta.id;
-          const isLogical = !!layerMeta.is_logical;
-
-          // For logical layers: visibility is driven by _isVisible feature-state
-          // injected by useLogicalLayerData (matching the "Filter Boundary").
-          const stateFilter = isLogical ? ["==", ["feature-state", "_isVisible"], true] : null;
 
           // Default stroke width differs per geometry type
           const strokeWidth = customStyle?.strokeWidth !== undefined
             ? customStyle.strokeWidth
             : (type === "line" ? defaultLineWidthExpression : 1);
 
-          // Inclusion condition: show if not logical, or if logical and _isVisible is true
+          // Inclusion condition: show if it matches the selection isolation (if any)
           const getOpacity = (baseOpacity: number) => {
             let expr: any = baseOpacity;
-            
-            // 1. Handle Logical Visibility
-            if (stateFilter) {
-              expr = ["case", stateFilter, baseOpacity, 0];
-            }
 
-            // 2. Handle Selection Isolation (Map Dimming)
-            if (isIsolated && isThisLayerActive && selectedFids.length > 0) {
-              const fidField = activeTableFile?.metadata?.join_field || "griidai_fid";
-              const isSelectedExpr = ["in", ["to-string", ["get", fidField]], ["literal", selectedFids]];
-              
-              // If it's already a case (from logical), nest it.
-              if (Array.isArray(expr) && expr[0] === "case") {
-                return [
-                  "case",
-                  stateFilter,
-                  ["case", isSelectedExpr, baseOpacity, 0.05],
-                  0
-                ];
-              } else {
-                return ["case", isSelectedExpr, baseOpacity, 0.05];
-              }
+            // Handle Selection Isolation (Map Dimming)
+            if (isIsolated && isThisLayerActive && selectedFidsForIsolation.length > 0) {
+              const isSelectedExpr = ["boolean", ["feature-state", "selected"], false];
+              return ["case", isSelectedExpr, baseOpacity, 0.05];
             }
 
             return expr;
           };
 
           if (type === "fill") {
+            const baseFillOpacity = getOpacity(fillOpacity);
+            const selectedFillOpacity = Math.min(1, (typeof fillOpacity === "number" ? fillOpacity : 0.4) + 0.2);
+            const flashFillOpacity = Math.min(1, (typeof fillOpacity === "number" ? fillOpacity : 0.4) + 0.45);
             return [
               <Layer
                 key={`${layerId}-fill`}
@@ -211,8 +297,22 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
                 source={sourceId}
                 source-layer={sourceLayer}
                 paint={{
-                  "fill-color": color,
-                  "fill-opacity": getOpacity(fillOpacity),
+                  "fill-color": [
+                    "case",
+                    ["boolean", ["feature-state", "flash"], false],
+                    FLASH_COLOR,
+                    ["boolean", ["feature-state", "selected"], false],
+                    SELECTED_COLOR,
+                    color,
+                  ],
+                  "fill-opacity": [
+                    "case",
+                    ["boolean", ["feature-state", "flash"], false],
+                    flashFillOpacity,
+                    ["boolean", ["feature-state", "selected"], false],
+                    selectedFillOpacity,
+                    baseFillOpacity,
+                  ],
                 }}
               />,
               <Layer
@@ -224,9 +324,28 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
                 source={sourceId}
                 source-layer={sourceLayer}
                 paint={{
-                  "line-color": strokeColor,
-                  "line-width": strokeWidth,
-                  "line-opacity": getOpacity(strokeOpacity),
+                  "line-color": [
+                    "case",
+                    ["boolean", ["feature-state", "flash"], false],
+                    FLASH_COLOR,
+                    ["boolean", ["feature-state", "selected"], false],
+                    SELECTED_COLOR,
+                    strokeColor,
+                  ],
+                  "line-width": [
+                    "case",
+                    ["boolean", ["feature-state", "flash"], false],
+                    (typeof strokeWidth === "number" ? strokeWidth + 2 : ["+", strokeWidth, 2]),
+                    ["boolean", ["feature-state", "selected"], false],
+                    3,
+                    strokeWidth,
+                  ],
+                  "line-opacity": [
+                    "case",
+                    ["boolean", ["feature-state", "flash"], false],
+                    1,
+                    getOpacity(strokeOpacity),
+                  ],
                 }}
               />,
             ];
@@ -243,9 +362,28 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
                 source={sourceId}
                 source-layer={sourceLayer}
                 paint={{
-                  "line-color": strokeColor,
-                  "line-width": strokeWidth,
-                  "line-opacity": getOpacity(strokeOpacity),
+                  "line-color": [
+                    "case",
+                    ["boolean", ["feature-state", "flash"], false],
+                    FLASH_COLOR,
+                    ["boolean", ["feature-state", "selected"], false],
+                    SELECTED_COLOR,
+                    strokeColor,
+                  ],
+                  "line-width": [
+                    "case",
+                    ["boolean", ["feature-state", "flash"], false],
+                    (typeof strokeWidth === "number" ? strokeWidth + 3 : ["+", strokeWidth, 3]),
+                    ["boolean", ["feature-state", "selected"], false],
+                    4,
+                    strokeWidth,
+                  ],
+                  "line-opacity": [
+                    "case",
+                    ["boolean", ["feature-state", "flash"], false],
+                    1,
+                    getOpacity(strokeOpacity),
+                  ],
                 }}
               />,
             ];
@@ -262,14 +400,43 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
                 source={sourceId}
                 source-layer={sourceLayer}
                 paint={{
-                  "circle-color": markerColor,
-                  "circle-opacity": getOpacity(markerOpacity),
-                  "circle-radius": customStyle?.circleRadius !== undefined
-                    ? circleRadius
-                    : defaultCircleRadiusExpression,
+                  "circle-color": [
+                    "case",
+                    ["boolean", ["feature-state", "flash"], false],
+                    FLASH_COLOR,
+                    ["boolean", ["feature-state", "selected"], false],
+                    SELECTED_COLOR,
+                    markerColor,
+                  ],
+                  "circle-opacity": [
+                    "case",
+                    ["boolean", ["feature-state", "flash"], false],
+                    1,
+                    getOpacity(markerOpacity),
+                  ],
+                  "circle-radius": [
+                    "case",
+                    ["boolean", ["feature-state", "flash"], false],
+                    (customStyle?.circleRadius !== undefined ? circleRadius + 4 : ["+", defaultCircleRadiusExpression, 4]),
+                    ["boolean", ["feature-state", "selected"], false],
+                    9,
+                    (customStyle?.circleRadius !== undefined ? circleRadius : defaultCircleRadiusExpression),
+                  ],
                   "circle-stroke-width": strokeWidth,
-                  "circle-stroke-color": strokeColor,
-                  "circle-stroke-opacity": getOpacity(strokeOpacity),
+                  "circle-stroke-color": [
+                    "case",
+                    ["boolean", ["feature-state", "flash"], false],
+                    FLASH_COLOR,
+                    ["boolean", ["feature-state", "selected"], false],
+                    SELECTED_COLOR,
+                    strokeColor,
+                  ],
+                  "circle-stroke-opacity": [
+                    "case",
+                    ["boolean", ["feature-state", "flash"], false],
+                    1,
+                    getOpacity(strokeOpacity),
+                  ],
                 }}
             />,
           ];

@@ -13,7 +13,6 @@ import {
   FaPen,
   FaTable,
   FaTrash,
-  FaUndo,
 } from "react-icons/fa";
 import type { SessionFile } from "../../../../types/session.types";
 
@@ -21,37 +20,33 @@ interface FileItemActionsProps {
   file: SessionFile;
   isTableFile: boolean;
   canZoom?: boolean;
-  isTransformed?: boolean;
   onViewTable: () => void;
   onViewMetadata: () => void;
   onDownload: () => void;
   onRename: () => void;
   onDelete: () => void;
   onZoomToLayer?: () => void;
-  onResetView?: () => void;
 }
 
 export const FileItemActions: React.FC<FileItemActionsProps> = ({
   file,
   isTableFile,
   canZoom = false,
-  isTransformed = false,
   onViewTable,
   onViewMetadata,
   onDownload,
   onRename,
   onDelete,
   onZoomToLayer,
-  onResetView,
 }) => {
   return (
     <Dropdown>
       <DropdownTrigger>
         <button className="cursor-pointer p-1 text-gray-500 hover:text-gray-800">
-          <FaEllipsisH size={13} />
+          <FaEllipsisH size={14} />
         </button>
       </DropdownTrigger>
-      <DropdownMenu aria-label="File actions">
+      <DropdownMenu aria-label="File Actions">
         {isTableFile && (
           <DropdownItem
             key={`${file.name}-view-table`}
@@ -80,17 +75,6 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           </DropdownItem>
         )}
 
-        {isTransformed && onResetView && (
-          <DropdownItem
-            key={`${file.name}-reset-view`}
-            startContent={<FaUndo />}
-            className="text-amber-600"
-            onPress={onResetView}
-          >
-            Reset to Original
-          </DropdownItem>
-        )}
-
         <DropdownItem
           key={`${file.name}-rename`}
           startContent={<FaPen />}
@@ -109,11 +93,12 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
 
         <DropdownItem
           key={`${file.name}-delete`}
-          className="text-danger"
           startContent={<FaTrash />}
+          className="text-danger"
+          color="danger"
           onPress={onDelete}
         >
-          Delete
+          Delete Asset
         </DropdownItem>
       </DropdownMenu>
     </Dropdown>

@@ -45,6 +45,9 @@ export function MarkdownRenderer({ children }: MarkdownRendererProps) {
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeRaw]}
         components={{
+          p({ node, ...props }: any) {
+            return <div className="markdown-paragraph" {...props} />;
+          },
           code({ node, inline, className, children, ...props }: any) {
             const match = /language-(\w+)/.exec(className || "");
 
@@ -72,4 +75,3 @@ export function MarkdownRenderer({ children }: MarkdownRendererProps) {
     </div>
   );
 }
-

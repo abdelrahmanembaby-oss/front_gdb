@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import { selectSelectedLayers, selectVectorLayersMetadata, setSelectedFeatures } from "@/redux/slices/mapSlice";
+import { selectSelectedLayers, setSelectedFeatureFidsForAsset, clearSelectedFeatureFids } from "@/redux/slices/mapSlice";
 import { useRasterTileAccess } from "@/hooks/useRasterTileAccess";
 import maplibregl from "maplibre-gl";
 import { extractBandValues } from "@/utils/mapUtils";
@@ -13,10 +13,10 @@ export const useMapClick = () => {
   const dispatch = useDispatch();
 
   const selectedLayers = useSelector(selectSelectedLayers);
-  const vectorMetadataMap = useSelector(selectVectorLayersMetadata);
   const { id: sessionId } = useParams<{ id: string }>();
   const clickRequestIdRef = useRef(0);
   const popupInfoRef = useRef<PopupInfo | null>(null);
+  const rasterAccessCacheRef = useRef<Record<string, any>>({});
 
   const { fetchRasterAccess, getRasterAccess } = useRasterTileAccess(sessionId);
 
@@ -50,7 +50,11 @@ export const useMapClick = () => {
       const values = await Promise.all(
         rasterLayers.map(async (layer) => {
           const handle = layer.assetId || layer.name;
-          const access = await getRasterAccess(handle);
+          let access = rasterAccessCacheRef.current[handle];
+          if (!access) {
+            access = await getRasterAccess(handle);
+            if (access) rasterAccessCacheRef.current[handle] = access;
+          }
           if (!access) {
             return { name: layer.name, bands: [], hit: false };
           }
@@ -129,6 +133,7 @@ export const useMapClick = () => {
             if (res.status === 401 || res.status === 403) {
               const refreshed = await fetchRasterAccess(handle);
               if (refreshed) {
+                rasterAccessCacheRef.current[handle] = refreshed;
                 // access token updated in buildParams naturally if we closure-bind or re-fetch
                 // for simplicity here, we rely on the next call or buildUrl being updated
                 res = await fetch(buildUrl());
@@ -173,31 +178,28 @@ export const useMapClick = () => {
       const map = e.target as maplibregl.Map;
       if (!map) return;
 
+      // Limit query to style layers whose source belongs to our app
+      const styleLayers = map.getStyle()?.layers || [];
+      const uniqueLayers = styleLayers
+        .filter((l: any) => l?.source && APP_SOURCE_IDS.has(l.source))
+        .map((l: any) => l.id);
+
       const requestId = ++clickRequestIdRef.current;
-      const features = map.queryRenderedFeatures(e.point);
+      const features = uniqueLayers.length
+        ? map.queryRenderedFeatures(e.point, { layers: uniqueLayers })
+        : map.queryRenderedFeatures(e.point);
       const customFeatures = features.filter(
         (f) => f.source && APP_SOURCE_IDS.has(f.source)
       );
 
       const vectorInfos: PopupInfo["vector"] = [];
-      const featureList: GeoJSON.Feature[] = [];
+      const fidsByAsset = new Map<string, Set<string>>();
 
       if (customFeatures.length) {
         customFeatures.forEach((feature) => {
           const layerId = feature.layer?.id || "unknown";
           const layerSource = feature.layer?.source || "unknown";
           const properties = feature.properties || {};
-
-          // Build a plain, serializable GeoJSON feature (avoid MapLibre layer objects)
-          const geojsonFeature = {
-            type: "Feature",
-            geometry: feature.geometry,
-            properties: { ...properties },
-          };
-
-          if (geojsonFeature.geometry) {
-            featureList.push(geojsonFeature);
-          }
 
           const thematicMatch = thematicLayers.find(
             (l) =>
@@ -209,24 +211,15 @@ export const useMapClick = () => {
             (l) => l.assetId === layerSource || l.name === layerSource
           );
 
+          const fidField = thematicMatch?.mapConfig?.join_field || "griidai_fid";
+          const fidVal =
+            properties?.griidai_fid ??
+            properties?.fid ??
+            properties?.id ??
+            properties?.[fidField] ??
+            feature.id;
+
           // 🔹 Ghost Click Prevention 🔹
-          // Discovery: Logical flags can be at the root or inside the first layer
-          const rawMetadata: any = vectorMatch?.assetId ? vectorMetadataMap[vectorMatch.assetId] : null;
-          const layerMetadata = Array.isArray(rawMetadata) ? rawMetadata[0] : rawMetadata;
-          
-          const isLogical = !!(rawMetadata?.is_logical || layerMetadata?.is_logical);
-
-          if (isLogical) {
-            const state = map.getFeatureState({
-              source: feature.source,
-              sourceLayer: feature.sourceLayer,
-              id: feature.id
-            });
-            // _isVisible is injected by useLogicalLayerData for features that pass the filter.
-            // Block clicks on invisible features or features not yet loaded.
-            if (state._isVisible !== true) return;
-          }
-
           if (thematicMatch) {
             const valueField =
               thematicMatch.mapConfig?.column || Object.keys(properties)[0];
@@ -240,11 +233,15 @@ export const useMapClick = () => {
                 ...properties,
               },
               layer: `${thematicMatch.name} (Thematic)`,
+              assetId: thematicMatch.mapConfig?.asset_id,
+              fid: fidVal,
             });
           } else if (vectorMatch) {
             vectorInfos.push({
               properties,
               layer: vectorMatch.name,
+              assetId: vectorMatch.assetId,
+              fid: fidVal,
             });
           } else {
             vectorInfos.push({
@@ -252,19 +249,26 @@ export const useMapClick = () => {
               layer: layerSource,
             });
           }
+
+          const assetId = vectorMatch?.assetId || thematicMatch?.mapConfig?.asset_id;
+          if (assetId && fidVal !== undefined && fidVal !== null) {
+            if (!fidsByAsset.has(assetId)) fidsByAsset.set(assetId, new Set());
+            fidsByAsset.get(assetId)!.add(String(fidVal));
+          }
         });
 
-        dispatch(setSelectedFeatures({
-          type: "FeatureCollection",
-          features: featureList,
-        }));
+        // Replace selection with current click (FID-only)
+        dispatch(clearSelectedFeatureFids(undefined));
+        fidsByAsset.forEach((fids, assetId) => {
+          dispatch(setSelectedFeatureFidsForAsset({ assetId, fids: Array.from(fids) }));
+        });
       } else {
-        dispatch(setSelectedFeatures(null));
+        dispatch(clearSelectedFeatureFids(undefined));
       }
 
       if (vectorInfos.length === 0 && rasterLayers.length === 0) {
         setPopupInfo(null);
-        dispatch(setSelectedFeatures(null));
+        dispatch(clearSelectedFeatureFids(undefined));
         return;
       }
 
@@ -276,7 +280,12 @@ export const useMapClick = () => {
       let mayHitRaster = false;
       if (rasterLayers.length > 0) {
         const checks = await Promise.all(rasterLayers.map(async (l) => {
-          const access = await getRasterAccess(l.assetId || l.name);
+          const handle = l.assetId || l.name;
+          let access = rasterAccessCacheRef.current[handle];
+          if (!access) {
+            access = await getRasterAccess(handle);
+            if (access) rasterAccessCacheRef.current[handle] = access;
+          }
           const meta = access?.metadata || l.metadata;
           const bbox = meta?.bounds_wgs84 || meta?.bbox;
 
@@ -291,7 +300,7 @@ export const useMapClick = () => {
 
       if (vectorInfos.length === 0 && !mayHitRaster) {
         setPopupInfo(null);
-        dispatch(setSelectedFeatures(null));
+        dispatch(clearSelectedFeatureFids(undefined));
         return;
       }
 
@@ -312,7 +321,7 @@ export const useMapClick = () => {
 
         if (vectorInfos.length === 0 && hits.length === 0) {
           setPopupInfo(null);
-          dispatch(setSelectedFeatures(null));
+          dispatch(clearSelectedFeatureFids(undefined));
           return;
         }
 
@@ -325,12 +334,12 @@ export const useMapClick = () => {
         });
       }
     },
-    [APP_SOURCE_IDS, fetchRasterValues, rasterLayers, thematicLayers, vectorLayers, vectorMetadataMap]
+    [APP_SOURCE_IDS, fetchRasterValues, rasterLayers, thematicLayers, vectorLayers]
   );
 
   const handleClosePopup = useCallback(() => {
     setPopupInfo(null);
-    dispatch(setSelectedFeatures(null));
+    dispatch(clearSelectedFeatureFids(undefined));
   }, [dispatch]);
 
   useEffect(() => {
@@ -340,11 +349,11 @@ export const useMapClick = () => {
   useEffect(() => {
     if (popupInfoRef.current) {
       setPopupInfo(null);
-      dispatch(setSelectedFeatures(null));
+      dispatch(clearSelectedFeatureFids(undefined));
       return;
     }
     if (selectedLayers.length === 0) {
-      dispatch(setSelectedFeatures(null));
+      dispatch(clearSelectedFeatureFids(undefined));
     }
   }, [dispatch, selectedLayers]);
 

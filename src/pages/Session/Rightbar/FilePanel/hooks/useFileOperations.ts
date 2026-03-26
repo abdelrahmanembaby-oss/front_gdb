@@ -105,32 +105,5 @@ export const useFileOperations = (
     }
   };
 
-  const handleResetView = async (file: SessionFile) => {
-    if (!sessionId) return;
-    try {
-      const res = await api.post("/files/reset-view", null, {
-        params: { session_id: sessionId, asset_id: file.asset_id },
-      });
-      const updatedName = res.data?.name || file.name;
-      queryClient.setQueryData<SessionFile[]>(
-        ["allFiles", sessionId],
-        (old) => {
-          if (!old) return old;
-          return old.map((f) =>
-            f.asset_id === file.asset_id
-              ? { ...f, name: updatedName, metadata: { ...f.metadata, resolved_sql: undefined } }
-              : f
-          );
-        }
-      );
-      queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
-      queryClient.invalidateQueries({ queryKey: ["tableRows", sessionId, file.asset_id] });
-      addToast({ title: "Reset to original", color: "success" });
-    } catch (err) {
-      console.error(err);
-      addToast({ title: "Failed to reset dataset", color: "danger" });
-    }
-  };
-
-  return { handleDelete, handleRename, handleResetView };
+  return { handleDelete, handleRename };
 };

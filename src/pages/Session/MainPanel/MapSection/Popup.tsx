@@ -10,7 +10,8 @@ import { useQuery } from "@tanstack/react-query";
 import {
   openTable,
   setJumpToFeature,
-  setSelectedFeatures,
+  setSelectedFeatureFidsForAsset,
+  clearSelectedFeatureFids,
   selectActiveTableFile,
 } from "@/redux/slices/mapSlice";
 import type { SessionFile } from "@/types/session.types";
@@ -53,13 +54,10 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
       dispatch(openTable(file));
     }
 
-    dispatch(setSelectedFeatures({
-      type: "FeatureCollection",
-      features: [{
-        type: "Feature",
-        geometry: null as any,
-        properties: { griidai_fid: fid },
-      }],
+    dispatch(clearSelectedFeatureFids(undefined));
+    dispatch(setSelectedFeatureFidsForAsset({
+      assetId: vFeature.assetId,
+      fids: [fid],
     }));
 
     dispatch(setJumpToFeature({ assetId: vFeature.assetId, fid }));

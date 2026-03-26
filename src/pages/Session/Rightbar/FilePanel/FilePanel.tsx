@@ -1,5 +1,4 @@
 import {
-  addToast,
   Button,
   Input,
   Modal,
@@ -63,7 +62,7 @@ const FilePanel = () => {
 
   const { triggerDownload } = useFileDownload();
 
-  const { handleDelete: deleteFile, handleRename, handleResetView } = useFileOperations(
+  const { handleDelete: deleteFile, handleRename } = useFileOperations(
     sessionId,
     selectedLayers
   );
@@ -323,7 +322,6 @@ const FilePanel = () => {
             onDownload={openDownloadModal}
             onRename={openRenameModal}
             onDelete={openDeleteModal}
-            onResetView={(file) => handleResetView(file)}
           />
         </div>
 

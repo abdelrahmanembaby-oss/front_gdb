@@ -1,34 +1,27 @@
 import React, { useCallback, useMemo } from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
-import { useQueryClient } from "@tanstack/react-query";
-import {
-  addLayer,
-  removeLayer,
-  selectLayerProgress,
-  setIsExpanded,
-} from "../../../../redux/slices/mapSlice";
-import { useZoomToLayer } from "@/hooks/useZoomToLayer";
-import type { SupportedFormatsMap } from "../../../../hooks/useSupportedFormats";
-import type { MapLayer } from "../../../../types/map.types";
-import type { SessionFile } from "../../../../types/session.types";
-import { classifyFile, getStem } from "../../../../utils/files";
-import { FileItemActions } from "./FileItemActions";
-import api from "../../../../axios/Axios";
-import { useParams } from "react-router-dom";
-import { addToast } from "@heroui/react";
+import { addLayer, removeLayer, selectLayerProgress, setIsExpanded } from "@/redux/slices/mapSlice";
 import { LayerType } from "@/constants/layerTypes";
+import type { SessionFile } from "@/types/session.types";
+import type { MapLayer } from "@/types/map.types";
+import { useZoomToLayer } from "@/hooks/useZoomToLayer";
+import { useParams } from "react-router-dom";
+import api from "@/axios/Axios";
+import { addToast } from "@heroui/react";
+import { useQueryClient } from "@tanstack/react-query";
+import { classifyFile, getStem } from "@/utils/files";
+import { FileItemActions } from "./FileItemActions";
 
 interface FileItemProps {
   file: SessionFile;
-  supportedFormats: SupportedFormatsMap;
+  supportedFormats: string[];
   isSelected: boolean;
   onViewTable: () => void;
   onViewMetadata: () => void;
   onDownload: () => void;
   onRename: () => void;
   onDelete: () => void;
-  onResetView: () => void;
 }
 
 const FileItemComponent: React.FC<FileItemProps> = ({
@@ -40,7 +33,6 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   onDownload,
   onRename,
   onDelete,
-  onResetView,
 }) => {
   const classification = useMemo(() => classifyFile(file.name, {
     kind: file.kind,
@@ -113,7 +105,6 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   };
 
   const isLogical = !!file.is_logical;
-  const isTransformed = !isLogical && !!file.metadata?.resolved_sql;
   const capabilities = file.metadata?.capabilities;
   
   // A file can be mapped if it's a map-friendly format AND (it's physical OR explicitly marked as can_map)
@@ -146,16 +137,11 @@ const FileItemComponent: React.FC<FileItemProps> = ({
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1 min-w-0">
               <span className="text-xs font-medium text-gray-800 truncate" title={file.name}>
-                {getStem(file.name)} {isLogical && "🔗"}
+                {getStem(file.name)} {isLogical && file.kind === 'raster' && "🔗"}
               </span>
               {isAggregate && (
                 <span className="px-1 py-0 text-[8px] font-bold bg-blue-100 text-blue-700 rounded-sm uppercase tracking-wider">
                   Summary
-                </span>
-              )}
-              {isTransformed && (
-                <span className="px-1 py-0 text-[8px] font-bold bg-amber-100 text-amber-700 rounded-sm uppercase tracking-wider flex-shrink-0">
-                  Transformed
                 </span>
               )}
             </div>
@@ -171,14 +157,12 @@ const FileItemComponent: React.FC<FileItemProps> = ({
           file={file}
           isTableFile={isTableFile}
           canZoom={canMap}
-          isTransformed={isTransformed}
           onViewTable={onViewTable}
           onViewMetadata={onViewMetadata}
           onDownload={onDownload}
           onRename={onRename}
           onDelete={onDelete}
           onZoomToLayer={handleZoomToLayer}
-          onResetView={onResetView}
         />
       </div>
     </li>

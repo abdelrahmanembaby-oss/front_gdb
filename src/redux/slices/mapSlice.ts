@@ -60,7 +60,7 @@ interface MapSlice {
   vectorLayersMetadata: {
     [assetId: string]: VectorLayerMetadata[];
   };
-  selectedFeatures: GeoJSON.FeatureCollection | null;
+  selectedFeatureFidsByAsset: Record<string, string[]>;
   layerStyles: {
     [assetId: string]: LayerStyle;
   };
@@ -77,6 +77,7 @@ interface MapSlice {
   currentBasemapId: string;
   isIsolated: boolean;
   jumpToFeature: { assetId: string; fid: string } | null;
+  flashFeature: { assetId: string; fid: string; nonce: number } | null;
 }
 
 const initialState: MapSlice = {
@@ -88,7 +89,7 @@ const initialState: MapSlice = {
   thematicLoading: {},
   tileServicesWarmed: { vector: false, raster: false },
   vectorLayersMetadata: {},
-  selectedFeatures: null,
+  selectedFeatureFidsByAsset: {},
   layerStyles: {},
   zoomRequest: null,
   lastManualZoomAt: 0,
@@ -97,6 +98,7 @@ const initialState: MapSlice = {
   currentBasemapId: "streets",
   isIsolated: false,
   jumpToFeature: null,
+  flashFeature: null,
 };
 
 const mapSlice = createSlice({
@@ -137,7 +139,7 @@ const mapSlice = createSlice({
         state.activeTableFile = null;
         state.isTableExpanded = false;
         state.isIsolated = false;
-        state.selectedFeatures = null;
+        state.selectedFeatureFidsByAsset = {};
       }
 
       if (layerType === LayerType.THEMATIC && mapConfig?.id) {
@@ -182,7 +184,7 @@ const mapSlice = createSlice({
       state.isTableExpanded = false;
       state.activeTableFile = null;
       state.isIsolated = false;
-      state.selectedFeatures = null;
+      state.selectedFeatureFidsByAsset = {};
     },
 
     toggleTable: (state) => {
@@ -190,7 +192,7 @@ const mapSlice = createSlice({
       if (!state.isTableExpanded) {
         state.activeTableFile = null;
         state.isIsolated = false;
-        state.selectedFeatures = null;
+        state.selectedFeatureFidsByAsset = {};
       }
     },
 
@@ -200,7 +202,7 @@ const mapSlice = createSlice({
       state.isTableExpanded = false;
       state.activeTableFile = null;
       state.isIsolated = false;
-      state.selectedFeatures = null;
+      state.selectedFeatureFidsByAsset = {};
       state.layerProgress = {};
       state.vectorLayersMetadata = {};
       state.layerStyles = {};
@@ -264,11 +266,24 @@ const mapSlice = createSlice({
     clearVectorLayerMetadata: (state) => {
       state.vectorLayersMetadata = {};
     },
-    setSelectedFeatures: (
+    setSelectedFeatureFidsForAsset: (
       state,
-      action: PayloadAction<GeoJSON.FeatureCollection | null>
+      action: PayloadAction<{ assetId: string; fids: string[] }>
     ) => {
-      state.selectedFeatures = action.payload;
+      const { assetId, fids } = action.payload;
+      if (!assetId) return;
+      state.selectedFeatureFidsByAsset[assetId] = fids;
+    },
+    clearSelectedFeatureFids: (
+      state,
+      action: PayloadAction<{ assetId?: string } | undefined>
+    ) => {
+      const assetId = action.payload?.assetId;
+      if (assetId) {
+        delete state.selectedFeatureFidsByAsset[assetId];
+      } else {
+        state.selectedFeatureFidsByAsset = {};
+      }
     },
     requestZoomToLayer: (state, action: PayloadAction<ZoomRequest>) => {
       state.zoomRequest = action.payload;
@@ -293,6 +308,20 @@ const mapSlice = createSlice({
     },
     setJumpToFeature: (state, action: PayloadAction<{ assetId: string; fid: string } | null>) => {
       state.jumpToFeature = action.payload;
+    },
+    setFlashFeature: (
+      state,
+      action: PayloadAction<{ assetId: string; fid: string; nonce?: number } | null>
+    ) => {
+      if (!action.payload) {
+        state.flashFeature = null;
+        return;
+      }
+      state.flashFeature = {
+        assetId: action.payload.assetId,
+        fid: action.payload.fid,
+        nonce: action.payload.nonce ?? Date.now(),
+      };
     },
   },
 });
@@ -332,7 +361,8 @@ export const {
   setVectorLayerMetadata,
   updateLayerStyle,
   clearVectorLayerMetadata,
-  setSelectedFeatures,
+  setSelectedFeatureFidsForAsset,
+  clearSelectedFeatureFids,
   requestZoomToLayer,
   setHasInitialLocationZoom,
   setViewState,
@@ -340,6 +370,7 @@ export const {
   clearZoomRequest,
   setTileServiceWarmed,
   setJumpToFeature,
+  setFlashFeature,
 } = mapSlice.actions;
 
 // Selectors
@@ -405,9 +436,9 @@ export const selectLayerStyles = createSelector(
   (mapSlice) => mapSlice.layerStyles
 );
 
-export const selectSelectedFeatures = createSelector(
+export const selectSelectedFeatureFidsByAsset = createSelector(
   [selectMapSlice],
-  (mapSlice) => mapSlice.selectedFeatures
+  (mapSlice) => mapSlice.selectedFeatureFidsByAsset
 );
 
 export const selectZoomRequest = createSelector(
@@ -438,6 +469,11 @@ export const selectViewState = createSelector(
 export const selectJumpToFeature = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.jumpToFeature
+);
+
+export const selectFlashFeature = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.flashFeature
 );
 
 export type { LayerProgress, VectorLayerMetadata, ZoomRequest };

@@ -34,6 +34,12 @@ export interface UploadSessionState {
   processingTasks: string[]; // Changed from number[] to string[] (Task UUIDs)
   taskProgresses: Record<string, number>; // Changed from number to string key
   taskStatuses: Record<string, string>; // Changed from number to string key
+  taskMeta?: Record<string, {
+    assetId?: string;
+    name?: string;
+    suggestedStatus?: string | null;
+    alreadyOptimized?: boolean | null;
+  }>;
   selectedFormat: string | null;
   primaryExt: string | null;
   fileProgresses: FileProgress[]; // Per-file progress tracking
