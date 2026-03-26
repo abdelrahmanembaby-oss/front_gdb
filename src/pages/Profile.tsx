@@ -224,7 +224,9 @@ const ProfilePage: React.FC = () => {
                       </div>
                       <span className="text-sm font-semibold text-gray-600">Total Assets</span>
                     </div>
-                    <span className="text-2xl font-bold text-gray-900">{storageUsage?.files?.length || 0}</span>
+                    <span className="text-2xl font-bold text-gray-900">
+                      {storageUsage?.total_assets ?? storageUsage?.files?.length ?? 0}
+                    </span>
                   </div>
                 </div>
               </CardBody>
