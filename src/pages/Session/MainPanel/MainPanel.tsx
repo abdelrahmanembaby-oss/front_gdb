@@ -25,7 +25,7 @@ export default function MainPanel() {
   useInitialTaskSync(sessionId);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { isAuthenticated, openLogin } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { streamStatus, streamError, reconnect } = useSSE();
   
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -56,11 +56,11 @@ export default function MainPanel() {
 
   const handleCreateSession = useCallback(() => {
     if (!isAuthenticated) {
-      openLogin();
+      navigate("/signup");
     } else {
       createSession.mutate();
     }
-  }, [isAuthenticated, openLogin, createSession]);
+  }, [isAuthenticated, navigate, createSession]);
 
   return (
     <div 

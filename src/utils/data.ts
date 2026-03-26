@@ -1,7 +1,7 @@
 import type { BasemapOption } from "@/types/map.types";
 import { BsGrid3X3Gap } from "react-icons/bs";
 import { TbVectorTriangle } from "react-icons/tb";
-import { FaMap, FaFileExcel } from "react-icons/fa";
+import { FaMap } from "react-icons/fa";
 import { AiOutlineFile } from "react-icons/ai";
 import { FiTable } from "react-icons/fi";
 import type { IconType } from "react-icons";
@@ -23,7 +23,6 @@ export type FileType =
   | "RASTER"
   | "VECTOR"
   | "THEMATIC"
-  | "EXCEL"
   | "TABULAR"
   | "DEFAULT";
 
@@ -52,12 +51,6 @@ export const FILE_TYPE_ICONS: Record<FileType, FileTypeIconConfig> = {
     size: 14,
     className: "text-blue-600",
     title: "Thematic Map",
-  },
-  EXCEL: {
-    icon: FaFileExcel,
-    size: 14,
-    className: "text-green-600",
-    title: "Excel",
   },
   TABULAR: {
     icon: FiTable,

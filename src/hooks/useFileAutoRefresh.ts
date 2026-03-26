@@ -30,6 +30,7 @@ export const useFileAutoRefresh = (sessionId?: string) => {
         if (terminalStatuses.includes(task.status)) {
           queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
           queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
+          queryClient.invalidateQueries({ queryKey: ["tableRows", sessionId] });
         }
       }
 
@@ -38,6 +39,7 @@ export const useFileAutoRefresh = (sessionId?: string) => {
       if (msg.event_type === SSEEventType.AGENT_TASK_COMPLETED) {
         queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
         queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
+        queryClient.invalidateQueries({ queryKey: ["tableRows", sessionId] });
       }
     };
 

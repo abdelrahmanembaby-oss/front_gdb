@@ -8,6 +8,7 @@ import { useSelector } from "react-redux";
 import { GoPlus } from "react-icons/go";
 import { motion, AnimatePresence } from "framer-motion";
 import SessionCard from "./SessionCard";
+import { useNavigate } from "react-router-dom";
 
 interface LeftbarBodyProps {
   handleSessionClick: (id: string) => void;
@@ -26,7 +27,8 @@ const LeftbarBody = ({
   onCreateSession,
   isCreatingSession,
 }: LeftbarBodyProps) => {
-  const { isAuthenticated, openLogin } = useAuth();
+  const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
   const leftbarCollapsed = useSelector(selectLeftbarCollapsed);
 
   // Fetch sessions
@@ -45,7 +47,7 @@ const LeftbarBody = ({
     <Button
       onPress={() => {
         if (!isAuthenticated) {
-          openLogin();
+          navigate("/signup");
         } else {
           onCreateSession();
         }

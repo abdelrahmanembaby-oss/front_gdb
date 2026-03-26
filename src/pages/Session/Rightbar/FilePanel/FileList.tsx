@@ -18,6 +18,7 @@ interface FileListProps {
   onDownload: (file: SessionFile) => void;
   onRename: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
+  onResetView: (file: SessionFile) => void;
 }
 
 export const FileList: React.FC<FileListProps> = ({
@@ -32,6 +33,7 @@ export const FileList: React.FC<FileListProps> = ({
   onDownload,
   onRename,
   onDelete,
+  onResetView,
 }) => {
   const sortedFiles = useMemo(() => {
     return [...files].sort((a, b) => {
@@ -77,6 +79,7 @@ export const FileList: React.FC<FileListProps> = ({
             onDownload={() => onDownload(file)}
             onRename={() => onRename(file)}
             onDelete={() => onDelete(file)}
+            onResetView={() => onResetView(file)}
           />
         );
       })}
