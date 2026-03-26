@@ -67,6 +67,12 @@ type ComponentNode = {
   vector_tile?: number;
   raster_tile?: number;
   tile_count?: number;
+  worker_pool_light?:number;
+  worker_pool_heavy?:number;
+  worker_pool_beat?:number;
+  api?: number;
+  web?: number;
+  flower?: number; 
 };
 
 type UserNode = {
@@ -270,33 +276,33 @@ export default function UserHierarchyReport() {
   });
 
   /* ─── fetch billing ─── */
-  const {
-    data: billingSummaries = [],
-    isLoading: isBillingLoading,
-  } = useQuery({
-    queryKey: ["billing-summary", startDate, endDate],
-    enabled: performanceData.length > 0 && !isFetchDisabled,
-    queryFn: async () => {
-      const users = [
-        ...new Set(performanceData.map((p: PerformanceItem) => p.user.id)),
-      ];
-      const results = await Promise.all(
-        users.map(async (userId) => {
-          const res = await api.get("/metrics/usage/summary", {
-            params: {
-              user_id: userId,
-              start_date: startDate,
-              end_date: endDate,
-            },
-          });
-          return { user_id: userId, ...res.data.summary };
-        }),
-      );
-      return results;
+  const { data: billingSummaries = [], isLoading: isBillingLoading } = useQuery(
+    {
+      queryKey: ["billing-summary", startDate, endDate],
+      enabled: performanceData.length > 0 && !isFetchDisabled,
+      queryFn: async () => {
+        const users = [
+          ...new Set(performanceData.map((p: PerformanceItem) => p.user.id)),
+        ];
+        const results = await Promise.all(
+          users.map(async (userId) => {
+            const res = await api.get("/metrics/usage/summary", {
+              params: {
+                user_id: userId,
+                start_date: startDate,
+                end_date: endDate,
+              },
+            });
+            return { user_id: userId, ...res.data.summary };
+          }),
+        );
+        return results;
+      },
     },
-  });
+  );
 
-  const isReportLoading = isLoading || (performanceData.length > 0 && isBillingLoading);
+  const isReportLoading =
+    isLoading || (performanceData.length > 0 && isBillingLoading);
 
   /* ─── build hierarchy ─── */
   const hierarchy = useMemo(() => {
@@ -875,6 +881,18 @@ export default function UserHierarchyReport() {
                                               label: "Raster Tiles",
                                               value: comp.raster_tile || 0,
                                             },
+                                            {
+                                              label: "API",
+                                              value: comp.api || 0,
+                                            },
+                                            {
+                                              label: "Web",
+                                              value: comp.web || 0,
+                                            },
+                                            {
+                                              label: "Flower",
+                                              value: comp.flower || 0,
+                                            },
                                           ].map((row) => (
                                             <TableRow key={row.label}>
                                               <TableCell className="text-slate-600">
@@ -931,6 +949,20 @@ export default function UserHierarchyReport() {
                                             {
                                               label: "Redis",
                                               value: comp.redis_vm || 0,
+                                            },
+                                            {
+                                              label: "Worker Pool (Light)",
+                                              value:
+                                                comp.worker_pool_light || 0,
+                                            },
+                                            {
+                                              label: "Worker Pool (Heavy)",
+                                              value:
+                                                comp.worker_pool_heavy || 0,
+                                            },
+                                            {
+                                              label: "Worker Pool (Beat)",
+                                              value: comp.worker_pool_beat || 0,
                                             },
                                           ].map((row) => (
                                             <TableRow key={row.label}>
