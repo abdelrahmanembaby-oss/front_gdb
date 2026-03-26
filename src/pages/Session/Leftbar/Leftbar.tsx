@@ -24,6 +24,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import LeftbarHeader from "./Header";
 import LeftbarBody from "./LeftbarBody";
 import UserCard from "./UserCard";
+import { useSessionChat, useSessionControls } from "../context/SessionContext";
 
 const Leftbar = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -42,6 +43,8 @@ const Leftbar = () => {
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [sessionToDelete, setSessionToDelete] = useState<string | null>(null);
   const [sessionToClear, setSessionToClear] = useState<string | null>(null);
+  const { setMessages } = useSessionChat();
+  const { cancelStream } = useSessionControls();
 
   const handleClearChat = (session_id: string) => {
     setSessionToClear(session_id);
@@ -55,6 +58,11 @@ const Leftbar = () => {
       });
     },
     onSuccess: (_, sessionId) => {
+      if (currentSessionId === sessionId) {
+        cancelStream();
+        setMessages([]);
+      }
+
       // 1. Force the query cache to be empty immediately
       // The backend returns Message[], so we must provide an empty array []
       queryClient.setQueryData(["agent-messages", sessionId], []);

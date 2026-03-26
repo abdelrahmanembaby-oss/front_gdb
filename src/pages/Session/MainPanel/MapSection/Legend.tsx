@@ -17,6 +17,7 @@ import { useParams } from "react-router-dom";
 
 const Legend: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
+  const [expandedLegends, setExpandedLegends] = useState<Record<string, boolean>>({});
   const { id: sessionId } = useParams<{ id: string }>();
   const selectedLayers = useSelector(selectSelectedLayers);
   const layerStyles = useSelector(selectLayerStyles);
@@ -140,6 +141,11 @@ const Legend: React.FC = () => {
         {thematicItems.map((t) => {
           const { legend } = t.mapConfig || {};
           if (!legend) return null;
+          const legendKey = String(t.assetId || t.mapConfig?.id || t.name);
+          const isExpanded = expandedLegends[legendKey] === true;
+          const items = Array.isArray(legend.items) ? legend.items : [];
+          const visibleItems = isExpanded ? items : items.slice(0, 6);
+          const hiddenCount = Math.max(0, items.length - visibleItems.length);
 
           return (
             <div key={`thematic-${t.assetId}`} className="mb-2">
@@ -154,8 +160,7 @@ const Legend: React.FC = () => {
 
               {/* Categorical legend */}
               {legend.type === "categorical" &&
-                Array.isArray(legend.items) &&
-                legend.items.map((item: any) => (
+                visibleItems.map((item: any) => (
                   <div
                     key={item.label}
                     className="flex items-center mb-1 gap-1.5"
@@ -170,8 +175,7 @@ const Legend: React.FC = () => {
 
               {/* Binned legend */}
               {legend.type === "binned" &&
-                Array.isArray(legend.items) &&
-                legend.items.map(
+                visibleItems.map(
                   (item: { range: number[]; color: string }, idx: number) => (
                     <div
                       key={idx}
@@ -188,6 +192,29 @@ const Legend: React.FC = () => {
                     </div>
                   )
                 )}
+
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  className="text-[10px] text-blue-600 hover:text-blue-700 font-semibold mt-1"
+                  onClick={() =>
+                    setExpandedLegends((prev) => ({ ...prev, [legendKey]: true }))
+                  }
+                >
+                  Show all ({items.length})
+                </button>
+              )}
+              {isExpanded && hiddenCount === 0 && items.length > 6 && (
+                <button
+                  type="button"
+                  className="text-[10px] text-gray-600 hover:text-gray-700 font-semibold mt-1"
+                  onClick={() =>
+                    setExpandedLegends((prev) => ({ ...prev, [legendKey]: false }))
+                  }
+                >
+                  Collapse
+                </button>
+              )}
 
               {/* Gradient legend */}
               {legend.type === "gradient" && Array.isArray(legend.items) && (
