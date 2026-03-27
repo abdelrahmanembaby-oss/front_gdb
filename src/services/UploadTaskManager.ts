@@ -102,6 +102,19 @@ export class UploadTaskManager {
     this.setFileProgress(sessionId, filename, patch);
   }
 
+  private setAssetProgressState(
+    sessionId: string,
+    assetId: string,
+    patch: Partial<FileProgress>,
+  ) {
+    const state = this.getState(sessionId);
+    const updated = state.fileProgresses.map((fp) =>
+      fp.assetId === assetId ? { ...fp, ...patch } : fp
+    );
+    const uploadPct = UploadProgressCalculator.calculateOverallProgress(updated);
+    this.setState(sessionId, { fileProgresses: updated, uploadPct });
+  }
+
   // --- Delegated public methods ---
 
   handleSSEEvent(sessionId: string, event: { event_type: string; data: any }) {
@@ -346,11 +359,26 @@ export class UploadTaskManager {
         errorCode: res.data.failure_code ?? "DATA_VALIDATION",
         errorMessage: res.data.failure_message ?? "Validation failed",
       });
+    } else if (res.data.asset_status === "action_required") {
+      const issue = res.data.blocking_issues?.[0] || null;
+      const errorMessage = issue?.message || res.data.failure_message || "User action required";
+      this.setFileProgress(sessionId, file.name, {
+        status: "action_required",
+        error: errorMessage,
+        loaded: fp.size,
+      });
+      this.setState(sessionId, {
+        phase: "action_required",
+        errorCode: issue?.code ?? "ACTION_REQUIRED",
+        errorMessage,
+        errorDetails: { blocking_issues: res.data.blocking_issues || [] },
+      });
     } else {
       const assetReady = res.data.asset_status === "ready";
       if (isWeighted && !assetReady) {
         this.setFileProgress(sessionId, file.name, { status: "processing" });
         this.setState(sessionId, { phase: "processing" });
+        this.phaseEngine.armSafetyTimer(sessionId);
       } else {
         this.setFileProgress(sessionId, file.name, { status: "completed", loaded: fp.size });
       }
@@ -368,7 +396,8 @@ export class UploadTaskManager {
     const failedCount = fps.filter(f => f.status === "failed").length;
     const cancelledCount = fps.filter(f => f.status === "cancelled").length;
     const totalCount = fps.length;
-    const allDone = totalCount > 0 && fps.every(f => ["completed", "cancelled", "failed"].includes(f.status));
+    const actionRequiredCount = fps.filter(f => f.status === "action_required").length;
+    const allDone = totalCount > 0 && fps.every(f => ["completed", "cancelled", "failed", "action_required"].includes(f.status));
 
     if (!allDone) return;
 
@@ -376,8 +405,11 @@ export class UploadTaskManager {
     if (completedCount === totalCount) {
       finalPhase = "done";
       onFilesUploaded();
-    } else if (completedCount > 0 && (failedCount > 0 || cancelledCount > 0)) {
+    } else if (completedCount > 0 && (failedCount > 0 || cancelledCount > 0 || actionRequiredCount > 0)) {
       finalPhase = "partial_success";
+      onFilesUploaded();
+    } else if (actionRequiredCount > 0 && failedCount === 0 && cancelledCount === 0) {
+      finalPhase = "action_required";
       onFilesUploaded();
     } else if (cancelledCount > 0 && failedCount === 0) {
       finalPhase = "canceled";
@@ -402,7 +434,9 @@ export class UploadTaskManager {
     if (fp?.uploadId) {
       try { await api.delete(`/uploads/${fp.uploadId}`); } catch (e) {}
     }
-    if (fp) {
+    if (fp?.assetId) {
+      this.setAssetProgressState(sessionId, fp.assetId, { status: "cancelled", error: "Canceled", loaded: 0 });
+    } else if (fp) {
       this.setFileProgress(sessionId, filename, { status: "cancelled", error: "Canceled", loaded: 0 });
     }
   }
@@ -423,6 +457,7 @@ export class UploadTaskManager {
     const sessionControllers = this.controllers.get(sessionId);
 
     if (files && files.length > 0 && sessionControllers) {
+      const assetCancelRequests = new Map<string, string>();
       for (const file of files) {
         const controller = sessionControllers.get(file.name);
         if (controller) {
@@ -430,14 +465,39 @@ export class UploadTaskManager {
           sessionControllers.delete(file.name);
         }
         const fp = state.fileProgresses.find(f => f.filename === file.name);
-        if (fp?.uploadId) {
+        if (fp?.assetId && fp.uploadId && !assetCancelRequests.has(fp.assetId)) {
+          assetCancelRequests.set(fp.assetId, fp.uploadId);
+        } else if (fp?.uploadId && !fp.assetId) {
           try { await api.delete(`/uploads/${fp.uploadId}`); } catch (e) {}
         }
-        this.setFileProgress(sessionId, file.name, {
+      }
+
+      for (const uploadId of assetCancelRequests.values()) {
+        try { await api.delete(`/uploads/${uploadId}`); } catch (e) {}
+      }
+
+      const assetIds = new Set(
+        files
+          .map((file) => state.fileProgresses.find((fp) => fp.filename === file.name)?.assetId)
+          .filter(Boolean) as string[]
+      );
+      assetIds.forEach((assetId) => {
+        this.setAssetProgressState(sessionId, assetId, {
           status: "cancelled",
           error: "Cancelled by user",
           loaded: 0,
         });
+      });
+
+      for (const file of files) {
+        const fp = state.fileProgresses.find(f => f.filename === file.name);
+        if (!fp?.assetId) {
+          this.setFileProgress(sessionId, file.name, {
+            status: "cancelled",
+            error: "Cancelled by user",
+            loaded: 0,
+          });
+        }
       }
     } else {
       if (sessionControllers) {

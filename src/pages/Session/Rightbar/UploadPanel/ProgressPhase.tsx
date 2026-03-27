@@ -37,7 +37,7 @@ export const ProgressPhase: React.FC<ProgressPhaseProps> = ({
         variant="bordered"
         className="flex-1 border-red-300 text-red-600 hover:bg-red-50"
       >
-        Cancel
+        Cancel Upload
       </Button>
     </div>
 
@@ -46,7 +46,7 @@ export const ProgressPhase: React.FC<ProgressPhaseProps> = ({
         <FiLoader className="text-blue-500 animate-spin" size={32} />
         <p className="text-sm text-gray-600 font-medium">Preparing your upload...</p>
         <p className="text-xs text-gray-400 text-center px-4">
-          Initializing {fileCount} {fileCount === 1 ? "file" : "files"}. This may take a moment.
+          Initializing {fileCount} {fileCount === 1 ? "file" : "files"} for this dataset upload. This may take a moment.
         </p>
       </div>
     )}

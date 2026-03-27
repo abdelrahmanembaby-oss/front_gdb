@@ -22,8 +22,11 @@ export class UploadSSEHandler {
   ) {}
 
   handleSSEEvent(sessionId: string, event: { event_type: string; data: any }) {
-    if (event.event_type !== SSEEventType.TASK_STATE) return;
-    this.updateFileProgressFromTask(sessionId, event.data);
+    if (event.event_type === SSEEventType.TASK_STATE) {
+      this.updateFileProgressFromTask(sessionId, event.data);
+    } else if (event.event_type === SSEEventType.ASSET_UPDATED) {
+      this.updateFileProgressFromAsset(sessionId, event.data);
+    }
     this.checkPhaseTransition(sessionId);
   }
 
@@ -110,6 +113,81 @@ export class UploadSSEHandler {
     }
     const newLoaded = UploadProgressCalculator.calculateLoaded(fp, task.phaseProgress ?? 0, true);
     return { ...fp, status: "processing" as const, loaded: newLoaded };
+  }
+
+  private updateFileProgressFromAsset(sessionId: string, asset: any) {
+    const assetId = asset.asset_id || asset.id;
+    const status = asset.status;
+    const metadata = asset.metadata || {};
+    const blockingIssues = asset.blocking_issues || [];
+    const primaryIssue = blockingIssues[0] || null;
+
+    const state = this.getState(sessionId);
+    const fileProgresses = state.fileProgresses || [];
+
+    const assetFiles = fileProgresses.filter(fp => fp.assetId === assetId);
+    if (assetFiles.length === 0) return;
+
+    const updatedFiles = fileProgresses.map(fp => {
+      if (fp.assetId !== assetId) return fp;
+
+      if (status === "failed") {
+        const errorMsg = metadata.error_message || metadata.validation_error || "Asset processing failed";
+        return { ...fp, status: "failed" as const, error: errorMsg };
+      }
+
+      if (status === "action_required") {
+        const errorMsg = primaryIssue?.message || metadata.error_message || "User action required";
+        return { ...fp, status: "action_required" as const, error: errorMsg, loaded: fp.size };
+      }
+
+      if (status === "ready") {
+        return { ...fp, status: "completed" as const, loaded: fp.size };
+      }
+
+      return fp;
+    });
+
+    const uploadPct = UploadProgressCalculator.calculateOverallProgress(updatedFiles);
+    
+    // Recalculate processing progress based on updated asset statuses
+    const processingPct = UploadProgressCalculator.calculateProcessingProgressPerAsset(
+      updatedFiles,
+      state.taskProgresses,
+      state.taskStatuses,
+      state.taskMeta || {},
+    );
+
+    const allTerminalAfterReady = updatedFiles.every((fp) =>
+      ["completed", "failed", "cancelled", "action_required"].includes(fp.status)
+    );
+
+    this.setState(sessionId, {
+      fileProgresses: updatedFiles,
+      uploadPct,
+      processingPct,
+      ...(status === "processing" ? {
+        phase: "processing" as const,
+      } : {}),
+      ...(status === "ready" && state.phase === "action_required" && allTerminalAfterReady ? {
+        phase: "done" as const,
+      } : {}),
+      ...(status === "ready" ? {
+        errorMessage: null,
+        errorCode: null,
+        errorDetails: null,
+      } : {}),
+      ...(status === "action_required" ? {
+        phase: "action_required" as const,
+        errorMessage: primaryIssue?.message || metadata.error_message || "User action required",
+        errorCode: primaryIssue?.code || metadata.validation_error || "ACTION_REQUIRED",
+        errorDetails: { blocking_issues: blockingIssues },
+      } : {}),
+      ...(status === "failed" ? {
+        errorMessage: metadata.error_message || "Asset processing failed",
+        errorCode: metadata.validation_error || "ASSET_FAILED",
+      } : {}),
+    });
   }
 
   private updateFileProgressFromTask(sessionId: string, task: any) {

@@ -12,6 +12,7 @@ import { addToast } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { classifyFile, getStem } from "@/utils/files";
 import { FileItemActions } from "./FileItemActions";
+import { AssetStatusBadge } from "./AssetStatusBadge";
 
 interface FileItemProps {
   file: SessionFile;
@@ -22,6 +23,7 @@ interface FileItemProps {
   onDownload: () => void;
   onRename: () => void;
   onDelete: () => void;
+  onAssignCrs: () => void;
 }
 
 const FileItemComponent: React.FC<FileItemProps> = ({
@@ -33,6 +35,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   onDownload,
   onRename,
   onDelete,
+  onAssignCrs,
 }) => {
   const classification = useMemo(() => classifyFile(file.name, {
     kind: file.kind,
@@ -106,14 +109,23 @@ const FileItemComponent: React.FC<FileItemProps> = ({
 
   const isLogical = !!file.is_logical;
   const capabilities = file.metadata?.capabilities;
+  const isActionRequired = file.status === "action_required";
+  const isProcessing = file.status === "processing";
+  const primaryIssue = file.blocking_issues?.[0];
   
   // A file can be mapped if it's a map-friendly format AND (it's physical OR explicitly marked as can_map)
-  const canMap = isMapFile && (!isLogical || (capabilities?.can_map ?? true));
+  const canMap = !isActionRequired && isMapFile && (!isLogical || (capabilities?.can_map ?? true));
   const isAggregate = capabilities?.is_aggregate === true;
 
   return (
     <li 
-      className="bg-gray-50 p-1.5 rounded-md relative"
+      className={`p-1.5 rounded-md relative border ${
+        isActionRequired
+          ? "bg-rose-50 border-rose-200"
+          : isProcessing
+            ? "bg-blue-50 border-blue-200"
+          : "bg-gray-50 border-transparent"
+      }`}
     >
       <div className="flex justify-between items-center">
         <div className="flex items-center space-x-1.5 min-w-0">
@@ -144,24 +156,36 @@ const FileItemComponent: React.FC<FileItemProps> = ({
                   Summary
                 </span>
               )}
+              <AssetStatusBadge file={file} />
             </div>
             <div className="flex items-center text-[10px] text-gray-500 gap-1">
               <span>{isLogical ? "Virtual" : file.size}</span>
               <span className="w-0.5 h-0.5 rounded-full bg-gray-400" />
               <span>{getTypeText()}</span>
             </div>
+            {isActionRequired && primaryIssue?.message && (
+              <div className="mt-1 text-[10px] leading-relaxed text-rose-700">
+                {primaryIssue.message}
+              </div>
+            )}
+            {isProcessing && (
+              <div className="mt-1 text-[10px] leading-relaxed text-blue-700">
+                CRS assigned. Resuming processing...
+              </div>
+            )}
           </div>
         </div>
 
         <FileItemActions
           file={file}
-          isTableFile={isTableFile}
+          isTableFile={isTableFile && !isActionRequired}
           canZoom={canMap}
           onViewTable={onViewTable}
           onViewMetadata={onViewMetadata}
           onDownload={onDownload}
           onRename={onRename}
           onDelete={onDelete}
+          onAssignCrs={onAssignCrs}
           onZoomToLayer={handleZoomToLayer}
         />
       </div>

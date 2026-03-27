@@ -35,6 +35,13 @@ export const FailedPhase: React.FC<FailedPhaseProps> = ({
   const isQuota = errorCode === "STORAGE_QUOTA_EXCEEDED";
   const title = isQuota ? "Storage Limit Reached"
     : (errorCode ? ERROR_TITLES[errorCode] ?? "Upload failed" : "Upload failed");
+  const hasFailedFiles = failedFileDetails.length > 0;
+  const summaryMessage = isQuota
+    ? `You are using ${formatBytes(errorDetails?.used_bytes || usedBytes)} of your ${maxStorageGb}GB limit. Please delete some files to continue.`
+    : hasFailedFiles
+      ? (failedFileDetails.length === 1 ? "File validation failed." : "Some files failed validation.")
+      : (errorMessage || "Something went wrong. Please try again or check your connection.");
+  const showFailedFiles = !isQuota && hasFailedFiles;
 
   return (
     <div className={`p-3 border rounded-lg ${isQuota ? "bg-amber-50 border-amber-200" : "bg-red-50 border-red-200"}`}>
@@ -48,12 +55,10 @@ export const FailedPhase: React.FC<FailedPhaseProps> = ({
       </div>
 
       <p className={`text-xs ml-6 mb-3 ${isQuota ? "text-amber-600" : "text-red-600"}`}>
-        {isQuota
-          ? `You are using ${formatBytes(errorDetails?.used_bytes || usedBytes)} of your ${maxStorageGb}GB limit. Please delete some files to continue.`
-          : (errorMessage || "Something went wrong. Please try again or check your connection.")}
+        {summaryMessage}
       </p>
 
-      {!isQuota && failedFileDetails.length > 0 && (
+      {showFailedFiles && (
         <div className="ml-6 mb-3 bg-white/60 border border-red-100 rounded-md p-2">
           <p className="text-[11px] text-red-600 font-semibold mb-1">Failed files</p>
           <ul className="space-y-1">

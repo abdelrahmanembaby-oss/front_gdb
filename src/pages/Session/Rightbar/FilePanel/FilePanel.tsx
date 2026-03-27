@@ -26,6 +26,7 @@ import { FileSection } from "./FileSection";
 import { useFileDownload } from "./hooks/useFileDownload";
 import { useFileOperations } from "./hooks/useFileOperations";
 import MetadataPanel from "./MetadataModal";
+import { AssignCrsModal } from "./AssignCrsModal";
 
 import { openTable } from "../../../../redux/slices/mapSlice";
 
@@ -52,6 +53,8 @@ const FilePanel = () => {
   const [renameValue, setRenameValue] = useState("");
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
   const [fileToDownload, setFileToDownload] = useState<SessionFile | null>(null);
+  const [assignCrsModalOpen, setAssignCrsModalOpen] = useState(false);
+  const [fileToAssignCrs, setFileToAssignCrs] = useState<SessionFile | null>(null);
 
   // 🔹 Filter state
   const [activeFilter, setActiveFilter] = useState<string>("all");
@@ -62,7 +65,7 @@ const FilePanel = () => {
 
   const { triggerDownload } = useFileDownload();
 
-  const { handleDelete: deleteFile, handleRename } = useFileOperations(
+  const { handleDelete: deleteFile, handleRename, handleAssignCrs } = useFileOperations(
     sessionId,
     selectedLayers
   );
@@ -72,11 +75,11 @@ const FilePanel = () => {
     isLoading,
     isFetching,
   } = useQuery<SessionFile[]>({
-    queryKey: ["allFiles", sessionId],
+    queryKey: ["allFiles", sessionId, "withActionRequired"],
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get("/files", {
-        params: { session_id: sessionId },
+        params: { session_id: sessionId, include_action_required: true, include_processing: true },
       });
       return res.data.files || [];
     },
@@ -219,6 +222,21 @@ const FilePanel = () => {
     setFileToDownload(null);
   };
 
+  const openAssignCrsModal = (file: SessionFile) => {
+    setFileToAssignCrs(file);
+    setAssignCrsModalOpen(true);
+  };
+
+  const cancelAssignCrs = () => {
+    setAssignCrsModalOpen(false);
+    setFileToAssignCrs(null);
+  };
+
+  const confirmAssignCrs = async (file: SessionFile, crs: string) => {
+    await handleAssignCrs(file, crs);
+    cancelAssignCrs();
+  };
+
   const confirmDownload = () => {
     if (!fileToDownload || !sessionId) return;
     triggerDownload(fileToDownload.asset_id, sessionId);
@@ -245,7 +263,6 @@ const FilePanel = () => {
     { id: "raster", label: "Raster Imagery", icon: FiGrid },
     { id: "tabular", label: "Tabular Data", icon: FiTable },
   ];
-
   return (
     <>
       <div className="w-80 h-full bg-white shadow-sm flex flex-col font-sans relative overflow-hidden">
@@ -322,6 +339,7 @@ const FilePanel = () => {
             onDownload={openDownloadModal}
             onRename={openRenameModal}
             onDelete={openDeleteModal}
+            onAssignCrs={openAssignCrsModal}
           />
         </div>
 
@@ -410,6 +428,12 @@ const FilePanel = () => {
           </ModalFooter>
         </ModalContent>
       </Modal>
+      <AssignCrsModal
+        file={fileToAssignCrs}
+        isOpen={assignCrsModalOpen}
+        onClose={cancelAssignCrs}
+        onConfirm={confirmAssignCrs}
+      />
     </>
   );
 };

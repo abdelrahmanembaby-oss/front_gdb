@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import React, { useEffect, useState } from "react";
 import { FiX, FiPaperclip, FiAlertCircle } from "react-icons/fi";
 import { useParams, useNavigate } from "react-router-dom";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
 import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
@@ -12,27 +12,32 @@ import { UploadTaskManager } from "../../../../services/UploadTaskManager";
 import type { SessionFile } from "../../../../types/session.types";
 import { type UploadPanelProps } from "../../../../types/upload.types";
 import { type RootState } from "../../../../redux/store";
+import { setActivePanel } from "../../../../redux/slices/sessionSlice";
 import { CanceledPhase } from "./CanceledPhase";
 import { FailedPhase } from "./FailedPhase";
 import { IdlePhase } from "./IdlePhase";
 import { PartialSuccessPhase } from "./PartialSuccessPhase";
 import { ProgressPhase } from "./ProgressPhase";
 import { SuccessPhase } from "./SuccessPhase";
+import { ActionRequiredPhase } from "./ActionRequiredPhase";
 
 const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+  const dispatch = useDispatch();
 
   const supportedFormatsQuery = useSupportedFormats();
   const supportedFormats = supportedFormatsQuery.data || {};
 
   const { data: existingFiles = [] } = useQuery<SessionFile[]>({
-    queryKey: ["allFiles", sessionId],
+    queryKey: ["allFiles", sessionId, "withActionRequired"],
     queryFn: async () => {
       if (!sessionId) return [];
-      const res = await api.get("/files", { params: { session_id: sessionId } });
+      const res = await api.get("/files", {
+        params: { session_id: sessionId, include_action_required: true, include_processing: true },
+      });
       return res.data.files || [];
     },
     enabled: isAuthenticated && !!sessionId,
@@ -105,6 +110,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const onFilesUploaded = () => {
     queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
+    queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId, "withActionRequired"] });
     queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
   };
 
@@ -154,7 +160,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const getUploadButtonConfig = () => {
     const isActuallyUploading = sessionId ? UploadTaskManager.instance.isUploading(sessionId) : false;
     if (phase === "uploading" && isActuallyUploading) return { label: "Uploading...", disabled: true };
-    if (phase === "processing") return { label: "Processing...", disabled: true };
+    if (phase === "processing") return { label: "Finishing Upload...", disabled: true };
+    if (phase === "action_required") return { label: "Needs CRS", disabled: true };
     if (isPreflightQuotaExceeded && phase === "idle") return { label: "Quota Exceeded", disabled: true };
     if (files.length === 0 && phase === "idle") return { label: "Upload", disabled: true };
     return { label: "Upload", disabled: false };
@@ -166,7 +173,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
       <div className="flex justify-between items-center py-4 px-5 bg-white border-b border-gray-100">
         <div className="flex items-center gap-2">
           <FiPaperclip className="text-gray-600" size={18} />
-          <h2 className="font-semibold text-gray-800 text-base">Upload Files</h2>
+          <h2 className="font-semibold text-gray-800 text-base">Upload Datasets</h2>
         </div>
         <button
           onClick={handlePanelClose}
@@ -196,6 +203,14 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             maxStorageGb={storageUsage?.max_storage_gb || 0}
             onDismiss={handleDismiss}
             onManageAssets={() => { onClose(); navigate("/profile"); }}
+          />
+        )}
+
+        {phase === "action_required" && (
+          <ActionRequiredPhase
+            errorMessage={errorMessage}
+            onDismiss={handleDismiss}
+            onOpenCatalog={() => dispatch(setActivePanel("files"))}
           />
         )}
 

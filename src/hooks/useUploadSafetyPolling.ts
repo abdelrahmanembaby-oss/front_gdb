@@ -3,7 +3,8 @@ import { useEffect } from "react";
 import { useLocation, matchPath } from "react-router-dom";
 import api from "../axios/Axios";
 import { UploadTaskManager } from "../services/UploadTaskManager";
-import type { TaskDetails } from "../types/api.types";
+import { SSEEventType } from "../constants/sseEvents";
+import type { TaskDetails, UploadAssetStateResponse } from "../types/api.types";
 import type { UploadSessionState } from "../types/upload.types";
 
 /**
@@ -24,6 +25,13 @@ export const useUploadSafetyPolling = (sessionId: string | undefined, uploadStat
   const hasActiveFiles = uploadState.fileProgresses.some(
     (f) => !["completed", "failed", "cancelled", "skipped"].includes(f.status)
   );
+  const assetIds = Array.from(
+    new Set(
+      uploadState.fileProgresses
+        .map((f) => f.assetId)
+        .filter(Boolean) as string[]
+    )
+  );
 
   const isEnabled = !!sessionId && 
     isCurrentSession &&
@@ -32,15 +40,29 @@ export const useUploadSafetyPolling = (sessionId: string | undefined, uploadStat
     hasActiveFiles;
 
   const { data, error } = useQuery({
-    queryKey: ["upload-safety-polling", sessionId],
-    queryFn: async (): Promise<TaskDetails[]> => {
-      const res = await api.get<TaskDetails[]>("/tasks", {
-        params: {
+    queryKey: ["upload-safety-polling", sessionId, assetIds],
+    queryFn: async (): Promise<{ tasks: TaskDetails[]; assets: UploadAssetStateResponse["assets"] }> => {
+      const assetParams = new URLSearchParams();
+      assetIds.forEach((assetId) => assetParams.append("asset_ids", assetId));
+
+      const [tasksRes, assetsRes] = await Promise.all([
+        api.get<TaskDetails[]>("/tasks", {
+          params: {
             session_id: sessionId,
-            is_toolcall: false
-        },
-      });
-      return res.data;
+            is_toolcall: false,
+          },
+        }),
+        assetIds.length > 0
+          ? api.get<UploadAssetStateResponse>("/uploads/assets-state", {
+              params: assetParams,
+            })
+          : Promise.resolve({ data: { assets: [] as UploadAssetStateResponse["assets"] } }),
+      ]);
+
+      return {
+        tasks: tasksRes.data,
+        assets: assetsRes.data.assets || [],
+      };
     },
     enabled: isEnabled,
     // Increased interval to 15s to reduce load
@@ -63,7 +85,13 @@ export const useUploadSafetyPolling = (sessionId: string | undefined, uploadStat
 
   useEffect(() => {
     if (data && sessionId && isEnabled) {
-      UploadTaskManager.instance.syncTasks(sessionId, data);
+      UploadTaskManager.instance.syncTasks(sessionId, data.tasks);
+      data.assets.forEach((asset) => {
+        UploadTaskManager.instance.handleSSEEvent(sessionId, {
+          event_type: SSEEventType.ASSET_UPDATED,
+          data: asset,
+        });
+      });
     }
   }, [data, sessionId, isEnabled]);
 };

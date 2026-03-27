@@ -40,9 +40,17 @@ export const useFileOperations = (
           return old.filter((f) => f.asset_id !== file.asset_id);
         }
       );
+      queryClient.setQueryData<SessionFile[]>(
+        ["allFiles", sessionId, "withActionRequired"],
+        (old) => {
+          if (!old) return old;
+          return old.filter((f) => f.asset_id !== file.asset_id);
+        }
+      );
 
       // Still invalidate to ensure we are in sync with server
       queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
+      queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId, "withActionRequired"] });
 
       queryClient.removeQueries({
         predicate: (query) => {
@@ -87,6 +95,15 @@ export const useFileOperations = (
           );
         }
       );
+      queryClient.setQueryData<SessionFile[]>(
+        ["allFiles", sessionId, "withActionRequired"],
+        (old) => {
+          if (!old) return old;
+          return old.map((f) =>
+            f.asset_id === file.asset_id ? { ...f, name: updatedName } : f
+          );
+        }
+      );
 
       const wasSelected = selectedLayers.some((f) => f.assetId === file.asset_id);
       if (wasSelected) {
@@ -97,6 +114,7 @@ export const useFileOperations = (
       }
 
       queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
+      queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId, "withActionRequired"] });
 
       addToast({ title: "Asset Renamed", color: "success" });
     } catch (err) {
@@ -105,5 +123,50 @@ export const useFileOperations = (
     }
   };
 
-  return { handleDelete, handleRename };
+  const handleAssignCrs = async (file: SessionFile, crs: string) => {
+    if (!sessionId) return;
+    const trimmed = crs.trim();
+    if (!trimmed) {
+      addToast({ title: "CRS is required", color: "danger" });
+      return;
+    }
+
+    try {
+      await api.patch(
+        "/files/assign-crs",
+        { asset_id: file.asset_id, crs: trimmed },
+        { params: { session_id: sessionId } }
+      );
+
+      const markProcessing = (f: SessionFile) =>
+        f.asset_id === file.asset_id
+          ? {
+              ...f,
+              status: "processing",
+              blocking_issues: [],
+            }
+          : f;
+
+      queryClient.setQueryData<SessionFile[]>(
+        ["allFiles", sessionId],
+        (old) => old?.map(markProcessing) || old
+      );
+      queryClient.setQueryData<SessionFile[]>(
+        ["allFiles", sessionId, "withActionRequired"],
+        (old) => old?.map(markProcessing) || old
+      );
+
+      queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
+      queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId, "withActionRequired"] });
+      addToast({ title: "CRS Assigned", color: "success" });
+    } catch (err: any) {
+      const detail = err?.response?.data?.detail;
+      addToast({
+        title: typeof detail === "string" ? detail : "Failed to assign CRS",
+        color: "danger",
+      });
+    }
+  };
+
+  return { handleDelete, handleRename, handleAssignCrs };
 };

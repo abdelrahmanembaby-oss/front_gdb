@@ -50,9 +50,10 @@ export class UploadPhaseEngine {
 
     const completedCount = fileProgresses.filter(f => f.status === "completed").length;
     const failedCount = fileProgresses.filter(f => f.status === "failed").length;
+    const actionRequiredCount = fileProgresses.filter(f => f.status === "action_required").length;
     const totalCount = fileProgresses.length;
     const allTerminal = fileProgresses.every(f =>
-      ["completed", "failed", "cancelled"].includes(f.status)
+      ["completed", "failed", "cancelled", "action_required"].includes(f.status)
     );
 
     if (!allTerminal && hasTasks) return;
@@ -60,8 +61,10 @@ export class UploadPhaseEngine {
     let finalPhase: UploadSessionState["phase"] = "done";
     if (completedCount === totalCount) {
       finalPhase = "done";
-    } else if (completedCount > 0 && failedCount > 0) {
+    } else if (completedCount > 0 && (failedCount > 0 || actionRequiredCount > 0)) {
       finalPhase = "partial_success";
+    } else if (actionRequiredCount > 0 && completedCount === 0 && failedCount === 0) {
+      finalPhase = "action_required";
     } else if (failedCount === totalCount) {
       finalPhase = "failed";
     }

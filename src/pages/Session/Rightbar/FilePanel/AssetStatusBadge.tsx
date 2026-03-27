@@ -1,0 +1,24 @@
+import React from "react";
+import type { SessionFile } from "../../../../types/session.types";
+
+interface AssetStatusBadgeProps {
+  file: SessionFile;
+}
+
+export const AssetStatusBadge: React.FC<AssetStatusBadgeProps> = ({ file }) => {
+  if (file.status === "processing") {
+    return (
+      <span className="px-1.5 py-0 text-[8px] font-bold bg-blue-100 text-blue-700 rounded-sm uppercase tracking-wider">
+        Resuming
+      </span>
+    );
+  }
+
+  if (file.status !== "action_required") return null;
+
+  return (
+    <span className="px-1.5 py-0 text-[8px] font-bold bg-rose-100 text-rose-700 rounded-sm uppercase tracking-wider">
+      Needs CRS
+    </span>
+  );
+};

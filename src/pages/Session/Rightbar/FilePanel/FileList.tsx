@@ -15,6 +15,7 @@ interface FileListProps {
   onDownload: (file: SessionFile) => void;
   onRename: (file: SessionFile) => void;
   onDelete: (file: SessionFile) => void;
+  onAssignCrs: (file: SessionFile) => void;
 }
 
 export const FileList: React.FC<FileListProps> = ({
@@ -27,6 +28,7 @@ export const FileList: React.FC<FileListProps> = ({
   onDownload,
   onRename,
   onDelete,
+  onAssignCrs,
 }) => {
   return (
     <ul className="space-y-2">
@@ -50,6 +52,7 @@ export const FileList: React.FC<FileListProps> = ({
           onDownload={() => onDownload(file)}
           onRename={() => onRename(file)}
           onDelete={() => onDelete(file)}
+          onAssignCrs={() => onAssignCrs(file)}
         />
       ))}
     </ul>

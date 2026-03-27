@@ -3,6 +3,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSSE } from "./useSSE";
 import { SSEEventType } from "@/constants/sseEvents";
 import { TaskStatus } from "@/constants/taskStatus";
+import type { SessionFile } from "@/types/session.types";
+
+const FILE_QUERY_KEYS = (sessionId: string) => [
+  ["allFiles", sessionId] as const,
+  ["allFiles", sessionId, "withActionRequired"] as const,
+];
 
 /**
  * Centralized hook to automatically refresh file-related data
@@ -15,10 +21,49 @@ export const useFileAutoRefresh = (sessionId?: string) => {
   useEffect(() => {
     if (!sessionId) return;
 
+    const patchFileCaches = (
+      updater: (file: SessionFile) => SessionFile,
+    ) => {
+      for (const queryKey of FILE_QUERY_KEYS(sessionId)) {
+        queryClient.setQueryData<SessionFile[]>(queryKey, (old) =>
+          old?.map(updater) || old
+        );
+      }
+    };
+
+    const invalidateFileCaches = () => {
+      for (const queryKey of FILE_QUERY_KEYS(sessionId)) {
+        queryClient.invalidateQueries({ queryKey });
+      }
+    };
+
     const handleSSEMessage = (msg: any) => {
       // 🚀 Global User SSE Filter
       if (msg.session_id !== sessionId && msg.data?.session_id !== sessionId) {
         return;
+      }
+
+      if (msg.event_type === SSEEventType.ASSET_UPDATED) {
+        const asset = msg.data || {};
+        const assetId = asset.asset_id || asset.id;
+        if (!assetId) return;
+
+        patchFileCaches((file) =>
+          file.asset_id === assetId
+            ? {
+                ...file,
+                status: asset.status || file.status,
+                blocking_issues: asset.blocking_issues ?? file.blocking_issues,
+                metadata: asset.metadata ?? file.metadata,
+              }
+            : file
+        );
+
+        if (["ready", "failed", "cancelled", "action_required"].includes(asset.status)) {
+          invalidateFileCaches();
+          queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
+          queryClient.invalidateQueries({ queryKey: ["tableRows", sessionId] });
+        }
       }
 
       // 1. Refresh on any terminal background task state
@@ -26,9 +71,22 @@ export const useFileAutoRefresh = (sessionId?: string) => {
       if (msg.event_type === SSEEventType.TASK_STATE) {
         const task = msg.data;
         const terminalStatuses = [TaskStatus.SUCCESS, TaskStatus.FAILURE, TaskStatus.CANCELLED];
+        const assetId = task?.metadata?.asset_id || task?.payload?.asset_id || task?.asset_id || task?.result?.payload?.asset_id;
+
+        if (task?.name === "preprocess_asset" && assetId && !terminalStatuses.includes(task.status)) {
+          patchFileCaches((file) =>
+            file.asset_id === assetId
+              ? {
+                  ...file,
+                  status: "processing",
+                  blocking_issues: [],
+                }
+              : file
+          );
+        }
         
         if (terminalStatuses.includes(task.status)) {
-          queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
+          invalidateFileCaches();
           queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
           queryClient.invalidateQueries({ queryKey: ["tableRows", sessionId] });
         }
@@ -37,7 +95,7 @@ export const useFileAutoRefresh = (sessionId?: string) => {
       // 2. Refresh on explicit agent task completion
       // This handles cases where the agent signals it's done with a tool operation.
       if (msg.event_type === SSEEventType.AGENT_TASK_COMPLETED) {
-        queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
+        invalidateFileCaches();
         queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
         queryClient.invalidateQueries({ queryKey: ["tableRows", sessionId] });
       }

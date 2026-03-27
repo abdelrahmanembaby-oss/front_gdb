@@ -91,6 +91,13 @@ export class UploadProgressCalculator {
       const tasks = byAsset[assetId];
       const preprocessIds = tasks?.preprocess || [];
 
+      // 🚀 NEW: Check the actual file status from the file list.
+      // If the asset has already reached a terminal state (ready/failed), count it as 100% processed.
+      const assetFile = files.find(f => f.assetId === assetId);
+      if (assetFile && ["completed", "failed", "action_required"].includes(assetFile.status)) {
+        return 100;
+      }
+
       if (preprocessIds.length > 0) {
         const anyTerminal = preprocessIds.some(id => ["SUCCESS", "FAILURE", "CANCELLED"].includes(taskStatuses[id]));
         if (anyTerminal) return 100;

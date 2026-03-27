@@ -11,6 +11,7 @@ import {
   FaEllipsisH,
   FaInfoCircle,
   FaPen,
+  FaLocationArrow,
   FaTable,
   FaTrash,
 } from "react-icons/fa";
@@ -25,6 +26,7 @@ interface FileItemActionsProps {
   onDownload: () => void;
   onRename: () => void;
   onDelete: () => void;
+  onAssignCrs?: () => void;
   onZoomToLayer?: () => void;
 }
 
@@ -37,8 +39,14 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
   onDownload,
   onRename,
   onDelete,
+  onAssignCrs,
   onZoomToLayer,
 }) => {
+  const isUsable = file.status === "ready";
+  const needsCrs =
+    file.status === "action_required" &&
+    (file.blocking_issues || []).some((issue) => issue.code === "missing_crs");
+
   return (
     <Dropdown>
       <DropdownTrigger>
@@ -47,7 +55,19 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
         </button>
       </DropdownTrigger>
       <DropdownMenu aria-label="File Actions">
-        {isTableFile && (
+        {needsCrs && onAssignCrs && (
+          <DropdownItem
+            key={`${file.name}-assign-crs`}
+            startContent={<FaLocationArrow />}
+            onPress={onAssignCrs}
+            className="text-danger"
+            color="danger"
+          >
+            Assign CRS
+          </DropdownItem>
+        )}
+
+        {isTableFile && isUsable && (
           <DropdownItem
             key={`${file.name}-view-table`}
             startContent={<FaTable />}
@@ -65,7 +85,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           View Metadata
         </DropdownItem>
 
-        {canZoom && onZoomToLayer && (
+        {canZoom && isUsable && onZoomToLayer && (
           <DropdownItem
             key={`${file.name}-zoom-layer`}
             startContent={<FaCrosshairs />}
@@ -83,13 +103,15 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           Rename
         </DropdownItem>
 
-        <DropdownItem
-          key={`${file.name}-download`}
-          startContent={<FaDownload />}
-          onPress={onDownload}
-        >
-          Download
-        </DropdownItem>
+        {isUsable && (
+          <DropdownItem
+            key={`${file.name}-download`}
+            startContent={<FaDownload />}
+            onPress={onDownload}
+          >
+            Download
+          </DropdownItem>
+        )}
 
         <DropdownItem
           key={`${file.name}-delete`}

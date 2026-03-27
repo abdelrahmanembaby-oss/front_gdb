@@ -309,6 +309,44 @@ export interface UploadCompleteResponse {
   processing_tasks: string[];
   failure_code?: string | null;
   failure_message?: string | null;
+  blocking_issues?: Array<Record<string, any>> | null;
+}
+
+export interface UploadAssetState {
+  asset_id: string;
+  status: string;
+  metadata?: Record<string, any> | null;
+  blocking_issues?: Array<Record<string, any>> | null;
+  created_by_task_id?: string | null;
+}
+
+export interface UploadAssetStateResponse {
+  assets: UploadAssetState[];
+}
+
+export interface AssignCrsRequest {
+  asset_id: string;
+  crs: string;
+}
+
+export interface AssignCrsResponse {
+  asset_id: string;
+  status: string;
+  metadata?: Record<string, any> | null;
+  blocking_issues?: Array<Record<string, any>> | null;
+}
+
+export interface CrsOption {
+  authority: string;
+  code: string;
+  crs: string;
+  name: string;
+  type?: string | null;
+  area_of_use?: string | null;
+}
+
+export interface CrsSearchResponse {
+  items: CrsOption[];
 }
 
 export interface MapConfig {
