@@ -169,7 +169,6 @@ const buildAssetGroups = (fileProgresses: FileProgress[]): AssetGroup[] => {
 const AssetProgressItem: React.FC<{ asset: AssetGroup }> = ({ asset }) => {
   const [expanded, setExpanded] = useState(asset.files.length > 1);
   const pct = asset.size > 0 ? Math.round((asset.loaded / asset.size) * 100) : 0;
-  const meta = assetStatusMeta[asset.status];
   const failedOrStopped = asset.files.filter((file) => ["failed", "cancelled", "action_required"].includes(file.status)).length;
 
   return (
@@ -187,9 +186,6 @@ const AssetProgressItem: React.FC<{ asset: AssetGroup }> = ({ asset }) => {
               <p className="truncate text-sm font-semibold text-slate-800" title={asset.label}>
                 {asset.label}
               </p>
-              <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${meta.chip}`}>
-                {meta.text}
-              </span>
             </div>
             <div className="mt-1 flex items-center justify-between gap-3 text-[11px] text-slate-500">
               <span>

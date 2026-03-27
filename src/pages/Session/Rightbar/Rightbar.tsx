@@ -162,12 +162,10 @@ const Rightbar: React.FC<RightbarProps> = () => {
 
       <aside className="w-14 flex-shrink-0 h-full bg-gray-50/50 border-l border-gray-200 py-6 flex flex-col items-center gap-5 z-20">
         {isAuthenticated && sessionId && (
-<<<<<<< HEAD
           <Tooltip content="Data Catalog" placement="left" closeDelay={50}>
             <button
               onClick={() => dispatch(setActivePanel("files"))}
-              className={`${buttonBase} ${activePanel === "files" ? activeClass : inactiveClass
-                }`}
+              className={`${buttonBase} ${activePanel === "files" ? activeClass : inactiveClass}`}
               aria-label="Data Catalog"
             >
               <FiFolder size={16} strokeWidth={activePanel === "files" ? 2.5 : 2} />
@@ -176,82 +174,18 @@ const Rightbar: React.FC<RightbarProps> = () => {
         )}
 
         <Tooltip content="Upload Files" placement="left" closeDelay={50}>
-=======
           <button
-            onClick={() => dispatch(setActivePanel("files"))}
-            className={`${buttonBase} ${
-              activePanel === "files" ? activeClass : inactiveClass
-            }`}
-            title="Data Catalog"
-          >
-            <FiFolder
-              size={16}
-              strokeWidth={activePanel === "files" ? 2.5 : 2}
-            />
-          </button>
-        )}
-
-        <button
-          onClick={() => {
-            if (disableUploadButton) return;
-            dispatch(setActivePanel("upload"));
-          }}
-          className={`${buttonBase} ${
-            disableUploadButton
-              ? "bg-gray-100 text-gray-300 shadow-none cursor-not-allowed"
-              : activePanel === "upload"
-              ? activeClass
-              : inactiveClass
-          }`}
-          title="Upload Files"
-          disabled={disableUploadButton}
-        >
-          <FiPaperclip
-            size={16}
-            strokeWidth={activePanel === "upload" ? 2.5 : 2}
-          />
-        </button>
-
-        {isAuthenticated && sessionId && (
-          <button
-            onClick={() => dispatch(setActivePanel("library"))}
-            className={`${buttonBase} ${
-              activePanel === "library" ? activeClass : inactiveClass
-            }`}
-            title="Tools Library"
-          >
-            <FiTool
-              size={16}
-              strokeWidth={activePanel === "library" ? 2.5 : 2}
-            />
-          </button>
-        )}
-
-        {isAuthenticated && sessionId && (
-          <button
-            onClick={() => dispatch(setActivePanel("llm_select"))}
-            className={`${buttonBase} ${
-              activePanel === "llm_select" ? activeClass : inactiveClass
-            }`}
-            title="Model Selection"
-          >
-            <FaMagic size={16} />
-          </button>
-        )}
-
-        {isAuthenticated && sessionId && (
->>>>>>> 041eb6e (support request form addition)
-          <button
-            onClick={async () => {
+            onClick={() => {
               if (disableUploadButton) return;
               dispatch(setActivePanel("upload"));
             }}
-            className={`${buttonBase} ${disableUploadButton
-              ? "bg-gray-100 text-gray-300 shadow-none cursor-not-allowed"
-              : activePanel === "upload"
-                ? activeClass
-                : inactiveClass
-              }`}
+            className={`${buttonBase} ${
+              disableUploadButton
+                ? "bg-gray-100 text-gray-300 shadow-none cursor-not-allowed"
+                : activePanel === "upload"
+                  ? activeClass
+                  : inactiveClass
+            }`}
             aria-label="Upload Files"
             disabled={disableUploadButton}
           >

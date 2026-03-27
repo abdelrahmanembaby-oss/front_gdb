@@ -36,6 +36,56 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
     staleTime: 30000,
   });
 
+  const vectorFeatureDetailsKey = React.useMemo(
+    () =>
+      (popupInfo?.vector || [])
+        .filter((f) => f.assetId && f.fid != null)
+        .map((f) => `${f.assetId}:${String(f.fid)}`)
+        .sort()
+        .join("|"),
+    [popupInfo?.vector]
+  );
+
+  const {
+    data: vectorFeatureDetails = {},
+    isLoading: isVectorDetailsLoading,
+    isFetching: isVectorDetailsFetching,
+  } = useQuery<Record<string, Record<string, any>>>({
+    queryKey: ["popup-feature-details", sessionId, vectorFeatureDetailsKey],
+    queryFn: async () => {
+      if (!sessionId || !popupInfo?.vector?.length) return {};
+
+      const grouped = new Map<string, string[]>();
+      for (const feature of popupInfo.vector) {
+        if (!feature.assetId || feature.fid == null) continue;
+        const key = feature.assetId;
+        const fid = String(feature.fid);
+        const current = grouped.get(key) || [];
+        if (!current.includes(fid)) current.push(fid);
+        grouped.set(key, current);
+      }
+
+      const details: Record<string, Record<string, any>> = {};
+      await Promise.all(
+        Array.from(grouped.entries()).map(async ([assetId, fids]) => {
+          const { data } = await api.get("/files/features", {
+            params: {
+              session_id: sessionId,
+              asset_id: assetId,
+              fids: fids.join(","),
+            },
+          });
+          for (const feature of data?.features || []) {
+            details[`${assetId}:${String(feature.fid)}`] = feature.properties || {};
+          }
+        })
+      );
+      return details;
+    },
+    enabled: !!sessionId && !!vectorFeatureDetailsKey,
+    staleTime: 30000,
+  });
+
   if (!popupInfo) return null;
 
   const vectorFeatures = popupInfo.vector ?? [];
@@ -76,7 +126,16 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
         {showVector && (
           <div className="space-y-4">
             {vectorFeatures.map((vFeature, index) => {
-              const properties = vFeature.properties ?? {};
+              const detailKey =
+                vFeature.assetId && vFeature.fid != null
+                  ? `${vFeature.assetId}:${String(vFeature.fid)}`
+                  : "";
+              const fetchedProperties = detailKey ? vectorFeatureDetails[detailKey] : null;
+              const isFeatureDetailsLoading =
+                !!detailKey &&
+                !fetchedProperties &&
+                (isVectorDetailsLoading || isVectorDetailsFetching);
+              const properties = fetchedProperties || vFeature.properties || {};
               const filteredEntries = Object.entries(properties).filter(
                 ([k]) => !TABLE_HIDDEN_COLUMNS.includes(k)
               );
@@ -90,12 +149,28 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
                     </div>
                   )}
                   <div className="text-xs">
-                    {preview.map(([k, v]) => (
+                    {vFeature.thematicValueField && properties[vFeature.thematicValueField] !== undefined && (
+                      <div className="mb-1">
+                        <span className="font-medium text-gray-600">{vFeature.thematicValueField}:</span>{" "}
+                        <span className="text-gray-800">{String(properties[vFeature.thematicValueField])}</span>
+                      </div>
+                    )}
+                    {isFeatureDetailsLoading && (
+                      <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+                        Loading feature details...
+                      </div>
+                    )}
+                    {!isFeatureDetailsLoading && preview.map(([k, v]) => (
                       <div key={k} className="mb-1">
                         <span className="font-medium text-gray-600">{k}:</span>{" "}
                         <span className="text-gray-800">{String(v)}</span>
                       </div>
                     ))}
+                    {!isFeatureDetailsLoading && !preview.length && (
+                      <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+                        No attributes available for this feature.
+                      </div>
+                    )}
                   </div>
                   {vFeature.assetId && vFeature.fid != null && (
                     <button

@@ -221,20 +221,14 @@ export const useMapClick = () => {
 
           // 🔹 Ghost Click Prevention 🔹
           if (thematicMatch) {
-            const valueField =
-              thematicMatch.mapConfig?.column || Object.keys(properties)[0];
-            const value = properties[valueField];
+            const valueField = thematicMatch.mapConfig?.column;
 
             vectorInfos.push({
-              properties: {
-                Layer: thematicMatch.name,
-                Value: value ?? "N/A",
-                Field: valueField,
-                ...properties,
-              },
+              properties,
               layer: `${thematicMatch.name} (Thematic)`,
               assetId: thematicMatch.mapConfig?.asset_id,
               fid: fidVal,
+              thematicValueField: valueField,
             });
           } else if (vectorMatch) {
             vectorInfos.push({
@@ -304,7 +298,7 @@ export const useMapClick = () => {
         return;
       }
 
-      if (vectorInfos.length > 0) {
+      if (vectorInfos.length > 0 || mayHitRaster) {
         setPopupInfo({
           lng,
           lat,

@@ -69,6 +69,7 @@ export interface PopupInfo {
     layer?: string;
     assetId?: string;
     fid?: string | number;
+    thematicValueField?: string;
   }[];
   rasterValues?: RasterValueRow[];
   rasterValuesLoading?: boolean;
