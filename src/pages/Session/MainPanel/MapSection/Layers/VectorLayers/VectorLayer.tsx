@@ -255,6 +255,9 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
     });
   }, [map, sourceId, metadata, resolvedSourceLayer, flashFeature, layerData.assetId]);
 
+  // Avoid zoom-based expressions inside case/let. Keep width constant and
+  // use color/opacity for selection/flash to satisfy MapLibre constraints.
+
   return (
     <Source {...sourceProps}>
       {metadata.length > 0 &&
@@ -332,14 +335,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
                     SELECTED_COLOR,
                     strokeColor,
                   ],
-                  "line-width": [
-                    "case",
-                    ["boolean", ["feature-state", "flash"], false],
-                    (typeof strokeWidth === "number" ? strokeWidth + 2 : ["+", strokeWidth, 2]),
-                    ["boolean", ["feature-state", "selected"], false],
-                    3,
-                    strokeWidth,
-                  ],
+                  "line-width": strokeWidth,
                   "line-opacity": [
                     "case",
                     ["boolean", ["feature-state", "flash"], false],
@@ -370,14 +366,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
                     SELECTED_COLOR,
                     strokeColor,
                   ],
-                  "line-width": [
-                    "case",
-                    ["boolean", ["feature-state", "flash"], false],
-                    (typeof strokeWidth === "number" ? strokeWidth + 3 : ["+", strokeWidth, 3]),
-                    ["boolean", ["feature-state", "selected"], false],
-                    4,
-                    strokeWidth,
-                  ],
+                  "line-width": strokeWidth,
                   "line-opacity": [
                     "case",
                     ["boolean", ["feature-state", "flash"], false],
@@ -414,14 +403,9 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
                     1,
                     getOpacity(markerOpacity),
                   ],
-                  "circle-radius": [
-                    "case",
-                    ["boolean", ["feature-state", "flash"], false],
-                    (customStyle?.circleRadius !== undefined ? circleRadius + 4 : ["+", defaultCircleRadiusExpression, 4]),
-                    ["boolean", ["feature-state", "selected"], false],
-                    9,
-                    (customStyle?.circleRadius !== undefined ? circleRadius : defaultCircleRadiusExpression),
-                  ],
+                  "circle-radius": (customStyle?.circleRadius !== undefined
+                    ? circleRadius
+                    : defaultCircleRadiusExpression),
                   "circle-stroke-width": strokeWidth,
                   "circle-stroke-color": [
                     "case",

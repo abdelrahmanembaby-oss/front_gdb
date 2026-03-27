@@ -37,8 +37,6 @@ export interface UploadSessionState {
   taskMeta?: Record<string, {
     assetId?: string;
     name?: string;
-    suggestedStatus?: string | null;
-    alreadyOptimized?: boolean | null;
   }>;
   selectedFormat: string | null;
   primaryExt: string | null;

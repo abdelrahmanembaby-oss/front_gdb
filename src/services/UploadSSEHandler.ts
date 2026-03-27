@@ -38,7 +38,7 @@ export class UploadSSEHandler {
     tasks.forEach(task => {
       // Only consider upload processing tasks
       const taskName = task?.name;
-      if (taskName !== "scout_asset" && taskName !== "preprocess_asset") return;
+      if (taskName !== "preprocess_asset") return;
 
       const assetId = getTaskMetadata(task, "asset_id");
       if (assetId && !activeAssetIds.has(assetId)) return;
@@ -63,8 +63,7 @@ export class UploadSSEHandler {
   }
 
   private mapPhaseProgress(taskName: string, progress: number): number | null {
-    if (taskName === "scout_asset") return progress * (1 / 6);
-    if (taskName === "preprocess_asset") return 16.6667 + (progress * 0.833333);
+    if (taskName === "preprocess_asset") return progress;
     return null;
   }
 
@@ -78,10 +77,8 @@ export class UploadSSEHandler {
       task?.progress_message?.toLowerCase().includes("escalating") ||
       task?.retry_count > 0 ||
       task?.escalated_from_id != null;
-    const suggestedStatus = taskName === "scout_asset" ? getTaskMetadata(task, "suggested_status") : null;
-    const alreadyOptimized = taskName === "scout_asset" ? getTaskMetadata(task, "is_already_optimized") : null;
     const phaseProgress = this.mapPhaseProgress(taskName, progress);
-    const isProcessingTask = taskName === "preprocess_asset" || taskName === "scout_asset";
+    const isProcessingTask = taskName === "preprocess_asset";
 
     return {
       taskId,
@@ -90,35 +87,9 @@ export class UploadSSEHandler {
       progress,
       assetId,
       isEscalating,
-      suggestedStatus,
-      alreadyOptimized,
       phaseProgress,
       isProcessingTask,
     };
-  }
-
-  private applyScoutToFile(
-    fp: FileProgress,
-    task: ReturnType<UploadSSEHandler["normalizeTask"]>,
-    rawTask: any,
-  ): FileProgress {
-    if (task.status === "SUCCESS") {
-      if (task.suggestedStatus === "FAILED") {
-        const failure = this.getTaskFailureInfo(rawTask);
-        return { ...fp, status: "failed" as const, error: failure.message };
-      }
-      if (task.suggestedStatus === "READY" || task.alreadyOptimized) {
-        return { ...fp, status: "completed" as const, loaded: fp.size };
-      }
-      const newLoaded = UploadProgressCalculator.calculateLoaded(fp, task.phaseProgress ?? 0, true);
-      return { ...fp, status: "processing" as const, loaded: newLoaded };
-    }
-    if (["FAILURE", "CANCELLED"].includes(task.status)) {
-      const failure = this.getTaskFailureInfo(rawTask);
-      return { ...fp, status: "failed" as const, error: failure.message };
-    }
-    const newLoaded = UploadProgressCalculator.calculateLoaded(fp, task.phaseProgress ?? 0, true);
-    return { ...fp, status: "processing" as const, loaded: newLoaded };
   }
 
   private applyPreprocessToFile(
@@ -166,11 +137,6 @@ export class UploadSSEHandler {
 
     const updatedFiles = fileProgresses.map(fp => {
       if (fp.assetId !== assetId) return fp;
-
-      if (taskName === "scout_asset") {
-        return this.applyScoutToFile(fp, normalized, task);
-      }
-
       return this.applyPreprocessToFile(fp, normalized, task);
     });
 
@@ -178,17 +144,6 @@ export class UploadSSEHandler {
     let effectiveStatus = status;
     let effectiveProgress = progress;
 
-    // Scout is a gate before preprocess. If scout succeeded but indicates PROCESSING,
-    // keep processing progress low (do not jump to 100%).
-    if (taskName === "scout_asset" && status === "SUCCESS") {
-      if (normalized.suggestedStatus !== "READY" && !normalized.alreadyOptimized) {
-        effectiveStatus = "PROGRESS";
-        effectiveProgress = normalized.phaseProgress ?? progress;
-      }
-    }
-    if (taskName === "scout_asset" && status !== "SUCCESS") {
-      effectiveProgress = normalized.phaseProgress ?? progress;
-    }
     if (taskName === "preprocess_asset") {
       effectiveProgress = normalized.phaseProgress ?? progress;
     }
@@ -200,8 +155,6 @@ export class UploadSSEHandler {
       [taskId]: {
         assetId,
         name: taskName,
-        suggestedStatus: normalized.suggestedStatus ?? undefined,
-        alreadyOptimized: normalized.alreadyOptimized ?? undefined,
       },
     };
     const processingPct = UploadProgressCalculator.calculateProcessingProgressPerAsset(

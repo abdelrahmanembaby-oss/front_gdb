@@ -14,6 +14,7 @@ import { LayerType } from "@/constants/layerTypes";
 import SymbologyEditor from "./Layers/VectorLayers/SymbologyEditor";
 import ThematicStyleEditor from "./Layers/ThematicLayers/ThematicStyleEditor";
 import { useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 
 const Legend: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
@@ -22,6 +23,39 @@ const Legend: React.FC = () => {
   const selectedLayers = useSelector(selectSelectedLayers);
   const layerStyles = useSelector(selectLayerStyles);
   const vectorLayersMetadata = useSelector(selectVectorLayersMetadata);
+  const queryClient = useQueryClient();
+
+  const toRgba = (color: any): string | null => {
+    if (!Array.isArray(color) || color.length < 3) return null;
+    const [r, g, b, a = 255] = color;
+    return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, a / 255))})`;
+  };
+
+  const buildRasterLegendItems = (colormap: any) => {
+    if (!colormap || typeof colormap === "string") return [];
+    if (Array.isArray(colormap)) {
+      return colormap
+        .map((entry: any, idx: number) => {
+          if (!Array.isArray(entry) || entry.length < 2) return null;
+          const [range, color] = entry;
+          if (!Array.isArray(range) || range.length < 2) return null;
+          const css = toRgba(color);
+          if (!css) return null;
+          return { key: `r-${idx}`, label: `${range[0]} – ${range[1]}`, color: css };
+        })
+        .filter(Boolean) as Array<{ key: string; label: string; color: string }>;
+    }
+    if (typeof colormap === "object") {
+      return Object.entries(colormap)
+        .map(([label, color]) => {
+          const css = toRgba(color);
+          if (!css) return null;
+          return { key: `c-${label}`, label: String(label), color: css };
+        })
+        .filter(Boolean) as Array<{ key: string; label: string; color: string }>;
+    }
+    return [];
+  };
 
   const vectorItems = selectedLayers
     .filter((l) => l.layerType === LayerType.VECTOR && l.assetId)
@@ -38,6 +72,7 @@ const Legend: React.FC = () => {
       name: l.name,
       assetId: l.assetId!,
       assetName: getBasename(l.name),
+      metadata: queryClient.getQueryData<any>(["raster", l.assetId, sessionId])?.metadata,
     }));
 
   const thematicItems = selectedLayers
@@ -121,21 +156,58 @@ const Legend: React.FC = () => {
         })}
 
         {/* Raster Layers */}
-        {rasterItems.map((r) => (
-          <div key={`raster-${r.assetId}`} className="mb-1.5 flex items-center gap-1.5">
-            <img
-              src={rasterGrid}
-              alt="Raster legend"
-              className="w-3 h-3 inline-block flex-shrink-0"
-            />
-            <div
-              className="font-medium text-[11px] truncate"
-              title={r.assetName}
-            >
-              {r.assetName}
+        {rasterItems.map((r) => {
+          const visuals = r.metadata?.visuals ?? null;
+          const legendItems = buildRasterLegendItems(visuals?.colormap);
+          const legendKey = `raster-${r.assetId}`;
+          const isExpanded = expandedLegends[legendKey] === true;
+          const visibleItems = isExpanded ? legendItems : legendItems.slice(0, 6);
+          const hiddenCount = Math.max(0, legendItems.length - visibleItems.length);
+          return (
+            <div key={`raster-${r.assetId}`} className="mb-2">
+              <div className="flex items-center gap-1.5">
+                <img
+                  src={rasterGrid}
+                  alt="Raster legend"
+                  className="w-3 h-3 inline-block flex-shrink-0"
+                />
+                <div
+                  className="font-medium text-[11px] truncate"
+                  title={r.assetName}
+                >
+                  {r.assetName}
+                </div>
+              </div>
+              {legendItems.length > 0 && (
+                <div className="mt-1 ml-4">
+                  {visibleItems.map((item) => (
+                    <div key={item.key} className="flex items-center mb-1 gap-1.5">
+                      <span
+                        className="w-3 h-3 inline-block"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span className="text-xs truncate">{item.label}</span>
+                    </div>
+                  ))}
+                  {hiddenCount > 0 && (
+                    <button
+                      type="button"
+                      className="text-[10px] text-blue-600 hover:text-blue-700 font-semibold mt-1"
+                      onClick={() =>
+                        setExpandedLegends((prev) => ({
+                          ...prev,
+                          [legendKey]: !prev[legendKey],
+                        }))
+                      }
+                    >
+                      {isExpanded ? "Collapse" : `Show all (${legendItems.length})`}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          );
+        })}
 
         {/* Thematic (MapLibre) Layers */}
         {thematicItems.map((t) => {
