@@ -40,9 +40,14 @@ export class UploadPhaseEngine {
 
     const processingPct = state.processingPct || 0;
     const hasTasks = state.processingTasks.length > 0;
-    if (processingPct < 100 && hasTasks) return;
-
+    
     const fileProgresses = state.fileProgresses || [];
+    const isAnyFileProcessing = fileProgresses.some(f => f.status === "processing");
+
+    // 🚀 Wait if tasks are running OR if files are still marked as 'processing' (Ghost Task phase)
+    if (hasTasks && processingPct < 100) return;
+    if (isAnyFileProcessing) return;
+
     const completedCount = fileProgresses.filter(f => f.status === "completed").length;
     const failedCount = fileProgresses.filter(f => f.status === "failed").length;
     const totalCount = fileProgresses.length;
