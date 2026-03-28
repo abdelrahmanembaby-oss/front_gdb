@@ -8,6 +8,7 @@ export interface LLMModel {
   isLocal?: boolean;
   disabled?: boolean;
   internalOnly?: boolean;
+  isDefault?: boolean;
 }
 
 export type Token = {

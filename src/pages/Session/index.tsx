@@ -74,7 +74,8 @@ export default function Session() {
           const saved = localStorage.getItem(`llm_model_${sessionId}`);
           const exists = models.some((model) => model.value === saved);
           if (!saved || !exists) {
-            localStorage.setItem(`llm_model_${sessionId}`, models[0].value);
+            const defaultModel = models.find((m) => m.isDefault) ?? models[0];
+            localStorage.setItem(`llm_model_${sessionId}`, defaultModel.value);
           }
         }
       } catch (error) {
