@@ -1,4 +1,5 @@
 import { TABLE_HIDDEN_COLUMNS } from "@/utils/data";
+import { queryKeys } from "@/utils/queryKeys";
 import { getBasename } from "@/utils/files";
 import { Popup as MapPopup } from "@vis.gl/react-maplibre";
 import React from "react";
@@ -28,7 +29,7 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
   const activeTableFile = useSelector(selectActiveTableFile);
 
   const { data: sessionFiles } = useQuery<SessionFile[]>({
-    queryKey: ["allFiles", sessionId],
+    queryKey: queryKeys.allFiles(sessionId!),
     queryFn: async () => {
       const res = await api.get("/files", { params: { session_id: sessionId } });
       return res.data.files || [];

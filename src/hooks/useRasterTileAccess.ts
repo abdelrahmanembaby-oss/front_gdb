@@ -1,4 +1,5 @@
 import api from "@/axios/Axios";
+import { queryKeys } from "@/utils/queryKeys";
 import { TOKEN_REFRESH_WINDOW_MS } from "@/constants/tileAccess";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
@@ -36,7 +37,7 @@ export const useRasterTileAccess = (sessionId?: string) => {
           tileBaseUrl: res.data.url as string,
           metadata: res.data.metadata,
         };
-        queryClient.setQueryData(["raster", assetId, sessionId], access);
+        queryClient.setQueryData(queryKeys.raster(assetId, sessionId!), access);
         return access;
       } catch (err: any) {
         // 🔹 409 Conflict means the backend is still finalizing the COG.
@@ -55,11 +56,7 @@ export const useRasterTileAccess = (sessionId?: string) => {
 
   const getRasterAccess = useCallback(
     async (assetId: string): Promise<RasterAccess | null> => {
-      const cached = queryClient.getQueryData<RasterAccess>([
-        "raster",
-        assetId,
-        sessionId,
-      ]);
+      const cached = queryClient.getQueryData<RasterAccess>(queryKeys.raster(assetId, sessionId!));
       if (cached) return cached;
       return fetchRasterAccess(assetId);
     },

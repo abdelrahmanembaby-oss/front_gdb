@@ -1,4 +1,5 @@
 import api from "@/axios/Axios";
+import { queryKeys } from "@/utils/queryKeys";
 import { useAuth } from "@/hooks/useAuth";
 import { selectLeftbarCollapsed } from "@/redux/slices/sessionSlice";
 import type { SessionInfo } from "@/types/session.types";
@@ -33,7 +34,7 @@ const LeftbarBody = ({
 
   // Fetch sessions
   const { data: sessions = [], isFetching } = useQuery<SessionInfo[]>({
-    queryKey: ["sessions"],
+    queryKey: queryKeys.sessions(),
     queryFn: async () => {
       if (!isAuthenticated) return [];
       const res = await api.get<SessionInfo[]>("/session");

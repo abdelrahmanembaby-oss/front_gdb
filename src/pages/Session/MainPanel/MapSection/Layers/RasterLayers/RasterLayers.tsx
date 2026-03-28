@@ -1,4 +1,5 @@
 import { useRasterTileAccess, type RasterAccess } from "@/hooks/useRasterTileAccess";
+import { queryKeys } from "@/utils/queryKeys";
 import { useTileServerUnavailable } from "@/hooks/useTileServerUnavailable";
 import {
   removeLayer,
@@ -29,7 +30,7 @@ const RasterLayers = React.memo(() => {
   // Raster queries for COG (Simplified)
   const rasterQueries = useQueries({
     queries: rasterLayers.map((layer) => ({
-      queryKey: ["raster", layer.assetId, sessionId],
+      queryKey: queryKeys.raster(layer.assetId, sessionId!),
       queryFn: async () => {
         if (!layer.assetId) return null;
         

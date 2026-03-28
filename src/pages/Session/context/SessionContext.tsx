@@ -8,6 +8,7 @@ import { useStreaming } from "@/hooks/useStreaming";
 import type { Message } from "@/types/chat.types";
 import type { SessionInfo } from "@/types/session.types";
 import { clearLayers, setIsExpanded } from "@/redux/slices/mapSlice";
+import { queryKeys } from "@/utils/queryKeys";
 
 interface SessionControlsContextType {
   sessionId: string | undefined;
@@ -56,7 +57,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // React Query for initial messages
   const { data: initialMessages, isLoading: isQueryLoading, isFetched } = useQuery({
-    queryKey: ["agent-messages", sessionId],
+    queryKey: queryKeys.agentMessages(sessionId!),
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get<{ messages: Message[] }>("/agent/messages", {
@@ -70,7 +71,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Query for current session metadata (to check name)
   const { data: sessions } = useQuery<SessionInfo[]>({
-    queryKey: ["sessions"],
+    queryKey: queryKeys.sessions(),
     queryFn: async () => {
       const res = await api.get<SessionInfo[]>("/session");
       return res.data;
@@ -106,7 +107,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         return sessionMatch && ["allFiles", "thematicMaps"].includes(rootKey);
       },
     });
-    queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
+    queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
   }, [sessionId, queryClient]);
 
   const { streamResponse, isStreaming, cancelStream } = useStreaming({
@@ -120,7 +121,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const { data } = await api.post(`/session/${sid}/auto-name`, {
           prompt,
         });
-        queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
+        queryClient.setQueryData<SessionInfo[]>(queryKeys.sessions(), (old) =>
           old
             ? old.map((s) =>
                 s.session_id === sid ? { ...s, name: data.name } : s

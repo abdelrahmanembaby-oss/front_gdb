@@ -6,6 +6,7 @@ import api from "@/axios/Axios";
 import { updateThematicLayerConfig } from "@/redux/slices/mapSlice";
 import type { MapConfig } from "@/types/map.types";
 import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/utils/queryKeys";
 
 const COLOR_SCHEMES = [
   "YlOrRd",
@@ -76,7 +77,7 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
       const updated = data?.maps?.[0] as MapConfig | undefined;
       if (updated) {
         dispatch(updateThematicLayerConfig({ mapId: String(updated.id), mapConfig: updated }));
-        queryClient.invalidateQueries({ queryKey: ["thematicMaps", sessionId] });
+        queryClient.invalidateQueries({ queryKey: queryKeys.thematicMaps(sessionId) });
         if (updated.asset_id && updated.column) {
           queryClient.invalidateQueries({
             queryKey: ["join-data", updated.asset_id, updated.column, String(updated.id)],

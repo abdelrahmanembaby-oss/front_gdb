@@ -113,8 +113,8 @@ export const useFileAutoRefresh = (sessionId?: string) => {
       // This handles cases where the agent signals it's done with a tool operation.
       if (msg.event_type === SSEEventType.AGENT_TASK_COMPLETED) {
         invalidateFileCaches();
-        queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
-        queryClient.invalidateQueries({ queryKey: ["tableRows", sessionId] });
+        queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
+        queryClient.invalidateQueries({ queryKey: queryKeys.tableRows(sessionId) });
       }
     };
 

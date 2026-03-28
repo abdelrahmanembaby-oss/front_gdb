@@ -18,6 +18,7 @@ import { useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import api from "../../../axios/Axios";
+import { queryKeys } from "@/utils/queryKeys";
 import { useStorageStatus } from "@/hooks/useStorageStatus";
 import React, { useEffect, useRef } from "react";
 
@@ -80,7 +81,7 @@ const UserCard = () => {
     session_count: number;
     max_storage_gb: number;
   }>({
-    queryKey: ["storageUsage"],
+    queryKey: queryKeys.storageUsage(),
     queryFn: async () => {
       const { data } = await api.get("/files/storage/usage");
       return data;

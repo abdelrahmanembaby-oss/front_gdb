@@ -1,4 +1,5 @@
 import api from "@/axios/Axios";
+import { queryKeys } from "@/utils/queryKeys";
 import { useAuth } from "@/hooks/useAuth";
 import { useSSE } from "@/hooks/useSSE";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -47,7 +48,7 @@ export default function MainPanel() {
       return res.data;
     },
     onSuccess: (newSession) => {
-      queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
+      queryClient.setQueryData<SessionInfo[]>(queryKeys.sessions(), (old) =>
         old ? [newSession, ...old] : [newSession]
       );
       navigate(`/session/${newSession.session_id}`);

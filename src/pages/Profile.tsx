@@ -21,6 +21,7 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import api from "../axios/Axios";
 import { ConfirmationModal } from "../components/ConfirmationModal";
+import { queryKeys } from "@/utils/queryKeys";
 
 const ProfilePage: React.FC = () => {
   const { user, logout } = useAuth();
@@ -29,7 +30,7 @@ const ProfilePage: React.FC = () => {
 
   // 1. Fetch Ecosystem Stats
   const { data: storageUsage } = useQuery({
-    queryKey: ["storageUsage"],
+    queryKey: queryKeys.storageUsage(),
     queryFn: async () => {
       const { data } = await api.get("/files/storage/usage");
       return data;
@@ -37,7 +38,7 @@ const ProfilePage: React.FC = () => {
   });
 
   const { data: sessions = [] } = useQuery({
-    queryKey: ["sessions"],
+    queryKey: queryKeys.sessions(),
     queryFn: async () => {
       const { data } = await api.get("/session");
       return data;

@@ -1,4 +1,5 @@
 import api from "@/axios/Axios";
+import { queryKeys } from "@/utils/queryKeys";
 import {
   selectLeftbarCollapsed,
   setActivePanel,
@@ -65,10 +66,10 @@ const Leftbar = () => {
 
       // 1. Force the query cache to be empty immediately
       // The backend returns Message[], so we must provide an empty array []
-      queryClient.setQueryData(["agent-messages", sessionId], []);
-      
+      queryClient.setQueryData(queryKeys.agentMessages(sessionId), []);
+
       // 2. Invalidate to ensure background sync is consistent
-      queryClient.invalidateQueries({ queryKey: ["agent-messages", sessionId] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.agentMessages(sessionId) });
       
       addToast({
         title: "Chat Cleared",
@@ -110,7 +111,7 @@ const Leftbar = () => {
       return res.data;
     },
     onSuccess: (data, variables) => {
-      queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
+      queryClient.setQueryData<SessionInfo[]>(queryKeys.sessions(), (old) =>
         old
           ? old.map((s) =>
             s.session_id === variables.session_id
@@ -136,7 +137,7 @@ const Leftbar = () => {
       return session_id;
     },
     onSuccess: (deletedId) => {
-      queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
+      queryClient.setQueryData<SessionInfo[]>(queryKeys.sessions(), (old) =>
         old ? old.filter((s) => s.session_id !== deletedId) : []
       );
 
@@ -151,7 +152,13 @@ const Leftbar = () => {
         navigate("/", { replace: true });
       }
 
-      queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
+      // Clean up all per-session caches for the deleted session
+      queryClient.removeQueries({ queryKey: queryKeys.allFiles(deletedId) });
+      queryClient.removeQueries({ queryKey: queryKeys.allFilesWithAction(deletedId) });
+      queryClient.removeQueries({ queryKey: queryKeys.agentMessages(deletedId) });
+      queryClient.removeQueries({ queryKey: queryKeys.thematicMaps(deletedId) });
+      queryClient.removeQueries({ queryKey: queryKeys.tableRows(deletedId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
 
       addToast({
         title: "Session Deleted",
@@ -213,7 +220,7 @@ const Leftbar = () => {
       return res.data;
     },
     onSuccess: (newSession) => {
-      queryClient.setQueryData<SessionInfo[]>(["sessions"], (old) =>
+      queryClient.setQueryData<SessionInfo[]>(queryKeys.sessions(), (old) =>
         old ? [newSession, ...old] : [newSession]
       );
       navigate(`/session/${newSession.session_id}`);

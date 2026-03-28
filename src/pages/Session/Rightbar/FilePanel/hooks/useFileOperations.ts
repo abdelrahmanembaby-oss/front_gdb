@@ -54,6 +54,7 @@ export const useFileOperations = (
       }
 
       invalidateFileCaches();
+      queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
 
       queryClient.removeQueries({
         predicate: (query) => {

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import api from "@/axios/Axios";
 import { useMemo } from "react";
 import { useSessionControls } from "@/pages/Session/context/SessionContext";
+import { queryKeys } from "@/utils/queryKeys";
 
 type StorageUsageResponse = {
   // backend typically returns this
@@ -19,7 +20,7 @@ export const useStorageStatus = (enabled: boolean) => {
   const { sessionId } = useSessionControls();
 
   const query = useQuery<StorageUsageResponse>({
-    queryKey: ["storageUsage", sessionId],
+    queryKey: queryKeys.storageUsage(),
     queryFn: async () => {
       const { data } = await api.get("/files/storage/usage", {
         params: { session_id: sessionId },
