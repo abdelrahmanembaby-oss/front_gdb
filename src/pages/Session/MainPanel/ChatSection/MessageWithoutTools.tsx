@@ -3,6 +3,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@heroui/react";
 import { LuBrainCircuit } from "react-icons/lu";
 import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
 import StreamingCursor from "../../../../components/StreamingCursor";
+import ThinkingIndicator from "../../../../components/ThinkingIndicator";
 import type { Message } from "../../../../types/chat.types";
 
 type MessageWithoutToolsProps = {
@@ -42,7 +43,7 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
       !msg.isAnalyzing &&
       (!msg.tool_calls || msg.tool_calls.length === 0)
     ) {
-      return <StreamingCursor />;
+      return <ThinkingIndicator />;
     }
 
     // Case 2: AI is analyzing

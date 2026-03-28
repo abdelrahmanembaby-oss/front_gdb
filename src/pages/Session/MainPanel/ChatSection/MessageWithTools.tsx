@@ -18,6 +18,7 @@ import { CodeBlock } from "../../../../components/CodeBlock";
 import CollapsibleJSON from "../../../../components/CollapsibleJSON";
 import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
 import StreamingCursor from "../../../../components/StreamingCursor";
+import ThinkingIndicator from "../../../../components/ThinkingIndicator";
 import type { Message, ToolCall } from "../../../../types/chat.types";
 import { toolCallArgsToHide } from "../../../../utils/data";
 import formatJSON from "../../../../utils/formatJSON";
@@ -277,7 +278,7 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
       !msg.isAnalyzing &&
       !msg.tool_calls?.length
     ) {
-      return <StreamingCursor />;
+      return <ThinkingIndicator />;
     }
 
     if (msg.isAnalyzing) {
