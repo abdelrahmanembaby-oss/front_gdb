@@ -12,6 +12,7 @@ export type Message = {
   id: string;
   type: "human" | "ai" | "tool";
   content: string | Array<{ type: string; text: string }>;
+  reasoning?: string | null;
   additional_kwargs?: Record<string, any>;
   tool_calls?: ToolCall[];
   tool_call_id?: string;

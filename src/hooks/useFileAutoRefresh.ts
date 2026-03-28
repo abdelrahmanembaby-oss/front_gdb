@@ -5,6 +5,8 @@ import { SSEEventType } from "@/constants/sseEvents";
 import { TaskStatus } from "@/constants/taskStatus";
 import type { SessionFile } from "@/types/session.types";
 import { queryKeys } from "@/utils/queryKeys";
+import { addToast } from "@heroui/react";
+import { getBasename } from "@/utils/files";
 
 const FILE_QUERY_KEYS = (sessionId: string) => [
   queryKeys.allFiles(sessionId),
@@ -81,6 +83,14 @@ export const useFileAutoRefresh = (sessionId?: string) => {
                 ? { ...file, status: "processing", blocking_issues: [] }
                 : file
             );
+          } else if (task.status === TaskStatus.SUCCESS) {
+            const files = queryClient.getQueryData<SessionFile[]>(queryKeys.allFiles(sessionId));
+            const file = files?.find((f) => f.asset_id === assetId);
+            addToast({
+              title: "Dataset ready",
+              description: `${file ? getBasename(file.name) : "Dataset"} has been processed and is ready to use.`,
+              color: "success",
+            });
           } else if (task.status === TaskStatus.FAILURE || task.status === TaskStatus.CANCELLED) {
             // Eagerly patch to "failed" so "Optimizing dataset..." clears immediately
             // without waiting for the async refetch to complete.

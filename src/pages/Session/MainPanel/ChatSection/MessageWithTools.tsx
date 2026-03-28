@@ -26,34 +26,14 @@ type MessageWithToolsProps = {
   msg: Message;
 };
 
-const extractReasoning = (
-  content: string
-): { clean: string; reasoning: string | null } => {
-  const openIdx = content.search(/<reasoning>/i);
-  if (openIdx === -1) return { clean: content, reasoning: null };
-
-  const closeIdx = content.search(/<\/reasoning>/i);
-  if (closeIdx === -1 || closeIdx < openIdx) {
-    // Reasoning is streaming; hide it until the closing tag arrives.
-    return { clean: content.slice(0, openIdx).trimEnd(), reasoning: null };
-  }
-
-  const match = content.match(/<reasoning>([\s\S]*?)<\/reasoning>/i);
-  if (!match) return { clean: content, reasoning: null };
-  return {
-    clean: content.replace(match[0], "").trim(),
-    reasoning: match[1].trim(),
-  };
-};
-
 const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
   const [expandedToolCalls, setExpandedToolCalls] = useState<Set<string>>(
     new Set()
   );
   const [reasoningOpen, setReasoningOpen] = useState(false);
 
-  const rawContent = typeof msg.content === "string" ? msg.content : "";
-  const { clean: cleanContent, reasoning } = extractReasoning(rawContent);
+  const cleanContent = typeof msg.content === "string" ? msg.content : "";
+  const reasoning = msg.reasoning || null;
 
   const toggleToolCall = useCallback((toolCallId: string) => {
     setExpandedToolCalls((prev) => {

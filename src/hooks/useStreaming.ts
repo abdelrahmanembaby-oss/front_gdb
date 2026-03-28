@@ -345,6 +345,22 @@ export const useStreaming = ({
             currentMessageIdRef.current = nextAiMsg.id;
             return;
 
+          case "on_agent_reasoning":
+            const reasoningChunk = event.data?.chunk || "";
+            if (reasoningChunk && currentMessageIdRef.current) {
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === currentMessageIdRef.current
+                    ? {
+                        ...msg,
+                        reasoning: (msg.reasoning || "") + reasoningChunk,
+                      }
+                    : msg
+                )
+              );
+            }
+            return;
+
           case "on_chat_model_stream":
             const chunk = event.data?.chunk?.content || "";
             if (!currentMessageIdRef.current && chunk) {
