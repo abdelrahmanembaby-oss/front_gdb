@@ -11,6 +11,7 @@ import api from "@/axios/Axios";
 import { addToast } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { classifyFile, getStem } from "@/utils/files";
+import { queryKeys } from "@/utils/queryKeys";
 import { FileItemActions } from "./FileItemActions";
 import { AssetStatusBadge } from "./AssetStatusBadge";
 
@@ -91,7 +92,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
       dispatch(removeLayer({ name: file.name, assetId: file.asset_id, layerType }));
     } else {
       if (layerType === LayerType.RASTER) {
-        const queryKey = ["raster", file.asset_id, sessionId];
+        const queryKey = queryKeys.raster(file.asset_id, sessionId!);
         const queryState = queryClient.getQueryState(queryKey);
         if (queryState?.status === "error") {
           await queryClient.invalidateQueries({ queryKey });

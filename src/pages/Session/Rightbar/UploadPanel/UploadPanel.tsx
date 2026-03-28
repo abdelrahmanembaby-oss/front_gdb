@@ -1,5 +1,6 @@
 import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/utils/queryKeys";
 import React, { useEffect, useState } from "react";
 import { FiX, FiPaperclip, FiAlertCircle } from "react-icons/fi";
 import { useParams, useNavigate } from "react-router-dom";
@@ -32,7 +33,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const supportedFormats = supportedFormatsQuery.data || {};
 
   const { data: existingFiles = [] } = useQuery<SessionFile[]>({
-    queryKey: ["allFiles", sessionId, "withActionRequired"],
+    queryKey: queryKeys.allFilesWithAction(sessionId!),
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get("/files", {
@@ -44,7 +45,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   });
 
   const { data: storageUsage } = useQuery({
-    queryKey: ["storageUsage"],
+    queryKey: queryKeys.storageUsage(),
     queryFn: async () => {
       const res = await api.get("/files/storage/usage");
       return res.data;
@@ -109,9 +110,9 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const isPreflightQuotaExceeded = quotaLimit > 0 && totalSelectedSize > remainingBytes;
 
   const onFilesUploaded = () => {
-    queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
-    queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId, "withActionRequired"] });
-    queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
+    queryClient.invalidateQueries({ queryKey: queryKeys.allFiles(sessionId!) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.allFilesWithAction(sessionId!) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
   };
 
   useEffect(() => {

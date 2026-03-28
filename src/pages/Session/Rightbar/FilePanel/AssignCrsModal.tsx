@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Button, Input, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import api from "../../../../axios/Axios";
+import { queryKeys } from "../../../../utils/queryKeys";
 import type { CrsSearchResponse } from "../../../../types/api.types";
 import type { SessionFile } from "../../../../types/session.types";
 
@@ -29,7 +30,7 @@ export const AssignCrsModal: React.FC<AssignCrsModalProps> = ({
   }, [isOpen, file?.asset_id]);
 
   const { data, isFetching } = useQuery<CrsSearchResponse>({
-    queryKey: ["crs-search", searchQuery],
+    queryKey: queryKeys.crsSearch(searchQuery),
     queryFn: async () => {
       const { data } = await api.get("/files/crs/search", { params: { q: searchQuery, limit: 25 } });
       return data;

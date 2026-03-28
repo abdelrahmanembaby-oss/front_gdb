@@ -9,6 +9,7 @@ import {
 import type { SessionFile } from "../../../../../types/session.types";
 import type { MapLayer } from "../../../../../types/map.types";
 import { LayerType } from "@/constants/layerTypes";
+import { queryKeys } from "@/utils/queryKeys";
 
 export const useFileOperations = (
   sessionId: string | undefined,
@@ -16,6 +17,19 @@ export const useFileOperations = (
 ) => {
   const queryClient = useQueryClient();
   const dispatch = useDispatch();
+
+  const patchFileCaches = (updater: (f: SessionFile) => SessionFile) => {
+    if (!sessionId) return;
+    for (const key of [queryKeys.allFiles(sessionId), queryKeys.allFilesWithAction(sessionId)]) {
+      queryClient.setQueryData<SessionFile[]>(key, (old) => old?.map(updater) ?? old);
+    }
+  };
+
+  const invalidateFileCaches = () => {
+    if (!sessionId) return;
+    queryClient.invalidateQueries({ queryKey: queryKeys.allFiles(sessionId) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.allFilesWithAction(sessionId) });
+  };
 
   const handleDelete = async (file: SessionFile) => {
     try {
@@ -25,42 +39,30 @@ export const useFileOperations = (
 
       const wasSelected = selectedLayers.some((f) => f.assetId === file.asset_id);
       if (wasSelected) {
-        const newSelectedLayers = selectedLayers.filter(
-          (f) => f.assetId !== file.asset_id
-        );
+        const newSelectedLayers = selectedLayers.filter((f) => f.assetId !== file.asset_id);
         dispatch(setSelectedLayers(newSelectedLayers));
         dispatch(setIsExpanded(!!newSelectedLayers.length));
       }
 
-      // Optimistically update the cache to remove the deleted logical asset
-      queryClient.setQueryData<SessionFile[]>(
-        ["allFiles", sessionId],
-        (old) => {
-          if (!old) return old;
-          return old.filter((f) => f.asset_id !== file.asset_id);
+      patchFileCaches((f) => f); // trigger map run; filter below
+      if (sessionId) {
+        for (const key of [queryKeys.allFiles(sessionId), queryKeys.allFilesWithAction(sessionId)]) {
+          queryClient.setQueryData<SessionFile[]>(key, (old) =>
+            old?.filter((f) => f.asset_id !== file.asset_id) ?? old
+          );
         }
-      );
-      queryClient.setQueryData<SessionFile[]>(
-        ["allFiles", sessionId, "withActionRequired"],
-        (old) => {
-          if (!old) return old;
-          return old.filter((f) => f.asset_id !== file.asset_id);
-        }
-      );
+      }
 
-      // Still invalidate to ensure we are in sync with server
-      queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
-      queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId, "withActionRequired"] });
+      invalidateFileCaches();
 
       queryClient.removeQueries({
         predicate: (query) => {
           const key = query.queryKey as string[];
-          const typeMatch =
-            key[0] === LayerType.RASTER || key[0] === LayerType.VECTOR;
-          // Matches by assetId
-          const assetMatch = key[1] === file.asset_id;
-          const sessionMatch = key[2] === sessionId;
-          return typeMatch && assetMatch && sessionMatch;
+          return (
+            (key[0] === LayerType.RASTER || key[0] === LayerType.VECTOR) &&
+            key[1] === file.asset_id &&
+            key[2] === sessionId
+          );
         },
       });
 
@@ -86,36 +88,22 @@ export const useFileOperations = (
       );
       const updatedName = res.data?.name || trimmed;
 
-      queryClient.setQueryData<SessionFile[]>(
-        ["allFiles", sessionId],
-        (old) => {
-          if (!old) return old;
-          return old.map((f) =>
-            f.asset_id === file.asset_id ? { ...f, name: updatedName } : f
-          );
-        }
-      );
-      queryClient.setQueryData<SessionFile[]>(
-        ["allFiles", sessionId, "withActionRequired"],
-        (old) => {
-          if (!old) return old;
-          return old.map((f) =>
-            f.asset_id === file.asset_id ? { ...f, name: updatedName } : f
-          );
-        }
+      patchFileCaches((f) =>
+        f.asset_id === file.asset_id ? { ...f, name: updatedName } : f
       );
 
       const wasSelected = selectedLayers.some((f) => f.assetId === file.asset_id);
       if (wasSelected) {
-        const updatedLayers = selectedLayers.map((layer) =>
-          layer.assetId === file.asset_id ? { ...layer, name: updatedName } : layer
+        dispatch(
+          setSelectedLayers(
+            selectedLayers.map((layer) =>
+              layer.assetId === file.asset_id ? { ...layer, name: updatedName } : layer
+            )
+          )
         );
-        dispatch(setSelectedLayers(updatedLayers));
       }
 
-      queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
-      queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId, "withActionRequired"] });
-
+      invalidateFileCaches();
       addToast({ title: "Asset Renamed", color: "success" });
     } catch (err) {
       console.error(err);
@@ -138,27 +126,13 @@ export const useFileOperations = (
         { params: { session_id: sessionId } }
       );
 
-      const markProcessing = (f: SessionFile) =>
+      patchFileCaches((f) =>
         f.asset_id === file.asset_id
-          ? {
-              ...f,
-              status: "processing",
-              blocking_issues: [],
-              _assigningCrs: true,
-            }
-          : f;
-
-      queryClient.setQueryData<SessionFile[]>(
-        ["allFiles", sessionId],
-        (old) => old?.map(markProcessing) || old
-      );
-      queryClient.setQueryData<SessionFile[]>(
-        ["allFiles", sessionId, "withActionRequired"],
-        (old) => old?.map(markProcessing) || old
+          ? { ...f, status: "processing", blocking_issues: [], _assigningCrs: true }
+          : f
       );
 
-      queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
-      queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId, "withActionRequired"] });
+      invalidateFileCaches();
     } catch (err: any) {
       const detail = err?.response?.data?.detail;
       addToast({

@@ -8,6 +8,7 @@ import {
   Spinner,
 } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/utils/queryKeys";
 import React, { useState } from "react";
 import {
   FaCrosshairs,
@@ -89,7 +90,7 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
         params: { session_id: sessionId },
       });
       await queryClient.invalidateQueries({
-        queryKey: ["thematicMaps", sessionId],
+        queryKey: queryKeys.thematicMaps(sessionId!),
       });
       setDeleteModalOpen(false);
 

@@ -1,5 +1,6 @@
 import { Textarea, addToast } from "@heroui/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { queryKeys } from "@/utils/queryKeys";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
@@ -72,7 +73,7 @@ const InputBar = React.memo(() => {
   }, [storageFull, isAuthenticated]);
 
   const { data: uploadedFiles = [] } = useQuery<SessionFile[]>({
-    queryKey: ["allFiles", sessionId],
+    queryKey: queryKeys.allFiles(sessionId!),
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get("/files", { params: { session_id: sessionId } });

@@ -174,7 +174,8 @@ export const useMapClick = () => {
   );
 
   const handleFeatureClick = useCallback(
-    async (e: any) => {
+    async (e: maplibregl.MapLayerMouseEvent) => {
+      e.originalEvent.stopPropagation();
       const map = e.target as maplibregl.Map;
       if (!map) return;
 

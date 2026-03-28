@@ -69,6 +69,19 @@ ol {
   margin-bottom: 0.75rem;
 }
 
+/* MapLibre custom popup — strip default shell so only React content renders */
+.maplibregl-popup-content {
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+.maplibregl-popup-close-button {
+  top: 6px !important;
+  right: 6px !important;
+}
+
 /* 🚀 Drawer Resize Performance Optimization */
 body.is-dragging-drawers * {
   user-select: none !important;

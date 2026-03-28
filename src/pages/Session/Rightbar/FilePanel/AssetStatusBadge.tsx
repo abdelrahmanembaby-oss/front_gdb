@@ -9,7 +9,7 @@ export const AssetStatusBadge: React.FC<AssetStatusBadgeProps> = ({ file }) => {
   if (file.status === "processing") {
     return (
       <span className="px-1.5 py-0 text-[8px] font-bold bg-blue-100 text-blue-700 rounded-sm uppercase tracking-wider">
-        Resuming
+        Processing
       </span>
     );
   }

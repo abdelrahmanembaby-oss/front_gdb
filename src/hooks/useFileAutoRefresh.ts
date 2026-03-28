@@ -4,10 +4,11 @@ import { useSSE } from "./useSSE";
 import { SSEEventType } from "@/constants/sseEvents";
 import { TaskStatus } from "@/constants/taskStatus";
 import type { SessionFile } from "@/types/session.types";
+import { queryKeys } from "@/utils/queryKeys";
 
 const FILE_QUERY_KEYS = (sessionId: string) => [
-  ["allFiles", sessionId] as const,
-  ["allFiles", sessionId, "withActionRequired"] as const,
+  queryKeys.allFiles(sessionId),
+  queryKeys.allFilesWithAction(sessionId),
 ];
 
 /**
@@ -61,8 +62,8 @@ export const useFileAutoRefresh = (sessionId?: string) => {
 
         if (["ready", "failed", "cancelled", "action_required"].includes(asset.status)) {
           invalidateFileCaches();
-          queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
-          queryClient.invalidateQueries({ queryKey: ["tableRows", sessionId] });
+          queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
+          queryClient.invalidateQueries({ queryKey: queryKeys.tableRows(sessionId) });
         }
       }
 
@@ -93,8 +94,8 @@ export const useFileAutoRefresh = (sessionId?: string) => {
 
         if (terminalStatuses.includes(task.status)) {
           invalidateFileCaches();
-          queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
-          queryClient.invalidateQueries({ queryKey: ["tableRows", sessionId] });
+          queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
+          queryClient.invalidateQueries({ queryKey: queryKeys.tableRows(sessionId) });
         }
       }
 

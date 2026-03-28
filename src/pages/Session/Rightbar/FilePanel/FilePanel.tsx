@@ -10,6 +10,8 @@ import {
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { useModalState } from "../../../../hooks/useModalState";
+import { queryKeys } from "../../../../utils/queryKeys";
 import { FiSearch, FiX, FiFolder, FiGrid, FiLayers, FiTable, FiLayout, FiMap } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
@@ -43,18 +45,11 @@ const FilePanel = () => {
     useState<SessionFile | null>(null);
   const [isMetadataPanelOpen, setIsMetadataPanelOpen] = useState(false);
 
-  // 🔹 Delete confirmation modal
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [fileToDelete, setFileToDelete] = useState<SessionFile | null>(null);
-
-  // 🔹 Rename modal
-  const [renameModalOpen, setRenameModalOpen] = useState(false);
-  const [fileToRename, setFileToRename] = useState<SessionFile | null>(null);
+  const deleteModal = useModalState<SessionFile>();
+  const renameModal = useModalState<SessionFile>();
+  const downloadModal = useModalState<SessionFile>();
+  const assignCrsModal = useModalState<SessionFile>();
   const [renameValue, setRenameValue] = useState("");
-  const [downloadModalOpen, setDownloadModalOpen] = useState(false);
-  const [fileToDownload, setFileToDownload] = useState<SessionFile | null>(null);
-  const [assignCrsModalOpen, setAssignCrsModalOpen] = useState(false);
-  const [fileToAssignCrs, setFileToAssignCrs] = useState<SessionFile | null>(null);
 
   // 🔹 Filter state
   const [activeFilter, setActiveFilter] = useState<string>("all");
@@ -75,7 +70,7 @@ const FilePanel = () => {
     isLoading,
     isFetching,
   } = useQuery<SessionFile[]>({
-    queryKey: ["allFiles", sessionId, "withActionRequired"],
+    queryKey: queryKeys.allFilesWithAction(sessionId!),
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get("/files", {
@@ -91,7 +86,7 @@ const FilePanel = () => {
     isLoading: isLoadingMaps,
     isFetching: isFetchingMaps,
   } = useQuery<MapConfig[]>({
-    queryKey: ["thematicMaps", sessionId],
+    queryKey: queryKeys.thematicMaps(sessionId!),
     queryFn: async () => {
       if (!sessionId) return [];
       const { data } = await api.get("/visualizations/maps/all-configs", {
@@ -159,92 +154,53 @@ const FilePanel = () => {
     return new Set(selectedLayers.map((layer) => layer.assetId));
   }, [selectedLayers]);
 
-  // 🔸 Open delete confirmation modal
-  const openDeleteModal = (file: SessionFile) => {
-    setFileToDelete(file);
-    setDeleteModalOpen(true);
-  };
-
-  // 🔸 Confirm deletion
   const confirmDelete = async () => {
-    if (!fileToDelete) return;
-    await deleteFile(fileToDelete);
-    setDeleteModalOpen(false);
-    setFileToDelete(null);
+    if (!deleteModal.item) return;
+    const file = deleteModal.item;
+    await deleteFile(file);
+    deleteModal.close();
     queryClient.invalidateQueries({
       predicate: (query) => {
         const key = query.queryKey as Array<string>;
-        const rootKey = key[0];
-        const sessionMatch = key[1] === sessionId;
-        const assetMatch = key[2] === fileToDelete.asset_id;
         return (
-          sessionMatch &&
-          assetMatch &&
-          ["cog-info", "cog-statistics", "raster", "vector"].includes(rootKey)
+          key[1] === sessionId &&
+          key[2] === file.asset_id &&
+          ["cog-info", "cog-statistics", "raster", "vector"].includes(key[0])
         );
       },
     });
-    // Invalidate storage usage to refresh after deletion
-    queryClient.invalidateQueries({ queryKey: ["storageUsage"] });
-  };
-
-  // 🔸 Cancel deletion
-  const cancelDelete = () => {
-    setDeleteModalOpen(false);
-    setFileToDelete(null);
+    queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
   };
 
   const openRenameModal = (file: SessionFile) => {
-    setFileToRename(file);
+    renameModal.open(file);
     setRenameValue(getStem(file.name) || file.name);
-    setRenameModalOpen(true);
   };
 
   const cancelRename = () => {
-    setRenameModalOpen(false);
-    setFileToRename(null);
+    renameModal.close();
     setRenameValue("");
   };
 
   const confirmRename = async () => {
-    if (!fileToRename) return;
-    await handleRename(fileToRename, renameValue);
+    if (!renameModal.item) return;
+    await handleRename(renameModal.item, renameValue);
     cancelRename();
-  };
-
-  const openDownloadModal = (file: SessionFile) => {
-    setFileToDownload(file);
-    setDownloadModalOpen(true);
-  };
-
-  const cancelDownload = () => {
-    setDownloadModalOpen(false);
-    setFileToDownload(null);
-  };
-
-  const openAssignCrsModal = (file: SessionFile) => {
-    setFileToAssignCrs(file);
-    setAssignCrsModalOpen(true);
-  };
-
-  const cancelAssignCrs = () => {
-    setAssignCrsModalOpen(false);
-    setFileToAssignCrs(null);
   };
 
   const confirmAssignCrs = async (file: SessionFile, crs: string) => {
     try {
       await handleAssignCrs(file, crs);
-      cancelAssignCrs();
+      assignCrsModal.close();
     } catch {
       // error already toasted — keep modal open so user can retry
     }
   };
 
   const confirmDownload = () => {
-    if (!fileToDownload || !sessionId) return;
-    triggerDownload(fileToDownload.asset_id, sessionId);
-    cancelDownload();
+    if (!downloadModal.item || !sessionId) return;
+    triggerDownload(downloadModal.item.asset_id, sessionId);
+    downloadModal.close();
   };
 
   const handleViewTable = (file: SessionFile) => {
@@ -340,10 +296,10 @@ const FilePanel = () => {
             selectedLayerKeys={selectedLayerKeys}
             onViewTable={handleViewTable}
             onViewMetadata={handleViewMetadata}
-            onDownload={openDownloadModal}
+            onDownload={downloadModal.open}
             onRename={openRenameModal}
-            onDelete={openDeleteModal}
-            onAssignCrs={openAssignCrsModal}
+            onDelete={deleteModal.open}
+            onAssignCrs={assignCrsModal.open}
           />
         </div>
 
@@ -355,7 +311,7 @@ const FilePanel = () => {
       </div>
       {/* 🧱 Rename Asset Modal */}
       <Modal
-        isOpen={renameModalOpen}
+        isOpen={renameModal.isOpen}
         onClose={cancelRename}
         scrollBehavior="inside"
         size="md"
@@ -389,15 +345,15 @@ const FilePanel = () => {
       </Modal>
       {/* 🧱 Delete Confirmation Modal */}
       <ConfirmationModal
-        isOpen={deleteModalOpen}
-        onClose={cancelDelete}
+        isOpen={deleteModal.isOpen}
+        onClose={deleteModal.close}
         onConfirm={confirmDelete}
-        itemName={fileToDelete?.name}
+        itemName={deleteModal.item?.name}
       />
       {/* 🧱 Download Modal */}
       <Modal
-        isOpen={downloadModalOpen}
-        onClose={cancelDownload}
+        isOpen={downloadModal.isOpen}
+        onClose={downloadModal.close}
         scrollBehavior="inside"
         size="lg"
       >
@@ -406,7 +362,7 @@ const FilePanel = () => {
             <h3 className="text-md font-semibold">Download File</h3>
           </ModalHeader>
           <ModalBody className="space-y-4">
-            {fileToDownload?.kind === "raster" ? (
+            {downloadModal.item?.kind === "raster" ? (
               <p className="text-sm text-slate-600 leading-relaxed">
                 This raster file will be downloaded in Cloud Optimized GeoTIFF (.tif) format.
                 This format is optimized for web-based geospatial analysis. Custom format exports
@@ -423,7 +379,7 @@ const FilePanel = () => {
             )}
           </ModalBody>
           <ModalFooter className="justify-end gap-2">
-            <Button variant="flat" onPress={cancelDownload}>
+            <Button variant="flat" onPress={downloadModal.close}>
               Cancel
             </Button>
             <Button color="primary" onPress={confirmDownload}>
@@ -433,9 +389,9 @@ const FilePanel = () => {
         </ModalContent>
       </Modal>
       <AssignCrsModal
-        file={fileToAssignCrs}
-        isOpen={assignCrsModalOpen}
-        onClose={cancelAssignCrs}
+        file={assignCrsModal.item}
+        isOpen={assignCrsModal.isOpen}
+        onClose={assignCrsModal.close}
         onConfirm={confirmAssignCrs}
       />
     </>
