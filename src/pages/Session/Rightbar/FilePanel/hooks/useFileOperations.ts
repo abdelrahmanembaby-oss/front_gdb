@@ -144,6 +144,7 @@ export const useFileOperations = (
               ...f,
               status: "processing",
               blocking_issues: [],
+              _assigningCrs: true,
             }
           : f;
 
@@ -158,13 +159,13 @@ export const useFileOperations = (
 
       queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId] });
       queryClient.invalidateQueries({ queryKey: ["allFiles", sessionId, "withActionRequired"] });
-      addToast({ title: "CRS Assigned", color: "success" });
     } catch (err: any) {
       const detail = err?.response?.data?.detail;
       addToast({
         title: typeof detail === "string" ? detail : "Failed to assign CRS",
         color: "danger",
       });
+      throw err;
     }
   };
 

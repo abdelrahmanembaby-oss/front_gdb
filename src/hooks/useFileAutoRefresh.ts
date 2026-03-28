@@ -73,18 +73,24 @@ export const useFileAutoRefresh = (sessionId?: string) => {
         const terminalStatuses = [TaskStatus.SUCCESS, TaskStatus.FAILURE, TaskStatus.CANCELLED];
         const assetId = task?.metadata?.asset_id || task?.payload?.asset_id || task?.asset_id || task?.result?.payload?.asset_id;
 
-        if (task?.name === "preprocess_asset" && assetId && !terminalStatuses.includes(task.status)) {
-          patchFileCaches((file) =>
-            file.asset_id === assetId
-              ? {
-                  ...file,
-                  status: "processing",
-                  blocking_issues: [],
-                }
-              : file
-          );
+        if (task?.name === "preprocess_asset" && assetId) {
+          if (!terminalStatuses.includes(task.status)) {
+            patchFileCaches((file) =>
+              file.asset_id === assetId
+                ? { ...file, status: "processing", blocking_issues: [] }
+                : file
+            );
+          } else if (task.status === TaskStatus.FAILURE || task.status === TaskStatus.CANCELLED) {
+            // Eagerly patch to "failed" so "Optimizing dataset..." clears immediately
+            // without waiting for the async refetch to complete.
+            patchFileCaches((file) =>
+              file.asset_id === assetId
+                ? { ...file, status: "failed" }
+                : file
+            );
+          }
         }
-        
+
         if (terminalStatuses.includes(task.status)) {
           invalidateFileCaches();
           queryClient.invalidateQueries({ queryKey: ["storageUsage"] });

@@ -233,8 +233,12 @@ const FilePanel = () => {
   };
 
   const confirmAssignCrs = async (file: SessionFile, crs: string) => {
-    await handleAssignCrs(file, crs);
-    cancelAssignCrs();
+    try {
+      await handleAssignCrs(file, crs);
+      cancelAssignCrs();
+    } catch {
+      // error already toasted — keep modal open so user can retry
+    }
   };
 
   const confirmDownload = () => {

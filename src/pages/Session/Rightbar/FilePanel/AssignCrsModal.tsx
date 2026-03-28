@@ -20,6 +20,7 @@ export const AssignCrsModal: React.FC<AssignCrsModalProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCrs, setSelectedCrs] = useState("EPSG:4326");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -45,7 +46,12 @@ export const AssignCrsModal: React.FC<AssignCrsModalProps> = ({
 
   const handleConfirm = async () => {
     if (!file) return;
-    await onConfirm(file, selectedCrs);
+    setIsSubmitting(true);
+    try {
+      await onConfirm(file, selectedCrs);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -110,7 +116,7 @@ export const AssignCrsModal: React.FC<AssignCrsModalProps> = ({
           <Button variant="flat" onPress={onClose}>
             Cancel
           </Button>
-          <Button color="danger" onPress={handleConfirm}>
+          <Button color="danger" onPress={handleConfirm} isLoading={isSubmitting} isDisabled={isSubmitting}>
             Assign CRS
           </Button>
         </ModalFooter>

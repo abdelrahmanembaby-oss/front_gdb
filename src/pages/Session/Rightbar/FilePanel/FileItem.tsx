@@ -163,14 +163,9 @@ const FileItemComponent: React.FC<FileItemProps> = ({
               <span className="w-0.5 h-0.5 rounded-full bg-gray-400" />
               <span>{getTypeText()}</span>
             </div>
-            {isActionRequired && primaryIssue?.message && (
-              <div className="mt-1 text-[10px] leading-relaxed text-rose-700">
-                {primaryIssue.message}
-              </div>
-            )}
             {isProcessing && (
               <div className="mt-1 text-[10px] leading-relaxed text-blue-700">
-                CRS assigned. Resuming processing...
+                {(file as any)._assigningCrs ? "Applying CRS..." : "Optimizing dataset..."}
               </div>
             )}
           </div>
