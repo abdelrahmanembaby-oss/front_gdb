@@ -104,7 +104,7 @@ const FilePanel = () => {
   } = useMemo(() => {
     const query = searchQuery.toLowerCase().trim();
     
-    // 1. Kind filtering
+    // 1. Kind filtering — only action_required, ready, and processing assets are visible.
     let kindFiles = allFiles;
     let kindMaps = allMapConfigs;
     

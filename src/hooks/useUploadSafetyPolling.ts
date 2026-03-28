@@ -1,9 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useLocation, matchPath } from "react-router-dom";
 import api from "../axios/Axios";
 import { UploadTaskManager } from "../services/UploadTaskManager";
 import { SSEEventType } from "../constants/sseEvents";
+import { queryKeys } from "../utils/queryKeys";
 import type { TaskDetails, UploadAssetStateResponse } from "../types/api.types";
 import type { UploadSessionState } from "../types/upload.types";
 
@@ -13,6 +14,7 @@ import type { UploadSessionState } from "../types/upload.types";
  */
 export const useUploadSafetyPolling = (sessionId: string | undefined, uploadState: UploadSessionState) => {
   const { pathname } = useLocation();
+  const queryClient = useQueryClient();
   
   // Extract session ID from path manually since hook is used outside <Routes>
   const match = matchPath({ path: "/session/:id" }, pathname);
@@ -33,9 +35,9 @@ export const useUploadSafetyPolling = (sessionId: string | undefined, uploadStat
     )
   );
 
-  const isEnabled = !!sessionId && 
+  const isEnabled = !!sessionId &&
     isCurrentSession &&
-    uploadState.phase === "processing" && 
+    uploadState.localPhase === "uploading_complete" &&
     uploadState.fileProgresses.length > 0 &&
     hasActiveFiles;
 
@@ -92,6 +94,8 @@ export const useUploadSafetyPolling = (sessionId: string | undefined, uploadStat
           data: asset,
         });
       });
+      // Invalidate the file catalog cache so useDerivedUploadPhase recomputes from fresh server state
+      queryClient.invalidateQueries({ queryKey: queryKeys.allFilesWithAction(sessionId) });
     }
-  }, [data, sessionId, isEnabled]);
+  }, [data, sessionId, isEnabled, queryClient]);
 };

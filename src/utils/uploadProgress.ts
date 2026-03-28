@@ -37,7 +37,14 @@ export class UploadProgressCalculator {
   static calculateOverallProgress(files: FileProgress[]): number {
     if (files.length === 0) return 0;
 
-    const totalLoaded = files.reduce((sum, f) => sum + f.loaded, 0);
+    const totalLoaded = files.reduce((sum, f) => {
+      // 🚀 Terminal statuses (failed, cancelled, action_required) should be treated as 100% loaded 
+      // for the sake of the overall progress bar reaching a clean endpoint.
+      if (["completed", "failed", "cancelled", "action_required", "skipped"].includes(f.status)) {
+        return sum + f.size;
+      }
+      return sum + f.loaded;
+    }, 0);
     const totalSize = files.reduce((sum, f) => sum + f.size, 0);
 
     return totalSize > 0 ? Math.round((totalLoaded / totalSize) * 100) : 0;
@@ -92,9 +99,10 @@ export class UploadProgressCalculator {
       const preprocessIds = tasks?.preprocess || [];
 
       // 🚀 NEW: Check the actual file status from the file list.
-      // If the asset has already reached a terminal state (ready/failed), count it as 100% processed.
+      // If the asset has already reached a terminal state (ready/failed/action_required), 
+      // count it as 100% processed to avoid the 70/30 progress gap.
       const assetFile = files.find(f => f.assetId === assetId);
-      if (assetFile && ["completed", "failed", "action_required"].includes(assetFile.status)) {
+      if (assetFile && ["completed", "failed", "action_required", "skipped", "cancelled"].includes(assetFile.status)) {
         return 100;
       }
 

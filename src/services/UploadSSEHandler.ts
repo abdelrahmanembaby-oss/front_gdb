@@ -1,6 +1,7 @@
 /**
  * SSE event handler for upload sessions.
- * Routes TASK_STATE events to file progress updates and triggers phase transitions.
+ * Updates file progress and task progress from TASK_STATE / ASSET_UPDATED events.
+ * Does NOT set phase — phase is derived by useDerivedUploadPhase from server asset state.
  */
 
 import { SSEEventType } from "../constants/sseEvents";
@@ -11,14 +12,12 @@ import { UploadProgressCalculator } from "../utils/uploadProgress";
 type GetState = (sessionId: string) => UploadSessionState;
 type SetState = (sessionId: string, patch: Partial<UploadSessionState>) => void;
 type SetFileProgress = (sessionId: string, filename: string, patch: Partial<FileProgress>) => void;
-type CheckPhaseTransition = (sessionId: string) => void;
 
 export class UploadSSEHandler {
   constructor(
     private getState: GetState,
     private setState: SetState,
     private setFileProgress: SetFileProgress,
-    private checkPhaseTransition: CheckPhaseTransition,
   ) {}
 
   handleSSEEvent(sessionId: string, event: { event_type: string; data: any }) {
@@ -27,19 +26,17 @@ export class UploadSSEHandler {
     } else if (event.event_type === SSEEventType.ASSET_UPDATED) {
       this.updateFileProgressFromAsset(sessionId, event.data);
     }
-    this.checkPhaseTransition(sessionId);
   }
 
   syncTasks(sessionId: string, tasks: any[]) {
     const state = this.getState(sessionId);
-    if (state.phase !== "processing") return;
+    if (state.localPhase !== "processing") return;
 
     const activeAssetIds = new Set(
       (state.fileProgresses || []).map(fp => fp.assetId).filter(Boolean) as string[]
     );
 
     tasks.forEach(task => {
-      // Only consider upload processing tasks
       const taskName = task?.name;
       if (taskName !== "preprocess_asset") return;
 
@@ -48,8 +45,6 @@ export class UploadSSEHandler {
 
       this.updateFileProgressFromTask(sessionId, task);
     });
-
-    this.checkPhaseTransition(sessionId);
   }
 
   private getTaskFailureInfo(task: any): { message: string; code?: string | null; details?: any | null } {
@@ -109,10 +104,30 @@ export class UploadSSEHandler {
         return { ...fp, status: "processing" as const, loaded: baseLoaded };
       }
       const failure = this.getTaskFailureInfo(rawTask);
-      return { ...fp, status: "failed" as const, error: failure.message };
+      // 🚀 FORCE 100% loaded on failure to allow the overall bar to complete
+      return { ...fp, status: "failed" as const, error: failure.message, loaded: fp.size };
     }
     const newLoaded = UploadProgressCalculator.calculateLoaded(fp, task.phaseProgress ?? 0, true);
     return { ...fp, status: "processing" as const, loaded: newLoaded };
+  }
+
+  private _resolveSessionPhase(updatedFiles: FileProgress[], currentPhase: string): any {
+    const allTerminal = updatedFiles.length > 0 && updatedFiles.every(f => 
+      ["completed", "failed", "action_required", "skipped", "cancelled"].includes(f.status)
+    );
+
+    if (!allTerminal || !["processing", "uploading"].includes(currentPhase)) {
+      return currentPhase;
+    }
+
+    const anyAction = updatedFiles.some(f => f.status === "action_required");
+    const anyFailed = updatedFiles.some(f => f.status === "failed");
+    const anyReady = updatedFiles.some(f => f.status === "completed" || f.status === "skipped");
+
+    if (anyAction) return "action_required";
+    if (anyFailed && anyReady) return "partial_success";
+    if (anyFailed) return "failed";
+    return "done";
   }
 
   private updateFileProgressFromAsset(sessionId: string, asset: any) {
@@ -133,7 +148,7 @@ export class UploadSSEHandler {
 
       if (status === "failed") {
         const errorMsg = metadata.error_message || metadata.validation_error || "Asset processing failed";
-        return { ...fp, status: "failed" as const, error: errorMsg };
+        return { ...fp, status: "failed" as const, error: errorMsg, loaded: fp.size };
       }
 
       if (status === "action_required") {
@@ -149,8 +164,6 @@ export class UploadSSEHandler {
     });
 
     const uploadPct = UploadProgressCalculator.calculateOverallProgress(updatedFiles);
-    
-    // Recalculate processing progress based on updated asset statuses
     const processingPct = UploadProgressCalculator.calculateProcessingProgressPerAsset(
       updatedFiles,
       state.taskProgresses,
@@ -158,35 +171,13 @@ export class UploadSSEHandler {
       state.taskMeta || {},
     );
 
-    const allTerminalAfterReady = updatedFiles.every((fp) =>
-      ["completed", "failed", "cancelled", "action_required"].includes(fp.status)
-    );
+    const newPhase = this._resolveSessionPhase(updatedFiles, state.localPhase);
 
     this.setState(sessionId, {
       fileProgresses: updatedFiles,
       uploadPct,
       processingPct,
-      ...(status === "processing" ? {
-        phase: "processing" as const,
-      } : {}),
-      ...(status === "ready" && state.phase === "action_required" && allTerminalAfterReady ? {
-        phase: "done" as const,
-      } : {}),
-      ...(status === "ready" ? {
-        errorMessage: null,
-        errorCode: null,
-        errorDetails: null,
-      } : {}),
-      ...(status === "action_required" ? {
-        phase: "action_required" as const,
-        errorMessage: primaryIssue?.message || metadata.error_message || "User action required",
-        errorCode: primaryIssue?.code || metadata.validation_error || "ACTION_REQUIRED",
-        errorDetails: { blocking_issues: blockingIssues },
-      } : {}),
-      ...(status === "failed" ? {
-        errorMessage: metadata.error_message || "Asset processing failed",
-        errorCode: metadata.validation_error || "ASSET_FAILED",
-      } : {}),
+      localPhase: newPhase,
     });
   }
 
@@ -242,7 +233,8 @@ export class UploadSSEHandler {
       newTaskMeta,
     );
 
-    const failureInfo = status === "FAILURE" && !normalized.isEscalating ? this.getTaskFailureInfo(task) : null;
+    const newPhase = this._resolveSessionPhase(updatedFiles, state.localPhase);
+
     this.setState(sessionId, {
       fileProgresses: updatedFiles,
       taskProgresses: newTaskProgresses,
@@ -251,11 +243,7 @@ export class UploadSSEHandler {
       processingTasks: currentProcessingTasks,
       uploadPct,
       processingPct,
-      ...(failureInfo ? {
-        errorMessage: failureInfo.message,
-        errorCode: failureInfo.code ?? "PROCESSING_FAILED",
-        errorDetails: failureInfo.details ?? null,
-      } : {}),
+      localPhase: newPhase,
     });
   }
 }

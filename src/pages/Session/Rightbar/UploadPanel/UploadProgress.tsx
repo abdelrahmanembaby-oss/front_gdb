@@ -90,11 +90,11 @@ const FileProgressItem: React.FC<{
         </div>
       </div>
       
-      {(file.status === "uploading" || file.status === "processing" || file.status === "completed" || file.status === "skipped" || file.status === "cancelled" || file.status === "action_required") && (
+      {(file.status === "uploading" || file.status === "processing" || file.status === "completed" || file.status === "skipped" || file.status === "cancelled" || file.status === "action_required" || file.status === "failed") && (
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100 mt-2">
           <div
             className={`h-full ${statusConfig.barColor} transition-all duration-200 ease-out`}
-            style={{ width: `${(file.status === "completed" || file.status === "skipped" || file.status === "cancelled" || file.status === "action_required") ? 100 : pct}%` }}
+            style={{ width: `${(file.status === "completed" || file.status === "skipped" || file.status === "cancelled" || file.status === "action_required" || file.status === "failed") ? 100 : pct}%` }}
           />
         </div>
       )}
@@ -214,7 +214,7 @@ const AssetProgressItem: React.FC<{ asset: AssetGroup }> = ({ asset }) => {
                             ? "bg-indigo-500"
                             : "bg-blue-500"
                   }`}
-                  style={{ width: `${["completed", "skipped", "cancelled", "action_required"].includes(asset.status) ? 100 : pct}%` }}
+                  style={{ width: `${["completed", "skipped", "cancelled", "action_required", "failed"].includes(asset.status) ? 100 : pct}%` }}
                 />
               </div>
               <span className="w-10 text-right text-[11px] font-semibold tabular-nums text-slate-600">
@@ -237,7 +237,6 @@ const AssetProgressItem: React.FC<{ asset: AssetGroup }> = ({ asset }) => {
   );
 };
 
-/** Get human-readable status message based on phase and progress */
 const getStatusMessage = (
   phase: string,
   isProcessing: boolean,
@@ -247,10 +246,8 @@ const getStatusMessage = (
   totalCount: number
 ): string => {
   if (phase === "processing") {
-    // Show processing-specific messages
-    if (uploadPct >= 100 && processingPct >= 100) return "Finalizing...";
-    if (uploadPct >= 95) return "Processing files...";
-    return `Processing ${completedCount} of ${totalCount} files...`;
+    if (processingPct >= 100) return "Finalizing...";
+    return `Processing dataset... (${processingPct}%)`;
   }
 
   if (phase === "action_required") {
@@ -259,7 +256,6 @@ const getStatusMessage = (
 
   if (phase === "uploading") {
     if (completedCount === 0 && uploadPct < 5) return "Starting upload...";
-    if (uploadPct > 90 && uploadPct < 100) return "Finishing upload...";
     if (uploadPct >= 100) return "Upload complete, processing...";
     return `Uploading ${Math.min(completedCount + 1, totalCount)} of ${totalCount} files...`;
   }

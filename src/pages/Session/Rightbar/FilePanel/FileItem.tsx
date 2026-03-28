@@ -166,7 +166,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
             </div>
             {isProcessing && (
               <div className="mt-1 text-[10px] leading-relaxed text-blue-700">
-                {(file as any)._assigningCrs ? "Applying CRS..." : "Optimizing dataset..."}
+                {(file as any)._assigningCrs ? "Assigning coordinate system..." : "Processing..."}
               </div>
             )}
           </div>

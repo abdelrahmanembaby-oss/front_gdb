@@ -1,9 +1,12 @@
 /**
  * Upload orchestrator — coordinates init, file upload, completion, and cancellation.
  *
- * Phase transitions → UploadPhaseEngine
+ * Phase transitions → useDerivedUploadPhase (derives from server asset state via React Query)
  * SSE event handling → UploadSSEHandler
  * All progress state → Redux (no local progress Map)
+ *
+ * Redux only owns local wire state (localPhase: idle/preparing/uploading/uploading_complete/canceled/failed).
+ * Server-driven phases (processing/done/failed/action_required/partial_success) are derived, not stored.
  */
 
 import api from "../axios/Axios";
@@ -12,7 +15,6 @@ import { rawBasename, extOf } from "../utils/uploadUtils";
 import { ResumableUploadEngine } from "./ResumableUploadEngine";
 import type { UploadCompleteResponse } from "../types/api.types";
 import { UploadProgressCalculator, UPLOAD_WEIGHT } from "../utils/uploadProgress";
-import { UploadPhaseEngine } from "./UploadPhaseEngine";
 import { UploadSSEHandler } from "./UploadSSEHandler";
 import store from "../redux/store";
 import { setSessionState, clearSession } from "../redux/slices/uploadSlice";
@@ -41,25 +43,20 @@ export class UploadTaskManager {
   private controllers = new Map<string, Map<string, AbortController>>();
   private _lastProgressSync: Record<string, number> = {};
 
-  // Composed sub-systems
-  private phaseEngine: UploadPhaseEngine;
+  // SSE event handler
   private sseHandler: UploadSSEHandler;
 
   constructor() {
-    this.phaseEngine = new UploadPhaseEngine(
-      this.getState.bind(this),
-      this.setState.bind(this),
-    );
     this.sseHandler = new UploadSSEHandler(
       this.getState.bind(this),
       this.setState.bind(this),
       this.setFileProgress.bind(this),
-      this.phaseEngine.checkPhaseTransition.bind(this.phaseEngine),
     );
   }
 
   private defaultState: UploadSessionState = {
-    phase: "idle",
+    localPhase: "idle",
+    assetIds: [],
     uploadPct: 0,
     processingPct: 0,
     processingTasks: [],
@@ -131,7 +128,6 @@ export class UploadTaskManager {
     this.cancelSession(sessionId);
     this.inFlight.delete(sessionId);
     this.controllers.delete(sessionId);
-    this.phaseEngine.clearSafetyTimer(sessionId);
     delete this._lastProgressSync[sessionId];
     store.dispatch(clearSession(sessionId));
   }
@@ -158,6 +154,7 @@ export class UploadTaskManager {
       taskStatuses: {},
       taskMeta: {},
       fileProgresses: [],
+      assetIds: [],
       errorMessage: undefined,
       errorCode: undefined,
       errorDetails: undefined,
@@ -169,7 +166,7 @@ export class UploadTaskManager {
     }
 
     this.setState(sessionId, {
-      phase: "preparing",
+      localPhase: "preparing",
       primaryExt,
       selectedFormat,
       startTime: Date.now(),
@@ -230,6 +227,13 @@ export class UploadTaskManager {
           { session_id: sessionId, name: basename, files: filesMeta, ingestion_type: selectedFormat },
         );
 
+        const newAssetId = initRes.data.asset_id;
+        // Accumulate known asset IDs so derived phase hook can query server state
+        const currentAssetIds = this.getState(sessionId).assetIds ?? [];
+        if (!currentAssetIds.includes(newAssetId)) {
+          this.setState(sessionId, { assetIds: [...currentAssetIds, newAssetId] });
+        }
+
         initRes.data.files.forEach((instr, idx) => {
           const file = groupFiles[idx];
           const ext = extOf(file.name, compoundExts);
@@ -239,7 +243,7 @@ export class UploadTaskManager {
           } else if (cfg && !primaryExts.includes(ext)) {
             isPrimary = false;
           }
-          allInstructions.push({ file, instruction: instr, assetId: initRes.data.asset_id, isPrimary });
+          allInstructions.push({ file, instruction: instr, assetId: newAssetId, isPrimary });
         });
       }
 
@@ -262,7 +266,7 @@ export class UploadTaskManager {
           };
         },
       );
-      this.setState(sessionId, { fileProgresses: initialProgresses, phase: "uploading" });
+      this.setState(sessionId, { fileProgresses: initialProgresses, localPhase: "uploading" });
 
       const fileToInstructionMap = new Map(allInstructions.map(({ file, instruction }) => [file.name, instruction]));
       const fileConcurrency = Math.min(files.length, UploadTaskManager.MAX_PARALLEL_FILES);
@@ -302,7 +306,7 @@ export class UploadTaskManager {
       const errorMessage =
         typeof detail === "object" ? detail.message :
         typeof detail === "string" ? detail : "Upload failed";
-      this.setState(sessionId, { phase: "failed", errorCode, errorMessage, errorDetails: detail });
+      this.setState(sessionId, { localPhase: "failed", errorCode, errorMessage, errorDetails: detail });
     } finally {
       this.inFlight.delete(sessionId);
     }
@@ -346,18 +350,17 @@ export class UploadTaskManager {
       const current = this.getState(sessionId).processingTasks;
       this.setState(sessionId, {
         processingTasks: Array.from(new Set([...current, ...res.data.processing_tasks])),
-        phase: "processing",
       });
-      this.phaseEngine.checkPhaseTransition(sessionId);
-      this.phaseEngine.armSafetyTimer(sessionId);
+    }
+
+    const currentStatus = this.getState(sessionId).fileProgresses.find(f => f.filename === file.name)?.status;
+    if (["failed", "action_required", "completed", "skipped", "cancelled"].includes(currentStatus || "")) {
+      // 🚀 Guard: Already terminal from SSE
     } else if (res.data.asset_status === "failed") {
       this.setFileProgress(sessionId, file.name, {
         status: "failed",
         error: res.data.failure_message ?? "Validation failed",
-      });
-      this.setState(sessionId, {
-        errorCode: res.data.failure_code ?? "DATA_VALIDATION",
-        errorMessage: res.data.failure_message ?? "Validation failed",
+        loaded: fp.size, // 🚀 Fill bar on failure
       });
     } else if (res.data.asset_status === "action_required") {
       const issue = res.data.blocking_issues?.[0] || null;
@@ -367,18 +370,10 @@ export class UploadTaskManager {
         error: errorMessage,
         loaded: fp.size,
       });
-      this.setState(sessionId, {
-        phase: "action_required",
-        errorCode: issue?.code ?? "ACTION_REQUIRED",
-        errorMessage,
-        errorDetails: { blocking_issues: res.data.blocking_issues || [] },
-      });
     } else {
       const assetReady = res.data.asset_status === "ready";
       if (isWeighted && !assetReady) {
         this.setFileProgress(sessionId, file.name, { status: "processing" });
-        this.setState(sessionId, { phase: "processing" });
-        this.phaseEngine.armSafetyTimer(sessionId);
       } else {
         this.setFileProgress(sessionId, file.name, { status: "completed", loaded: fp.size });
       }
@@ -389,36 +384,29 @@ export class UploadTaskManager {
 
   private _resolveUploadPhase(sessionId: string, onFilesUploaded: () => void) {
     const state = this.getState(sessionId);
-    if (state.phase === "processing") return; // SSE handles final transition
+
+    // If user canceled, localPhase was already set to "canceled" — nothing to do
+    if (state.localPhase === "canceled") return;
 
     const fps = state.fileProgresses;
-    const completedCount = fps.filter(f => f.status === "completed").length;
-    const failedCount = fps.filter(f => f.status === "failed").length;
     const cancelledCount = fps.filter(f => f.status === "cancelled").length;
-    const totalCount = fps.length;
-    const actionRequiredCount = fps.filter(f => f.status === "action_required").length;
-    const allDone = totalCount > 0 && fps.every(f => ["completed", "cancelled", "failed", "action_required"].includes(f.status));
+    const allDone = fps.length > 0 && fps.every(f =>
+      ["completed", "cancelled", "failed", "action_required", "processing"].includes(f.status)
+    );
 
     if (!allDone) return;
 
-    let finalPhase: UploadSessionState["phase"] = "done";
-    if (completedCount === totalCount) {
-      finalPhase = "done";
-      onFilesUploaded();
-    } else if (completedCount > 0 && (failedCount > 0 || cancelledCount > 0 || actionRequiredCount > 0)) {
-      finalPhase = "partial_success";
-      onFilesUploaded();
-    } else if (actionRequiredCount > 0 && failedCount === 0 && cancelledCount === 0) {
-      finalPhase = "action_required";
-      onFilesUploaded();
-    } else if (cancelledCount > 0 && failedCount === 0) {
-      finalPhase = "canceled";
-    } else if (failedCount > 0 && failedCount === totalCount) {
-      finalPhase = "failed";
+    // All files cancelled — treat as canceled
+    if (cancelledCount === fps.length) {
+      const duration = state.startTime ? Date.now() - state.startTime : null;
+      this.setState(sessionId, { localPhase: "canceled", duration });
+      return;
     }
 
+    // Bytes are done — hand off to server-state observing phase (driven by SSE)
     const duration = state.startTime ? Date.now() - state.startTime : null;
-    this.setState(sessionId, { phase: finalPhase, duration });
+    this.setState(sessionId, { localPhase: "processing", duration });
+    onFilesUploaded();
   }
 
   // --- Cancellation ---
@@ -443,7 +431,7 @@ export class UploadTaskManager {
 
   cancelSession(sessionId: string) {
     const state = this.getState(sessionId);
-    if (["done", "failed", "canceled"].includes(state.phase)) return;
+    if (["uploading_complete", "canceled", "failed"].includes(state.localPhase)) return;
     const sessionControllers = this.controllers.get(sessionId);
     if (sessionControllers) {
       sessionControllers.forEach(c => c.abort());
@@ -453,7 +441,7 @@ export class UploadTaskManager {
 
   async cancelUpload(sessionId: string, files?: File[]) {
     const state = this.getState(sessionId);
-    if (["done", "failed", "canceled"].includes(state.phase)) return;
+    if (["canceled", "failed"].includes(state.localPhase)) return;
     const sessionControllers = this.controllers.get(sessionId);
 
     if (files && files.length > 0 && sessionControllers) {
@@ -504,11 +492,30 @@ export class UploadTaskManager {
         sessionControllers.forEach(c => c.abort());
         this.controllers.delete(sessionId);
       }
+
+      // Group by assetId to avoid multiple backend calls for the same asset
+      const assetCancelRequests = new Map<string, string>();
+      const orphanUploadIds: string[] = [];
+
       for (const fp of state.fileProgresses) {
-        if (fp.uploadId) {
-          try { await api.delete(`/uploads/${fp.uploadId}`); } catch (e) {}
+        if (!fp.uploadId) continue;
+        if (fp.assetId) {
+          if (!assetCancelRequests.has(fp.assetId)) {
+            assetCancelRequests.set(fp.assetId, fp.uploadId);
+          }
+        } else {
+          orphanUploadIds.push(fp.uploadId);
         }
       }
+
+      // Execute all cancellations
+      for (const uploadId of assetCancelRequests.values()) {
+        try { await api.delete(`/uploads/${uploadId}`); } catch (e) {}
+      }
+      for (const uploadId of orphanUploadIds) {
+        try { await api.delete(`/uploads/${uploadId}`); } catch (e) {}
+      }
+
       const cancelledProgresses = state.fileProgresses.map(fp => ({
         ...fp,
         status: "cancelled" as const,
@@ -517,6 +524,6 @@ export class UploadTaskManager {
       this.setState(sessionId, { fileProgresses: cancelledProgresses });
     }
 
-    this.setState(sessionId, { phase: "canceled" });
+    this.setState(sessionId, { localPhase: "canceled" });
   }
 }

@@ -57,8 +57,9 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     sessionId ? state.upload.sessions[sessionId] : null
   );
 
-  const errorCode = uploadState?.errorCode ?? null;
-  const errorDetails = uploadState?.errorDetails ?? null;
+  const phase = uploadState?.localPhase || "idle";
+  const errorCode = uploadState?.errorCode || null;
+  const errorDetails = uploadState?.errorDetails || null;
   const errorMessage = uploadState?.errorMessage || errorDetails?.user_message || null;
 
   const [selectedFormat, setSelectedFormat] = useState<string>(uploadState?.selectedFormat ?? "");
@@ -91,12 +92,19 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   } = useUploadGrouping(sessionId, selectedFormat, supportedFormats, existingFiles, primaryExt, requiredFiles);
 
   const [uploadValidationError, setUploadValidationError] = useState<string | null>(null);
+  const [completedAt, setCompletedAt] = useState<number | null>(null);
 
-  const phase = uploadState?.phase || "idle";
   const uploadPct = uploadState?.uploadPct || 0;
   const processingPct = uploadState?.processingPct || 0;
   const fileProgresses = uploadState?.fileProgresses || [];
-  const uploadDurationMs = uploadState?.duration || null;
+
+  // Duration spans from startTime → when phase first reaches a terminal state.
+  // uploadState.duration is stamped at bytes-done (uploading_complete), which is too early
+  // for files that require server processing. We capture the wall-clock time here instead.
+  const uploadDurationMs =
+    completedAt && uploadState?.startTime
+      ? completedAt - uploadState.startTime
+      : uploadState?.duration || null;
 
   const isResuming = fileProgresses.some(f => f.isResumed && f.status !== "completed");
   const failedFileDetails = fileProgresses.filter(f => f.status === "failed");
@@ -117,6 +125,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   useEffect(() => {
     if (phase === "done" || phase === "partial_success") {
+      setCompletedAt(prev => prev ?? Date.now());
       onFilesUploaded();
     }
   }, [phase]);
@@ -126,10 +135,11 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     clearFiles();
     setSelectedFormat("");
     setPrimaryExt("");
+    setCompletedAt(null);
   };
 
   const handlePanelClose = () => {
-    if (sessionId && ["failed", "canceled", "done"].includes(phase)) {
+    if (sessionId && ["failed", "canceled", "done", "action_required", "partial_success"].includes(phase)) {
       UploadTaskManager.instance.clear(sessionId);
     }
     onClose();
@@ -211,7 +221,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
           <ActionRequiredPhase
             errorMessage={errorMessage}
             onDismiss={handleDismiss}
-            onOpenCatalog={() => dispatch(setActivePanel("files"))}
+            onOpenCatalog={() => { handleDismiss(); dispatch(setActivePanel("files")); }}
           />
         )}
 
@@ -248,7 +258,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
           />
         )}
 
-        {(phase === "preparing" || phase === "uploading" || phase === "processing") && selectedFormat && (
+        {(phase === "preparing" || phase === "uploading" || phase === "processing") && (
           <ProgressPhase
             phase={phase}
             uploadPct={uploadPct}

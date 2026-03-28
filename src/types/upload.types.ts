@@ -11,7 +11,13 @@ export type UploadPhase =
   | "done"
   | "failed"
   | "canceled"
-  | "partial_success"; // Some files succeeded, some failed - user can retry
+  | "partial_success";
+
+/**
+ * Local-only phase: what the client knows about the upload session.
+ * We now consolidate all phases into the Redux store to act as the single source of truth.
+ */
+export type LocalPhase = UploadPhase;
 
 export type FileUploadStatus =
   | "pending"
@@ -37,7 +43,8 @@ export interface FileProgress {
 }
 
 export interface UploadSessionState {
-  phase: UploadPhase;
+  localPhase: LocalPhase;
+  assetIds: string[]; // Asset IDs known after /uploads/init — drives server-derived phase
   uploadPct: number;
   processingPct: number; // Added: 0-100 for background tasks
   processingTasks: string[]; // Changed from number[] to string[] (Task UUIDs)

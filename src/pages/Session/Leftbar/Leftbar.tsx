@@ -158,7 +158,11 @@ const Leftbar = () => {
       queryClient.removeQueries({ queryKey: queryKeys.agentMessages(deletedId) });
       queryClient.removeQueries({ queryKey: queryKeys.thematicMaps(deletedId) });
       queryClient.removeQueries({ queryKey: queryKeys.tableRows(deletedId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
+      // Asset cleanup runs async in a background task on the server.
+      // Invalidate after a delay so the query fetches post-cleanup numbers.
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
+      }, 3000);
 
       addToast({
         title: "Session Deleted",

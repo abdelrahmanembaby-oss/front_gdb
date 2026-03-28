@@ -65,8 +65,8 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
           return;
         }
 
-        // Forward task state updates to UploadTaskManager if needed
-        if (data.event_type === SSEEventType.TASK_STATE) {
+        // Forward task & asset state updates to UploadTaskManager if needed
+        if (data.event_type === SSEEventType.TASK_STATE || data.event_type === SSEEventType.ASSET_UPDATED) {
           if (data.session_id) {
             UploadTaskManager.instance.handleSSEEvent(data.session_id, data);
           }

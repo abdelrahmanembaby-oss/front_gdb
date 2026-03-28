@@ -9,7 +9,8 @@ interface UploadSessionsState {
 }
 
 const defaultSessionState: UploadSessionState = {
-  phase: "idle",
+  localPhase: "idle",
+  assetIds: [],
   uploadPct: 0,
   processingPct: 0,
   processingTasks: [],
