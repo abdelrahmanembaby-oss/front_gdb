@@ -120,8 +120,13 @@ export type StreamEvent =
  * Hook props for managing message streaming.
  */
 export interface UseStreamingProps {
-  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
-  onComplete?: () => void;
+  updateSessionMessages: (
+    sessionId: string,
+    updater: React.SetStateAction<Message[]>
+  ) => void;
+  getCurrentSessionId: () => string | undefined;
+  getSessionName?: (sessionId: string) => string | undefined;
+  onComplete?: (sessionId: string) => void;
 }
 
 /**
@@ -130,8 +135,11 @@ export interface UseStreamingProps {
 export type UseStreamingReturn = {
   streamResponse: (
     query: string,
-    existingPlaceholderId?: string
+    existingPlaceholderId?: string,
+    targetSessionId?: string
   ) => Promise<void>;
   isStreaming: boolean;
-  cancelStream: () => void;
+  isSessionStreaming: (sessionId?: string) => boolean;
+  cancelStream: (targetSessionId?: string) => void;
+  clearSessionState: (sessionId: string) => void;
 };

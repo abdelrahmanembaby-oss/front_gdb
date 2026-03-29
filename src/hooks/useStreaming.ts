@@ -1,7 +1,6 @@
 import { addToast } from "@heroui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
-import { useParams } from "react-router-dom";
 import api from "../axios/Axios";
 import { selectAvailableModels } from "../redux/slices/sessionSlice";
 import type { Message, ToolCall } from "../types/chat.types";
@@ -13,72 +12,162 @@ import type {
 import { genericStreamErrorMessage } from "../utils/data";
 import { useSSE } from "./useSSE";
 
+type SessionStreamingState = {
+  abortController: AbortController | null;
+  currentMessageId: string | null;
+  pendingToolCalls: Set<string>;
+  customResponseTimer: number | null;
+  backgroundNotified: boolean;
+};
+
+const createSessionStreamingState = (): SessionStreamingState => ({
+  abortController: null,
+  currentMessageId: null,
+  pendingToolCalls: new Set<string>(),
+  customResponseTimer: null,
+  backgroundNotified: false,
+});
+
 export const useStreaming = ({
-  setMessages,
+  updateSessionMessages,
+  getCurrentSessionId,
+  getSessionName,
   onComplete,
 }: UseStreamingProps): UseStreamingReturn => {
-  const { id: sessionId } = useParams<{ id: string }>();
   const availableModels = useSelector(selectAvailableModels);
-
-  const [isStreaming, setIsStreaming] = useState(false);
-  const pendingToolCallsRef = useRef<Set<string>>(new Set());
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const currentMessageIdRef = useRef<string | null>(null);
-  const customResponseTimerRef = useRef<number | null>(null);
+  const [streamingBySession, setStreamingBySession] = useState<Record<string, boolean>>({});
+  const streamingStateRef = useRef<Map<string, SessionStreamingState>>(new Map());
   const { subscribe } = useSSE();
 
-  const clearCustomResponseTimer = useCallback(() => {
-    if (customResponseTimerRef.current !== null) {
-      window.clearInterval(customResponseTimerRef.current);
-      customResponseTimerRef.current = null;
+  const getSessionState = useCallback((sessionId: string) => {
+    let state = streamingStateRef.current.get(sessionId);
+    if (!state) {
+      state = createSessionStreamingState();
+      streamingStateRef.current.set(sessionId, state);
     }
+    return state;
   }, []);
 
-  // Cancel any ongoing stream
-  const cancelStream = useCallback(() => {
-    if (abortControllerRef.current && sessionId) {
-      api.post(`/agent/stream/abort`, null, {
-        params: { session_id: sessionId },
+  const setSessionStreaming = useCallback((sessionId: string, value: boolean) => {
+    setStreamingBySession((prev) => {
+      if (!value && !prev[sessionId]) return prev;
+      if (prev[sessionId] === value) return prev;
+      return value ? { ...prev, [sessionId]: true } : { ...prev, [sessionId]: false };
+    });
+  }, []);
+
+  const clearCustomResponseTimer = useCallback(
+    (sessionId: string) => {
+      const state = getSessionState(sessionId);
+      if (state.customResponseTimer !== null) {
+        window.clearInterval(state.customResponseTimer);
+        state.customResponseTimer = null;
+      }
+    },
+    [getSessionState]
+  );
+
+  const updateMessagesForSession = useCallback(
+    (sessionId: string, updater: React.SetStateAction<Message[]>) => {
+      updateSessionMessages(sessionId, updater);
+    },
+    [updateSessionMessages]
+  );
+
+  const markAllStreamingMessagesDone = useCallback(
+    (sessionId: string, interrupted = false) => {
+      updateMessagesForSession(sessionId, (prev) =>
+        prev.map((msg) =>
+          msg.isStreaming || msg.isAnalyzing
+            ? {
+                ...msg,
+                isStreaming: false,
+                isAnalyzing: false,
+                ...(interrupted ? { interrupted: true } : {}),
+              }
+            : msg
+        )
+      );
+    },
+    [updateMessagesForSession]
+  );
+
+  const notifyBackgroundMessage = useCallback(
+    (sessionId: string) => {
+      const currentSessionId = getCurrentSessionId();
+      if (!sessionId || sessionId === currentSessionId) return;
+
+      const state = getSessionState(sessionId);
+      if (state.backgroundNotified) return;
+
+      state.backgroundNotified = true;
+      const sessionName = getSessionName?.(sessionId);
+      addToast({
+        title: "Message received in another chat",
+        description: sessionName
+          ? `A new message arrived in "${sessionName}".`
+          : "A new message arrived in a previous chat.",
+        color: "primary",
       });
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
+    },
+    [getCurrentSessionId, getSessionName, getSessionState]
+  );
 
-    clearCustomResponseTimer();
+  const cancelStream = useCallback(
+    (targetSessionId?: string) => {
+      const sessionId = targetSessionId || getCurrentSessionId();
+      if (!sessionId) return;
 
-    setMessages((prev) =>
-      prev.map((msg) =>
-        msg.isStreaming || msg.isAnalyzing
-          ? {
-            ...msg,
-            isStreaming: false,
-            isAnalyzing: false,
-            interrupted: true,
-          }
-          : msg
-      )
-    );
+      const state = getSessionState(sessionId);
 
-    setIsStreaming(false);
-  }, [setMessages, sessionId, clearCustomResponseTimer]);
+      if (state.abortController) {
+        api.post(`/agent/stream/abort`, null, {
+          params: { session_id: sessionId },
+        });
+        state.abortController.abort();
+        state.abortController = null;
+      }
 
-  // Keep a ref of the session to detect changes
-  const sessionRef = useRef(sessionId);
+      clearCustomResponseTimer(sessionId);
+      state.currentMessageId = null;
+      state.pendingToolCalls.clear();
 
-  useEffect(() => {
-    if (sessionRef.current !== sessionId) {
-      // Session changed externally
-      sessionRef.current = sessionId;
+      markAllStreamingMessagesDone(sessionId, true);
+      setSessionStreaming(sessionId, false);
+    },
+    [
+      clearCustomResponseTimer,
+      getCurrentSessionId,
+      getSessionState,
+      markAllStreamingMessagesDone,
+      setSessionStreaming,
+    ]
+  );
 
-      // Reset streaming state
-      currentMessageIdRef.current = null;
-      pendingToolCallsRef.current.clear();
+  const clearSessionState = useCallback(
+    (sessionId: string) => {
+      const state = streamingStateRef.current.get(sessionId);
+      if (!state) return;
 
-      if (isStreaming) cancelStream();
-    }
-  }, [sessionId, isStreaming, cancelStream]);
+      if (state.abortController) {
+        state.abortController.abort();
+      }
 
-  // Helper to create a base AI message
+      if (state.customResponseTimer !== null) {
+        window.clearInterval(state.customResponseTimer);
+      }
+
+      streamingStateRef.current.delete(sessionId);
+      setStreamingBySession((prev) => {
+        if (!(sessionId in prev)) return prev;
+        const next = { ...prev };
+        delete next[sessionId];
+        return next;
+      });
+    },
+    []
+  );
+
   const createBaseMessage = useCallback(
     (overrides: Partial<Message> = {}, eventTime?: string): Message => ({
       id: crypto.randomUUID(),
@@ -87,7 +176,7 @@ export const useStreaming = ({
       isStreaming: true,
       isAnalyzing: false,
       tool_calls: [],
-      additional_kwargs: { created_at: eventTime }, // No fallback to new Date()
+      additional_kwargs: { created_at: eventTime },
       ...overrides,
     }),
     []
@@ -95,18 +184,20 @@ export const useStreaming = ({
 
   const ensureStreamingMessage = useCallback(
     (
+      sessionId: string,
       overrides: Partial<Message> = {},
       eventTime?: string,
       forceNewIfHasTools = false
     ) => {
-      let targetId = currentMessageIdRef.current;
+      const state = getSessionState(sessionId);
+      let targetId = state.currentMessageId;
 
       if (targetId && forceNewIfHasTools) {
-        setMessages((prev) => {
+        updateMessagesForSession(sessionId, (prev) => {
           const currentMsg = prev.find((m) => m.id === targetId);
           if (currentMsg?.tool_calls?.length) {
             targetId = null;
-            currentMessageIdRef.current = null;
+            state.currentMessageId = null;
           }
           return prev;
         });
@@ -114,12 +205,12 @@ export const useStreaming = ({
 
       if (!targetId) {
         const msg = createBaseMessage(overrides, eventTime);
-        setMessages((prev) => [...prev, msg]);
-        currentMessageIdRef.current = msg.id;
+        updateMessagesForSession(sessionId, (prev) => [...prev, msg]);
+        state.currentMessageId = msg.id;
         return msg.id;
       }
 
-      setMessages((prev) =>
+      updateMessagesForSession(sessionId, (prev) =>
         prev.map((m) =>
           m.id === targetId
             ? {
@@ -137,71 +228,69 @@ export const useStreaming = ({
 
       return targetId;
     },
-    [createBaseMessage, setMessages]
+    [createBaseMessage, getSessionState, updateMessagesForSession]
   );
 
-  // Add a tool call
   const addToolCall = useCallback(
-    (messageId: string, toolCall: ToolCall) => {
-      if (pendingToolCallsRef.current.has(toolCall.id)) return;
-      pendingToolCallsRef.current.add(toolCall.id);
+    (sessionId: string, messageId: string, toolCall: ToolCall) => {
+      const state = getSessionState(sessionId);
+      if (state.pendingToolCalls.has(toolCall.id)) return;
+      state.pendingToolCalls.add(toolCall.id);
 
-      setMessages((prev) =>
+      updateMessagesForSession(sessionId, (prev) =>
         prev.map((msg) =>
           msg.id === messageId
             ? {
-              ...msg,
-              tool_calls: [...(msg.tool_calls || []), toolCall],
-              isAnalyzing: true,
-              isStreaming: false,
-            }
+                ...msg,
+                tool_calls: [...(msg.tool_calls || []), toolCall],
+                isAnalyzing: true,
+                isStreaming: false,
+              }
             : msg
         )
       );
     },
-    [setMessages]
+    [getSessionState, updateMessagesForSession]
   );
 
-  // Handle SSE messages
   const handleSSEMessage = useCallback(
-    (event: any) => {
-      // 🚀 Global User SSE Filter: Only process events for the current session
-      if (event.session_id && event.session_id !== sessionId) {
-        return;
-      }
+    (event: StreamEvent | any) => {
+      const targetSessionId = event.session_id;
+      if (!targetSessionId) return;
+
+      const state = getSessionState(targetSessionId);
 
       try {
         switch (event.event_type) {
           case "end":
-            setMessages((prev) =>
-              prev.map((msg) => ({
-                ...msg,
-                isStreaming: false,
-                isAnalyzing: false,
-              }))
-            );
-            setIsStreaming(false);
-            onComplete?.();
+            markAllStreamingMessagesDone(targetSessionId);
+            setSessionStreaming(targetSessionId, false);
+            state.currentMessageId = null;
+            clearCustomResponseTimer(targetSessionId);
+            notifyBackgroundMessage(targetSessionId);
+            onComplete?.(targetSessionId);
             return;
 
           case "on_error":
-            setMessages((prev) =>
+            updateMessagesForSession(targetSessionId, (prev) =>
               prev.map((msg) =>
-                msg.id === currentMessageIdRef.current && msg.content === ""
+                msg.id === state.currentMessageId && msg.content === ""
                   ? {
-                    ...msg,
-                    content: `${event.data.message}`,
-                    isStreaming: false,
-                    isAnalyzing: false,
-                    additional_kwargs: { isError: true },
-                  }
+                      ...msg,
+                      content: `${event.data.message}`,
+                      isStreaming: false,
+                      isAnalyzing: false,
+                      additional_kwargs: { isError: true },
+                    }
                   : msg.type === "ai"
                     ? { ...msg, isStreaming: false, isAnalyzing: false }
                     : msg
               )
             );
             addToast({ title: "Streaming Error", color: "danger" });
-            setIsStreaming(false);
+            setSessionStreaming(targetSessionId, false);
+            state.currentMessageId = null;
+            clearCustomResponseTimer(targetSessionId);
             return;
 
           case "on_custom_event":
@@ -210,9 +299,10 @@ export const useStreaming = ({
               const createdAt = event.data.created_at;
               const additional = event.data.additional_kwargs || {};
 
-              clearCustomResponseTimer();
+              clearCustomResponseTimer(targetSessionId);
 
               const targetId = ensureStreamingMessage(
+                targetSessionId,
                 {
                   content: "",
                   isStreaming: true,
@@ -224,31 +314,32 @@ export const useStreaming = ({
               );
 
               if (!messageText) {
-                setMessages((prev) =>
+                updateMessagesForSession(targetSessionId, (prev) =>
                   prev.map((m) =>
                     m.id === targetId ? { ...m, isStreaming: false } : m
                   )
                 );
-                currentMessageIdRef.current = null;
+                state.currentMessageId = null;
                 return;
               }
 
               const words = messageText.split(" ");
               let index = 0;
-              customResponseTimerRef.current = window.setInterval(() => {
+              state.customResponseTimer = window.setInterval(() => {
                 if (index >= words.length) {
-                  clearCustomResponseTimer();
-                  setMessages((prev) =>
+                  clearCustomResponseTimer(targetSessionId);
+                  updateMessagesForSession(targetSessionId, (prev) =>
                     prev.map((m) =>
                       m.id === targetId ? { ...m, isStreaming: false } : m
                     )
                   );
-                  currentMessageIdRef.current = null;
+                  state.currentMessageId = null;
                   return;
                 }
+
                 const nextChunk = index === 0 ? words[index] : ` ${words[index]}`;
                 index += 1;
-                setMessages((prev) =>
+                updateMessagesForSession(targetSessionId, (prev) =>
                   prev.map((m) =>
                     m.id === targetId
                       ? {
@@ -264,30 +355,25 @@ export const useStreaming = ({
             return;
 
           case "on_tool_start":
-            // Auto-create placeholder if needed
-            if (!currentMessageIdRef.current) {
+            if (!state.currentMessageId) {
               ensureStreamingMessage(
+                targetSessionId,
                 { isStreaming: false, isAnalyzing: true },
                 event.data.created_at
               );
             }
 
-            if (
-              event.data.name &&
-              event.data?.input &&
-              currentMessageIdRef.current
-            ) {
-              const toolCallId = event.data.id;
+            if (event.data.name && event.data?.input && state.currentMessageId) {
               const toolCall: ToolCall = {
-                id: toolCallId,
+                id: event.data.id,
                 name: event.data.name,
                 args: event.data.input,
               };
-              addToolCall(currentMessageIdRef.current, toolCall);
-            } else if (currentMessageIdRef.current) {
-              setMessages((prev) =>
+              addToolCall(targetSessionId, state.currentMessageId, toolCall);
+            } else if (state.currentMessageId) {
+              updateMessagesForSession(targetSessionId, (prev) =>
                 prev.map((msg) =>
-                  msg.id === currentMessageIdRef.current
+                  msg.id === state.currentMessageId
                     ? {
                         ...msg,
                         isAnalyzing: true,
@@ -305,7 +391,7 @@ export const useStreaming = ({
             }
             return;
 
-          case "on_tool_end":
+          case "on_tool_end": {
             const toolCallId = event.data.tool_call_id;
 
             if (event.data?.output) {
@@ -319,10 +405,10 @@ export const useStreaming = ({
                   created_at: event.data.created_at || new Date().toISOString(),
                 },
               };
-              setMessages((prev) => [...prev, toolMsg]);
+              updateMessagesForSession(targetSessionId, (prev) => [...prev, toolMsg]);
             }
 
-            setMessages((prev) =>
+            updateMessagesForSession(targetSessionId, (prev) =>
               prev.map((msg) =>
                 msg.tool_calls?.some((tc) => tc.id === toolCallId)
                   ? {
@@ -339,18 +425,18 @@ export const useStreaming = ({
               )
             );
 
-            // Prepare next streaming AI message
             const nextAiMsg = createBaseMessage({}, event.data.created_at);
-            setMessages((prev) => [...prev, nextAiMsg]);
-            currentMessageIdRef.current = nextAiMsg.id;
+            updateMessagesForSession(targetSessionId, (prev) => [...prev, nextAiMsg]);
+            state.currentMessageId = nextAiMsg.id;
             return;
+          }
 
-          case "on_agent_reasoning":
+          case "on_agent_reasoning": {
             const reasoningChunk = event.data?.chunk || "";
-            if (reasoningChunk && currentMessageIdRef.current) {
-              setMessages((prev) =>
+            if (reasoningChunk && state.currentMessageId) {
+              updateMessagesForSession(targetSessionId, (prev) =>
                 prev.map((msg) =>
-                  msg.id === currentMessageIdRef.current
+                  msg.id === state.currentMessageId
                     ? {
                         ...msg,
                         reasoning: (msg.reasoning || "") + reasoningChunk,
@@ -360,18 +446,20 @@ export const useStreaming = ({
               );
             }
             return;
+          }
 
-          case "on_chat_model_stream":
+          case "on_chat_model_stream": {
             const chunk = event.data?.chunk?.content || "";
-            if (!currentMessageIdRef.current && chunk) {
+            if (!state.currentMessageId && chunk) {
               ensureStreamingMessage(
+                targetSessionId,
                 { content: chunk, isStreaming: true, isAnalyzing: false },
                 event.data.created_at
               );
-            } else if (currentMessageIdRef.current) {
-              setMessages((prev) =>
+            } else if (state.currentMessageId) {
+              updateMessagesForSession(targetSessionId, (prev) =>
                 prev.map((msg) =>
-                  msg.id === currentMessageIdRef.current
+                  msg.id === state.currentMessageId
                     ? {
                         ...msg,
                         content: msg.content + chunk,
@@ -382,117 +470,160 @@ export const useStreaming = ({
                 )
               );
             }
-            return;
 
-          case "on_analyst_meta":
+            return;
+          }
+
+          case "on_analyst_meta": {
             const meta = event.data?.additional_kwargs || {};
-            setMessages((prev) =>
+            updateMessagesForSession(targetSessionId, (prev) =>
               prev.map((msg) =>
-                msg.id === currentMessageIdRef.current
+                msg.id === state.currentMessageId
                   ? {
-                    ...msg,
-                    additional_kwargs: {
-                      ...(msg.additional_kwargs || {}),
-                      ...meta,
-                    },
-                  }
+                      ...msg,
+                      additional_kwargs: {
+                        ...(msg.additional_kwargs || {}),
+                        ...meta,
+                      },
+                    }
                   : msg
               )
             );
             return;
+          }
         }
       } catch (error) {
         console.warn("Failed to process stream event:", event, error);
       }
     },
-    [setMessages, addToolCall, createBaseMessage, ensureStreamingMessage, clearCustomResponseTimer, onComplete]
+    [
+      addToolCall,
+      clearCustomResponseTimer,
+      createBaseMessage,
+      ensureStreamingMessage,
+      getSessionState,
+      markAllStreamingMessagesDone,
+      notifyBackgroundMessage,
+      onComplete,
+      setSessionStreaming,
+      updateMessagesForSession,
+    ]
   );
 
-  // Subscribe to SSE messages
   useEffect(() => subscribe(handleSSEMessage), [subscribe, handleSSEMessage]);
 
   useEffect(() => {
     return () => {
-      cancelStream(); // cleanup when component unmounts
-    };
-  }, [cancelStream]);
-
-  const streamResponse = async (
-    query: string,
-    existingPlaceholderId?: string
-  ) => {
-    if (isStreaming) cancelStream();
-
-    setIsStreaming(true);
-    abortControllerRef.current = new AbortController();
-    pendingToolCallsRef.current.clear();
-
-    try {
-      const storedModel = sessionId
-        ? localStorage.getItem(`llm_model_${sessionId}`)
-        : null;
-      const fallbackModel = availableModels[0]?.value || "openai:gpt-4.1";
-      const hasStored = storedModel
-        ? availableModels.some((model) => model.value === storedModel)
-        : false;
-      const modelValue = hasStored ? storedModel : fallbackModel;
-
-      if (sessionId && (!storedModel || !hasStored) && modelValue) {
-        localStorage.setItem(`llm_model_${sessionId}`, modelValue);
-      }
-
-      if (existingPlaceholderId) {
-        currentMessageIdRef.current = existingPlaceholderId;
-      } else {
-        const initialMsg = createBaseMessage({}, new Date().toISOString());
-        setMessages((prev) => [...prev, initialMsg]);
-        currentMessageIdRef.current = initialMsg.id;
-      }
-
-      await api.post(
-        `/agent/stream`,
-        { query, llm_model: modelValue },
-        {
-          params: { session_id: sessionId },
-          signal: abortControllerRef.current.signal,
+      streamingStateRef.current.forEach((state, sessionId) => {
+        if (state.abortController) {
+          state.abortController.abort();
         }
-      );
+        clearCustomResponseTimer(sessionId);
+      });
+    };
+  }, [clearCustomResponseTimer]);
 
-      // 🔹 Fallback: If the request finished successfully, ensure streaming is marked as done
-      // even if the SSE 'end' event was missed due to network jitter.
-      setMessages((prev) =>
-        prev.map((msg) =>
-          msg.isStreaming || msg.isAnalyzing
-            ? { ...msg, isStreaming: false, isAnalyzing: false }
-            : msg
-        )
-      );
-      setIsStreaming(false);
-    } catch (error: any) {
-      if (error.name === "CanceledError") console.log("Stream aborted");
-      else {
-        console.error("Streaming error:", error);
-        setMessages((prev) => [
-          ...prev.map((msg) =>
-            msg.type === "ai" && (msg.isStreaming || msg.isAnalyzing)
-              ? { ...msg, isStreaming: false, isAnalyzing: false }
-              : msg
-          ),
-          createBaseMessage({
-            content: genericStreamErrorMessage,
-            isStreaming: false,
-            isAnalyzing: false,
-            additional_kwargs: { isError: true },
-          }),
-        ]);
-        addToast({ title: "Streaming Error", color: "danger" });
+  const isSessionStreaming = useCallback(
+    (sessionId?: string) => {
+      if (!sessionId) return false;
+      return !!streamingBySession[sessionId];
+    },
+    [streamingBySession]
+  );
+
+  const streamResponse = useCallback(
+    async (
+      query: string,
+      existingPlaceholderId?: string,
+      targetSessionId?: string
+    ) => {
+      const sessionId = targetSessionId || getCurrentSessionId();
+      if (!sessionId) return;
+
+      if (isSessionStreaming(sessionId)) {
+        cancelStream(sessionId);
       }
-      setIsStreaming(false);
-    } finally {
-      abortControllerRef.current = null;
-      // No setIsStreaming(false) here to avoid race with the state updates above
-    }
-  };
 
-  return { streamResponse, isStreaming, cancelStream };
+      const state = getSessionState(sessionId);
+      state.backgroundNotified = false;
+      state.abortController = new AbortController();
+      state.pendingToolCalls.clear();
+      setSessionStreaming(sessionId, true);
+
+      try {
+        const storedModel = localStorage.getItem(`llm_model_${sessionId}`);
+        const fallbackModel = availableModels[0]?.value || "openai:gpt-4.1";
+        const hasStored = storedModel
+          ? availableModels.some((model) => model.value === storedModel)
+          : false;
+        const modelValue = hasStored ? storedModel : fallbackModel;
+
+        if ((!storedModel || !hasStored) && modelValue) {
+          localStorage.setItem(`llm_model_${sessionId}`, modelValue);
+        }
+
+        if (existingPlaceholderId) {
+          state.currentMessageId = existingPlaceholderId;
+        } else {
+          const initialMsg = createBaseMessage({}, new Date().toISOString());
+          updateMessagesForSession(sessionId, (prev) => [...prev, initialMsg]);
+          state.currentMessageId = initialMsg.id;
+        }
+
+        await api.post(
+          `/agent/stream`,
+          { query, llm_model: modelValue },
+          {
+            params: { session_id: sessionId },
+            signal: state.abortController.signal,
+          }
+        );
+
+        markAllStreamingMessagesDone(sessionId);
+        setSessionStreaming(sessionId, false);
+      } catch (error: any) {
+        if (error.name === "CanceledError") {
+          console.log("Stream aborted");
+        } else {
+          console.error("Streaming error:", error);
+          updateMessagesForSession(sessionId, (prev) => [
+            ...prev.map((msg) =>
+              msg.type === "ai" && (msg.isStreaming || msg.isAnalyzing)
+                ? { ...msg, isStreaming: false, isAnalyzing: false }
+                : msg
+            ),
+            createBaseMessage({
+              content: genericStreamErrorMessage,
+              isStreaming: false,
+              isAnalyzing: false,
+              additional_kwargs: { isError: true },
+            }),
+          ]);
+          addToast({ title: "Streaming Error", color: "danger" });
+          setSessionStreaming(sessionId, false);
+        }
+      } finally {
+        state.abortController = null;
+      }
+    },
+    [
+      availableModels,
+      cancelStream,
+      createBaseMessage,
+      getCurrentSessionId,
+      getSessionState,
+      isSessionStreaming,
+      markAllStreamingMessagesDone,
+      setSessionStreaming,
+      updateMessagesForSession,
+    ]
+  );
+
+  return {
+    streamResponse,
+    isStreaming: isSessionStreaming(getCurrentSessionId()),
+    isSessionStreaming,
+    cancelStream,
+    clearSessionState,
+  };
 };
