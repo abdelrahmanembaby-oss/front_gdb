@@ -15,6 +15,7 @@ import { useSSE } from "./useSSE";
 type SessionStreamingState = {
   abortController: AbortController | null;
   currentMessageId: string | null;
+  currentMessageHasTools: boolean;
   pendingToolCalls: Set<string>;
   customResponseTimer: number | null;
   backgroundNotified: boolean;
@@ -23,6 +24,7 @@ type SessionStreamingState = {
 const createSessionStreamingState = (): SessionStreamingState => ({
   abortController: null,
   currentMessageId: null,
+  currentMessageHasTools: false,
   pendingToolCalls: new Set<string>(),
   customResponseTimer: null,
   backgroundNotified: false,
@@ -67,16 +69,9 @@ export const useStreaming = ({
     [getSessionState]
   );
 
-  const updateMessagesForSession = useCallback(
-    (sessionId: string, updater: React.SetStateAction<Message[]>) => {
-      updateSessionMessages(sessionId, updater);
-    },
-    [updateSessionMessages]
-  );
-
   const markAllStreamingMessagesDone = useCallback(
     (sessionId: string, interrupted = false) => {
-      updateMessagesForSession(sessionId, (prev) =>
+      updateSessionMessages(sessionId, (prev) =>
         prev.map((msg) =>
           msg.isStreaming || msg.isAnalyzing
             ? {
@@ -89,7 +84,7 @@ export const useStreaming = ({
         )
       );
     },
-    [updateMessagesForSession]
+    [updateSessionMessages]
   );
 
   const notifyBackgroundMessage = useCallback(
@@ -130,6 +125,7 @@ export const useStreaming = ({
 
       clearCustomResponseTimer(sessionId);
       state.currentMessageId = null;
+      state.currentMessageHasTools = false;
       state.pendingToolCalls.clear();
 
       markAllStreamingMessagesDone(sessionId, true);
@@ -192,25 +188,22 @@ export const useStreaming = ({
       const state = getSessionState(sessionId);
       let targetId = state.currentMessageId;
 
-      if (targetId && forceNewIfHasTools) {
-        updateMessagesForSession(sessionId, (prev) => {
-          const currentMsg = prev.find((m) => m.id === targetId);
-          if (currentMsg?.tool_calls?.length) {
-            targetId = null;
-            state.currentMessageId = null;
-          }
-          return prev;
-        });
+      // Use the tracked flag instead of reading from messages state
+      if (targetId && forceNewIfHasTools && state.currentMessageHasTools) {
+        targetId = null;
+        state.currentMessageId = null;
+        state.currentMessageHasTools = false;
       }
 
       if (!targetId) {
         const msg = createBaseMessage(overrides, eventTime);
-        updateMessagesForSession(sessionId, (prev) => [...prev, msg]);
+        updateSessionMessages(sessionId, (prev) => [...prev, msg]);
         state.currentMessageId = msg.id;
+        state.currentMessageHasTools = false;
         return msg.id;
       }
 
-      updateMessagesForSession(sessionId, (prev) =>
+      updateSessionMessages(sessionId, (prev) =>
         prev.map((m) =>
           m.id === targetId
             ? {
@@ -228,7 +221,7 @@ export const useStreaming = ({
 
       return targetId;
     },
-    [createBaseMessage, getSessionState, updateMessagesForSession]
+    [createBaseMessage, getSessionState, updateSessionMessages]
   );
 
   const addToolCall = useCallback(
@@ -236,8 +229,9 @@ export const useStreaming = ({
       const state = getSessionState(sessionId);
       if (state.pendingToolCalls.has(toolCall.id)) return;
       state.pendingToolCalls.add(toolCall.id);
+      state.currentMessageHasTools = true;
 
-      updateMessagesForSession(sessionId, (prev) =>
+      updateSessionMessages(sessionId, (prev) =>
         prev.map((msg) =>
           msg.id === messageId
             ? {
@@ -250,7 +244,7 @@ export const useStreaming = ({
         )
       );
     },
-    [getSessionState, updateMessagesForSession]
+    [getSessionState, updateSessionMessages]
   );
 
   const handleSSEMessage = useCallback(
@@ -266,13 +260,14 @@ export const useStreaming = ({
             markAllStreamingMessagesDone(targetSessionId);
             setSessionStreaming(targetSessionId, false);
             state.currentMessageId = null;
+            state.currentMessageHasTools = false;
             clearCustomResponseTimer(targetSessionId);
             notifyBackgroundMessage(targetSessionId);
             onComplete?.(targetSessionId);
             return;
 
           case "on_error":
-            updateMessagesForSession(targetSessionId, (prev) =>
+            updateSessionMessages(targetSessionId, (prev) =>
               prev.map((msg) =>
                 msg.id === state.currentMessageId && msg.content === ""
                   ? {
@@ -290,6 +285,7 @@ export const useStreaming = ({
             addToast({ title: "Streaming Error", color: "danger" });
             setSessionStreaming(targetSessionId, false);
             state.currentMessageId = null;
+            state.currentMessageHasTools = false;
             clearCustomResponseTimer(targetSessionId);
             return;
 
@@ -314,7 +310,7 @@ export const useStreaming = ({
               );
 
               if (!messageText) {
-                updateMessagesForSession(targetSessionId, (prev) =>
+                updateSessionMessages(targetSessionId, (prev) =>
                   prev.map((m) =>
                     m.id === targetId ? { ...m, isStreaming: false } : m
                   )
@@ -328,7 +324,7 @@ export const useStreaming = ({
               state.customResponseTimer = window.setInterval(() => {
                 if (index >= words.length) {
                   clearCustomResponseTimer(targetSessionId);
-                  updateMessagesForSession(targetSessionId, (prev) =>
+                  updateSessionMessages(targetSessionId, (prev) =>
                     prev.map((m) =>
                       m.id === targetId ? { ...m, isStreaming: false } : m
                     )
@@ -339,7 +335,7 @@ export const useStreaming = ({
 
                 const nextChunk = index === 0 ? words[index] : ` ${words[index]}`;
                 index += 1;
-                updateMessagesForSession(targetSessionId, (prev) =>
+                updateSessionMessages(targetSessionId, (prev) =>
                   prev.map((m) =>
                     m.id === targetId
                       ? {
@@ -371,7 +367,7 @@ export const useStreaming = ({
               };
               addToolCall(targetSessionId, state.currentMessageId, toolCall);
             } else if (state.currentMessageId) {
-              updateMessagesForSession(targetSessionId, (prev) =>
+              updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((msg) =>
                   msg.id === state.currentMessageId
                     ? {
@@ -394,22 +390,34 @@ export const useStreaming = ({
           case "on_tool_end": {
             const toolCallId = event.data.tool_call_id;
 
-            if (event.data?.output) {
-              const toolMsg: Message = {
-                id: crypto.randomUUID(),
-                type: "tool",
-                content: event.data.output,
-                tool_call_id: toolCallId,
-                name: event.data?.name,
-                additional_kwargs: {
-                  created_at: event.data.created_at || new Date().toISOString(),
-                },
-              };
-              updateMessagesForSession(targetSessionId, (prev) => [...prev, toolMsg]);
-            }
+            // Only create a new placeholder if there isn't one already.
+            // This prevents orphaned empty messages when multiple tools complete
+            // in quick succession (parallel tool calls).
+            const needsPlaceholder = !state.currentMessageId;
+            const nextAiMsg = needsPlaceholder
+              ? createBaseMessage({}, event.data.created_at)
+              : null;
 
-            updateMessagesForSession(targetSessionId, (prev) =>
-              prev.map((msg) =>
+            updateSessionMessages(targetSessionId, (prev) => {
+              // Step 1: optionally append the tool output message
+              const withTool = event.data?.output
+                ? [
+                    ...prev,
+                    {
+                      id: crypto.randomUUID(),
+                      type: "tool" as const,
+                      content: event.data.output,
+                      tool_call_id: toolCallId,
+                      name: event.data?.name,
+                      additional_kwargs: {
+                        created_at: event.data.created_at || new Date().toISOString(),
+                      },
+                    },
+                  ]
+                : prev;
+
+              // Step 2: clear isAnalyzing on the parent message
+              const withUpdated = withTool.map((msg) =>
                 msg.tool_calls?.some((tc) => tc.id === toolCallId)
                   ? {
                       ...msg,
@@ -417,24 +425,27 @@ export const useStreaming = ({
                       additional_kwargs: {
                         ...msg.additional_kwargs,
                         created_at:
-                          event.data.created_at ||
-                          msg.additional_kwargs?.created_at,
+                          event.data.created_at || msg.additional_kwargs?.created_at,
                       },
                     }
                   : msg
-              )
-            );
+              );
 
-            const nextAiMsg = createBaseMessage({}, event.data.created_at);
-            updateMessagesForSession(targetSessionId, (prev) => [...prev, nextAiMsg]);
-            state.currentMessageId = nextAiMsg.id;
+              // Step 3: optionally append the new AI placeholder
+              return nextAiMsg ? [...withUpdated, nextAiMsg] : withUpdated;
+            });
+
+            if (nextAiMsg) {
+              state.currentMessageId = nextAiMsg.id;
+            }
+            state.currentMessageHasTools = false;
             return;
           }
 
           case "on_agent_reasoning": {
             const reasoningChunk = event.data?.chunk || "";
             if (reasoningChunk && state.currentMessageId) {
-              updateMessagesForSession(targetSessionId, (prev) =>
+              updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((msg) =>
                   msg.id === state.currentMessageId
                     ? {
@@ -457,7 +468,7 @@ export const useStreaming = ({
                 event.data.created_at
               );
             } else if (state.currentMessageId) {
-              updateMessagesForSession(targetSessionId, (prev) =>
+              updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((msg) =>
                   msg.id === state.currentMessageId
                     ? {
@@ -476,7 +487,7 @@ export const useStreaming = ({
 
           case "on_analyst_meta": {
             const meta = event.data?.additional_kwargs || {};
-            updateMessagesForSession(targetSessionId, (prev) =>
+            updateSessionMessages(targetSessionId, (prev) =>
               prev.map((msg) =>
                 msg.id === state.currentMessageId
                   ? {
@@ -506,7 +517,7 @@ export const useStreaming = ({
       notifyBackgroundMessage,
       onComplete,
       setSessionStreaming,
-      updateMessagesForSession,
+      updateSessionMessages,
     ]
   );
 
@@ -566,7 +577,7 @@ export const useStreaming = ({
           state.currentMessageId = existingPlaceholderId;
         } else {
           const initialMsg = createBaseMessage({}, new Date().toISOString());
-          updateMessagesForSession(sessionId, (prev) => [...prev, initialMsg]);
+          updateSessionMessages(sessionId, (prev) => [...prev, initialMsg]);
           state.currentMessageId = initialMsg.id;
         }
 
@@ -586,7 +597,7 @@ export const useStreaming = ({
           console.log("Stream aborted");
         } else {
           console.error("Streaming error:", error);
-          updateMessagesForSession(sessionId, (prev) => [
+          updateSessionMessages(sessionId, (prev) => [
             ...prev.map((msg) =>
               msg.type === "ai" && (msg.isStreaming || msg.isAnalyzing)
                 ? { ...msg, isStreaming: false, isAnalyzing: false }
@@ -615,7 +626,7 @@ export const useStreaming = ({
       isSessionStreaming,
       markAllStreamingMessagesDone,
       setSessionStreaming,
-      updateMessagesForSession,
+      updateSessionMessages,
     ]
   );
 

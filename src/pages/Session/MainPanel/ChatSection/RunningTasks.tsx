@@ -19,7 +19,7 @@ import { SSEEventType } from "../../../../constants/sseEvents";
 import type { Message, TaskStep } from "../../../../types/chat.types";
 import type { TaskDetails } from "../../../../types/api.types";
 import TaskCard from "./TaskCard";
-import { useSessionChat, useSessionControls } from "../../context/SessionContext";
+import { useSessionControls } from "../../context/SessionContext";
 
 type StepMap = Record<string, Record<string, TaskStep>>;
 // arrival order maps — monotonic counter per parent task
@@ -30,7 +30,6 @@ interface RunningTasksProps {
 
 const RunningTasks = React.memo<RunningTasksProps>(() => {
   const { sessionId } = useSessionControls();
-  const { setMessages } = useSessionChat();
   const dispatch = useDispatch();
   const processingTasks = useSelector(selectProcessingTasks);
   const processingTasksRef = useRef(processingTasks);
@@ -186,7 +185,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
           break;
       }
     },
-    [dispatch, sessionId, setMessages, queryClient]
+    [dispatch, sessionId, queryClient]
   );
 
   useEffect(() => {
