@@ -5,7 +5,8 @@ import {
   setActivePanel,
   toggleLeftbarCollapsed,
 } from "@/redux/slices/sessionSlice";
-import { UploadTaskManager } from "@/services/UploadTaskManager";
+import { clearCatalogUiSession } from "@/redux/slices/catalogUiSlice";
+import { clearUploadSession } from "@/redux/slices/uploadThunks";
 import type { SessionInfo } from "@/types/session.types";
 import {
   Button,
@@ -142,22 +143,28 @@ const Leftbar = () => {
       );
 
       // Clear persisted upload/task state
-      UploadTaskManager.instance.clear(deletedId);
+      dispatch(clearUploadSession(deletedId) as any);
+      dispatch(clearCatalogUiSession(deletedId));
 
       localStorage.removeItem(`llm_model_${deletedId}`);
       localStorage.removeItem(`upload_filenames_${deletedId}`);
 
-      if (currentSessionId === deletedId) {
+      const isActiveSession = currentSessionId === deletedId;
+
+      if (isActiveSession) {
         dispatch(setActivePanel(null));
         navigate("/", { replace: true });
       }
 
-      // Clean up all per-session caches for the deleted session
-      queryClient.removeQueries({ queryKey: queryKeys.allFiles(deletedId) });
-      queryClient.removeQueries({ queryKey: queryKeys.allFilesWithAction(deletedId) });
-      queryClient.removeQueries({ queryKey: queryKeys.agentMessages(deletedId) });
-      queryClient.removeQueries({ queryKey: queryKeys.thematicMaps(deletedId) });
-      queryClient.removeQueries({ queryKey: queryKeys.tableRows(deletedId) });
+      // Avoid removing queries for the currently mounted session before the route unmounts.
+      // Otherwise active observers briefly refetch with a deleted session id and log 404s.
+      if (!isActiveSession) {
+        queryClient.removeQueries({ queryKey: queryKeys.allFiles(deletedId) });
+        queryClient.removeQueries({ queryKey: queryKeys.catalogFiles(deletedId) });
+        queryClient.removeQueries({ queryKey: queryKeys.agentMessages(deletedId) });
+        queryClient.removeQueries({ queryKey: queryKeys.thematicMaps(deletedId) });
+        queryClient.removeQueries({ queryKey: queryKeys.tableRows(deletedId) });
+      }
       // Asset cleanup runs async in a background task on the server.
       // Invalidate after a delay so the query fetches post-cleanup numbers.
       setTimeout(() => {

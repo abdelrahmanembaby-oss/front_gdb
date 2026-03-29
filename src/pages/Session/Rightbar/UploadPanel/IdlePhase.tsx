@@ -20,6 +20,7 @@ interface IdlePhaseProps {
   remainingBytes: number;
   uploadValidationError: string | null;
   buttonConfig: { label: string; disabled: boolean };
+  isAnalyzing: boolean; // 🚀 New prop
   onFormatChange: (format: string) => void;
   onFilesChange: (files: File[]) => void;
   onUpload: () => void;
@@ -38,6 +39,7 @@ export const IdlePhase: React.FC<IdlePhaseProps> = ({
   remainingBytes,
   uploadValidationError,
   buttonConfig,
+  isAnalyzing,
   onFormatChange,
   onFilesChange,
   onUpload,
@@ -77,10 +79,11 @@ export const IdlePhase: React.FC<IdlePhaseProps> = ({
             <div className="flex gap-2 mt-4">
               <Button
                 onPress={onUpload}
-                isDisabled={buttonConfig.disabled}
-                className={`flex-1 ${buttonConfig.disabled ? "bg-gray-300" : "bg-gray-900 hover:bg-gray-800"} text-white font-medium transition-colors`}
+                isDisabled={buttonConfig.disabled || isAnalyzing}
+                isLoading={isAnalyzing}
+                className={`flex-1 ${buttonConfig.disabled || isAnalyzing ? "bg-gray-300" : "bg-gray-900 hover:bg-gray-800"} text-white font-medium transition-colors`}
               >
-                {buttonConfig.label}
+                {isAnalyzing ? "Analyzing..." : buttonConfig.label}
               </Button>
             </div>
           )}

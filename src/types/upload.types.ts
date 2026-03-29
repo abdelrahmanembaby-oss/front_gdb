@@ -59,7 +59,7 @@ export interface UploadSessionState {
   fileProgresses: FileProgress[]; // Per-file progress tracking
   startTime: number | null; // Added: Timestamp when upload started
   duration: number | null; // Added: Final duration in milliseconds
-  errorCode?: string | null; // e.g. "STORAGE_QUOTA_EXCEEDED"
+  errorCode?: string | null;
   errorMessage?: string | null;
   errorDetails?: any | null;
 }
@@ -85,13 +85,6 @@ export interface UploadProgressProps {
 export interface FileListProps {
   files: File[];
   missingExts: string[];
-}
-
-export interface UploadResultsProps {
-  phase: UploadPhase;
-  completeGroups: string[];
-  incompleteGroups: string[];
-  uploadDurationMs: number | null;
 }
 
 export interface FormatSelectorProps {

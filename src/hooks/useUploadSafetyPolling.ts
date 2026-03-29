@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useLocation, matchPath } from "react-router-dom";
 import api from "../axios/Axios";
-import { UploadTaskManager } from "../services/UploadTaskManager";
+import { useDispatch } from "react-redux";
+import { clearUploadSession, syncUploadTasks, handleUploadSSEEvent } from "../redux/slices/uploadThunks";
 import { SSEEventType } from "../constants/sseEvents";
 import { queryKeys } from "../utils/queryKeys";
 import type { TaskDetails, UploadAssetStateResponse } from "../types/api.types";
@@ -15,6 +16,7 @@ import type { UploadSessionState } from "../types/upload.types";
 export const useUploadSafetyPolling = (sessionId: string | undefined, uploadState: UploadSessionState) => {
   const { pathname } = useLocation();
   const queryClient = useQueryClient();
+  const dispatch = useDispatch();
   
   // Extract session ID from path manually since hook is used outside <Routes>
   const match = matchPath({ path: "/session/:id" }, pathname);
@@ -37,7 +39,7 @@ export const useUploadSafetyPolling = (sessionId: string | undefined, uploadStat
 
   const isEnabled = !!sessionId &&
     isCurrentSession &&
-    uploadState.localPhase === "uploading_complete" &&
+    uploadState.localPhase === "processing" &&
     uploadState.fileProgresses.length > 0 &&
     hasActiveFiles;
 
@@ -45,6 +47,7 @@ export const useUploadSafetyPolling = (sessionId: string | undefined, uploadStat
     queryKey: ["upload-safety-polling", sessionId, assetIds],
     queryFn: async (): Promise<{ tasks: TaskDetails[]; assets: UploadAssetStateResponse["assets"] }> => {
       const assetParams = new URLSearchParams();
+      assetParams.append("session_id", sessionId!);
       assetIds.forEach((assetId) => assetParams.append("asset_ids", assetId));
 
       const [tasksRes, assetsRes] = await Promise.all([
@@ -54,11 +57,9 @@ export const useUploadSafetyPolling = (sessionId: string | undefined, uploadStat
             is_toolcall: false,
           },
         }),
-        assetIds.length > 0
-          ? api.get<UploadAssetStateResponse>("/uploads/assets-state", {
-              params: assetParams,
-            })
-          : Promise.resolve({ data: { assets: [] as UploadAssetStateResponse["assets"] } }),
+        api.get<UploadAssetStateResponse>("/uploads/assets-state", {
+          params: assetParams,
+        }),
       ]);
 
       return {
@@ -81,21 +82,21 @@ export const useUploadSafetyPolling = (sessionId: string | undefined, uploadStat
   useEffect(() => {
     if (error && (error as any)?.response?.status === 404 && sessionId) {
       console.warn(`[useUploadSafetyPolling] Session ${sessionId} not found on backend. Clearing from Redux.`);
-      UploadTaskManager.instance.clear(sessionId);
+      dispatch(clearUploadSession(sessionId) as any);
     }
   }, [error, sessionId]);
 
   useEffect(() => {
     if (data && sessionId && isEnabled) {
-      UploadTaskManager.instance.syncTasks(sessionId, data.tasks);
+      dispatch(syncUploadTasks(sessionId, data.tasks) as any);
       data.assets.forEach((asset) => {
-        UploadTaskManager.instance.handleSSEEvent(sessionId, {
+        dispatch(handleUploadSSEEvent(sessionId, {
           event_type: SSEEventType.ASSET_UPDATED,
           data: asset,
-        });
+        }) as any);
       });
-      // Invalidate the file catalog cache so useDerivedUploadPhase recomputes from fresh server state
-      queryClient.invalidateQueries({ queryKey: queryKeys.allFilesWithAction(sessionId) });
+      // Invalidate the file catalog cache so UI reflects fresh server state
+      queryClient.invalidateQueries({ queryKey: queryKeys.catalogFiles(sessionId) });
     }
-  }, [data, sessionId, isEnabled, queryClient]);
+  }, [data, sessionId, isEnabled, queryClient, dispatch]);
 };

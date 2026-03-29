@@ -162,7 +162,7 @@ const Legend: React.FC = () => {
           const legendKey = `raster-${r.assetId}`;
           const isExpanded = expandedLegends[legendKey] === true;
           const visibleItems = isExpanded ? legendItems : legendItems.slice(0, 6);
-          const hiddenCount = Math.max(0, legendItems.length - visibleItems.length);
+          const canToggleLegend = legendItems.length > 6;
           return (
             <div key={`raster-${r.assetId}`} className="mb-2">
               <div className="flex items-center gap-1.5">
@@ -189,7 +189,7 @@ const Legend: React.FC = () => {
                       <span className="text-xs truncate">{item.label}</span>
                     </div>
                   ))}
-                  {hiddenCount > 0 && (
+                  {canToggleLegend && (
                     <button
                       type="button"
                       className="text-[10px] text-blue-600 hover:text-blue-700 font-semibold mt-1"

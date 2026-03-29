@@ -2,6 +2,7 @@ import React, { useCallback, useMemo } from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import { addLayer, removeLayer, selectLayerProgress, setIsExpanded } from "@/redux/slices/mapSlice";
+import { type RootState } from "@/redux/store";
 import { LayerType } from "@/constants/layerTypes";
 import type { SessionFile } from "@/types/session.types";
 import type { MapLayer } from "@/types/map.types";
@@ -52,6 +53,11 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   const queryClient = useQueryClient();
   const { zoomToLayer } = useZoomToLayer();
   const { id: sessionId } = useParams<{ id: string }>();
+  const pendingAction = useSelector((state: RootState) => 
+    sessionId ? state.catalogUi.sessions[sessionId]?.pendingActions?.[file.asset_id] : null
+  );
+  const isAssigningCrs = pendingAction === "assign_crs";
+
   const layerType: MapLayer["layerType"] = isRasterFile ? LayerType.RASTER : LayerType.VECTOR;
 
   const getFileTypeIcon = () => {
@@ -166,7 +172,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
             </div>
             {isProcessing && (
               <div className="mt-1 text-[10px] leading-relaxed text-blue-700">
-                {(file as any)._assigningCrs ? "Assigning coordinate system..." : "Processing..."}
+                {isAssigningCrs ? "Assigning coordinate system..." : "Processing..."}
               </div>
             )}
           </div>

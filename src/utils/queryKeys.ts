@@ -6,8 +6,11 @@ export const queryKeys = {
   // Files
   allFiles: (sessionId: string) =>
     ["allFiles", sessionId] as const,
+  catalogFiles: (sessionId: string) =>
+    ["catalogFiles", sessionId] as const,
+  // Backward-compatible alias while older call sites are being cleaned up.
   allFilesWithAction: (sessionId: string) =>
-    ["allFiles", sessionId, "withActionRequired"] as const,
+    ["catalogFiles", sessionId] as const,
 
   // Storage
   storageUsage: () => ["storageUsage"] as const,

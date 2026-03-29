@@ -70,7 +70,7 @@ const FilePanel = () => {
     isLoading,
     isFetching,
   } = useQuery<SessionFile[]>({
-    queryKey: queryKeys.allFilesWithAction(sessionId!),
+    queryKey: queryKeys.catalogFiles(sessionId!),
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get("/files", {

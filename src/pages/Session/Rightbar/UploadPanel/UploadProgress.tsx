@@ -1,25 +1,10 @@
 import React, { useMemo, useState } from "react";
-import type { UploadProgressProps, FileProgress } from "../../../../types/upload.types";
+import type { FileProgress, UploadPhase } from "../../../../types/upload.types";
 import { FiChevronDown, FiChevronUp, FiCheck, FiX, FiLoader, FiClock, FiLayers, FiAlertTriangle } from "react-icons/fi";
 import { MdDoneAll } from "react-icons/md";
-
-const formatBytes = (bytes: number): string => {
-  if (bytes === 0) return "0 B";
-  const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
-};
-
-const deriveDatasetLabel = (file: FileProgress): string => {
-  const name = file.filename || "Untitled dataset";
-  const lower = name.toLowerCase();
-  if (lower.endsWith(".aux.xml")) {
-    return name.slice(0, -8);
-  }
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? name.slice(0, dot) : name;
-};
+import { Button } from "@heroui/react";
+import { calculateProcessingProgressPerAsset } from "../../../../utils/uploadProgress";
+import { formatBytes, deriveDatasetLabel } from "../../../../utils/uploadUtils";
 
 const FileProgressItem: React.FC<{
   file: FileProgress;
@@ -127,17 +112,6 @@ const statusRank: Record<FileProgress["status"], number> = {
   skipped: 1,
 };
 
-const assetStatusMeta: Record<FileProgress["status"], { text: string; chip: string }> = {
-  pending: { text: "Queued", chip: "bg-gray-100 text-gray-600" },
-  uploading: { text: "Uploading", chip: "bg-blue-50 text-blue-600" },
-  processing: { text: "Finishing Upload", chip: "bg-indigo-50 text-indigo-600" },
-  action_required: { text: "Needs CRS", chip: "bg-rose-50 text-rose-600" },
-  completed: { text: "Uploaded", chip: "bg-green-50 text-green-600" },
-  skipped: { text: "Already Uploaded", chip: "bg-emerald-50 text-emerald-600" },
-  failed: { text: "Failed", chip: "bg-red-50 text-red-600" },
-  cancelled: { text: "Cancelled", chip: "bg-amber-50 text-amber-600" },
-};
-
 const buildAssetGroups = (fileProgresses: FileProgress[]): AssetGroup[] => {
   const grouped = new Map<string, FileProgress[]>();
 
@@ -166,17 +140,15 @@ const buildAssetGroups = (fileProgresses: FileProgress[]): AssetGroup[] => {
   });
 };
 
-const AssetProgressItem: React.FC<{ asset: AssetGroup }> = ({ asset }) => {
+const AssetProgressItem: React.FC<{ asset: AssetGroup; onCancel?: (assetId: string) => void }> = ({ asset, onCancel }) => {
   const [expanded, setExpanded] = useState(asset.files.length > 1);
   const pct = asset.size > 0 ? Math.round((asset.loaded / asset.size) * 100) : 0;
   const failedOrStopped = asset.files.filter((file) => ["failed", "cancelled", "action_required"].includes(file.status)).length;
+  const canExpand = asset.files.length > 1;
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full px-3 py-3 text-left hover:bg-slate-50 transition-colors"
-      >
+      <div className={`w-full px-3 py-3 text-left transition-colors ${canExpand ? "hover:bg-slate-50" : ""}`}>
         <div className="flex items-start gap-2">
           <div className="mt-0.5 flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
             <FiLayers size={14} />
@@ -186,6 +158,29 @@ const AssetProgressItem: React.FC<{ asset: AssetGroup }> = ({ asset }) => {
               <p className="truncate text-sm font-semibold text-slate-800" title={asset.label}>
                 {asset.label}
               </p>
+              {canExpand && (
+                <button
+                  type="button"
+                  onClick={() => setExpanded((current) => !current)}
+                  className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                  aria-expanded={expanded}
+                  aria-label={expanded ? `Collapse ${asset.label} files` : `Expand ${asset.label} files`}
+                  title={expanded ? "Hide files" : "Show files"}
+                >
+                  <span>{expanded ? "Hide files" : "Show files"}</span>
+                  {expanded ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />}
+                </button>
+              )}
+              {onCancel && ["uploading", "pending", "processing"].includes(asset.status) && (
+                <button
+                  type="button"
+                  onClick={() => onCancel(asset.assetId)}
+                  className={`${canExpand ? "" : "ml-auto"} p-1 text-slate-400 hover:text-red-500 rounded`}
+                  title="Cancel this dataset"
+                >
+                  <FiX size={13} />
+                </button>
+              )}
             </div>
             <div className="mt-1 flex items-center justify-between gap-3 text-[11px] text-slate-500">
               <span>
@@ -198,6 +193,14 @@ const AssetProgressItem: React.FC<{ asset: AssetGroup }> = ({ asset }) => {
                   : formatBytes(asset.size)}
               </span>
             </div>
+            {(asset.status === "failed" || asset.status === "action_required") && (() => {
+              const errFile = asset.files.find(f => ["failed", "action_required"].includes(f.status));
+              return errFile?.error ? (
+                <p className="text-[11px] text-red-500 mt-0.5 truncate" title={errFile.error}>
+                  {errFile.error}
+                </p>
+              ) : null;
+            })()}
             <div className="mt-2 flex items-center gap-3">
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
                 <div
@@ -220,11 +223,10 @@ const AssetProgressItem: React.FC<{ asset: AssetGroup }> = ({ asset }) => {
               <span className="w-10 text-right text-[11px] font-semibold tabular-nums text-slate-600">
                 {pct}%
               </span>
-              {asset.files.length > 1 && (expanded ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />)}
             </div>
           </div>
         </div>
-      </button>
+      </div>
 
       {expanded && (
         <div className="border-t border-slate-100 px-3 pb-2 bg-slate-50/50">
@@ -240,14 +242,14 @@ const AssetProgressItem: React.FC<{ asset: AssetGroup }> = ({ asset }) => {
 const getStatusMessage = (
   phase: string,
   isProcessing: boolean,
-  uploadPct: number,
+  totalPct: number,
   processingPct: number,
   completedCount: number,
   totalCount: number
 ): string => {
   if (phase === "processing") {
     if (processingPct >= 100) return "Finalizing...";
-    return `Processing dataset... (${processingPct}%)`;
+    return "Processing dataset...";
   }
 
   if (phase === "action_required") {
@@ -255,36 +257,45 @@ const getStatusMessage = (
   }
 
   if (phase === "uploading") {
-    if (completedCount === 0 && uploadPct < 5) return "Starting upload...";
-    if (uploadPct >= 100) return "Upload complete, processing...";
+    if (completedCount === 0 && totalPct < 5) return "Starting upload...";
+    if (totalPct >= 100) return "Upload complete, processing...";
     return `Uploading ${Math.min(completedCount + 1, totalCount)} of ${totalCount} files...`;
   }
 
   return "Preparing...";
 };
 
+export interface UploadProgressProps {
+  uploadPct: number;
+  processingPct: number;
+  phase: UploadPhase;
+  fileProgresses: FileProgress[];
+  isResuming: boolean;
+  fileCount: number;
+  buttonLabel: string;
+  onCancel: () => void;
+  onCancelAsset?: (assetId: string) => void;
+}
+
 export const UploadProgress: React.FC<UploadProgressProps> = ({
   uploadPct,
   processingPct,
   phase,
   fileProgresses = [],
+  isResuming,
+  fileCount,
+  buttonLabel,
+  onCancel,
+  onCancelAsset,
 }) => {
   const isUploading = phase === "uploading";
   const isProcessing = phase === "processing";
   const assetGroups = useMemo(() => buildAssetGroups(fileProgresses), [fileProgresses]);
 
   // Calculate total progress based on phase
-  // The Manager handles 70/30 weighting internally via file.loaded updates,
-  // so uploadPct already reflects processing progress for weighted files.
-  // We use uploadPct as the source of truth for overall progress.
   const totalProgress = uploadPct;
 
-  const showProgressBar =
-    (isUploading || isProcessing) && totalProgress >= 0 && totalProgress <= 100;
-
-  if (!showProgressBar) return null;
-
-  const completedCount = fileProgresses.filter(f => f.status === "completed" || f.status === "skipped").length;
+  const completedCount = fileProgresses.filter(f => ["completed", "skipped", "processing"].includes(f.status)).length;
   const failedCount = fileProgresses.filter(f => f.status === "failed").length;
   const actionRequiredCount = fileProgresses.filter(f => f.status === "action_required").length;
   const cancelledCount = fileProgresses.filter(f => f.status === "cancelled").length;
@@ -293,58 +304,89 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
   const statusMessage = getStatusMessage(
     phase,
     isProcessing,
-    uploadPct,
+    totalProgress,
     processingPct,
     completedCount,
     totalCount
   );
 
   // Determine progress bar color based on state
-  // Keep it blue even during processing to look like a single upload task
   const progressBarColor =
     actionRequiredCount > 0 ? "bg-rose-500" :
     (failedCount > 0 || cancelledCount > 0) ? "bg-amber-500" : "bg-blue-500";
 
   return (
-    <div className="mt-4">
-      {/* Status message and percentage */}
-      <div className="mb-2 flex justify-between items-center text-xs">
-        <span className="text-gray-600 font-medium">{statusMessage}</span>
-        <span className="text-gray-500 tabular-nums">{totalProgress}%</span>
+    <div className="mt-2">
+      {/* 🚀 Header Action Buttons (Merged from ProgressPhase) */}
+      <div className="flex gap-2 mb-4">
+        <Button isDisabled className="flex-1 bg-gray-300 text-white font-medium transition-colors">
+          {phase === "preparing" ? "Preparing..." : buttonLabel}
+        </Button>
+        <Button
+          onPress={onCancel}
+          variant="bordered"
+          className="flex-1 border-red-300 text-red-600 hover:bg-red-50"
+        >
+          Cancel Upload
+        </Button>
       </div>
 
-      {/* Main progress bar */}
-      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
-        <div
-          className={`h-full ${progressBarColor} transition-all duration-300 ease-out`}
-          style={{ width: `${totalProgress}%` }}
-        />
-      </div>
+      {/* 🚀 Preparing State View */}
+      {phase === "preparing" && (
+        <div className="flex flex-col items-center justify-center py-8 space-y-4">
+          <FiLoader className="text-blue-500 animate-spin" size={32} />
+          <p className="text-sm text-gray-600 font-medium">Preparing your upload...</p>
+          <p className="text-xs text-gray-400 text-center px-4">
+            Initializing {fileCount} {fileCount === 1 ? "file" : "files"} for this dataset upload. This may take a moment.
+          </p>
+        </div>
+      )}
 
-      {/* Per-dataset progress with nested file detail */}
-      {assetGroups.length > 0 && (isUploading || isProcessing) && (
+      {/* 🚀 Resume Alert */}
+      {isResuming && phase === "uploading" && (
+        <div className="flex items-center gap-2 mb-3 p-2 bg-blue-50 border border-blue-200 rounded-lg">
+          <span className="text-blue-500 text-sm">↻</span>
+          <p className="text-xs text-blue-700">Resuming previous upload...</p>
+        </div>
+      )}
+
+      {/* 🚀 Progress Percentage & Main Bar */}
+      {phase !== "preparing" && totalProgress >= 0 && (
+        <>
+          <div className="mb-2 flex justify-between items-center text-xs">
+            <span className="text-gray-600 font-medium">{statusMessage}</span>
+            <span className="text-gray-500 tabular-nums">{totalProgress}%</span>
+          </div>
+
+          <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+            <div
+              className={`h-full ${progressBarColor} transition-all duration-300 ease-out`}
+              style={{ width: `${totalProgress}%` }}
+            />
+          </div>
+        </>
+      )}
+
+      {/* 🚀 Nested File Groups */}
+      {assetGroups.length > 0 && phase !== "preparing" && (isUploading || isProcessing) && (
         <div className="mt-3 space-y-3">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span className="font-medium">
               {assetGroups.length} {assetGroups.length === 1 ? "dataset" : "datasets"} in this upload
             </span>
-            {failedCount > 0 || cancelledCount > 0 || actionRequiredCount > 0 ? (
+            {(failedCount > 0 || cancelledCount > 0 || actionRequiredCount > 0) && (
               <span className={actionRequiredCount > 0 ? "text-rose-600" : "text-amber-600"}>
-                {failedCount + cancelledCount + actionRequiredCount} files need attention
+                {failedCount + cancelledCount + actionRequiredCount} need attention
               </span>
-            ) : (
-              <span>{completedCount} of {totalCount} files uploaded</span>
             )}
           </div>
           <div className="space-y-3">
             {assetGroups.map((asset) => (
-              <AssetProgressItem key={asset.assetId} asset={asset} />
+              <AssetProgressItem key={asset.assetId} asset={asset} onCancel={onCancelAsset} />
             ))}
           </div>
         </div>
       )}
-
-      {/* Processing phase indicator - Hidden from user to maintain 'Uploading' illusion */}
     </div>
   );
 };

@@ -2,7 +2,8 @@ import { config } from "@/config/config";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { SSEContext, type MessageHandler } from "./SSEContext";
 import { SSEEventType } from "../../constants/sseEvents";
-import { UploadTaskManager } from "../../services/UploadTaskManager";
+import { handleUploadSSEEvent } from "../../redux/slices/uploadThunks";
+import store from "../../redux/store";
 import { useAuth } from "../../hooks/useAuth";
 
 export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
@@ -65,10 +66,10 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
           return;
         }
 
-        // Forward task & asset state updates to UploadTaskManager if needed
+        // Forward task & asset state updates to Redux directly
         if (data.event_type === SSEEventType.TASK_STATE || data.event_type === SSEEventType.ASSET_UPDATED) {
           if (data.session_id) {
-            UploadTaskManager.instance.handleSSEEvent(data.session_id, data);
+            store.dispatch(handleUploadSSEEvent(data.session_id, data) as any);
           }
         }
 

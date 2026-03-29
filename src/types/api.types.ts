@@ -315,6 +315,7 @@ export interface UploadCompleteResponse {
 
 export interface UploadAssetState {
   asset_id: string;
+  asset_name?: string | null;
   status: string;
   metadata?: Record<string, any> | null;
   blocking_issues?: Array<Record<string, any>> | null;

@@ -2,7 +2,8 @@ import { useEffect } from "react";
 import api from "@/axios/Axios";
 import { updateLayerProgress } from "@/redux/slices/mapSlice";
 import { TaskStatus } from "@/constants/taskStatus";
-import { UploadTaskManager } from "@/services/UploadTaskManager";
+import { useDispatch } from "react-redux";
+import { syncUploadTasks } from "@/redux/slices/uploadThunks";
 
 interface TaskDetails {
   task_id: string;
@@ -22,6 +23,7 @@ interface TaskDetails {
 }
 
 export const useInitialTaskSync = (sessionId?: string) => {
+  const dispatch = useDispatch();
   useEffect(() => {
     if (!sessionId) return;
 
@@ -40,8 +42,8 @@ export const useInitialTaskSync = (sessionId?: string) => {
           if (!assetId) return;
         });
 
-        // 🔹 Sync the UploadTaskManager so the sidebar progress bar matches reality after a refresh
-        UploadTaskManager.instance.syncTasks(sessionId, data);
+        // 🔹 Sync the Upload state so the sidebar progress bar matches reality after a refresh
+        dispatch(syncUploadTasks(sessionId, data) as any);
       } catch (error) {
         console.error("Failed to sync initial tasks", error);
       }

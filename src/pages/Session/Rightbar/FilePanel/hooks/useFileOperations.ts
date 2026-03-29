@@ -6,6 +6,7 @@ import {
   setIsExpanded,
   setSelectedLayers,
 } from "../../../../../redux/slices/mapSlice";
+import { assignCrs, renameAsset } from "../../../../../redux/slices/uploadThunks";
 import type { SessionFile } from "../../../../../types/session.types";
 import type { MapLayer } from "../../../../../types/map.types";
 import { LayerType } from "@/constants/layerTypes";
@@ -18,17 +19,10 @@ export const useFileOperations = (
   const queryClient = useQueryClient();
   const dispatch = useDispatch();
 
-  const patchFileCaches = (updater: (f: SessionFile) => SessionFile) => {
-    if (!sessionId) return;
-    for (const key of [queryKeys.allFiles(sessionId), queryKeys.allFilesWithAction(sessionId)]) {
-      queryClient.setQueryData<SessionFile[]>(key, (old) => old?.map(updater) ?? old);
-    }
-  };
-
   const invalidateFileCaches = () => {
     if (!sessionId) return;
     queryClient.invalidateQueries({ queryKey: queryKeys.allFiles(sessionId) });
-    queryClient.invalidateQueries({ queryKey: queryKeys.allFilesWithAction(sessionId) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.catalogFiles(sessionId) });
   };
 
   const handleDelete = async (file: SessionFile) => {
@@ -44,9 +38,8 @@ export const useFileOperations = (
         dispatch(setIsExpanded(!!newSelectedLayers.length));
       }
 
-      patchFileCaches((f) => f); // trigger map run; filter below
       if (sessionId) {
-        for (const key of [queryKeys.allFiles(sessionId), queryKeys.allFilesWithAction(sessionId)]) {
+        for (const key of [queryKeys.allFiles(sessionId), queryKeys.catalogFiles(sessionId)]) {
           queryClient.setQueryData<SessionFile[]>(key, (old) =>
             old?.filter((f) => f.asset_id !== file.asset_id) ?? old
           );
@@ -82,23 +75,14 @@ export const useFileOperations = (
       return;
     }
     try {
-      const res = await api.patch(
-        "/files/rename",
-        { asset_id: file.asset_id, name: trimmed },
-        { params: { session_id: sessionId } }
-      );
-      const updatedName = res.data?.name || trimmed;
-
-      patchFileCaches((f) =>
-        f.asset_id === file.asset_id ? { ...f, name: updatedName } : f
-      );
+      await dispatch(renameAsset({ sessionId, assetId: file.asset_id, name: trimmed }) as any);
 
       const wasSelected = selectedLayers.some((f) => f.assetId === file.asset_id);
       if (wasSelected) {
         dispatch(
           setSelectedLayers(
             selectedLayers.map((layer) =>
-              layer.assetId === file.asset_id ? { ...layer, name: updatedName } : layer
+              layer.assetId === file.asset_id ? { ...layer, name: trimmed } : layer
             )
           )
         );
@@ -121,18 +105,7 @@ export const useFileOperations = (
     }
 
     try {
-      await api.patch(
-        "/files/assign-crs",
-        { asset_id: file.asset_id, crs: trimmed },
-        { params: { session_id: sessionId } }
-      );
-
-      patchFileCaches((f) =>
-        f.asset_id === file.asset_id
-          ? { ...f, status: "processing", blocking_issues: [], _assigningCrs: true }
-          : f
-      );
-
+      await dispatch(assignCrs({ sessionId, assetId: file.asset_id, crs: trimmed }) as any);
       invalidateFileCaches();
     } catch (err: any) {
       const detail = err?.response?.data?.detail;

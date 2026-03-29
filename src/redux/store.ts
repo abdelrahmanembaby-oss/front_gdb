@@ -3,6 +3,7 @@ import mapReducer from "./slices/mapSlice";
 import sessionReducer from "./slices/sessionSlice";
 import toolGenerationReducer from "./slices/toolGenerationSlice";
 import uploadReducer from "./slices/uploadSlice";
+import catalogUiReducer from "./slices/catalogUiSlice";
 
 const store = configureStore({
   reducer: {
@@ -10,6 +11,7 @@ const store = configureStore({
     session: sessionReducer,
     toolGeneration: toolGenerationReducer,
     upload: uploadReducer,
+    catalogUi: catalogUiReducer,
   },
 });
 

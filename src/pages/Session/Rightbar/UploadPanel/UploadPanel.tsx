@@ -9,18 +9,14 @@ import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
 import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { useUploadGrouping } from "../../../../hooks/useUploadGrouping";
-import { UploadTaskManager } from "../../../../services/UploadTaskManager";
+import { cancelUpload, clearUploadSession, isSessionUploading, rehydrateUploadSession } from "../../../../redux/slices/uploadThunks";
 import type { SessionFile } from "../../../../types/session.types";
 import { type UploadPanelProps } from "../../../../types/upload.types";
 import { type RootState } from "../../../../redux/store";
 import { setActivePanel } from "../../../../redux/slices/sessionSlice";
-import { CanceledPhase } from "./CanceledPhase";
-import { FailedPhase } from "./FailedPhase";
+import { TerminalPhase } from "./TerminalPhase";
 import { IdlePhase } from "./IdlePhase";
-import { PartialSuccessPhase } from "./PartialSuccessPhase";
-import { ProgressPhase } from "./ProgressPhase";
-import { SuccessPhase } from "./SuccessPhase";
-import { ActionRequiredPhase } from "./ActionRequiredPhase";
+import { UploadProgress } from "./UploadProgress";
 
 const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const { id: sessionId } = useParams<{ id: string }>();
@@ -33,7 +29,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const supportedFormats = supportedFormatsQuery.data || {};
 
   const { data: existingFiles = [] } = useQuery<SessionFile[]>({
-    queryKey: queryKeys.allFilesWithAction(sessionId!),
+    queryKey: queryKeys.catalogFiles(sessionId!),
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get("/files", {
@@ -67,6 +63,18 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const [requiredFiles, setRequiredFiles] = useState<string[]>([]);
 
   useEffect(() => {
+    if (sessionId && isAuthenticated) {
+      dispatch(rehydrateUploadSession(sessionId) as any);
+    }
+  }, [sessionId, isAuthenticated, dispatch]);
+
+  useEffect(() => {
+    if (uploadState?.selectedFormat && !selectedFormat) {
+      setSelectedFormat(uploadState.selectedFormat);
+    }
+  }, [uploadState?.selectedFormat, selectedFormat]);
+
+  useEffect(() => {
     if (selectedFormat && supportedFormats[selectedFormat]) {
       const cfg = supportedFormats[selectedFormat];
       const required = cfg.alternatePrimaryExts?.length
@@ -89,22 +97,16 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     setShowRenameModal,
     renameMessages,
     confirmRenameUpload,
+    isAnalyzing,
   } = useUploadGrouping(sessionId, selectedFormat, supportedFormats, existingFiles, primaryExt, requiredFiles);
 
   const [uploadValidationError, setUploadValidationError] = useState<string | null>(null);
-  const [completedAt, setCompletedAt] = useState<number | null>(null);
 
   const uploadPct = uploadState?.uploadPct || 0;
   const processingPct = uploadState?.processingPct || 0;
   const fileProgresses = uploadState?.fileProgresses || [];
 
-  // Duration spans from startTime → when phase first reaches a terminal state.
-  // uploadState.duration is stamped at bytes-done (uploading_complete), which is too early
-  // for files that require server processing. We capture the wall-clock time here instead.
-  const uploadDurationMs =
-    completedAt && uploadState?.startTime
-      ? completedAt - uploadState.startTime
-      : uploadState?.duration || null;
+  const uploadDurationMs = uploadState?.duration || null;
 
   const isResuming = fileProgresses.some(f => f.isResumed && f.status !== "completed");
   const failedFileDetails = fileProgresses.filter(f => f.status === "failed");
@@ -119,28 +121,26 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const onFilesUploaded = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.allFiles(sessionId!) });
-    queryClient.invalidateQueries({ queryKey: queryKeys.allFilesWithAction(sessionId!) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.catalogFiles(sessionId!) });
     queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
   };
 
   useEffect(() => {
-    if (phase === "done" || phase === "partial_success") {
-      setCompletedAt(prev => prev ?? Date.now());
+    if (["done", "partial_success", "action_required"].includes(phase)) {
       onFilesUploaded();
     }
   }, [phase]);
 
   const handleDismiss = () => {
-    UploadTaskManager.instance.clear(sessionId!);
+    if (sessionId) dispatch(clearUploadSession(sessionId) as any);
     clearFiles();
     setSelectedFormat("");
     setPrimaryExt("");
-    setCompletedAt(null);
   };
 
   const handlePanelClose = () => {
     if (sessionId && ["failed", "canceled", "done", "action_required", "partial_success"].includes(phase)) {
-      UploadTaskManager.instance.clear(sessionId);
+      dispatch(clearUploadSession(sessionId) as any);
     }
     onClose();
   };
@@ -169,7 +169,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   };
 
   const getUploadButtonConfig = () => {
-    const isActuallyUploading = sessionId ? UploadTaskManager.instance.isUploading(sessionId) : false;
+    const isActuallyUploading = sessionId ? isSessionUploading(sessionId) : false;
     if (phase === "uploading" && isActuallyUploading) return { label: "Uploading...", disabled: true };
     if (phase === "processing") return { label: "Finishing Upload...", disabled: true };
     if (phase === "action_required") return { label: "Needs CRS", disabled: true };
@@ -195,46 +195,23 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
       </div>
 
       <div className="flex-1 overflow-y-auto px-5 py-4">
-        {phase === "done" && (
-          <SuccessPhase
+        {["done", "failed", "partial_success", "canceled", "action_required"].includes(phase) && (
+          <TerminalPhase
+            phase={phase as any}
             uploadedCount={uploadedCount}
             skippedCount={skippedCount}
             uploadDurationMs={uploadDurationMs}
-            onDismiss={handleDismiss}
-          />
-        )}
-
-        {phase === "failed" && (
-          <FailedPhase
             errorCode={errorCode}
             errorMessage={errorMessage}
             errorDetails={errorDetails}
             failedFileDetails={failedFileDetails}
+            fileProgresses={fileProgresses}
             usedBytes={usedBytes}
             maxStorageGb={storageUsage?.max_storage_gb || 0}
             onDismiss={handleDismiss}
-            onManageAssets={() => { onClose(); navigate("/profile"); }}
-          />
-        )}
-
-        {phase === "action_required" && (
-          <ActionRequiredPhase
-            errorMessage={errorMessage}
-            onDismiss={handleDismiss}
-            onOpenCatalog={() => { handleDismiss(); dispatch(setActivePanel("files")); }}
-          />
-        )}
-
-        {phase === "canceled" && (
-          <CanceledPhase onDismiss={handleDismiss} />
-        )}
-
-        {phase === "partial_success" && (
-          <PartialSuccessPhase
-            fileProgresses={fileProgresses}
-            failedFileDetails={failedFileDetails}
             onRetry={handleUpload}
-            onDismiss={handleDismiss}
+            onManageAssets={() => { onClose(); navigate("/profile"); }}
+            onOpenCatalog={() => { handleDismiss(); dispatch(setActivePanel("files")); }}
           />
         )}
 
@@ -252,6 +229,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             remainingBytes={remainingBytes}
             uploadValidationError={uploadValidationError}
             buttonConfig={buttonConfig}
+            isAnalyzing={isAnalyzing}
             onFormatChange={handleFormatSelect}
             onFilesChange={(f) => { setUploadValidationError(null); setFiles(f); }}
             onUpload={handleUpload}
@@ -259,16 +237,18 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
         )}
 
         {(phase === "preparing" || phase === "uploading" || phase === "processing") && (
-          <ProgressPhase
+          <UploadProgress
             phase={phase}
             uploadPct={uploadPct}
             processingPct={processingPct}
             fileProgresses={fileProgresses}
-            failedFiles={failedFileDetails}
             isResuming={isResuming}
             fileCount={files.length}
             buttonLabel={buttonConfig.label}
-            onCancel={() => { if (sessionId) UploadTaskManager.instance.cancelUpload(sessionId, files); }}
+            onCancel={() => { if (sessionId) dispatch(cancelUpload({ sessionId }) as any); }}
+            onCancelAsset={(assetId) => {
+              if (sessionId) dispatch(cancelUpload({ sessionId, assetIds: [assetId] }) as any);
+            }}
           />
         )}
       </div>

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSelector } from "react-redux";
 import { useSSE } from "./useSSE";
 import { SSEEventType } from "@/constants/sseEvents";
 import { TaskStatus } from "@/constants/taskStatus";
@@ -7,10 +8,11 @@ import type { SessionFile } from "@/types/session.types";
 import { queryKeys } from "@/utils/queryKeys";
 import { addToast } from "@heroui/react";
 import { getBasename } from "@/utils/files";
+import { selectActivePanel } from "@/redux/slices/sessionSlice";
 
 const FILE_QUERY_KEYS = (sessionId: string) => [
   queryKeys.allFiles(sessionId),
-  queryKeys.allFilesWithAction(sessionId),
+  queryKeys.catalogFiles(sessionId),
 ];
 
 /**
@@ -20,6 +22,7 @@ const FILE_QUERY_KEYS = (sessionId: string) => [
 export const useFileAutoRefresh = (sessionId?: string) => {
   const queryClient = useQueryClient();
   const { subscribe } = useSSE();
+  const activePanel = useSelector(selectActivePanel);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -84,13 +87,20 @@ export const useFileAutoRefresh = (sessionId?: string) => {
                 : file
             );
           } else if (task.status === TaskStatus.SUCCESS) {
-            const files = queryClient.getQueryData<SessionFile[]>(queryKeys.allFiles(sessionId));
-            const file = files?.find((f) => f.asset_id === assetId);
-            addToast({
-              title: "Dataset ready",
-              description: `${file ? getBasename(file.name) : "Dataset"} has been processed and is ready to use.`,
-              color: "success",
-            });
+            const visibleFiles =
+              queryClient.getQueryData<SessionFile[]>(queryKeys.catalogFiles(sessionId)) ||
+              queryClient.getQueryData<SessionFile[]>(queryKeys.allFiles(sessionId)) ||
+              [];
+            const file = visibleFiles.find((f) => f.asset_id === assetId);
+            const isCatalogOwned = file?.metadata?.catalog_handoff_complete === true;
+
+            if (isCatalogOwned && activePanel !== "files") {
+              addToast({
+                title: "Dataset ready",
+                description: `${file ? getBasename(file.name) : "Dataset"} is ready in Data Catalog.`,
+                color: "success",
+              });
+            }
           } else if (task.status === TaskStatus.FAILURE || task.status === TaskStatus.CANCELLED) {
             // Eagerly patch to "failed" so "Optimizing dataset..." clears immediately
             // without waiting for the async refetch to complete.
@@ -120,5 +130,5 @@ export const useFileAutoRefresh = (sessionId?: string) => {
 
     const unsubscribe = subscribe(handleSSEMessage);
     return unsubscribe;
-  }, [sessionId, subscribe, queryClient]);
+  }, [sessionId, subscribe, queryClient, activePanel]);
 };
