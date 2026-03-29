@@ -78,6 +78,29 @@ const toCpuAllocationPercent = (cpuPercent?: number | null, allocatedCpu?: numbe
   return cpuPercent / allocatedCpu;
 };
 
+const toMemAllocationPercent = (memMib?: number | null, allocatedMemMib?: number | null) => {
+  if (memMib == null || !allocatedMemMib || allocatedMemMib <= 0) return 0;
+  return (memMib / allocatedMemMib) * 100;
+};
+
+const hasDedicatedAllocation = (item: Pick<JobPerformanceReportItem, "allocated_cpu" | "allocated_mem_mib">) =>
+  item.allocated_cpu > 0 && item.allocated_mem_mib > 0;
+
+const formatExecutorLabel = (executor?: string | null) => {
+  if (!executor) return "Shared";
+  return executor
+    .split("_")
+    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+};
+
+const formatAllocationLabel = (item: Pick<JobPerformanceReportItem, "allocated_cpu" | "allocated_mem_mib" | "executor">) => {
+  if (!hasDedicatedAllocation(item)) {
+    return `${formatExecutorLabel(item.executor)} shared worker`;
+  }
+  return `${item.allocated_cpu} vCPU | ${item.allocated_mem_mib / 1024} GB`;
+};
+
 const getUtilizationColor = (percent: number) => {
   if (percent < 10) return "danger"; // Extreme under-utilization (over-paying)
   if (percent < 30) return "warning"; // Moderate under-utilization
@@ -269,16 +292,19 @@ export default function DevPerformance() {
     if (items.length === 0) return null;
     
     const validCpu = items.filter(i => i.performance_metrics?.cpu_avg != null && i.allocated_cpu > 0);
-    const avgCpuEff = validCpu.reduce((acc, i) => {
-      return acc + toCpuAllocationPercent(i.performance_metrics?.cpu_avg, i.allocated_cpu);
-    }, 0) / (validCpu.length || 1);
+    const avgCpuEff = validCpu.length > 0
+      ? validCpu.reduce((acc, i) => {
+          return acc + toCpuAllocationPercent(i.performance_metrics?.cpu_avg, i.allocated_cpu);
+        }, 0) / validCpu.length
+      : null;
     
-    const validMem = items.filter(i => i.performance_metrics?.mem_avg_mib != null);
-    const avgMemEff = validMem.reduce((acc, i) => {
-        const usage = i.performance_metrics?.mem_avg_mib || 0;
-        const efficiency = (usage / i.allocated_mem_mib) * 100;
-        return acc + efficiency;
-    }, 0) / (validMem.length || 1);
+    const validMem = items.filter(i => i.performance_metrics?.mem_avg_mib != null && i.allocated_mem_mib > 0);
+    const avgMemEff = validMem.length > 0
+      ? validMem.reduce((acc, i) => {
+          const efficiency = toMemAllocationPercent(i.performance_metrics?.mem_avg_mib, i.allocated_mem_mib);
+          return acc + efficiency;
+        }, 0) / validMem.length
+      : null;
 
     const successCount = items.filter(i => i.status === "SUCCESS").length;
     return {
@@ -410,11 +436,11 @@ export default function DevPerformance() {
             </CardBody></Card>
             <Card className="border-l-4 border-l-green-500 shadow-sm"><CardBody className="p-6">
               <p className="text-xs font-bold text-slate-500 uppercase">Avg CPU Efficiency</p>
-              <p className="text-2xl font-bold">{stats.avgCpuEff.toFixed(1)}%</p>
+              <p className="text-2xl font-bold">{stats.avgCpuEff == null ? "N/A" : `${stats.avgCpuEff.toFixed(1)}%`}</p>
             </CardBody></Card>
             <Card className="border-l-4 border-l-amber-500 shadow-sm"><CardBody className="p-6">
               <p className="text-xs font-bold text-slate-500 uppercase">Avg RAM Efficiency</p>
-              <p className="text-2xl font-bold">{stats.avgMemEff.toFixed(1)}%</p>
+              <p className="text-2xl font-bold">{stats.avgMemEff == null ? "N/A" : `${stats.avgMemEff.toFixed(1)}%`}</p>
             </CardBody></Card>
             <Card className="border-l-4 border-l-indigo-500 shadow-sm"><CardBody className="p-6">
               <p className="text-xs font-bold text-slate-500 uppercase">Success Rate</p>
@@ -529,7 +555,7 @@ export default function DevPerformance() {
                   <TableCell>
                     <div className="flex flex-col">
                       <Chip size="sm" variant="flat" color={item.depth > 0 ? "default" : "secondary"} className="font-bold">{item.tier_name}</Chip>
-                      <span className="text-[10px] text-slate-500 mt-1">{item.allocated_cpu} vCPU | {item.allocated_mem_mib / 1024} GB</span>
+                      <span className="text-[10px] text-slate-500 mt-1">{formatAllocationLabel(item)}</span>
                     </div>
                   </TableCell>
                   <TableCell>
@@ -648,9 +674,15 @@ export default function DevPerformance() {
                             <Tooltip
                               content={
                                 <div className="max-w-[220px] text-[11px] leading-relaxed">
-                                  <div>CPU usage is shown as percent of allocated vCPU.</div>
-                                  <div className="mt-1">This task was allocated {item.allocated_cpu} vCPU.</div>
-                                  <div className="mt-1">Raw process CPU can exceed 100% when multiple cores are used.</div>
+                                  {hasDedicatedAllocation(item) ? (
+                                    <>
+                                      <div>CPU usage is shown as percent of allocated vCPU.</div>
+                                      <div className="mt-1">This task was allocated {item.allocated_cpu} vCPU.</div>
+                                      <div className="mt-1">Raw process CPU can exceed 100% when multiple cores are used.</div>
+                                    </>
+                                  ) : (
+                                    <div>This task ran on a shared executor, so dedicated CPU allocation is not available.</div>
+                                  )}
                                 </div>
                               }
                               placement="top"
@@ -662,7 +694,9 @@ export default function DevPerformance() {
                           </div>
                           <div className="text-right">
                             <div className={`text-[11px] font-bold ${toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu) < 10 ? 'text-danger' : 'text-slate-700'}`}>
-                              {toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu).toFixed(1)}%
+                              {hasDedicatedAllocation(item)
+                                ? `${toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu).toFixed(1)}%`
+                                : "N/A"}
                             </div>
                           </div>
                         </div>
@@ -673,7 +707,9 @@ export default function DevPerformance() {
                           className="h-1"
                         />
                         <div className="text-[8px] text-slate-400 text-right uppercase font-bold tracking-tighter">
-                          Peak: {toCpuAllocationPercent(item.performance_metrics?.cpu_max, item.allocated_cpu).toFixed(0)}%
+                          Peak: {hasDedicatedAllocation(item)
+                            ? `${toCpuAllocationPercent(item.performance_metrics?.cpu_max, item.allocated_cpu).toFixed(0)}%`
+                            : "N/A"}
                         </div>
                       </div>
 
@@ -682,19 +718,23 @@ export default function DevPerformance() {
                         <div className="flex items-start justify-between">
                           <span className="text-slate-400 font-bold text-[9px] uppercase tracking-tighter">RAM</span>
                           <div className="text-right">
-                            <div className={`text-[11px] font-bold ${((item.performance_metrics?.mem_avg_mib || 0) / item.allocated_mem_mib * 100) < 10 ? 'text-danger' : 'text-slate-700'}`}>
-                              {((item.performance_metrics?.mem_avg_mib || 0) / item.allocated_mem_mib * 100).toFixed(1)}%
+                            <div className={`text-[11px] font-bold ${toMemAllocationPercent(item.performance_metrics?.mem_avg_mib, item.allocated_mem_mib) < 10 ? 'text-danger' : 'text-slate-700'}`}>
+                              {hasDedicatedAllocation(item)
+                                ? `${toMemAllocationPercent(item.performance_metrics?.mem_avg_mib, item.allocated_mem_mib).toFixed(1)}%`
+                                : "N/A"}
                             </div>
                           </div>
                         </div>
                         <Progress 
                           size="sm"
-                          value={Math.min(100, (item.performance_metrics?.mem_avg_mib || 0) / item.allocated_mem_mib * 100)} 
-                          color={getUtilizationColor((item.performance_metrics?.mem_avg_mib || 0) / item.allocated_mem_mib * 100)}
+                          value={Math.min(100, toMemAllocationPercent(item.performance_metrics?.mem_avg_mib, item.allocated_mem_mib))} 
+                          color={getUtilizationColor(toMemAllocationPercent(item.performance_metrics?.mem_avg_mib, item.allocated_mem_mib))}
                           className="h-1"
                         />
                         <div className="text-[8px] text-slate-400 text-right uppercase font-bold tracking-tighter">
-                          Peak: {((item.performance_metrics?.mem_max_mib || 0) / item.allocated_mem_mib * 100).toFixed(0)}%
+                          Peak: {hasDedicatedAllocation(item)
+                            ? `${toMemAllocationPercent(item.performance_metrics?.mem_max_mib, item.allocated_mem_mib).toFixed(0)}%`
+                            : "N/A"}
                         </div>
                       </div>
                     </div>
@@ -702,7 +742,12 @@ export default function DevPerformance() {
                   <TableCell>
                     <div className="flex flex-col">
                       <span className={`font-bold ${item.depth === 0 ? 'text-emerald-600' : 'text-slate-600 text-sm'}`}>
-                        ${(item.depth === 0 ? item.total_tree_cost : (item.estimated_cost || 0)).toFixed(4)}
+                        {(() => {
+                          const costValue = item.depth === 0 ? item.total_tree_cost : (item.estimated_cost ?? null);
+                          if (costValue == null) return "N/A";
+                          if (costValue === 0 && !hasDedicatedAllocation(item)) return "N/A";
+                          return `$${costValue.toFixed(4)}`;
+                        })()}
                       </span>
                       {item.depth === 0 && item.child_count > 0 && <span className="text-[9px] text-slate-400 uppercase font-semibold">Workflow Total</span>}
                     </div>

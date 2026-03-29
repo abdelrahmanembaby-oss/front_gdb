@@ -14,7 +14,7 @@ import { LayerType } from "@/constants/layerTypes";
 import SymbologyEditor from "./Layers/VectorLayers/SymbologyEditor";
 import ThematicStyleEditor from "./Layers/ThematicLayers/ThematicStyleEditor";
 import { useParams } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useRasterLayerData } from "./hooks/useRasterLayerData";
 
 const Legend: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
@@ -23,7 +23,6 @@ const Legend: React.FC = () => {
   const selectedLayers = useSelector(selectSelectedLayers);
   const layerStyles = useSelector(selectLayerStyles);
   const vectorLayersMetadata = useSelector(selectVectorLayersMetadata);
-  const queryClient = useQueryClient();
 
   const toRgba = (color: any): string | null => {
     if (!Array.isArray(color) || color.length < 3) return null;
@@ -67,13 +66,20 @@ const Legend: React.FC = () => {
     }));
 
   const rasterItems = selectedLayers
-    .filter((l) => l.layerType === LayerType.RASTER && l.assetId)
-    .map((l) => ({
-      name: l.name,
-      assetId: l.assetId!,
-      assetName: getBasename(l.name),
-      metadata: queryClient.getQueryData<any>(["raster", l.assetId, sessionId])?.metadata,
-    }));
+    .filter((l) => l.layerType === LayerType.RASTER && l.assetId);
+
+  const { rasterData } = useRasterLayerData({
+    sessionId,
+    rasterLayers: rasterItems,
+    enabled: !!sessionId,
+  });
+
+  const rasterLegendItems = rasterData.map((r) => ({
+    name: r.name,
+    assetId: r.assetId,
+    assetName: getBasename(r.name),
+    metadata: r.metadata,
+  }));
 
   const thematicItems = selectedLayers
     .filter((l) => l.layerType === LayerType.THEMATIC && l.mapConfig)
@@ -156,7 +162,7 @@ const Legend: React.FC = () => {
         })}
 
         {/* Raster Layers */}
-        {rasterItems.map((r) => {
+        {rasterLegendItems.map((r) => {
           const visuals = r.metadata?.visuals ?? null;
           const legendItems = buildRasterLegendItems(visuals?.colormap);
           const legendKey = `raster-${r.assetId}`;

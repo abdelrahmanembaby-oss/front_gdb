@@ -134,14 +134,6 @@ const mapSlice = createSlice({
     removeLayer: (state, action: PayloadAction<MapLayer>) => {
       const { name, assetId, layerType, mapConfig } = action.payload;
 
-      // 💡 Cleanup selection if the active table layer is removed
-      if (state.activeTableFile?.asset_id === assetId) {
-        state.activeTableFile = null;
-        state.isTableExpanded = false;
-        state.isIsolated = false;
-        state.selectedFeatureFidsByAsset = {};
-      }
-
       if (layerType === LayerType.THEMATIC && mapConfig?.id) {
         state.selectedLayers = state.selectedLayers.filter(
           (layer) => !(layer.layerType === LayerType.THEMATIC && layer.mapConfig?.id === mapConfig.id)
@@ -179,12 +171,18 @@ const mapSlice = createSlice({
       state.isTableExpanded = true;
       state.activeTableFile = action.payload;
     },
+    closeTableForAsset: (state, action: PayloadAction<string>) => {
+      if (state.activeTableFile?.asset_id !== action.payload) return;
+      state.isTableExpanded = false;
+      state.activeTableFile = null;
+      state.isIsolated = false;
+      delete state.selectedFeatureFidsByAsset[action.payload];
+    },
 
     closeTable: (state) => {
       state.isTableExpanded = false;
       state.activeTableFile = null;
       state.isIsolated = false;
-      state.selectedFeatureFidsByAsset = {};
     },
 
     toggleTable: (state) => {
@@ -192,7 +190,6 @@ const mapSlice = createSlice({
       if (!state.isTableExpanded) {
         state.activeTableFile = null;
         state.isIsolated = false;
-        state.selectedFeatureFidsByAsset = {};
       }
     },
 
@@ -206,6 +203,7 @@ const mapSlice = createSlice({
       state.layerProgress = {};
       state.vectorLayersMetadata = {};
       state.layerStyles = {};
+      state.tileServicesWarmed = { vector: false, raster: false };
     },
     setLayerProgress: (state, action: PayloadAction<LayerProgress>) => {
       state.layerProgress = action.payload;
@@ -349,6 +347,7 @@ export const {
   setIsExpanded,
   toggleExpanded,
   openTable,
+  closeTableForAsset,
   closeTable,
   toggleTable,
   clearLayers,

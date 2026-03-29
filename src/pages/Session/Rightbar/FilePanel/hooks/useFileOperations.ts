@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useDispatch } from "react-redux";
 import api from "../../../../../axios/Axios";
 import {
+  closeTableForAsset,
   setIsExpanded,
   setSelectedLayers,
 } from "../../../../../redux/slices/mapSlice";
@@ -14,7 +15,8 @@ import { queryKeys } from "@/utils/queryKeys";
 
 export const useFileOperations = (
   sessionId: string | undefined,
-  selectedLayers: MapLayer[]
+  selectedLayers: MapLayer[],
+  activeTableFile: SessionFile | null
 ) => {
   const queryClient = useQueryClient();
   const dispatch = useDispatch();
@@ -36,6 +38,9 @@ export const useFileOperations = (
         const newSelectedLayers = selectedLayers.filter((f) => f.assetId !== file.asset_id);
         dispatch(setSelectedLayers(newSelectedLayers));
         dispatch(setIsExpanded(!!newSelectedLayers.length));
+      }
+      if (activeTableFile?.asset_id === file.asset_id) {
+        dispatch(closeTableForAsset(file.asset_id));
       }
 
       if (sessionId) {

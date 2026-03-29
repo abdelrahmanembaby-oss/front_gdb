@@ -43,6 +43,15 @@ export const useMapClick = () => {
     ),
   ]), [vectorLayers, thematicLayers, rasterLayers]);
 
+  const clearSelectionForAssets = useCallback((assetIds: Iterable<string | undefined | null>) => {
+    const uniqueAssetIds = Array.from(
+      new Set(Array.from(assetIds).filter((assetId): assetId is string => Boolean(assetId)))
+    );
+    uniqueAssetIds.forEach((assetId) => {
+      dispatch(clearSelectedFeatureFids({ assetId }));
+    });
+  }, [dispatch]);
+
 
   const fetchRasterValues = useCallback(
     async (lng: number, lat: number): Promise<RasterValueRow[]> => {
@@ -252,18 +261,16 @@ export const useMapClick = () => {
           }
         });
 
-        // Replace selection with current click (FID-only)
-        dispatch(clearSelectedFeatureFids(undefined));
+        // Replace selection only for the assets touched by this click.
+        clearSelectionForAssets(fidsByAsset.keys());
         fidsByAsset.forEach((fids, assetId) => {
           dispatch(setSelectedFeatureFidsForAsset({ assetId, fids: Array.from(fids) }));
         });
-      } else {
-        dispatch(clearSelectedFeatureFids(undefined));
       }
 
       if (vectorInfos.length === 0 && rasterLayers.length === 0) {
         setPopupInfo(null);
-        dispatch(clearSelectedFeatureFids(undefined));
+        clearSelectionForAssets(popupInfoRef.current?.vector?.map((entry) => entry.assetId));
         return;
       }
 
@@ -295,7 +302,7 @@ export const useMapClick = () => {
 
       if (vectorInfos.length === 0 && !mayHitRaster) {
         setPopupInfo(null);
-        dispatch(clearSelectedFeatureFids(undefined));
+        clearSelectionForAssets(popupInfoRef.current?.vector?.map((entry) => entry.assetId));
         return;
       }
 
@@ -316,7 +323,7 @@ export const useMapClick = () => {
 
         if (vectorInfos.length === 0 && hits.length === 0) {
           setPopupInfo(null);
-          dispatch(clearSelectedFeatureFids(undefined));
+          clearSelectionForAssets(popupInfoRef.current?.vector?.map((entry) => entry.assetId));
           return;
         }
 
@@ -329,13 +336,13 @@ export const useMapClick = () => {
         });
       }
     },
-    [APP_SOURCE_IDS, fetchRasterValues, rasterLayers, thematicLayers, vectorLayers]
+    [APP_SOURCE_IDS, clearSelectionForAssets, fetchRasterValues, rasterLayers, thematicLayers, vectorLayers]
   );
 
   const handleClosePopup = useCallback(() => {
+    clearSelectionForAssets(popupInfoRef.current?.vector?.map((entry) => entry.assetId));
     setPopupInfo(null);
-    dispatch(clearSelectedFeatureFids(undefined));
-  }, [dispatch]);
+  }, [clearSelectionForAssets]);
 
   useEffect(() => {
     popupInfoRef.current = popupInfo;
@@ -343,14 +350,11 @@ export const useMapClick = () => {
 
   useEffect(() => {
     if (popupInfoRef.current) {
+      clearSelectionForAssets(popupInfoRef.current.vector?.map((entry) => entry.assetId));
       setPopupInfo(null);
-      dispatch(clearSelectedFeatureFids(undefined));
       return;
     }
-    if (selectedLayers.length === 0) {
-      dispatch(clearSelectedFeatureFids(undefined));
-    }
-  }, [dispatch, selectedLayers]);
+  }, [clearSelectionForAssets, selectedLayers]);
 
   return { popupInfo, handleFeatureClick, handleClosePopup };
 };

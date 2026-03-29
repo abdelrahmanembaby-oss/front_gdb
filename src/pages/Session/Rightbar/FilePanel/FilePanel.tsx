@@ -18,7 +18,7 @@ import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import { ConfirmationModal } from "../../../../components/ConfirmationModal";
 import { useAuth } from "../../../../hooks/useAuth";
-import { selectSelectedLayers } from "../../../../redux/slices/mapSlice";
+import { selectActiveTableFile, selectSelectedLayers } from "../../../../redux/slices/mapSlice";
 import { setActivePanel } from "../../../../redux/slices/sessionSlice";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
@@ -35,6 +35,7 @@ import { openTable } from "../../../../redux/slices/mapSlice";
 const FilePanel = () => {
   const { id: sessionId } = useParams<{ id: string }>();
   const selectedLayers = useSelector(selectSelectedLayers);
+  const activeTableFile = useSelector(selectActiveTableFile);
 
   const dispatch = useDispatch();
   const { isAuthenticated } = useAuth();
@@ -62,7 +63,8 @@ const FilePanel = () => {
 
   const { handleDelete: deleteFile, handleRename, handleAssignCrs } = useFileOperations(
     sessionId,
-    selectedLayers
+    selectedLayers,
+    activeTableFile
   );
 
   const {

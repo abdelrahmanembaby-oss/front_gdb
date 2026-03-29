@@ -28,6 +28,12 @@ import AttributeSelectPanel from "./AttributeSelectPanel";
 interface TableDrawerProps {}
 
 const PAGE_SIZE = 10;
+interface FeaturePageResponse {
+  fid: string;
+  page: number;
+  page_size: number;
+  row_number: number;
+}
 
 const formatCellValue = (value: unknown, key: string) => {
   if (value === null || value === undefined || value === "") return "-";
@@ -64,14 +70,22 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [showAttributeSelect, setShowAttributeSelect] = useState(false);
+  const prevAssetIdRef = React.useRef<string | undefined>(undefined);
 
   useEffect(() => {
+    const prevAssetId = prevAssetIdRef.current;
+    prevAssetIdRef.current = file?.asset_id;
+
     setPage(1);
     setHasLoadedOnce(false);
-    // 💡 Professional cleanup: Clear selection when switching assets
-    dispatch(clearSelectedFeatureFids(undefined));
     dispatch(setIsIsolated(false));
     setShowSelectedOnly(false);
+
+    // Clear selection only when switching to a different asset, not when
+    // reopening the same table after closing it.
+    if (prevAssetId && file?.asset_id && prevAssetId !== file.asset_id) {
+      dispatch(clearSelectedFeatureFids({ assetId: prevAssetId }));
+    }
   }, [file?.asset_id, dispatch]);
 
   useEffect(() => {
@@ -94,14 +108,46 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
 
   // Jump to a specific feature triggered from map popup
   useEffect(() => {
-    if (!jumpToFeature || jumpToFeature.assetId !== file?.asset_id) return;
-    dispatch(setSelectedFeatureFidsForAsset({
-      assetId: file.asset_id,
-      fids: [String(jumpToFeature.fid)],
-    }));
-    setShowSelectedOnly(true);
-    dispatch(setJumpToFeature(null));
-  }, [jumpToFeature, file?.asset_id, fidField, dispatch]);
+    if (!jumpToFeature || jumpToFeature.assetId !== file?.asset_id || !sessionId) return;
+
+    let cancelled = false;
+    const fid = String(jumpToFeature.fid);
+
+    const jumpToRowPage = async () => {
+      dispatch(setSelectedFeatureFidsForAsset({
+        assetId: file.asset_id,
+        fids: [fid],
+      }));
+      setShowSelectedOnly(false);
+
+      try {
+        const { data } = await api.get<FeaturePageResponse>("/files/feature_page", {
+          params: {
+            session_id: sessionId,
+            asset_id: file.asset_id,
+            fid,
+            page_size: PAGE_SIZE,
+          },
+        });
+        if (!cancelled && data?.page) {
+          setPage(data.page);
+        }
+      } catch (err) {
+        console.warn("feature_page lookup failed", err);
+        if (!cancelled) setPage(1);
+      } finally {
+        if (!cancelled) {
+          dispatch(setJumpToFeature(null));
+        }
+      }
+    };
+
+    void jumpToRowPage();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [jumpToFeature, file?.asset_id, sessionId, dispatch]);
 
   const {
     data: rowsData,

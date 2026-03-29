@@ -4,9 +4,10 @@ import {
   DropdownItem,
   DropdownMenu,
   DropdownTrigger,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
+  Modal,
+  ModalBody,
+  ModalContent,
+  ModalHeader,
 } from "@heroui/react";
 import { useMutation } from "@tanstack/react-query";
 import React, { useCallback, useState } from "react";
@@ -246,26 +247,33 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
 
   const renderReasoningIcon = (reasoning: string) => (
     <div className="flex justify-end mb-1">
-      <Popover
+      <button
+        type="button"
+        className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#2C798C]/10 text-[#2C798C] hover:bg-[#2C798C]/20 transition-colors"
+        aria-label="Show reasoning"
+        onClick={() => setReasoningOpen(true)}
+      >
+        <LuBrainCircuit size={12} />
+        <span className="text-[10px] font-semibold tracking-wide">Reasoning</span>
+      </button>
+      <Modal
         isOpen={reasoningOpen}
         onOpenChange={setReasoningOpen}
-        placement="top-end"
-        showArrow
+        size="lg"
+        scrollBehavior="inside"
+        backdrop="blur"
       >
-        <PopoverTrigger>
-          <button
-            className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#2C798C]/10 text-[#2C798C] hover:bg-[#2C798C]/20 transition-colors"
-            aria-label="Show reasoning"
-          >
-            <LuBrainCircuit size={12} />
-            <span className="text-[10px] font-semibold tracking-wide">Reasoning</span>
-          </button>
-        </PopoverTrigger>
-        <PopoverContent className="max-w-sm p-3">
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Agent Reasoning</p>
-          <p className="text-xs text-gray-700 whitespace-pre-wrap leading-relaxed">{reasoning}</p>
-        </PopoverContent>
-      </Popover>
+        <ModalContent>
+          <ModalHeader className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+            Agent Reasoning
+          </ModalHeader>
+          <ModalBody className="pb-4">
+            <p className="text-xs text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
+              {reasoning}
+            </p>
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </div>
   );
 

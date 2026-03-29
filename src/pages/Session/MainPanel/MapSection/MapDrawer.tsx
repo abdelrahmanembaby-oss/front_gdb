@@ -4,14 +4,13 @@ import {
   setViewState,
   selectCurrentBasemapId,
   selectActiveThematicLoadCount,
-  selectTileServicesWarmed,
   selectVectorLayers,
   selectRasterLayers,
 } from "@/redux/slices/mapSlice";
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 import { isMapboxURL, transformMapboxUrl } from "maplibregl-mapbox-request-transformer";
-import React, { useCallback, useMemo, useRef } from "react";
+import React, { useCallback, useMemo, useRef, useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import BasemapToggle from "./BasemapToggle";
@@ -37,14 +36,18 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const currentBasemapId = useSelector(selectCurrentBasemapId);
 
   const activeThematicLoads = useSelector(selectActiveThematicLoadCount);
-  const tileServicesWarmed = useSelector(selectTileServicesWarmed);
   const vectorLayers = useSelector(selectVectorLayers);
   const rasterLayers = useSelector(selectRasterLayers);
-  const showVectorWarmup = vectorLayers.length > 0 && !tileServicesWarmed.vector;
-  const showRasterWarmup = rasterLayers.length > 0 && !tileServicesWarmed.raster;
+  const hasTileLayers = vectorLayers.length > 0 || rasterLayers.length > 0;
   const { popupInfo, handleFeatureClick, handleClosePopup } = useMapClick();
   const tracker = useMapUsageTracker(sessionId, currentBasemapId);
   const { data: publicConfig } = usePublicConfig();
+  const [showTileActivity, setShowTileActivity] = useState(false);
+
+  useEffect(() => {
+    if (isExpanded && hasTileLayers) return;
+    setShowTileActivity(false);
+  }, [isExpanded, hasTileLayers]);
 
   const vectorHost = useMemo(() => {
     try { return publicConfig?.vector_tile_server ? new URL(publicConfig.vector_tile_server).host : null; }
@@ -155,7 +158,10 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         antialias={false}
       >
         <MapEffects isExpanded={isExpanded} />
-        <TileServiceWarmupMonitor />
+        <TileServiceWarmupMonitor
+          isActive={isExpanded && hasTileLayers}
+          onLoadingChange={setShowTileActivity}
+        />
         <NavigationControl position="top-right" />
         <BasemapToggle />
         <ThematicLayers />
@@ -170,10 +176,9 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
             <span>Setting up thematic map{activeThematicLoads > 1 ? "s" : ""}…</span>
           </div>
         )}
-        {(showVectorWarmup || showRasterWarmup) && (
-          <div className="flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-xs text-gray-700 shadow-sm border border-gray-200">
+        {showTileActivity && (
+          <div className="flex items-center rounded-full bg-white/80 px-2 py-1 text-gray-600 shadow-sm border border-gray-200">
             <Spinner size="sm" />
-            <span>Preparing visualization…</span>
           </div>
         )}
       </div>

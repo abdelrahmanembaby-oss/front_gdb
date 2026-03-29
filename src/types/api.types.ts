@@ -430,6 +430,7 @@ export interface JobPerformanceReportItem {
   task_id: string;
   parent_id?: string | null;
   external_id: string;
+  executor: string;
   tool_name: string;
   intent?: string | null;
   tool_description?: string | null;

@@ -38,6 +38,7 @@ interface PerformanceItem {
   intent: string;
   user_name: string;
   job_name?: string;
+  executor: string;
   created_at: string;
   duration_seconds: number;
   estimated_cost: number;
@@ -92,6 +93,15 @@ function initials(name: string) {
     .slice(0, 2)
     .join("")
     .toUpperCase();
+}
+
+function hasDedicatedAllocation(job: Pick<PerformanceItem, "allocated_cpu" | "allocated_mem_mib">) {
+  return job.allocated_cpu > 0 && job.allocated_mem_mib > 0;
+}
+
+function formatAllocation(job: Pick<PerformanceItem, "allocated_cpu" | "allocated_mem_mib" | "executor">) {
+  if (!hasDedicatedAllocation(job)) return `${job.executor.replace("_", " ")} shared`;
+  return `${job.allocated_cpu}c · ${(job.allocated_mem_mib / 1024).toFixed(1)} GB`;
 }
 
 function avatarGradient(email: string): string {
@@ -424,15 +434,14 @@ export default function UserHierarchyReport() {
               </Chip>
             </TableCell>
             <TableCell className="text-slate-500 font-mono text-xs whitespace-nowrap">
-              {job.allocated_cpu}c · {(job.allocated_mem_mib / 1024).toFixed(1)}
-              GB
+              {formatAllocation(job)}
             </TableCell>
             <TableCell className="text-slate-500 font-mono text-xs">
               {job.duration_seconds}s
             </TableCell>
             <TableCell>
               <span className="font-bold text-slate-800">
-                ${job.estimated_cost?.toFixed(4)}
+                {job.estimated_cost === 0 && !hasDedicatedAllocation(job) ? "N/A" : `$${job.estimated_cost?.toFixed(4)}`}
               </span>
             </TableCell>
           </TableRow>

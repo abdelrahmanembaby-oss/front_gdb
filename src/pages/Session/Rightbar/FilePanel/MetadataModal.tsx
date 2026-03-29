@@ -141,9 +141,14 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
                 </h4>
                 <div className="space-y-2 bg-slate-50/50 p-3 rounded-xl border border-slate-100">
                   {rasterFactsEntries.map(([key, value]) => (
-                    <div key={key} className="flex justify-between items-start gap-4">
-                      <span className="text-[11px] font-semibold text-slate-500 capitalize shrink-0">{key.replace(/_/g, ' ')}</span>
-                      <span className="text-[11px] font-mono text-slate-800 text-right truncate max-w-[150px]" title={formatValue(value)}>
+                    <div key={key} className="grid grid-cols-[minmax(0,120px)_1fr] items-start gap-4">
+                      <span className="text-[11px] font-semibold text-slate-500 capitalize">
+                        {key.replace(/_/g, ' ')}
+                      </span>
+                      <span
+                        className="text-[11px] font-mono text-slate-800 whitespace-normal break-all leading-5"
+                        title={formatValue(value)}
+                      >
                         {formatValue(value)}
                       </span>
                     </div>

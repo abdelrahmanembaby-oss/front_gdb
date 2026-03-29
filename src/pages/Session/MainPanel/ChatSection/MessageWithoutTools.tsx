@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Popover, PopoverContent, PopoverTrigger } from "@heroui/react";
+import { Modal, ModalBody, ModalContent, ModalHeader } from "@heroui/react";
 import { LuBrainCircuit } from "react-icons/lu";
 import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
 import StreamingCursor from "../../../../components/StreamingCursor";
@@ -16,21 +16,33 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
 
   const renderReasoningIcon = (text: string) => (
     <div className="flex justify-end mb-1">
-      <Popover isOpen={reasoningOpen} onOpenChange={setReasoningOpen} placement="top-end" showArrow>
-        <PopoverTrigger>
-          <button
-            className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#2C798C]/10 text-[#2C798C] hover:bg-[#2C798C]/20 transition-colors"
-            aria-label="Show reasoning"
-          >
-            <LuBrainCircuit size={12} />
-            <span className="text-[10px] font-semibold tracking-wide">Reasoning</span>
-          </button>
-        </PopoverTrigger>
-        <PopoverContent className="max-w-sm p-3">
-          <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Agent Reasoning</p>
-          <p className="text-xs text-gray-700 whitespace-pre-wrap leading-relaxed">{text}</p>
-        </PopoverContent>
-      </Popover>
+      <button
+        type="button"
+        className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#2C798C]/10 text-[#2C798C] hover:bg-[#2C798C]/20 transition-colors"
+        aria-label="Show reasoning"
+        onClick={() => setReasoningOpen(true)}
+      >
+        <LuBrainCircuit size={12} />
+        <span className="text-[10px] font-semibold tracking-wide">Reasoning</span>
+      </button>
+      <Modal
+        isOpen={reasoningOpen}
+        onOpenChange={setReasoningOpen}
+        size="lg"
+        scrollBehavior="inside"
+        backdrop="blur"
+      >
+        <ModalContent>
+          <ModalHeader className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+            Agent Reasoning
+          </ModalHeader>
+          <ModalBody className="pb-4">
+            <p className="text-xs text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
+              {text}
+            </p>
+          </ModalBody>
+        </ModalContent>
+      </Modal>
     </div>
   );
 

@@ -1,5 +1,4 @@
-import { useRasterTileAccess, type RasterAccess } from "@/hooks/useRasterTileAccess";
-import { queryKeys } from "@/utils/queryKeys";
+import { LayerType } from "@/constants/layerTypes";
 import { useTileServerUnavailable } from "@/hooks/useTileServerUnavailable";
 import {
   removeLayer,
@@ -9,13 +8,11 @@ import {
 } from "@/redux/slices/mapSlice";
 import { getBasename } from "@/utils/files";
 import { addToast } from "@heroui/react";
-import { useQueries } from "@tanstack/react-query";
-import React, { useEffect, useMemo } from "react";
+import React from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
+import { useRasterLayerData } from "../../hooks/useRasterLayerData";
 import RasterLayer from "./RasterLayer";
-
-type RasterData = RasterAccess;
 
 const RasterLayers = React.memo(() => {
   const dispatch = useDispatch();
@@ -24,30 +21,11 @@ const RasterLayers = React.memo(() => {
   const { id: sessionId } = useParams<{ id: string }>();
   const handleTileServerUnavailable = useTileServerUnavailable();
 
-  const { fetchRasterAccess } =
-    useRasterTileAccess(sessionId);
-
-  // Raster queries for COG (Simplified)
-  const rasterQueries = useQueries({
-    queries: rasterLayers.map((layer) => ({
-      queryKey: queryKeys.raster(layer.assetId, sessionId!),
-      queryFn: async () => {
-        if (!layer.assetId) return null;
-        
-        const access = await fetchRasterAccess(layer.assetId!, {
-          throwOnError: true,
-        });
-        if (!access) {
-          throw new Error("Missing raster access");
-        }
-        return {
-          assetId: layer.assetId!,
-          token: access.token,
-          tileBaseUrl: access.tileBaseUrl,
-          metadata: access.metadata,
-        };
-      },
-      onError: (err) => {
+  const { rasterData } = useRasterLayerData({
+    sessionId,
+    rasterLayers,
+    enabled: isExpanded,
+    onError: (layer, err) => {
         if (handleTileServerUnavailable(err)) {
           return;
         } else {
@@ -58,18 +36,8 @@ const RasterLayers = React.memo(() => {
         }
         if (layer.assetId) dispatch(removeLayerProgress(layer.assetId));
         dispatch(removeLayer({ name: layer.name, assetId: layer.assetId, layerType: LayerType.RASTER }));
-      },
-      enabled: isExpanded && !!sessionId && !!layer.assetId,
-      refetchInterval: (query) => (query.state.data === null ? 5000 : false), // Poll if pending (null)
-      staleTime: Infinity,
-      gcTime: Infinity,
-    })),
+    },
   });
-
-  const rasterData = useMemo(
-    () => rasterQueries.map((q) => q.data).filter((d): d is RasterData => d !== null && d !== undefined),
-    [rasterQueries]
-  );
 
   return (
     <>
