@@ -12,7 +12,7 @@ import {
 import Leftbar from "./Leftbar/Leftbar";
 import MainPanel from "./MainPanel/MainPanel";
 import { useFileAutoRefresh } from "@/hooks/useFileAutoRefresh";
-import { SessionProvider } from "./context/SessionContext";
+import { SessionProvider } from "./context/SessionProvider";
 
 interface SessionExistsResponse {
   session_id: string;

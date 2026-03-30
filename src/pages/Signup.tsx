@@ -1,33 +1,29 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect } from "react";
 import { 
   IoFlash, 
   IoCheckmarkCircle, 
+  IoSparkles, 
   IoMailOutline, 
   IoPersonOutline, 
   IoArrowForward,
-  IoSparkles,
   IoArrowBackOutline
-} from 'react-icons/io5';
-import { TbGift } from 'react-icons/tb';
-import { FcGoogle } from 'react-icons/fc';
+} from "react-icons/io5";
+import { FcGoogle } from "react-icons/fc";
+import { TbGift } from "react-icons/tb";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { addToast } from "@heroui/react";
 import { useAuth } from '../hooks/useAuth';
-import { addToast } from '@heroui/react';
 import { SessionSelection } from '../components/login/SessionSelection';
 import { ForgotPasswordForm } from '../components/login/ForgotPasswordForm';
 import { PasswordInput } from '../components/login/PasswordInput';
 import type { LoginTab, ActiveSession } from '../components/login/types';
-import api from '../axios/Axios';
 
-const REF_KEY = 'griidai_pending_ref';
-const PASSWORD_POLICY = "Min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special.";
-const isStrongPassword = (value: string) =>
-  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(value);
+const PASSWORD_POLICY = "Minimum 8 characters, at least one letter and one number";
 
 const Signup: React.FC = () => {
-  const navigate = useNavigate();
   const { isAuthenticated, register, login, requestOtp, loginWithGoogle, sessionLimitData, clearSessionLimit } = useAuth();
-  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   
   const [mode, setMode] = useState<LoginTab>('register');
   const [isLoading, setIsLoading] = useState(false);
@@ -35,56 +31,38 @@ const Signup: React.FC = () => {
   const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
   
   const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-    referralCode: '',
-    otp: '',
-    agreeTerms: true,
+    email: "",
+    password: "",
+    confirmPassword: "",
+    firstName: "",
+    lastName: "",
+    otp: "",
+    referralCode: "",
   });
 
-  // Sync sessionLimitData from context (Google OAuth Path)
+  const refCode = searchParams.get('ref') || formData.referralCode;
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate("/session");
+    }
+  }, [isAuthenticated, navigate]);
+
+  // Handle incoming session limit from context
   useEffect(() => {
     if (sessionLimitData) {
-      setFormData(prev => ({ ...prev, email: sessionLimitData.email }));
       setActiveSessions(sessionLimitData.sessions);
       setMode("sessions");
     }
   }, [sessionLimitData]);
 
-  // Referral code logic
-  const refFromUrl = params.get('ref') || '';
-  const refCode = useMemo(() => refFromUrl || localStorage.getItem(REF_KEY) || '', [refFromUrl]);
-
-  useEffect(() => {
-    if (refFromUrl) {
-      localStorage.setItem(REF_KEY, refFromUrl);
-      setFormData(prev => ({ ...prev, referralCode: refFromUrl }));
-    } else {
-      const stored = localStorage.getItem(REF_KEY);
-      if (stored) {
-        setFormData(prev => ({ ...prev, referralCode: stored }));
-      }
-    }
-  }, [refFromUrl]);
-
   // Optional tab override from URL (?tab=referrals|login|register)
   useEffect(() => {
-    const tabParam = params.get('tab');
+    const tabParam = searchParams.get('tab');
     if (tabParam === 'referrals' || tabParam === 'login' || tabParam === 'register') {
       setMode(tabParam as LoginTab);
-      setOtpSent(false);
     }
-  }, [params]);
-
-  // Redirect if already authenticated
-  useEffect(() => {
-    if (isAuthenticated) {
-      navigate('/');
-    }
-  }, [isAuthenticated, navigate]);
+  }, [searchParams]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -94,58 +72,59 @@ const Signup: React.FC = () => {
   const onSubmit = async (e: React.FormEvent, revokeSessionId?: string) => {
     e?.preventDefault();
     setIsLoading(true);
+
     try {
-      const trimmedEmail = formData.email.trim();
+      const trimmedEmail = formData.email.trim().toLowerCase();
+
+      // --- FORGOT PASSWORD ---
+      if (mode === "forgot") {
+        await api.post("/auth/forgot-password", { email: trimmedEmail });
+        addToast({
+          title: "Check your email",
+          description: "We've sent you a password reset link.",
+          color: "primary",
+        });
+        setMode("login");
+        return;
+      }
 
       // --- LOGIN LOGIC ---
       if (mode === "login" || mode === "sessions") {
-        if (mode === "sessions" && sessionLimitData) {
-          loginWithGoogle(revokeSessionId, refCode);
-          return; 
+        if (!trimmedEmail || !formData.password) {
+          addToast({ title: "Required", description: "Email and password are required", color: "warning" });
+          return;
+        }
+        await login(trimmedEmail, formData.password, revokeSessionId);
+        return;
+      }
+
+      // --- REGISTRATION LOGIC ---
+      if (!otpSent) {
+        if (formData.password !== formData.confirmPassword) {
+          addToast({ title: "Error", description: "Passwords do not match", color: "danger" });
+          return;
         }
         
-        await login(trimmedEmail, formData.password, revokeSessionId);
-        addToast({ title: 'Welcome back!', color: 'success' });
-        navigate('/');
-      } 
-      
-      // --- REGISTER LOGIC ---
-      else if (mode === "register") {
-        if (!otpSent) {
-             if (!formData.password || !formData.firstName || !formData.confirmPassword) {
-                 addToast({ title: 'Error', description: 'Please fill in all required fields.', color: 'danger' });
-                 setIsLoading(false);
-                 return;
-             }
-             if (!isStrongPassword(formData.password)) {
-                 addToast({ title: 'Password Policy', description: PASSWORD_POLICY, color: 'warning' });
-                 setIsLoading(false);
-                 return;
-             }
-             if (formData.password !== formData.confirmPassword) {
-                 addToast({ title: 'Error', description: 'Passwords do not match.', color: 'danger' });
-                 setIsLoading(false);
-                 return;
-             }
-             await requestOtp(trimmedEmail, "register");
-             setOtpSent(true);
-             addToast({ title: 'Success', description: 'OTP sent to your email.', color: 'success' });
-        } else {
-             const referral = formData.referralCode?.trim() || refCode;
-             await register(trimmedEmail, formData.password, formData.firstName, formData.lastName, formData.otp, referral);
-             addToast({ title: 'Success', description: 'Account created successfully!', color: 'success' });
-             navigate('/');
-        }
-      } 
-      
-      // --- FORGOT PASSWORD LOGIC ---
-      else if (mode === "forgot") {
-        const { data } = await api.post<{ message: string }>("/auth/forgot-password", {
-          email: formData.email,
-        });
+        await requestOtp(trimmedEmail, "register");
+        setOtpSent(true);
         addToast({
-          title: "Email Sent",
-          description: data.message,
+          title: "OTP Sent",
+          description: "Please check your email for the verification code.",
+          color: "primary",
+        });
+      } else {
+        await register({
+          email: trimmedEmail,
+          password: formData.password,
+          first_name: formData.firstName,
+          last_name: formData.lastName,
+          otp: formData.otp,
+          referral_code: refCode || undefined
+        });
+        
+        addToast({
+          title: "Welcome!",
+          description: "Your account has been created successfully.",
           color: "success",
         });
         setFormData(prev => ({ ...prev, email: "" }));
@@ -195,12 +174,20 @@ const Signup: React.FC = () => {
     return "Get started with GriidAi in minutes";
   };
 
+  // Helper to proxy the API call since we don't want to import everything
+  const api = {
+    post: (url: string, data: any) => {
+        const ax = require('../axios/Axios').default;
+        return ax.post(url, data);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-b from-purple-50 to-white flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 font-sans">
-      <div className="max-w-6xl w-full grid lg:grid-cols-2 gap-12 items-center">
+    <div className="min-h-screen bg-gradient-to-b from-purple-50 to-white flex justify-center px-4 sm:px-6 lg:px-8 font-sans overflow-y-scroll">
+      <div className="max-w-6xl w-full grid lg:grid-cols-2 gap-12 items-start pt-12 pb-12 lg:pt-24 lg:pb-24">
         
-        {/* Left Side - Benefits (Static) */}
-        <div className="hidden lg:block space-y-8">
+        {/* Left Side - Benefits (Static & Locked) */}
+        <div className="hidden lg:block space-y-8 sticky top-12 lg:top-24">
           <div>
             <div className="inline-flex items-center gap-2 bg-purple-100 text-[#7c5cff] px-4 py-2 rounded-full text-sm font-medium mb-6">
               <IoSparkles className="w-4 h-4" />
@@ -251,305 +238,306 @@ const Signup: React.FC = () => {
           </div>
         </div>
 
-        {/* Right Side - Form */}
-        <div className="bg-white rounded-[2rem] shadow-2xl shadow-purple-500/10 border border-gray-100 overflow-hidden">
-          <div className="p-8 sm:p-12">
-            <div className="text-center mb-10">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-[#7c5cff] to-[#7337ff] rounded-2xl shadow-lg shadow-purple-500/30 mb-6">
-                <IoFlash className="text-white text-3xl" />
-              </div>
-              <h2 className="text-3xl font-bold text-gray-900 mb-2">
-                {getHeaderTitle()}
-              </h2>
-              <p className="text-gray-500">
-                {getHeaderDesc()}
-              </p>
-            </div>
-
-            {/* Mode Tabs */}
-            {mode !== "forgot" && mode !== "sessions" && (
-              <div className="mb-8">
-                <div className="flex rounded-2xl bg-gray-50 p-1 border border-gray-100">
-                  {[
-                    { key: "login", label: "Login" },
-                    { key: "register", label: "Register" },
-                    { key: "referrals", label: "Referrals" },
-                  ].map((tab) => (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => {
-                        setMode(tab.key as LoginTab);
-                        setOtpSent(false);
-                      }}
-                      className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition-all ${
-                        mode === tab.key
-                          ? "bg-white text-gray-900 shadow-sm"
-                          : "text-gray-500 hover:text-gray-700"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
+        {/* Right Side - Form (Dynamic) */}
+        <div className="w-full">
+          <div className="bg-white rounded-[2rem] shadow-2xl shadow-purple-500/10 border border-gray-100 overflow-hidden min-h-[720px] flex flex-col transition-[height] duration-300 ease-in-out">
+            <div className="p-8 sm:p-12 flex-1 flex flex-col">
+              <div className="text-center mb-10">
+                <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-[#7c5cff] to-[#7337ff] rounded-2xl shadow-lg shadow-purple-500/30 mb-6">
+                  <IoFlash className="text-white text-3xl" />
                 </div>
+                <h2 className="text-3xl font-bold text-gray-900 mb-2">
+                  {getHeaderTitle()}
+                </h2>
+                <p className="text-gray-500">
+                  {getHeaderDesc()}
+                </p>
               </div>
-            )}
 
-            {/* Session Selection Mode */}
-            {mode === 'sessions' && (
-              <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <SessionSelection
-                  sessions={activeSessions}
-                  isLoading={isLoading}
-                  onSelect={(sessionId) => onSubmit(null as any, sessionId)}
-                  onBack={() => {
-                    setMode("login");
-                    clearSessionLimit();
-                  }}
-                />
-              </div>
-            )}
-
-            {/* Forgot Password Mode */}
-            {mode === 'forgot' && (
-              <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <div className="space-y-1.5">
-                  <label className="text-sm font-semibold text-gray-700 ml-1">Email Address</label>
-                  <div className="relative">
-                    <IoMailOutline className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="email"
-                      placeholder="name@company.com"
-                      value={formData.email}
-                      onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                      className="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
-                    />
+              {/* Mode Tabs */}
+              {mode !== "forgot" && mode !== "sessions" && (
+                <div className="mb-8">
+                  <div className="flex rounded-2xl bg-gray-50 p-1 border border-gray-100">
+                    {[
+                      { key: "login", label: "Login" },
+                      { key: "register", label: "Register" },
+                      { key: "referrals", label: "Referrals" },
+                    ].map((tab) => (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        onClick={() => {
+                          setMode(tab.key as LoginTab);
+                          setOtpSent(false);
+                        }}
+                        className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition-all ${
+                          mode === tab.key
+                            ? "bg-white text-gray-900 shadow-sm"
+                            : "text-gray-500 hover:text-gray-700"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
-                <button
-                  onClick={(e) => onSubmit(e)}
-                  disabled={isLoading || !formData.email}
-                  className="w-full py-4 bg-gradient-to-r from-[#7c5cff] to-[#7337ff] text-white rounded-xl font-bold shadow-xl disabled:opacity-70"
-                >
-                  {isLoading ? 'Sending...' : 'Send Reset Link'}
-                </button>
-                <button
-                  onClick={() => setMode('login')}
-                  className="w-full text-center text-sm font-bold text-[#7c5cff] hover:underline flex items-center justify-center gap-2"
-                >
-                  <IoArrowBackOutline /> Back to Login
-                </button>
-              </div>
-            )}
+              )}
 
-            {/* Referrals Mode */}
-            {mode === "referrals" && (
-              <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <button
-                  type="button"
-                  onClick={() => navigate("/referrals")}
-                  className="w-full py-4 bg-gradient-to-r from-[#7c5cff] to-[#7337ff] text-white rounded-xl font-bold text-lg shadow-xl shadow-purple-500/25 hover:shadow-purple-500/40 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
-                >
-                  Refer & Earn Credits
-                </button>
-                <p className="text-sm text-gray-500 text-center">
-                  Share GriidAi with your network and unlock usage credits as they get started
-                </p>
-                <p className="text-xs text-gray-400 text-center">
-                  Sign in required to access referral link and history.
-                </p>
-              </div>
-            )}
-
-            {/* Referral Badge (Only in Register mode) */}
-            {refCode && mode === 'register' && (
-              <div className="mb-8 p-4 bg-green-50 border border-green-100 rounded-2xl flex items-center gap-4 animate-in fade-in slide-in-from-top-4 duration-500">
-                <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
-                  <TbGift className="text-green-600 text-xl" />
+              {/* Session Selection Mode */}
+              {mode === 'sessions' && (
+                <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+                  <SessionSelection
+                    sessions={activeSessions}
+                    isLoading={isLoading}
+                    onSelect={(sessionId) => onSubmit(null as any, sessionId)}
+                    onBack={() => {
+                      setMode("login");
+                      clearSessionLimit();
+                    }}
+                  />
                 </div>
-                <div>
-                  <p className="text-green-800 font-semibold text-sm">Referral code applied!</p>
-                  <p className="text-green-600 text-xs mt-0.5">Code: <span className="font-mono font-bold uppercase select-all cursor-pointer" title="Click to select all">{refCode}</span></p>
+              )}
 
-                </div>
-              </div>
-            )}
-
-            {(mode === 'login' || mode === 'register') && (
-              <form onSubmit={onSubmit} className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                {mode === 'register' && !otpSent && (
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-semibold text-gray-700 ml-1">First Name</label>
-                      <div className="relative group">
-                        <IoPersonOutline className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#7c5cff] transition-colors" />
-                        <input
-                          type="text"
-                          name="firstName"
-                          placeholder="John"
-                          value={formData.firstName}
-                          onChange={handleInputChange}
-                          required
-                          className="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-semibold text-gray-700 ml-1">Last Name</label>
+              {/* Forgot Password Mode */}
+              {mode === 'forgot' && (
+                <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-semibold text-gray-700 ml-1">Email Address</label>
+                    <div className="relative">
+                      <IoMailOutline className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
                       <input
-                        type="text"
-                        name="lastName"
-                        placeholder="Doe"
-                        value={formData.lastName}
-                        onChange={handleInputChange}
-                        className="w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
+                        type="email"
+                        placeholder="name@company.com"
+                        value={formData.email}
+                        onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
+                        className="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
                       />
                     </div>
                   </div>
-                )}
+                  <button
+                    onClick={(e) => onSubmit(e)}
+                    disabled={isLoading || !formData.email}
+                    className="w-full py-4 bg-gradient-to-r from-[#7c5cff] to-[#7337ff] text-white rounded-xl font-bold shadow-xl disabled:opacity-70"
+                  >
+                    {isLoading ? 'Sending...' : 'Send Reset Link'}
+                  </button>
+                  <button
+                    onClick={() => setMode('login')}
+                    className="w-full text-center text-sm font-bold text-[#7c5cff] hover:underline flex items-center justify-center gap-2"
+                  >
+                    <IoArrowBackOutline /> Back to Login
+                  </button>
+                </div>
+              )}
 
-                {!otpSent && (
-                  <>
-                    <div className="space-y-1.5">
-                      <label className="text-sm font-semibold text-gray-700 ml-1">Email Address</label>
-                      <div className="relative group">
-                        <IoMailOutline className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#7c5cff] transition-colors" />
-                        <input
-                          type="email"
-                          name="email"
-                          placeholder="name@company.com"
-                          value={formData.email}
-                          onChange={handleInputChange}
-                          required
-                          className="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
-                        />
-                      </div>
-                    </div>
+              {/* Referrals Mode */}
+              {mode === "referrals" && (
+                <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                  <button
+                    type="button"
+                    onClick={() => navigate("/referrals")}
+                    className="w-full py-4 bg-gradient-to-r from-[#7c5cff] to-[#7337ff] text-white rounded-xl font-bold text-lg shadow-xl shadow-purple-500/25 hover:shadow-purple-500/40 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
+                  >
+                    Refer & Earn Credits
+                  </button>
+                  <p className="text-sm text-gray-500 text-center">
+                    Share GriidAi with your network and unlock usage credits as they get started
+                  </p>
+                  <p className="text-xs text-gray-400 text-center">
+                    Sign in required to access referral link and history.
+                  </p>
+                </div>
+              )}
 
-                    <div className="space-y-1.5">
-                      <PasswordInput
-                        value={formData.password}
-                        onChange={(value) =>
-                          setFormData((prev) => ({ ...prev, password: value }))
-                        }
-                        autoComplete={mode === "login" ? "current-password" : "new-password"}
-                        label="Password"
-                        description={mode === "register" ? PASSWORD_POLICY : undefined}
-                      />
-                      {mode === 'login' && (
-                        <div className="flex justify-end items-center">
-                          <button
-                            type="button"
-                            onClick={() => setMode('forgot')}
-                            className="text-xs font-bold text-[#7c5cff] hover:underline"
-                          >
-                            Forgot?
-                          </button>
+              {/* Referral Badge */}
+              {refCode && mode === 'register' && (
+                <div className="mb-8 p-4 bg-green-50 border border-green-100 rounded-2xl flex items-center gap-4 animate-in fade-in slide-in-from-top-4 duration-500">
+                  <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                    <TbGift className="text-green-600 text-xl" />
+                  </div>
+                  <div>
+                    <p className="text-green-800 font-semibold text-sm">Referral code applied!</p>
+                    <p className="text-green-600 text-xs mt-0.5">Code: <span className="font-mono font-bold uppercase">{refCode}</span></p>
+                  </div>
+                </div>
+              )}
+
+              {(mode === 'login' || mode === 'register') && (
+                <form onSubmit={onSubmit} className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                  {mode === 'register' && !otpSent && (
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-sm font-semibold text-gray-700 ml-1">First Name</label>
+                        <div className="relative group">
+                          <IoPersonOutline className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#7c5cff] transition-colors" />
+                          <input
+                            type="text"
+                            name="firstName"
+                            placeholder="John"
+                            value={formData.firstName}
+                            onChange={handleInputChange}
+                            required
+                            className="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
+                          />
                         </div>
-                      )}
-                    </div>
-
-                    {mode === 'register' && (
-                      <div className="space-y-1.5">
-                        <PasswordInput
-                          value={formData.confirmPassword}
-                          onChange={(value) =>
-                            setFormData((prev) => ({ ...prev, confirmPassword: value }))
-                          }
-                          autoComplete="new-password"
-                          label="Confirm Password"
-                        />
                       </div>
-                    )}
-
-                    {mode === 'register' && (
                       <div className="space-y-1.5">
-                        <label className="text-sm font-semibold text-gray-700 ml-1">Referral Code (Optional)</label>
+                        <label className="text-sm font-semibold text-gray-700 ml-1">Last Name</label>
                         <input
                           type="text"
-                          name="referralCode"
-                          placeholder="GRIID-XXXXXX"
-                          value={formData.referralCode}
+                          name="lastName"
+                          placeholder="Doe"
+                          value={formData.lastName}
                           onChange={handleInputChange}
                           className="w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
                         />
                       </div>
-                    )}
-                  </>
-                )}
+                    </div>
+                  )}
 
-                {otpSent && (
-                  <div className="space-y-1.5 animate-in zoom-in-95 duration-300">
-                    <label className="text-sm font-semibold text-gray-700 ml-1 text-center block">Verification Code</label>
-                    <input
-                      type="text"
-                      name="otp"
-                      placeholder="Enter 6-digit code"
-                      value={formData.otp}
-                      onChange={handleInputChange}
-                      required
-                      maxLength={6}
-                      className="w-full px-4 py-4 bg-gray-50 border-2 border-[#7c5cff]/30 rounded-2xl text-center text-2xl font-bold tracking-widest focus:border-[#7c5cff] outline-none transition-all"
-                    />
-                    <p className="text-xs text-center text-gray-500 mt-2">Sent to {formData.email}</p>
-                    <button 
-                      type="button"
-                      onClick={() => setOtpSent(false)}
-                      className="text-xs font-bold text-[#7c5cff] hover:underline block mx-auto mt-4"
-                    >
-                      Change email or password
-                    </button>
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="w-full py-4 bg-gradient-to-r from-[#7c5cff] to-[#7337ff] text-white rounded-xl font-bold text-lg shadow-xl shadow-purple-500/25 hover:shadow-purple-500/40 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-70"
-                >
-                  {isLoading ? (
-                    <div className="w-6 h-6 border-3 border-white/30 border-t-white rounded-full animate-spin"></div>
-                  ) : (
+                  {!otpSent && (
                     <>
-                      {mode === 'login' ? 'Sign In' : (otpSent ? 'Verify & Finish' : 'Create Account')}
-                      {!otpSent && <IoArrowForward className="text-xl" />}
+                      <div className="space-y-1.5">
+                        <label className="text-sm font-semibold text-gray-700 ml-1">Email Address</label>
+                        <div className="relative group">
+                          <IoMailOutline className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#7c5cff] transition-colors" />
+                          <input
+                            type="email"
+                            name="email"
+                            placeholder="name@company.com"
+                            value={formData.email}
+                            onChange={handleInputChange}
+                            required
+                            className="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <PasswordInput
+                          value={formData.password}
+                          onChange={(value) =>
+                            setFormData((prev) => ({ ...prev, password: value }))
+                          }
+                          autoComplete={mode === "login" ? "current-password" : "new-password"}
+                          label="Password"
+                          description={mode === "register" ? PASSWORD_POLICY : undefined}
+                        />
+                        {mode === 'login' && (
+                          <div className="flex justify-end items-center">
+                            <button
+                              type="button"
+                              onClick={() => setMode('forgot')}
+                              className="text-xs font-bold text-[#7c5cff] hover:underline"
+                            >
+                              Forgot?
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {mode === 'register' && (
+                        <div className="space-y-1.5">
+                          <PasswordInput
+                            value={formData.confirmPassword}
+                            onChange={(value) =>
+                              setFormData((prev) => ({ ...prev, confirmPassword: value }))
+                            }
+                            autoComplete="new-password"
+                            label="Confirm Password"
+                          />
+                        </div>
+                      )}
+
+                      {mode === 'register' && (
+                        <div className="space-y-1.5">
+                          <label className="text-sm font-semibold text-gray-700 ml-1">Referral Code (Optional)</label>
+                          <input
+                            type="text"
+                            name="referralCode"
+                            placeholder="GRIID-XXXXXX"
+                            value={formData.referralCode}
+                            onChange={handleInputChange}
+                            className="w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
+                          />
+                        </div>
+                      )}
                     </>
                   )}
-                </button>
 
-                <div className="mt-8">
-                  <div className="relative">
-                    <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-100"></div></div>
-                    <div className="relative flex justify-center text-sm"><span className="px-4 bg-white text-gray-400 uppercase tracking-widest text-xs font-bold">Or continue with</span></div>
+                  {otpSent && (
+                    <div className="space-y-1.5 animate-in zoom-in-95 duration-300">
+                      <label className="text-sm font-semibold text-gray-700 ml-1 text-center block">Verification Code</label>
+                      <input
+                        type="text"
+                        name="otp"
+                        placeholder="Enter 6-digit code"
+                        value={formData.otp}
+                        onChange={handleInputChange}
+                        required
+                        maxLength={6}
+                        className="w-full px-4 py-4 bg-gray-50 border-2 border-[#7c5cff]/30 rounded-2xl text-center text-2xl font-bold tracking-widest focus:border-[#7c5cff] outline-none transition-all"
+                      />
+                      <p className="text-xs text-center text-gray-500 mt-2">Sent to {formData.email}</p>
+                      <button 
+                        type="button"
+                        onClick={() => setOtpSent(false)}
+                        className="text-xs font-bold text-[#7c5cff] hover:underline block mx-auto mt-4"
+                      >
+                        Change email or password
+                      </button>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full py-4 bg-gradient-to-r from-[#7c5cff] to-[#7337ff] text-white rounded-xl font-bold text-lg shadow-xl shadow-purple-500/25 hover:shadow-purple-500/40 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-70"
+                  >
+                    {isLoading ? (
+                      <div className="w-6 h-6 border-3 border-white/30 border-t-white rounded-full animate-spin"></div>
+                    ) : (
+                      <>
+                        {mode === 'login' ? 'Sign In' : (otpSent ? 'Verify & Finish' : 'Create Account')}
+                        {!otpSent && <IoArrowForward className="text-xl" />}
+                      </>
+                    )}
+                  </button>
+
+                  <div className="mt-8">
+                    <div className="relative">
+                      <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-100"></div></div>
+                      <div className="relative flex justify-center text-sm"><span className="px-4 bg-white text-gray-400 uppercase tracking-widest text-xs font-bold">Or continue with</span></div>
+                    </div>
+
+                    <div className="mt-6">
+                      <button
+                        type="button"
+                        onClick={() => loginWithGoogle(undefined, mode === 'register' ? refCode : undefined)}
+                        className="w-full flex items-center justify-center gap-3 px-4 py-3.5 border-2 border-gray-50 rounded-xl font-semibold text-gray-700 hover:bg-gray-50 hover:border-gray-100 transition-all"
+                      >
+                        <FcGoogle className="text-2xl" />
+                        {mode === 'register' ? 'Sign up with Google' : 'Sign in with Google'}
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="mt-6">
+                  <p className="mt-10 text-center text-sm text-gray-500">
+                    {mode === 'login' ? "Don't have an account?" : "Already have an account?"}{' '}
                     <button
                       type="button"
-                      onClick={() => loginWithGoogle(undefined, mode === 'register' ? refCode : undefined)}
-                      className="w-full flex items-center justify-center gap-3 px-4 py-3.5 border-2 border-gray-50 rounded-xl font-semibold text-gray-700 hover:bg-gray-50 hover:border-gray-100 transition-all"
+                      onClick={() => {
+                        setMode(mode === 'login' ? 'register' : 'login');
+                        setOtpSent(false);
+                      }}
+                      className="text-[#7c5cff] font-bold hover:underline ml-1"
                     >
-                      <FcGoogle className="text-2xl" />
-                      {mode === 'register' ? 'Sign up with Google' : 'Sign in with Google'}
+                      {mode === 'login' ? 'Sign up' : 'Sign in'}
                     </button>
-                  </div>
-                </div>
-
-                <p className="mt-10 text-center text-sm text-gray-500">
-                  {mode === 'login' ? "Don't have an account?" : "Already have an account?"}{' '}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode(mode === 'login' ? 'register' : 'login');
-                      setOtpSent(false);
-                    }}
-                    className="text-[#7c5cff] font-bold hover:underline ml-1"
-                  >
-                    {mode === 'login' ? 'Sign up' : 'Sign in'}
-                  </button>
-                </p>
-              </form>
-            )}
+                  </p>
+                </form>
+              )}
+            </div>
           </div>
         </div>
       </div>
