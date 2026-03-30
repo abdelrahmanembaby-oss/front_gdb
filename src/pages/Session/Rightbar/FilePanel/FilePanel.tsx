@@ -24,6 +24,7 @@ import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
 import { classifyFile, filterToPrimaryFiles, getBasename, getStem } from "../../../../utils/files";
 import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
+import { LayerType } from "../../../../constants/layerTypes";
 import { FileSection } from "./FileSection";
 import { useFileDownload } from "./hooks/useFileDownload";
 import { useFileOperations } from "./hooks/useFileOperations";
@@ -153,7 +154,11 @@ const FilePanel = () => {
   }, [allFiles, allMapConfigs, searchQuery, activeFilter, supportedFormats]);
 
   const selectedLayerKeys = useMemo(() => {
-    return new Set(selectedLayers.map((layer) => layer.assetId));
+    return new Set(
+      selectedLayers
+        .filter(l => l.layerType !== LayerType.THEMATIC)
+        .map(l => l.assetId)
+    );
   }, [selectedLayers]);
 
   const confirmDelete = async () => {

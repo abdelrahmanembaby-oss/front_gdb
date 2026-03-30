@@ -50,14 +50,8 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
     };
   }, [map]);
 
-  // 1. Get access token/metadata, but prefer the backend-authored tile URL from the map config.
-  const { url: accessUrl, token, isLoading: loadingTiles } = useVectorTileSource(asset_id, sessionId);
-  const sourceUrl = useMemo(() => {
-    const configuredUrl =
-      mapConfig.tile_url ||
-      Object.values(maplibre?.sources || {})[0]?.url;
-    return configuredUrl || accessUrl;
-  }, [accessUrl, mapConfig.tile_url, maplibre?.sources]);
+  // 1. Always resolve tile URL from the live access endpoint — never from stored mapConfig.
+  const { url: sourceUrl, token, isLoading: loadingTiles } = useVectorTileSource(asset_id, sessionId);
 
   useEffect(() => {
     if (!token || !sourceUrl) return;
