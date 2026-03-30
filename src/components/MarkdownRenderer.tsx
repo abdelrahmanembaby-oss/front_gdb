@@ -45,17 +45,27 @@ export function MarkdownRenderer({ children }: MarkdownRendererProps) {
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeRaw]}
         components={{
-          p({ node, ...props }: any) {
-            return <div className="markdown-paragraph" {...props} />;
+          a({ node, children, ...props }: any) {
+            return (
+              <a 
+                target="_blank" 
+                rel="noopener noreferrer" 
+                className="text-[#2C798C] hover:underline font-semibold" 
+                {...props}
+              >
+                {children}
+              </a>
+            );
           },
           code({ node, inline, className, children, ...props }: any) {
             const match = /language-(\w+)/.exec(className || "");
 
-            if (!inline) {
+            // Only use high-contrast CodeBlock for block-level code that has a specified language
+            if (!inline && match) {
               return (
                 <CodeBlock
                   code={String(children).replace(/\n$/, "")}
-                  language={match ? match[1] : "text"}
+                  language={match[1]}
                   className={className}
                   {...props}
                 />

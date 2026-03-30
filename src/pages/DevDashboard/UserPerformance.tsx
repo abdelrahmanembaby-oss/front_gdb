@@ -229,7 +229,7 @@ export default function UserHierarchyReport() {
   } = useQuery({
     queryKey: ["performance", startDate, endDate],
     queryFn: async () => {
-      const res = await api.post("/dev/reports/performance", {
+      const res = await api.post("/admin/reports/performance", {
         start_date: new Date(`${startDate}T00:00:00Z`).toISOString(),
         end_date: new Date(`${endDate}T23:59:59Z`).toISOString(),
         page: 1,

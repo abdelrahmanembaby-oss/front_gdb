@@ -134,7 +134,7 @@ export default function DevUsage() {
     queryKey: ["llm-usage-report", appliedFilters],
     queryFn: async () => {
       const res = await api.post<LLMUsageRangeReportResponse>(
-        "/dev/llm-usage/range-report",
+        "/admin/llm-usage/range-report",
         appliedFilters as RangePayload,
       );
       return res.data;
@@ -354,7 +354,7 @@ export default function DevUsage() {
                   const payload = getRangePayload();
 
                   const res = await api.post(
-                    "/dev/llm-usage/prompt-csv",
+                    "/admin/llm-usage/prompt-csv",
                     payload,
                     { responseType: "blob" },
                   );

@@ -184,7 +184,7 @@ export default function DevPerformance() {
   const { data: jobs } = useQuery({
     queryKey: ["jobs-active"],
     queryFn: async () => {
-      const res = await api.get<Job[]>("/dev/jobs", { params: { active_only: true } });
+      const res = await api.get<Job[]>("/admin/jobs", { params: { active_only: true } });
       return res.data;
     },
   });
@@ -202,7 +202,7 @@ export default function DevPerformance() {
         page: pageFromUrl,
         page_size: pageSizeFromUrl,
       };
-      const res = await api.post<PaginatedJobPerformanceResponse>("/dev/reports/performance", payload);
+      const res = await api.post<PaginatedJobPerformanceResponse>("/admin/reports/performance", payload);
       return res.data;
     },
     enabled: isQueryEnabled,
@@ -222,7 +222,7 @@ export default function DevPerformance() {
         page: 1,
         page_size: 100
       };
-      const res = await api.post<PaginatedJobPerformanceResponse>("/dev/reports/performance", payload);
+      const res = await api.post<PaginatedJobPerformanceResponse>("/admin/reports/performance", payload);
       setSubtasksCache(prev => ({ ...prev, [parentId]: res.data.items }));
     } catch (err) {
       console.error("Failed to fetch subtasks:", err);

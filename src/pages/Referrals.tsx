@@ -26,7 +26,7 @@ import {
   Textarea,
   useDisclosure
 } from "@heroui/react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { 
   TbArrowLeft, 
@@ -46,6 +46,7 @@ const ReferralsPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { isOpen, onOpen, onClose } = useDisclosure();
+  const queryClient = useQueryClient();
   
   const [inviteEmail, setInviteEmail] = React.useState("");
   const [personalMessage, setPersonalMessage] = React.useState("");
@@ -57,6 +58,7 @@ const ReferralsPage: React.FC = () => {
       const { data } = await api.get("/referrals/stats");
       return data;
     },
+    refetchInterval: 30000, // Refresh every 30 seconds
   });
 
   // 2. Fetch Referral History
@@ -66,6 +68,7 @@ const ReferralsPage: React.FC = () => {
       const { data } = await api.get("/referrals/history");
       return data;
     },
+    refetchInterval: 30000, // Refresh every 30 seconds
   });
 
   // 3. Fetch Referral Link
@@ -102,6 +105,8 @@ const ReferralsPage: React.FC = () => {
         });
         setInviteEmail("");
         setPersonalMessage("");
+        queryClient.invalidateQueries({ queryKey: ["referralStats"] });
+        queryClient.invalidateQueries({ queryKey: ["referralHistory"] });
         onClose();
       } else {
         addToast({

@@ -82,7 +82,7 @@ export default function UserUsageReport() {
     try {
       const range = getRangePayload();
       const res = await api.post<LLMUsageSessionPromptsResponse>(
-        "/dev/llm-usage/session-prompts",
+        "/admin/llm-usage/session-prompts",
         {
           ...range,
           user_id: userId,
@@ -132,7 +132,7 @@ export default function UserUsageReport() {
     queryFn: async () => {
       const range = getRangePayload();
       const res = await api.post<LLMUsageRangeReportResponse>(
-        "/dev/llm-usage/range-report",
+        "/admin/llm-usage/range-report",
         {
           ...range,
           user_id: userId,
@@ -154,7 +154,7 @@ export default function UserUsageReport() {
     queryKey: ["llm-usage-sessions", userId, startDate, endDate, sessionPage, sessionPageSize],
     queryFn: async () => {
       const range = getRangePayload();
-      const res = await api.post<LLMUsageSessionListResponse>("/dev/llm-usage/sessions", {
+      const res = await api.post<LLMUsageSessionListResponse>("/admin/llm-usage/sessions", {
         ...range,
         user_id: userId,
         page: sessionPage,

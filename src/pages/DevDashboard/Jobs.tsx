@@ -55,7 +55,7 @@ export default function Jobs() {
         base_fee: number;
         default_memory_mib: number;
         default_cpu: number;
-      }>("/dev/config/defaults");
+      }>("/admin/config/defaults");
       return res.data;
     },
   });
@@ -95,14 +95,14 @@ export default function Jobs() {
   const { data: jobs, isLoading, isFetching } = useQuery({
     queryKey: ["jobs"],
     queryFn: async () => {
-      const res = await api.get<Job[]>("/dev/jobs");
+      const res = await api.get<Job[]>("/admin/jobs");
       return res.data;
     },
   });
 
   const createMutation = useMutation({
     mutationFn: async (payload: JobCreateRequest) => {
-      const res = await api.post("/dev/jobs", payload);
+      const res = await api.post("/admin/jobs", payload);
       return res.data;
     },
     onSuccess: () => {
@@ -117,7 +117,7 @@ export default function Jobs() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, payload }: { id: number, payload: JobUpdateRequest }) => {
-      const res = await api.put(`/dev/jobs/${id}`, payload);
+      const res = await api.put(`/admin/jobs/${id}`, payload);
       return res.data;
     },
     onSuccess: () => {
@@ -132,7 +132,7 @@ export default function Jobs() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
-      await api.delete(`/dev/jobs/${id}`);
+      await api.delete(`/admin/jobs/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["jobs"] });
@@ -543,4 +543,6 @@ export default function Jobs() {
       </div>
     </div>
   );
+}
+ );
 }

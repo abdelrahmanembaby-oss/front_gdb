@@ -87,7 +87,7 @@ export default function ThirdPartyGovernanceHub() {
       if (statusFilter !== "all") params.status = statusFilter;
       if (searchTerm) params.q = searchTerm;
 
-      const res = await api.get<PaginatedDependencyResponse>("/dev/dependencies", { params });
+      const res = await api.get<PaginatedDependencyResponse>("/admin/dependencies", { params });
       return res.data;
     },
   });
@@ -95,9 +95,9 @@ export default function ThirdPartyGovernanceHub() {
   const saveMutation = useMutation({
     mutationFn: async ({ id, data }: { id?: number; data: DependencyUpdateRequest | DependencyCreateRequest }) => {
       if (id) {
-        return api.patch(`/dev/dependencies/${id}`, data);
+        return api.patch(`/admin/dependencies/${id}`, data);
       }
-      return api.post("/dev/dependencies", data);
+      return api.post("/admin/dependencies", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["third-party-governance-registry"] });
@@ -120,7 +120,7 @@ export default function ThirdPartyGovernanceHub() {
 
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
-      return api.delete(`/dev/dependencies/${id}`);
+      return api.delete(`/admin/dependencies/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["third-party-governance-registry"] });

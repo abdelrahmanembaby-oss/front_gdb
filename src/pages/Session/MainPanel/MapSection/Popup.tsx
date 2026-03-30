@@ -201,86 +201,66 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
           )}
 
           {showRaster && (
-            <div className="pt-1">
-              <div className="flex items-center space-x-2 mb-3">
+            <div className="pt-1 space-y-4">
+              <div className="flex items-center space-x-2 mb-1">
                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 <span className="font-bold text-[13px] text-gray-800 uppercase tracking-tight">
                   Pixel Values
                 </span>
               </div>
               
-              <table className="min-w-full divide-y divide-gray-100">
-                  <thead className="bg-gray-50/80">
-                    <tr>
-                      <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-500 uppercase tracking-wider">Layer</th>
-                      <th className="px-3 py-2 text-right text-[10px] font-bold text-gray-500 uppercase tracking-wider">DN Value</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-50">
-                    {rasterValues.length === 0 && isRasterLoading && (
-                      <tr>
-                        <td colSpan={2} className="px-4 py-6">
-                          <div className="flex flex-col items-center justify-center space-y-2">
-                            <Spinner size="sm" color="success" />
-                            <span className="text-[11px] font-medium text-gray-400">Sampling rasters...</span>
-                          </div>
-                        </td>
-                      </tr>
+              {rasterValues.length === 0 && isRasterLoading && (
+                <div className="flex flex-col items-center justify-center py-6 space-y-2">
+                  <Spinner size="sm" color="success" />
+                  <span className="text-[11px] font-medium text-gray-400">Sampling rasters...</span>
+                </div>
+              )}
+
+              {rasterValues.map((row) => (
+                <div key={row.name} className="space-y-1.5">
+                  <div className="flex justify-between items-center px-1">
+                    <span className="text-[11px] font-bold text-slate-700 truncate max-w-[180px]" title={row.name}>
+                      {getBasename(row.name)}
+                    </span>
+                    {isRasterLoading && (
+                      <Spinner size="sm" color="success" className="scale-75 origin-right" />
                     )}
-                    
-                    {rasterValues.map((row) => {
-                      if (isRasterLoading) {
-                        return (
-                          <tr key={row.name}>
-                            <td className="px-3 py-2 text-[11px] text-gray-700 font-medium truncate max-w-[140px]" title={row.name}>
-                              {getBasename(row.name)}
-                            </td>
-                            <td className="px-3 py-2 text-right">
-                              <div className="flex justify-end">
-                                <Spinner size="sm" color="success" className="scale-75 origin-right" />
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      }
+                  </div>
 
-                      if (!row.bands || row.bands.length === 0) {
-                        return (
-                          <tr key={row.name}>
-                            <td className="px-3 py-2 text-[11px] text-gray-700 font-medium truncate max-w-[140px]" title={row.name}>
-                              {getBasename(row.name)}
+                  <table className="min-w-full divide-y divide-gray-100 border border-gray-50 rounded-lg overflow-hidden bg-white/40">
+                    <thead className="bg-gray-50/80">
+                      <tr>
+                        <th className="px-3 py-1.5 text-left text-[9px] font-bold text-gray-400 uppercase tracking-wider">Band</th>
+                        <th className="px-3 py-1.5 text-right text-[9px] font-bold text-gray-400 uppercase tracking-wider">Value</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-50">
+                      {!row.bands || row.bands.length === 0 ? (
+                        <tr>
+                          <td colSpan={2} className="px-3 py-2 text-center text-[11px] text-gray-400 italic">
+                            {isRasterLoading ? "Loading..." : "No data"}
+                          </td>
+                        </tr>
+                      ) : (
+                        row.bands.map((band, idx) => (
+                          <tr key={`${row.name}-${band.name}-${idx}`} className="hover:bg-gray-50/50 transition-colors">
+                            <td className="px-3 py-1.5 text-[10px] text-gray-500 font-medium">
+                              {band.name || `Band ${idx + 1}`}
                             </td>
-                            <td className="px-3 py-2 text-right text-[11px] text-gray-400 italic">No data</td>
-                          </tr>
-                        );
-                      }
-
-                      return row.bands.map((band, idx) => {
-                        const isFirst = idx === 0;
-                        const isMultiBand = row.bands.length > 1;
-                        return (
-                          <tr key={`${row.name}-${band.name}-${idx}`} className={isFirst ? "bg-white" : "bg-gray-50/30"}>
-                            <td className="px-3 py-2 text-[11px] text-gray-700 truncate max-w-[130px]" title={getBasename(row.name)}>
-                              {isFirst ? (
-                                <span className="font-semibold text-gray-800">{getBasename(row.name)}</span>
-                              ) : null}
-                            </td>
-                            <td className="px-3 py-2 text-right whitespace-nowrap">
-                              <span className="font-bold text-xs text-gray-900">
+                            <td className="px-3 py-1.5 text-right whitespace-nowrap">
+                              <span className="font-bold text-[11px] text-gray-900">
                                 {Number.isFinite(band.value) ? (
                                   Number.isInteger(band.value) ? band.value : band.value.toFixed(4)
                                 ) : "No data"}
                               </span>
-                              {isMultiBand && (
-                                <span className="text-gray-400 ml-1.5 text-[9px] font-medium">({band.name})</span>
-                              )}
                             </td>
                           </tr>
-                        );
-                      });
-                    })}
-                  </tbody>
-                </table>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
             </div>
           )}
           

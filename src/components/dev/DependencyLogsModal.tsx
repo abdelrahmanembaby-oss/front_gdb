@@ -46,7 +46,7 @@ export default function DependencyLogsModal({
     queryFn: async () => {
       if (!dependency?.id) return null;
       const res = await api.get<PaginatedDependencyUsageLogResponse>(
-        `/dev/dependencies/${dependency.id}/logs`,
+        `/admin/dependencies/${dependency.id}/logs`,
         {
           params: {
             page,

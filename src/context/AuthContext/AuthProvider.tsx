@@ -177,6 +177,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       // Always clear local state regardless of server response
       persist(null, null);
       queryClient.clear();
+      localStorage.removeItem("griidai_pending_ref");
       navigate("/", { replace: true });
     }
   }, [persist, queryClient, navigate]);

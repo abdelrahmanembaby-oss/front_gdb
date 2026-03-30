@@ -45,8 +45,13 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
   
   const rasterFactsEntries = Object.entries(rasterFacts)
     .filter(([key, value]) => value !== null && value !== undefined)
-    .filter(([key]) => key !== "bounds_wgs84")
+    .filter(([key]) => !["bounds_wgs84", "width", "height"].includes(key))
     .map(([key, value]) => [key, value]);
+
+  // Add combined dimensions if both exist
+  if (rasterFacts.width && rasterFacts.height) {
+    rasterFactsEntries.unshift(["dimensions", `${rasterFacts.width} x ${rasterFacts.height}`]);
+  }
 
   const formatValue = (value: any) => {
     if (Array.isArray(value)) {
@@ -65,7 +70,7 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
     "join_field", "geom_col",
     "layer_name", "asset_role", "is_logical", "root_asset_id",
     "parent_asset_id", "container_asset_id",
-    "sample_row", "geometry_bbox", "bbox"
+    "sample_row", "geometry_bbox", "bbox", "dtypes"
   ];
 
   const generalInfo = Object.entries({

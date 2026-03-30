@@ -12,7 +12,7 @@ interface ProtectedRouteProps {
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   allowedRoles = [],
-  redirectTo = "/signup",
+  redirectTo = "/login",
 }) => {
   const { isAuthenticated, isLoading, hasRole } = useAuth();
 

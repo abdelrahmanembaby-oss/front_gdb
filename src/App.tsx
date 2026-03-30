@@ -84,6 +84,7 @@ const App = () => {
             }
           />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/login" element={<Navigate to="/signup?tab=login" replace />} />
           <Route
             path="/devdashboard"
             element={

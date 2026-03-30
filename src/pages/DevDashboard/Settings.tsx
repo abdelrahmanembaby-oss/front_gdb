@@ -73,7 +73,7 @@ export default function DevDashboardSettings() {
   const { data: configs, isLoading, isFetching } = useQuery<SystemConfig[]>({
     queryKey: ["admin-configs"],
     queryFn: async () => {
-      const res = await api.get("/dev/admin/configs");
+      const res = await api.get("/admin/configs");
       return res.data;
     },
   });
@@ -91,7 +91,7 @@ export default function DevDashboardSettings() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ key, value }: { key: string; value: any }) => {
-      await api.patch(`/dev/admin/configs/${key}`, { value });
+      await api.patch(`/admin/configs/${key}`, { value });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-configs"] });

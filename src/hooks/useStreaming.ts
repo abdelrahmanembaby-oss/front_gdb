@@ -390,34 +390,22 @@ export const useStreaming = ({
           case "on_tool_end": {
             const toolCallId = event.data.tool_call_id;
 
-            // Only create a new placeholder if there isn't one already.
-            // This prevents orphaned empty messages when multiple tools complete
-            // in quick succession (parallel tool calls).
-            const needsPlaceholder = !state.currentMessageId;
-            const nextAiMsg = needsPlaceholder
-              ? createBaseMessage({}, event.data.created_at)
-              : null;
+            if (event.data?.output) {
+              const toolMsg: Message = {
+                id: crypto.randomUUID(),
+                type: "tool",
+                content: event.data.output,
+                tool_call_id: toolCallId,
+                name: event.data?.name,
+                additional_kwargs: {
+                  created_at: event.data.created_at || new Date().toISOString(),
+                },
+              };
+              updateSessionMessages(targetSessionId, (prev) => [...prev, toolMsg]);
+            }
 
-            updateSessionMessages(targetSessionId, (prev) => {
-              // Step 1: optionally append the tool output message
-              const withTool = event.data?.output
-                ? [
-                    ...prev,
-                    {
-                      id: crypto.randomUUID(),
-                      type: "tool" as const,
-                      content: event.data.output,
-                      tool_call_id: toolCallId,
-                      name: event.data?.name,
-                      additional_kwargs: {
-                        created_at: event.data.created_at || new Date().toISOString(),
-                      },
-                    },
-                  ]
-                : prev;
-
-              // Step 2: clear isAnalyzing on the parent message
-              const withUpdated = withTool.map((msg) =>
+            updateSessionMessages(targetSessionId, (prev) =>
+              prev.map((msg) =>
                 msg.tool_calls?.some((tc) => tc.id === toolCallId)
                   ? {
                       ...msg,
@@ -425,19 +413,17 @@ export const useStreaming = ({
                       additional_kwargs: {
                         ...msg.additional_kwargs,
                         created_at:
-                          event.data.created_at || msg.additional_kwargs?.created_at,
+                          event.data.created_at ||
+                          msg.additional_kwargs?.created_at,
                       },
                     }
                   : msg
-              );
+              )
+            );
 
-              // Step 3: optionally append the new AI placeholder
-              return nextAiMsg ? [...withUpdated, nextAiMsg] : withUpdated;
-            });
-
-            if (nextAiMsg) {
-              state.currentMessageId = nextAiMsg.id;
-            }
+            const nextAiMsg = createBaseMessage({}, event.data.created_at);
+            updateSessionMessages(targetSessionId, (prev) => [...prev, nextAiMsg]);
+            state.currentMessageId = nextAiMsg.id;
             state.currentMessageHasTools = false;
             return;
           }
