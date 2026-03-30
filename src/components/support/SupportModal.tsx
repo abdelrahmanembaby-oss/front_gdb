@@ -149,7 +149,7 @@ export default function SupportModal({ isOpen, onClose }: Props) {
             </h2>
             <p className="text-sm leading-6 text-default-500 font-normal max-w-3xl">
               Fill in the required details below. Your support request will be
-              submitted directly to the GriidAI support team.
+              submitted directly to the GriidAi support team.
             </p>
           </ModalHeader>
 

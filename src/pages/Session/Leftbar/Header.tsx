@@ -28,7 +28,7 @@ const LeftbarHeader = ({ toggleCollapse }: LeftbarHeaderProps) => {
               onClick={() => dispatch(setActivePanel(null))}
               className="text-[#2C798C] cursor-pointer flex items-center gap-2 rounded-lg transition-colors duration-200 w-fit"
             >
-              <img src="/logo.png" alt="GriidAI Logo" className="h-7 w-auto" />
+              <img src="/logo.png" alt="GriidAi Logo" className="h-7 w-auto" />
               <span className="font-raleway text-xl font-bold whitespace-nowrap">
                 GriidAi
                 <sup className="italic text-[10px] ml-0.5">TM</sup>

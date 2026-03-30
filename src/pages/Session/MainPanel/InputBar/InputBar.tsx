@@ -304,7 +304,7 @@ const InputBar = React.memo(() => {
             </span>
           )}
           <p className="flex-1 text-center text-xs text-[#2C798C]">
-            GriidAI can make mistakes. Consider checking important information.
+            GriidAi can make mistakes. Consider checking important information.
           </p>
         </div>
       </div>

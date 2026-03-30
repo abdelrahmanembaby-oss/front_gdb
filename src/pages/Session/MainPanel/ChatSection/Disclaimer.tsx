@@ -43,7 +43,7 @@ const Disclaimer: React.FC<DisclaimerProps> = ({ onCreateSession, isCreatingSess
         />
         <div className="space-y-1">
           <h1 className="text-4xl font-extrabold text-gray-800 tracking-tight">
-            Welcome to GriidAI
+            Welcome to GriidAi
           </h1>
           <p className="text-base text-gray-500 font-medium">
             Simplify Spatial Engineering with AI

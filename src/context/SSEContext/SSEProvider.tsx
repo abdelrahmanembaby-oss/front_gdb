@@ -19,6 +19,12 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
   const API_BASE_URL = config.apiBaseUrl;
   const eventSourceRef = useRef<EventSource | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
+  
+  // Track the last event ID to resume the stream after reconnection
+  const lastEventIdRef = useRef<string | null>(null);
+  
+  // Track retry count for exponential backoff
+  const retryCountRef = useRef<number>(0);
 
   const subscribe = useCallback((handler: MessageHandler) => {
     listenersRef.current.push(handler);
@@ -32,37 +38,37 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
     const token = localStorage.getItem("access_token");
     if (!token) return;
     
-    const esUrl = `${API_BASE_URL}/sse?token=${token}`;
+    // Append last_id to the URL so the backend knows where to resume
+    let esUrl = `${API_BASE_URL}/sse?token=${token}`;
+    if (lastEventIdRef.current) {
+      esUrl += `&last_id=${lastEventIdRef.current}`;
+    }
+
     const es = new EventSource(esUrl);
     eventSourceRef.current = es;
 
     es.onopen = () => {
+      setIsConnected(true);
+      setStreamStatus("connected");
+      setStreamError(null);
+      retryCountRef.current = 0; // Reset retry count on successful connection
     };
 
     es.onmessage = (event) => {
+      // Browser automatically provides lastEventId if the server sent an 'id:' field
+      if (event.lastEventId) {
+        lastEventIdRef.current = event.lastEventId;
+      }
+
       try {
         const data = JSON.parse(event.data);
 
+        // Built-in Stream Events
         if (data.event_type === SSEEventType.CONNECTED) {
           setIsConnected(true);
           setStreamStatus("connected");
           setStreamError(null);
-          return;
-        }
-        if (data.event_type === SSEEventType.STREAM_ERROR) {
-          setIsConnected(true);
-          setStreamStatus("degraded");
-          setStreamError(
-            typeof data.message === "string"
-              ? data.message
-              : "Stream paused; retrying."
-          );
-          return;
-        }
-        if (data.event_type === SSEEventType.STREAM_RESTORED) {
-          setIsConnected(true);
-          setStreamStatus("connected");
-          setStreamError(null);
+          retryCountRef.current = 0; // Reset retry count on successful message
           return;
         }
 
@@ -83,16 +89,24 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
       console.error("SSE error:", err);
       setIsConnected(false);
       setStreamStatus("disconnected");
+      
       if (reconnectTimerRef.current) {
         window.clearTimeout(reconnectTimerRef.current);
       }
+      
+      // HYBRID BACKOFF LOGIC
+      // 1st Retry: 1s, 2nd: 2s, 3rd: 5s, 4th+: Cap at 10s
+      const backoffDelays = [1000, 2000, 5000, 10000];
+      const delay = backoffDelays[Math.min(retryCountRef.current, backoffDelays.length - 1)];
+      
+      retryCountRef.current += 1;
+      
       reconnectTimerRef.current = window.setTimeout(() => {
         eventSourceRef.current?.close();
         eventSourceRef.current = null;
-        setStreamError("Reconnecting stream...");
-        setStreamStatus("disconnected");
+        setStreamError(retryCountRef.current > 1 ? `Reconnecting in ${delay/1000}s...` : "Reconnecting stream...");
         openEventSource();
-      }, 5000);
+      }, delay);
     };
   }, [API_BASE_URL, isAuthenticated]);
 
@@ -112,10 +126,10 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => {
       eventSourceRef.current?.close();
       eventSourceRef.current = null;
-      // We do not clear listeners on re-connect so subscribers survive
       setIsConnected(false);
       setStreamStatus("disconnected");
       setStreamError(null);
+      retryCountRef.current = 0;
       if (reconnectTimerRef.current) {
         window.clearTimeout(reconnectTimerRef.current);
         reconnectTimerRef.current = null;
@@ -131,6 +145,7 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
         streamError,
         subscribe,
         reconnect: () => {
+          retryCountRef.current = 0; // Manual reconnect resets backoff
           if (reconnectTimerRef.current) {
             window.clearTimeout(reconnectTimerRef.current);
             reconnectTimerRef.current = null;

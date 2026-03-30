@@ -35,7 +35,7 @@ export default function NotFound() {
             </div>
             
             <div className="mt-8 text-slate-400 text-sm font-medium">
-                &copy; {new Date().getFullYear()} GriidAI &bull; Error Code: PAGE_NOT_FOUND
+                &copy; {new Date().getFullYear()} GriidAi &bull; Error Code: PAGE_NOT_FOUND
             </div>
         </div>
     );

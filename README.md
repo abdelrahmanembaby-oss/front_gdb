@@ -1,6 +1,6 @@
-# GriidAI Frontend
+# GriidAi Frontend
 
-The modern, interactive web interface for the GriidAI platform. Built with React, TypeScript, and Vite, it provides a high-performance geospatial workbench for data engineering and AI-driven analysis.
+The modern, interactive web interface for the GriidAi platform. Built with React, TypeScript, and Vite, it provides a high-performance geospatial workbench for data engineering and AI-driven analysis.
 
 ## Architecture Highlights
 

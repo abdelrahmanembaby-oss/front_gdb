@@ -7,6 +7,7 @@ export interface PublicConfig {
     raster_tile_server?: string;
     pricing_rates?: Record<string, number>;
     resource_units?: Record<string, string>;
+    tile_auth_mode?: "api_key" | "session";
 }
 
 export const usePublicConfig = () => {

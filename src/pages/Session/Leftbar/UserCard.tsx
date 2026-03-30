@@ -201,7 +201,7 @@ const UserCard = () => {
                         <IoDocumentTextOutline className="text-blue-500" />
                         Documentation
                       </div>
-                      <div className="text-xs text-gray-500 mt-0.5">Learn how to use GriidAI</div>
+                      <div className="text-xs text-gray-500 mt-0.5">Learn how to use GriidAi</div>
                     </button>
                     <button
                       className="w-full text-left px-2 py-2 rounded-lg hover:bg-gray-50"

@@ -384,6 +384,7 @@ export default function ThirdPartyGovernanceHub() {
               <TableColumn>Status</TableColumn>
               <TableColumn>Install Count</TableColumn>
               <TableColumn>License</TableColumn>
+              <TableColumn>Source</TableColumn>
               <TableColumn>Last Seen</TableColumn>
               <TableColumn>Notes</TableColumn>
               <TableColumn className="text-right">Actions</TableColumn>
@@ -409,20 +410,6 @@ export default function ThirdPartyGovernanceHub() {
                           <span className="text-[10px] font-mono text-slate-400">
                             Hint: {item.version_hint}
                           </span>
-                        )}
-                        {item.links && Object.keys(item.links).length > 0 && (
-                          <div className="flex items-center gap-2 mt-0.5">
-                            {item.links.github && (
-                              <a href={item.links.github} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-slate-700 transition-colors">
-                                <FaGithub size={12} />
-                              </a>
-                            )}
-                            {item.links.homepage && (
-                              <a href={item.links.homepage} target="_blank" rel="noopener noreferrer" className="text-slate-400 hover:text-slate-700 transition-colors" title="Homepage">
-                                <FaGlobe size={11} />
-                              </a>
-                            )}
-                          </div>
                         )}
                       </div>
                     </div>
@@ -460,6 +447,34 @@ export default function ThirdPartyGovernanceHub() {
                     <span className="text-sm font-medium text-slate-600">
                       {item.license || "—"}
                     </span>
+                  </TableCell>
+
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      {item.links?.github ? (
+                        <a
+                          href={item.links.github}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1.5 text-xs font-bold text-[#2C798C] hover:text-primary transition-colors bg-[#2C798C]/10 px-2.5 py-1.5 rounded-lg border border-[#2C798C]/20 shadow-sm"
+                        >
+                          <FaGithub size={14} /> GitHub
+                        </a>
+                      ) : null}
+                      {item.links?.homepage ? (
+                        <a
+                          href={item.links.homepage}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-secondary transition-colors bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-200 shadow-sm"
+                        >
+                          <FaGlobe size={13} /> Website
+                        </a>
+                      ) : null}
+                      {!item.links?.github && !item.links?.homepage && (
+                        <span className="text-xs text-slate-400 font-medium italic">No links available</span>
+                      )}
+                    </div>
                   </TableCell>
 
                   <TableCell>

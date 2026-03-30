@@ -316,7 +316,7 @@ export default function DevPerformance() {
 
   return (
     <div className="min-h-screen bg-slate-50 p-8 font-sans">
-      <title>Performance Report - GriidAI</title>
+      <title>Performance Report - GriidAi</title>
       <div className="max-w-7xl mx-auto space-y-6">
         
         {/* Header */}

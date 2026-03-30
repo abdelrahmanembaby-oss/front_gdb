@@ -36,7 +36,8 @@ import {
   TbGift,
   TbInfoCircle,
   TbShare,
-  TbMail
+  TbMail,
+  TbRefresh
 } from "react-icons/tb";
 import { useNavigate } from "react-router-dom";
 import api from "../axios/Axios";
@@ -52,7 +53,7 @@ const ReferralsPage: React.FC = () => {
   const [personalMessage, setPersonalMessage] = React.useState("");
 
   // 1. Fetch Referral Stats
-  const { data: stats, isLoading: isLoadingStats } = useQuery({
+  const { data: stats, isLoading: isLoadingStats, isFetching: isFetchingStats } = useQuery({
     queryKey: ["referralStats"],
     queryFn: async () => {
       const { data } = await api.get("/referrals/stats");
@@ -62,7 +63,7 @@ const ReferralsPage: React.FC = () => {
   });
 
   // 2. Fetch Referral History
-  const { data: history = [], isLoading: isLoadingHistory } = useQuery({
+  const { data: history = [], isLoading: isLoadingHistory, isFetching: isFetchingHistory } = useQuery({
     queryKey: ["referralHistory"],
     queryFn: async () => {
       const { data } = await api.get("/referrals/history");
@@ -314,7 +315,22 @@ const ReferralsPage: React.FC = () => {
           <Card className="shadow-none border border-gray-100 rounded-2xl overflow-hidden">
             <CardBody className="p-0">
               <div className="p-8 border-b border-gray-50 flex items-center justify-between">
-                <h3 className="font-bold text-gray-900 text-lg">Invitation History</h3>
+                <div className="flex items-center gap-3">
+                  <h3 className="font-bold text-gray-900 text-lg">Invitation History</h3>
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="light"
+                    className="text-gray-400 hover:text-[#2C798C] transition-colors"
+                    onPress={() => {
+                      queryClient.invalidateQueries({ queryKey: ["referralStats"] });
+                      queryClient.invalidateQueries({ queryKey: ["referralHistory"] });
+                    }}
+                    isLoading={isFetchingStats || isFetchingHistory}
+                  >
+                    <TbRefresh size={18} className={isFetchingStats || isFetchingHistory ? "animate-spin" : ""} />
+                  </Button>
+                </div>
                 <Tooltip content="Referrals are marked as 'Qualified' 48 hours after signup.">
                   <div className="cursor-help text-gray-400 hover:text-gray-600">
                     <TbInfoCircle size={20} />

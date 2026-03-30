@@ -1,22 +1,16 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   Skeleton,
   Pagination,
-  Table,
-  TableHeader,
-  TableColumn,
-  TableBody,
-  TableRow,
-  TableCell,
   Button,
   Tooltip,
   Divider,
   Switch,
 } from "@heroui/react";
 import api from "@/axios/Axios";
-import { getBasename } from "@/utils/files";
 import { TABLE_HIDDEN_COLUMNS } from "@/utils/data";
 import { useDispatch, useSelector } from "react-redux";
 import { setSelectedFeatureFidsForAsset, clearSelectedFeatureFids, selectActiveTableFile, selectSelectedFeatureFidsByAsset, setIsIsolated, selectJumpToFeature, setJumpToFeature, setFlashFeature } from "@/redux/slices/mapSlice";
@@ -27,7 +21,12 @@ import AttributeSelectPanel from "./AttributeSelectPanel";
 
 interface TableDrawerProps {}
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 25;
+const COL_WIDTH = 180;
+const ROW_HEIGHT = 36;
+const HEADER_HEIGHT = 40;
+const CHECKBOX_WIDTH = 36;
+
 interface FeaturePageResponse {
   fid: string;
   page: number;
@@ -70,7 +69,10 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [showAttributeSelect, setShowAttributeSelect] = useState(false);
-  const prevAssetIdRef = React.useRef<string | undefined>(undefined);
+  const [colSearch, setColSearch] = useState("");
+  const [copiedCell, setCopiedCell] = useState<string | null>(null);
+  const prevAssetIdRef = useRef<string | undefined>(undefined);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const prevAssetId = prevAssetIdRef.current;
@@ -78,11 +80,10 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
 
     setPage(1);
     setHasLoadedOnce(false);
+    setColSearch("");
     dispatch(setIsIsolated(false));
     setShowSelectedOnly(false);
 
-    // Clear selection only when switching to a different asset, not when
-    // reopening the same table after closing it.
     if (prevAssetId && file?.asset_id && prevAssetId !== file.asset_id) {
       dispatch(clearSelectedFeatureFids({ assetId: prevAssetId }));
     }
@@ -93,7 +94,6 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   }, [showSelectedOnly, dispatch]);
 
   const fidField = useMemo(() => file?.metadata?.join_field || "griidai_fid", [file]);
-
 
   const selectedFids = useMemo(() => {
     if (!file?.asset_id) return new Set<string>();
@@ -106,7 +106,6 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     }
   }, [selectedFids.size, showSelectedOnly]);
 
-  // Jump to a specific feature triggered from map popup
   useEffect(() => {
     if (!jumpToFeature || jumpToFeature.assetId !== file?.asset_id || !sessionId) return;
 
@@ -169,21 +168,19 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     ],
     queryFn: async () => {
       if (!file) return { rows: [], page: 1, total: 0 };
-      
-      const params: any = { 
-        session_id: sessionId, 
-        asset_id: file.asset_id, 
-        page: showSelectedOnly ? 1 : page, 
-        page_size: PAGE_SIZE 
+
+      const params: any = {
+        session_id: sessionId,
+        asset_id: file.asset_id,
+        page: showSelectedOnly ? 1 : page,
+        page_size: PAGE_SIZE,
       };
 
       if (showSelectedOnly && selectedFids.size > 0) {
         params.fids = Array.from(selectedFids).join(",");
       }
 
-      const { data } = await api.get("/files/rows", {
-        params,
-      });
+      const { data } = await api.get("/files/rows", { params });
 
       return {
         rows: Array.isArray(data.rows) ? data.rows : [],
@@ -203,7 +200,6 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
 
   const handleMergedSelection = useCallback(async (mergedFids: Set<string>) => {
     if (!file || !sessionId) return;
-
     if (mergedFids.size === 0) {
       dispatch(clearSelectedFeatureFids({ assetId: file.asset_id }));
       return;
@@ -216,7 +212,6 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
 
   const handleZoomToSelection = useCallback(async () => {
     if (!file) return;
-
     const fids = Array.from(selectedFids);
     if (fids.length > 0) {
       try {
@@ -246,9 +241,15 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     return Object.keys(firstRow).filter((key) => !TABLE_HIDDEN_COLUMNS.includes(key));
   }, [rowsData?.rows?.[0]]);
 
+  const filteredColumns = useMemo(() =>
+    colSearch
+      ? columns.filter(c => c.toLowerCase().includes(colSearch.toLowerCase()))
+      : columns,
+  [columns, colSearch]);
 
   const rows = rowsData?.rows ?? [];
   const pageCount = rowsData ? Math.max(1, Math.ceil(rowsData.total / PAGE_SIZE)) : 1;
+  const isVector = file?.kind === "vector";
 
   const currentPageFidSet = useMemo(() => {
     return new Set(
@@ -261,15 +262,60 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     dispatch(clearSelectedFeatureFids({ assetId: file.asset_id }));
   }, [dispatch, file?.asset_id]);
 
+  const handleRowToggle = useCallback((rowFid: string) => {
+    const currentPageSelected = new Set(
+      Array.from(selectedFids).filter(fid => currentPageFidSet.has(fid))
+    );
+    if (currentPageSelected.has(rowFid)) {
+      currentPageSelected.delete(rowFid);
+    } else {
+      currentPageSelected.add(rowFid);
+    }
+    const crossPageFids = new Set(
+      Array.from(selectedFids).filter(fid => !currentPageFidSet.has(fid))
+    );
+    const mergedSelection = new Set([...crossPageFids, ...currentPageSelected]);
+    const addedFids = Array.from(mergedSelection).filter(fid => !selectedFids.has(fid));
+    if (addedFids.length > 0 && file?.asset_id) {
+      dispatch(setFlashFeature({ assetId: file.asset_id, fid: addedFids[0], nonce: Date.now() }));
+    }
+    void handleMergedSelection(mergedSelection);
+  }, [selectedFids, currentPageFidSet, file, dispatch, handleMergedSelection]);
+
+  const colVirtualizer = useVirtualizer({
+    count: filteredColumns.length,
+    getScrollElement: () => tableScrollRef.current,
+    estimateSize: () => COL_WIDTH,
+    horizontal: true,
+    overscan: 3,
+  });
+
+  const virtualCols = colVirtualizer.getVirtualItems();
+  const totalColWidth = colVirtualizer.getTotalSize();
+  const paddingLeft = virtualCols.length > 0 ? virtualCols[0].start : 0;
+  const paddingRight = virtualCols.length > 0
+    ? totalColWidth - virtualCols[virtualCols.length - 1].end
+    : 0;
+
   return (
     <div className="h-full w-full bg-white flex flex-col overflow-hidden relative">
-      <div className="flex-shrink-0 h-9 flex items-center justify-between px-4 pr-14 bg-slate-50 border-b border-slate-200">
-        <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center">
-          <span className="opacity-70 mr-2">Viewing Asset:</span>
-          <span className="text-slate-800 truncate max-w-[200px]">{file?.name ? getBasename(file.name) : "None"}</span>
-        </div>
-        
-        <div className="flex items-center gap-2">
+      {/* Toolbar */}
+      <div className="flex-shrink-0 h-9 flex items-center justify-between px-4 pr-14 bg-slate-50 border-b border-slate-200 gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0">
+          {rowsData && (
+            <span className="text-[10px] text-slate-400 font-mono whitespace-nowrap">
+              {columns.length} cols · {rowsData.total.toLocaleString()} rows
+            </span>
+          )}
+          {columns.length > 10 && (
+            <input
+              type="text"
+              placeholder={`Search ${columns.length} cols…`}
+              value={colSearch}
+              onChange={e => setColSearch(e.target.value)}
+              className="text-[10px] px-2 py-1 border border-slate-200 rounded bg-white w-32 focus:outline-none focus:border-blue-400"
+            />
+          )}
           <Button
             size="sm"
             variant="flat"
@@ -281,7 +327,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
         </div>
 
         {selectedFids.size > 0 && (
-          <div className="flex items-center gap-1 animate-in fade-in slide-in-from-right-2 duration-200">
+          <div className="flex items-center gap-1 animate-in fade-in slide-in-from-right-2 duration-200 flex-shrink-0">
             <div className="flex items-center gap-2 mr-1">
               <Switch
                 size="sm"
@@ -304,7 +350,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
             <span className="text-[10px] font-bold text-blue-600 bg-blue-600/10 px-2 py-0.5 rounded-full border border-blue-600/20 flex items-center gap-1">
               {selectedFids.size} {selectedFids.size === 1 ? "feature" : "features"} selected
             </span>
-            
+
             <Divider orientation="vertical" className="h-4 mx-1" />
 
             <div className="flex items-center gap-0.5">
@@ -353,10 +399,8 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
         />
       )}
 
-      <div
-        className="table-content flex-1 overflow-auto custom-scrollbar relative transition-opacity"
-        style={{ contentVisibility: "auto", containIntrinsicSize: "480px" }}
-      >
+      {/* Table content */}
+      <div className="flex-1 overflow-auto custom-scrollbar relative transition-opacity" ref={tableScrollRef}>
         {isLoading || isFetching ? (
           <div className="p-6 space-y-4">
             <Skeleton className="h-6 w-1/3 rounded-md bg-slate-100" />
@@ -371,68 +415,90 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
         ) : isError ? (
           <div className="p-10 text-center text-red-500">⚠️ Data unavailable</div>
         ) : rows.length > 0 ? (
-          <div className="min-w-0">
-            <Table
-              aria-label="Asset rows"
-              removeWrapper
-              isHeaderSticky
-              isStriped
-              color="primary"
-              selectionMode={file?.kind === "vector" ? "multiple" : "none"}
-              selectionBehavior="toggle"
-              showSelectionCheckboxes={file?.kind === "vector"}
-              {...(file?.kind === "vector" ? {
-                selectedKeys: selectedFids,
-                onSelectionChange: (keys: any) => {
-                  const newPageSelection = keys === "all"
-                    ? new Set(currentPageFidSet)
-                    : new Set(Array.from(keys).map(String));
-                  const crossPageFids = new Set(
-                    Array.from(selectedFids).filter(fid => !currentPageFidSet.has(fid))
-                  );
-                  const mergedSelection = new Set([...crossPageFids, ...newPageSelection]);
-                  const addedFids = Array.from(mergedSelection).filter(fid => !selectedFids.has(fid));
-                  if (addedFids.length > 0 && file?.asset_id) {
-                    dispatch(setFlashFeature({ assetId: file.asset_id, fid: addedFids[0], nonce: Date.now() }));
-                  }
-                  void handleMergedSelection(mergedSelection);
-                },
-              } : {})}
-              classNames={{
-                base: "min-w-max",
-                table: "min-w-max",
-                thead: "[&>tr]:bg-white/95 [&>tr]:backdrop-blur-sm",
-                th: "h-10 whitespace-nowrap border-b border-slate-200 bg-white/95 px-3 text-[10px] font-bold uppercase tracking-wide text-slate-600",
-                td: "max-w-[280px] whitespace-nowrap px-3 py-2 text-[11px] text-slate-600",
-                tr: "border-b border-slate-100/60 cursor-pointer data-[selected=true]:bg-blue-50/60 transition-colors",
-              }}
+          <div style={{ minWidth: totalColWidth + (isVector ? CHECKBOX_WIDTH : 0) }}>
+
+            {/* Header row */}
+            <div
+              className="sticky top-0 z-30 flex bg-white backdrop-blur-sm border-b border-slate-200"
+              style={{ height: HEADER_HEIGHT }}
             >
-              <TableHeader>
-                {columns.map((column) => (
-                  <TableColumn key={column}>{column}</TableColumn>
+              {isVector && (
+                <div
+                  className="sticky left-0 z-20 bg-white/95 border-r border-slate-200 flex items-center justify-center flex-shrink-0"
+                  style={{ width: CHECKBOX_WIDTH }}
+                />
+              )}
+              <div className="flex" style={{ paddingLeft, paddingRight }}>
+                {virtualCols.map(vc => (
+                  <div
+                    key={vc.key}
+                    className="flex-shrink-0 flex items-center px-3 border-r border-slate-100 text-[10px] font-bold uppercase tracking-wide text-slate-600 whitespace-nowrap overflow-hidden"
+                    style={{ width: vc.size, height: HEADER_HEIGHT }}
+                    title={filteredColumns[vc.index]}
+                  >
+                    <span className="truncate">{filteredColumns[vc.index]}</span>
+                  </div>
                 ))}
-              </TableHeader>
-              <TableBody items={rows} emptyContent="No rows found.">
-                {(row) => {
-                  const rowIndex = rows.indexOf(row);
-                  const rowFid = String(row?.[fidField] ?? row?.griidai_fid ?? `row-${page}-${rowIndex}`);
-                  return (
-                    <TableRow key={rowFid}>
-                      {columns.map((column) => (
-                        <TableCell key={`${rowFid}-${column}`}>
-                          <span
-                            className="block truncate"
-                            title={formatCellValue(row[column], column)}
-                          >
-                            {formatCellValue(row[column], column)}
-                          </span>
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  );
-                }}
-              </TableBody>
-            </Table>
+              </div>
+            </div>
+
+            {/* Data rows */}
+            {rows.map((row, rowIndex) => {
+              const rowFid = String(row?.[fidField] ?? row?.griidai_fid ?? `row-${page}-${rowIndex}`);
+              const isSelected = selectedFids.has(rowFid);
+              return (
+                <div
+                  key={rowFid}
+                  className={`flex border-b border-slate-100/60 transition-colors ${isSelected ? "bg-blue-50/60" : rowIndex % 2 === 0 ? "bg-white" : "bg-slate-50/40"} ${isVector ? "cursor-pointer hover:bg-blue-50/40" : ""}`}
+                  style={{ height: ROW_HEIGHT }}
+                  onClick={isVector ? () => handleRowToggle(rowFid) : undefined}
+                >
+                  {isVector && (
+                    <div
+                      className="sticky left-0 z-10 border-r border-slate-100 flex items-center justify-center flex-shrink-0"
+                      style={{ width: CHECKBOX_WIDTH, background: isSelected ? "#dbeafe" : rowIndex % 2 === 0 ? "#ffffff" : "#f8fafc" }}
+                      onClick={e => { e.stopPropagation(); handleRowToggle(rowFid); }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => handleRowToggle(rowFid)}
+                        className="w-3 h-3 accent-blue-600 cursor-pointer"
+                        onClick={e => e.stopPropagation()}
+                      />
+                    </div>
+                  )}
+                  <div className="flex" style={{ paddingLeft, paddingRight }}>
+                    {virtualCols.map(vc => {
+                      const col = filteredColumns[vc.index];
+                      const cellVal = formatCellValue(row[col], col);
+                      return (
+                        <div
+                          key={vc.key}
+                          className="flex-shrink-0 flex items-center px-3 border-r border-slate-100/60 text-[11px] text-slate-600 overflow-hidden cursor-pointer"
+                          style={{ width: vc.size, height: ROW_HEIGHT }}
+                          title={cellVal}
+                          onContextMenu={e => {
+                            e.preventDefault();
+                            const cellKey = `${rowFid}-${col}`;
+                            void navigator.clipboard.writeText(cellVal).then(() => {
+                              setCopiedCell(cellKey);
+                              setTimeout(() => setCopiedCell(null), 1200);
+                            });
+                          }}
+                        >
+                          {copiedCell === `${rowFid}-${col}` ? (
+                            <span className="truncate text-green-600 font-medium">Copied!</span>
+                          ) : (
+                            <span className="truncate">{cellVal}</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div className="p-10 text-center text-slate-400 italic h-full flex items-center justify-center">No rows found.</div>

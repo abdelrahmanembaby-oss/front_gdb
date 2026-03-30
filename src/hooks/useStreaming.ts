@@ -39,7 +39,13 @@ export const useStreaming = ({
   const availableModels = useSelector(selectAvailableModels);
   const [streamingBySession, setStreamingBySession] = useState<Record<string, boolean>>({});
   const streamingStateRef = useRef<Map<string, SessionStreamingState>>(new Map());
-  const { subscribe } = useSSE();
+  const { subscribe, isConnected } = useSSE();
+  
+  // Track connection state in a ref to check from within async callbacks
+  const isConnectedRef = useRef(isConnected);
+  useEffect(() => {
+    isConnectedRef.current = isConnected;
+  }, [isConnected]);
 
   const getSessionState = useCallback((sessionId: string) => {
     let state = streamingStateRef.current.get(sessionId);
@@ -537,6 +543,33 @@ export const useStreaming = ({
       const sessionId = targetSessionId || getCurrentSessionId();
       if (!sessionId) return;
 
+      // 🚀 SMART WAIT: Ensure SSE is connected before starting the backend
+      if (!isConnectedRef.current) {
+        addToast({
+          title: "Connecting to server...",
+          description: "One moment while we establish a secure connection.",
+          color: "warning",
+        });
+
+        // Loop and check the REF (updated via useEffect) to see if we've reconnected
+        let waitAttempts = 0;
+        while (!isConnectedRef.current && waitAttempts < 6) {
+          // Poll every 500ms (Total wait: 3 seconds)
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          waitAttempts++;
+        }
+
+        // If after waiting we are still disconnected, show error and stop
+        if (!isConnectedRef.current) {
+          addToast({
+            title: "Connection Failed",
+            description: "Please check your internet and try again.",
+            color: "danger",
+          });
+          return;
+        }
+      }
+
       if (isSessionStreaming(sessionId)) {
         cancelStream(sessionId);
       }
@@ -609,6 +642,7 @@ export const useStreaming = ({
       createBaseMessage,
       getCurrentSessionId,
       getSessionState,
+      isConnected,
       isSessionStreaming,
       markAllStreamingMessagesDone,
       setSessionStreaming,
