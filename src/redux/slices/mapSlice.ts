@@ -78,6 +78,7 @@ interface MapSlice {
   isIsolated: boolean;
   jumpToFeature: { assetId: string; fid: string } | null;
   flashFeature: { assetId: string; fid: string; nonce: number } | null;
+  columnVisibility: Record<string, string[]>;
 }
 
 const initialState: MapSlice = {
@@ -99,6 +100,7 @@ const initialState: MapSlice = {
   isIsolated: false,
   jumpToFeature: null,
   flashFeature: null,
+  columnVisibility: {},
 };
 
 const mapSlice = createSlice({
@@ -204,6 +206,7 @@ const mapSlice = createSlice({
       state.vectorLayersMetadata = {};
       state.layerStyles = {};
       state.tileServicesWarmed = { vector: false, raster: false };
+      state.columnVisibility = {};
     },
     setLayerProgress: (state, action: PayloadAction<LayerProgress>) => {
       state.layerProgress = action.payload;
@@ -307,6 +310,18 @@ const mapSlice = createSlice({
     setJumpToFeature: (state, action: PayloadAction<{ assetId: string; fid: string } | null>) => {
       state.jumpToFeature = action.payload;
     },
+    setColumnVisibility: (
+      state,
+      action: PayloadAction<{ assetId: string; visibleColumns: string[] }>
+    ) => {
+      const { assetId, visibleColumns } = action.payload;
+      state.columnVisibility = { ...state.columnVisibility, [assetId]: visibleColumns };
+    },
+    resetColumnVisibility: (state, action: PayloadAction<{ assetId: string }>) => {
+      const next = { ...state.columnVisibility };
+      delete next[action.payload.assetId];
+      state.columnVisibility = next;
+    },
     setFlashFeature: (
       state,
       action: PayloadAction<{ assetId: string; fid: string; nonce?: number } | null>
@@ -370,6 +385,8 @@ export const {
   setTileServiceWarmed,
   setJumpToFeature,
   setFlashFeature,
+  setColumnVisibility,
+  resetColumnVisibility,
 } = mapSlice.actions;
 
 // Selectors
@@ -473,6 +490,11 @@ export const selectJumpToFeature = createSelector(
 export const selectFlashFeature = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.flashFeature
+);
+
+export const selectColumnVisibility = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.columnVisibility
 );
 
 export type { LayerProgress, VectorLayerMetadata, ZoomRequest };

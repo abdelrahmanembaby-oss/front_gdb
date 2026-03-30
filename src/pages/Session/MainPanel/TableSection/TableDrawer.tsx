@@ -13,7 +13,8 @@ import {
 import api from "@/axios/Axios";
 import { TABLE_HIDDEN_COLUMNS } from "@/utils/data";
 import { useDispatch, useSelector } from "react-redux";
-import { setSelectedFeatureFidsForAsset, clearSelectedFeatureFids, selectActiveTableFile, selectSelectedFeatureFidsByAsset, setIsIsolated, selectJumpToFeature, setJumpToFeature, setFlashFeature } from "@/redux/slices/mapSlice";
+import { setSelectedFeatureFidsForAsset, clearSelectedFeatureFids, selectActiveTableFile, selectSelectedFeatureFidsByAsset, setIsIsolated, selectJumpToFeature, setJumpToFeature, setFlashFeature, selectColumnVisibility } from "@/redux/slices/mapSlice";
+import ColumnChooser from "./ColumnChooser";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { LayerType } from "@/constants/layerTypes";
 import { FaTimes, FaSearchPlus, FaFilter } from "react-icons/fa";
@@ -63,13 +64,13 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const file = useSelector(selectActiveTableFile);
   const selectedFeatureFidsByAsset = useSelector(selectSelectedFeatureFidsByAsset);
   const jumpToFeature = useSelector(selectJumpToFeature);
+  const columnVisibility = useSelector(selectColumnVisibility);
   const { zoomToLayer } = useZoomToLayer();
 
   const [page, setPage] = useState(1);
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [showAttributeSelect, setShowAttributeSelect] = useState(false);
-  const [colSearch, setColSearch] = useState("");
   const [copiedCell, setCopiedCell] = useState<string | null>(null);
   const prevAssetIdRef = useRef<string | undefined>(undefined);
   const tableScrollRef = useRef<HTMLDivElement>(null);
@@ -80,7 +81,6 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
 
     setPage(1);
     setHasLoadedOnce(false);
-    setColSearch("");
     dispatch(setIsIsolated(false));
     setShowSelectedOnly(false);
 
@@ -239,13 +239,15 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     const firstRow = rowsData?.rows?.[0];
     if (!firstRow) return [];
     return Object.keys(firstRow).filter((key) => !TABLE_HIDDEN_COLUMNS.includes(key));
-  }, [rowsData?.rows?.[0]]);
+  }, [rowsData]);
 
-  const filteredColumns = useMemo(() =>
-    colSearch
-      ? columns.filter(c => c.toLowerCase().includes(colSearch.toLowerCase()))
-      : columns,
-  [columns, colSearch]);
+  const visibleColumns = useMemo(() => {
+    if (!file?.asset_id) return columns;
+    const vis = columnVisibility[file.asset_id];
+    if (!vis || vis.length === 0) return columns;
+    const visSet = new Set(vis);
+    return columns.filter(c => visSet.has(c));
+  }, [columns, columnVisibility, file?.asset_id]);
 
   const rows = rowsData?.rows ?? [];
   const pageCount = rowsData ? Math.max(1, Math.ceil(rowsData.total / PAGE_SIZE)) : 1;
@@ -283,7 +285,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   }, [selectedFids, currentPageFidSet, file, dispatch, handleMergedSelection]);
 
   const colVirtualizer = useVirtualizer({
-    count: filteredColumns.length,
+    count: visibleColumns.length,
     getScrollElement: () => tableScrollRef.current,
     estimateSize: () => COL_WIDTH,
     horizontal: true,
@@ -307,14 +309,8 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
               {columns.length} cols · {rowsData.total.toLocaleString()} rows
             </span>
           )}
-          {columns.length > 10 && (
-            <input
-              type="text"
-              placeholder={`Search ${columns.length} cols…`}
-              value={colSearch}
-              onChange={e => setColSearch(e.target.value)}
-              className="text-[10px] px-2 py-1 border border-slate-200 rounded bg-white w-32 focus:outline-none focus:border-blue-400"
-            />
+          {columns.length > 0 && file?.asset_id && (
+            <ColumnChooser columns={columns} assetId={file.asset_id} />
           )}
           <Button
             size="sm"
@@ -434,9 +430,9 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
                     key={vc.key}
                     className="flex-shrink-0 flex items-center px-3 border-r border-slate-100 text-[10px] font-bold uppercase tracking-wide text-slate-600 whitespace-nowrap overflow-hidden"
                     style={{ width: vc.size, height: HEADER_HEIGHT }}
-                    title={filteredColumns[vc.index]}
+                    title={visibleColumns[vc.index]}
                   >
-                    <span className="truncate">{filteredColumns[vc.index]}</span>
+                    <span className="truncate">{visibleColumns[vc.index]}</span>
                   </div>
                 ))}
               </div>
@@ -470,7 +466,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
                   )}
                   <div className="flex" style={{ paddingLeft, paddingRight }}>
                     {virtualCols.map(vc => {
-                      const col = filteredColumns[vc.index];
+                      const col = visibleColumns[vc.index];
                       const cellVal = formatCellValue(row[col], col);
                       return (
                         <div
