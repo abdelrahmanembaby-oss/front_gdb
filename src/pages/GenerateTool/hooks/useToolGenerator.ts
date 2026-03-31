@@ -199,7 +199,7 @@ export function useToolGenerator(onResultApplied?: () => void) {
                 description: "Tool saved successfully!",
                 color: "success"
             });
-            navigate("/devdashboard/tools");
+            navigate("/admindashboard/tools");
         },
         onError: (error: any) => {
             addToast({

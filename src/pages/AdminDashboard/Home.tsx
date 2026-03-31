@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { FaCode, FaCog, FaHome, FaChartLine, FaUserShield, FaServer, FaArchive, FaShieldAlt, FaMap, FaCommentDots, FaFileInvoiceDollar } from "react-icons/fa";
 import { useAuth } from "../../hooks/useAuth";
 
-export default function DevDashboardHome() {
+export default function AdminDashboardHome() {
   const navigate = useNavigate();
   const { hasRole } = useAuth();
 
@@ -35,7 +35,7 @@ export default function DevDashboardHome() {
           {/* Codes Card */}
           <Card
             className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-            onClick={() => navigate("/devdashboard/codes")}
+            onClick={() => navigate("/admindashboard/codes")}
           >
             <CardBody className="p-8 text-center flex flex-col items-center">
               <div className="mb-4">
@@ -51,7 +51,7 @@ export default function DevDashboardHome() {
                 color="primary"
                 size="sm"
                 className="w-full font-bold"
-                onPress={() => navigate("/devdashboard/codes")}
+                onPress={() => navigate("/admindashboard/codes")}
               >
                 Go to Codes
               </Button>
@@ -61,7 +61,7 @@ export default function DevDashboardHome() {
           {/* Tools Card */}
           <Card
             className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-            onClick={() => navigate("/devdashboard/tools")}
+            onClick={() => navigate("/admindashboard/tools")}
           >
             <CardBody className="p-8 text-center flex flex-col items-center">
               <div className="mb-4">
@@ -77,7 +77,7 @@ export default function DevDashboardHome() {
                 color="success"
                 size="sm"
                 className="w-full font-bold text-white"
-                onPress={() => navigate("/devdashboard/tools")}
+                onPress={() => navigate("/admindashboard/tools")}
               >
                 Go to Tools
               </Button>
@@ -87,7 +87,7 @@ export default function DevDashboardHome() {
           {/* Jobs Card */}
           <Card
             className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-            onClick={() => navigate("/devdashboard/jobs")}
+            onClick={() => navigate("/admindashboard/jobs")}
           >
             <CardBody className="p-8 text-center flex flex-col items-center">
               <div className="mb-4">
@@ -104,7 +104,7 @@ export default function DevDashboardHome() {
                 variant="flat"
                 size="sm"
                 className="w-full font-bold"
-                onPress={() => navigate("/devdashboard/jobs")}
+                onPress={() => navigate("/admindashboard/jobs")}
               >
                 Manage Tiers
               </Button>
@@ -115,7 +115,7 @@ export default function DevDashboardHome() {
           {hasRole(["admin", "super_admin"]) && (
             <Card
               className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-              onClick={() => navigate("/devdashboard/usage")}
+              onClick={() => navigate("/admindashboard/usage")}
             >
               <CardBody className="p-8 text-center flex flex-col items-center">
                 <div className="mb-4">
@@ -133,7 +133,7 @@ export default function DevDashboardHome() {
                   color="warning"
                   size="sm"
                   className="w-full font-bold text-white"
-                  onPress={() => navigate("/devdashboard/usage")}
+                  onPress={() => navigate("/admindashboard/usage")}
                 >
                   View Reports
                 </Button>
@@ -145,7 +145,7 @@ export default function DevDashboardHome() {
           {/* {hasRole(["admin", "super_admin"]) && (
             <Card
               className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-              onClick={() => navigate("/devdashboard/prompts")}
+              onClick={() => navigate("/admindashboard/prompts")}
             >
               <CardBody className="p-8 text-center flex flex-col items-center">
                 <div className="mb-4">
@@ -163,7 +163,7 @@ export default function DevDashboardHome() {
                   color="secondary"
                   size="sm"
                   className="w-full font-bold text-white"
-                  onPress={() => navigate("/devdashboard/prompts")}
+                  onPress={() => navigate("/admindashboard/prompts")}
                 >
                   Manage Prompts
                 </Button>
@@ -174,7 +174,7 @@ export default function DevDashboardHome() {
           {/* Performance Report Card */}
           <Card
             className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-            onClick={() => navigate("/devdashboard/performance")}
+            onClick={() => navigate("/admindashboard/performance")}
           >
             <CardBody className="p-8 text-center flex flex-col items-center">
               <div className="mb-4">
@@ -193,7 +193,7 @@ export default function DevDashboardHome() {
                 variant="flat"
                 size="sm"
                 className="w-full font-bold"
-                onPress={() => navigate("/devdashboard/performance")}
+                onPress={() => navigate("/admindashboard/performance")}
               >
                 View Utilization
               </Button>
@@ -203,7 +203,7 @@ export default function DevDashboardHome() {
           {/* Report 2 Card */}
           <Card
             className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-            onClick={() => navigate("/devdashboard/cost-report")}
+            onClick={() => navigate("/admindashboard/cost-report")}
           >
             <CardBody className="p-8 text-center flex flex-col items-center">
               <div className="mb-4">
@@ -222,7 +222,7 @@ export default function DevDashboardHome() {
                 variant="flat"
                 size="sm"
                 className="w-full font-bold"
-                onPress={() => navigate("/devdashboard/cost-report")}
+                onPress={() => navigate("/admindashboard/cost-report")}
               >
                 View Report
               </Button>
@@ -232,7 +232,7 @@ export default function DevDashboardHome() {
           {/* Third-Party Governance Hub Card */}
           <Card
             className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-            onClick={() => navigate("/devdashboard/third-party-governance")}
+            onClick={() => navigate("/admindashboard/third-party-governance")}
           >
             <CardBody className="p-8 text-center flex flex-col items-center">
               <div className="mb-4">
@@ -251,7 +251,7 @@ export default function DevDashboardHome() {
                 variant="flat"
                 size="sm"
                 className="w-full font-bold"
-                onPress={() => navigate("/devdashboard/third-party-governance")}
+                onPress={() => navigate("/admindashboard/third-party-governance")}
               >
                 Manage Registry
               </Button>
@@ -262,7 +262,7 @@ export default function DevDashboardHome() {
           {hasRole("super_admin") && (
             <Card
               className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-              onClick={() => navigate("/devdashboard/settings")}
+              onClick={() => navigate("/admindashboard/settings")}
             >
               <CardBody className="p-8 text-center flex flex-col items-center">
                 <div className="mb-4">
@@ -281,7 +281,7 @@ export default function DevDashboardHome() {
                   variant="flat"
                   size="sm"
                   className="w-full font-bold"
-                  onPress={() => navigate("/devdashboard/settings")}
+                  onPress={() => navigate("/admindashboard/settings")}
                 >
                   Configure System
                 </Button>
@@ -293,7 +293,7 @@ export default function DevDashboardHome() {
           {hasRole("super_admin") && (
             <Card
               className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
-              onClick={() => navigate("/devdashboard/user-management")}
+              onClick={() => navigate("/admindashboard/user-management")}
             >
               <CardBody className="p-8 text-center flex flex-col items-center">
                 <div className="mb-4">
@@ -311,7 +311,7 @@ export default function DevDashboardHome() {
                   color="secondary"
                   size="sm"
                   className="w-full font-bold"
-                  onPress={() => navigate("/devdashboard/user-management")}
+                  onPress={() => navigate("/admindashboard/user-management")}
                 >
                   Manage Users
                 </Button>

@@ -245,7 +245,7 @@ export default function Jobs() {
               </Button>
               <Button
                 startContent={<FaArrowLeft />}
-                onPress={() => navigate("/devdashboard")}
+                onPress={() => navigate("/admindashboard")}
                 variant="flat"
                 className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
               >

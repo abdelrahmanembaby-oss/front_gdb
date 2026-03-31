@@ -230,7 +230,7 @@ export default function DevUsage() {
               startContent={<FaArrowLeft />}
               variant="flat"
               className="bg-white shadow-sm border border-slate-200 hover:border-slate-300"
-              onPress={() => navigate("/devdashboard")}
+              onPress={() => navigate("/admindashboard")}
             >
               Back
             </Button>

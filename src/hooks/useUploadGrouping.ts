@@ -81,10 +81,15 @@ export const useUploadGrouping = (
     analyzeFiles();
   }, [files, selectedFormat]);
 
-  const startUploadProcess = useCallback((onFilesUploaded: () => void, currentFormats: Record<string, FormatConfig>): "validation_failed" | void => {
+  const startUploadProcess = useCallback((
+    onFilesUploaded: () => void,
+    currentFormats: Record<string, FormatConfig>,
+    filesOverride?: File[],
+  ): "validation_failed" | void => {
+    const sourceFiles = filesOverride ?? files;
+
     // Only upload files that belong to complete groups
-    const validStems = new Set(completeGroups);
-    const filesToUpload = files.filter(f => {
+    const filesToUpload = sourceFiles.filter(f => {
       // In a real app, we'd match the file to its stem from the preflight response
       // For now, we'll keep it simple: if the backend said it's valid, we send it.
       return preflightGroups.some(g => g.is_complete && g.files.includes(f.name));
@@ -102,7 +107,7 @@ export const useUploadGrouping = (
         onFilesUploaded
       }) as any);
     }
-  }, [files, completeGroups, preflightGroups, sessionId, primaryExt, selectedFormat, dispatch]);
+  }, [files, preflightGroups, sessionId, primaryExt, selectedFormat, dispatch]);
 
   const confirmRenameUpload = useCallback((onFilesUploaded: () => void, currentFormats: Record<string, FormatConfig>) => {
     // Note: Manual renaming logic can be moved to preflight later if needed.

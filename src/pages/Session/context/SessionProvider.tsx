@@ -125,6 +125,10 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [queryClient, touchSession]);
 
   const getCurrentSessionId = useCallback(() => sessionId, [sessionId]);
+  const getSessionMessages = useCallback(
+    (targetSessionId: string) => messagesBySessionRef.current[targetSessionId] || [],
+    []
+  );
   const getSessionName = useCallback(
     (targetSessionId: string) =>
       sessions?.find((s) => s.session_id === targetSessionId)?.name,
@@ -139,6 +143,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     clearSessionState,
   } = useStreaming({
     updateSessionMessages,
+    getSessionMessages,
     getCurrentSessionId,
     getSessionName,
     onComplete: onStreamComplete,

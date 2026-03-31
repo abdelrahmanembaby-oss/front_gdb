@@ -6,25 +6,25 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import { SSEProvider } from "./context/SSEContext/SSEProvider";
 
 const Session = lazy(() => import("./pages/Session"));
-const DevDashboardHome = lazy(() => import("./pages/DevDashboard/Home"));
-const DevDashboardCodes = lazy(() => import("./pages/DevDashboard/Codes"));
-const DevDashboardTools = lazy(() => import("./pages/DevDashboard/Tools"));
-const DevDashboardJobs = lazy(() => import("./pages/DevDashboard/Jobs"));
-const DevDashboardUsage = lazy(() => import("./pages/DevDashboard/Usage"));
-const DevDashboardPerformance = lazy(() => import("./pages/DevDashboard/Performance"));
-const DevDashboardThirdPartyGovernanceHub = lazy(() => import("./pages/DevDashboard/ThirdPartyGovernanceHub"));
-const DevDashboardSettings = lazy(() => import("./pages/DevDashboard/Settings"));
-const DevDashboardUserUsage = lazy(
-  () => import("./pages/DevDashboard/UserUsageReport")
+const AdminDashboardHome = lazy(() => import("./pages/AdminDashboard/Home"));
+const AdminDashboardCodes = lazy(() => import("./pages/AdminDashboard/Codes"));
+const AdminDashboardTools = lazy(() => import("./pages/AdminDashboard/Tools"));
+const AdminDashboardJobs = lazy(() => import("./pages/AdminDashboard/Jobs"));
+const AdminDashboardUsage = lazy(() => import("./pages/AdminDashboard/Usage"));
+const AdminDashboardPerformance = lazy(() => import("./pages/AdminDashboard/Performance"));
+const AdminDashboardThirdPartyGovernanceHub = lazy(() => import("./pages/AdminDashboard/ThirdPartyGovernanceHub"));
+const AdminDashboardSettings = lazy(() => import("./pages/AdminDashboard/Settings"));
+const AdminDashboardUserUsage = lazy(
+  () => import("./pages/AdminDashboard/UserUsageReport")
 );
-const DevDashboardUserManagement = lazy(
-  () => import("./pages/DevDashboard/UserManagement")
+const AdminDashboardUserManagement = lazy(
+  () => import("./pages/AdminDashboard/UserManagement")
 );
-const DevDashboardPrompts = lazy(
-  () => import("./pages/DevDashboard/Prompts")
+const AdminDashboardPrompts = lazy(
+  () => import("./pages/AdminDashboard/Prompts")
 );
-const DevDashboardCostReport = lazy(
-  () => import("./pages/DevDashboard/CostReport")
+const AdminDashboardCostReport = lazy(
+  () => import("./pages/AdminDashboard/CostReport")
 );
 const GenerateTool = lazy(() => import("./pages/GenerateTool"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
@@ -86,103 +86,103 @@ const App = () => {
           <Route path="/signup" element={<Signup />} />
           <Route path="/login" element={<Navigate to="/signup?tab=login" replace />} />
           <Route
-            path="/devdashboard"
+            path="/admindashboard"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
-                <DevDashboardHome />
+                <AdminDashboardHome />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/devdashboard/codes"
+            path="/admindashboard/codes"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
-                <DevDashboardCodes />
+                <AdminDashboardCodes />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/devdashboard/tools"
+            path="/admindashboard/tools"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
-                <DevDashboardTools />
+                <AdminDashboardTools />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/devdashboard/jobs"
+            path="/admindashboard/jobs"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
-                <DevDashboardJobs />
+                <AdminDashboardJobs />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/devdashboard/usage"
+            path="/admindashboard/usage"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
-                <DevDashboardUsage />
+                <AdminDashboardUsage />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/devdashboard/prompts"
+            path="/admindashboard/prompts"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
-                <DevDashboardPrompts />
+                <AdminDashboardPrompts />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/devdashboard/cost-report"
+            path="/admindashboard/cost-report"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
-                <DevDashboardCostReport />
+                <AdminDashboardCostReport />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/devdashboard/performance"
+            path="/admindashboard/performance"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
-                <DevDashboardPerformance />
+                <AdminDashboardPerformance />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/devdashboard/third-party-governance"
+            path="/admindashboard/third-party-governance"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
-                <DevDashboardThirdPartyGovernanceHub />
+                <AdminDashboardThirdPartyGovernanceHub />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/devdashboard/settings"
+            path="/admindashboard/settings"
             element={
               <ProtectedRoute allowedRoles={["super_admin"]}>
-                <DevDashboardSettings />
+                <AdminDashboardSettings />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/devdashboard/usage/:userId"
+            path="/admindashboard/usage/:userId"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
-                <DevDashboardUserUsage />
+                <AdminDashboardUserUsage />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/devdashboard/user-management"
+            path="/admindashboard/user-management"
             element={
               <ProtectedRoute allowedRoles={["super_admin"]}>
-                <DevDashboardUserManagement />
+                <AdminDashboardUserManagement />
               </ProtectedRoute>
             }
           />
           <Route
-            path="/devdashboard/generate-tool"
+            path="/admindashboard/generate-tool"
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
                 <GenerateTool />

@@ -57,9 +57,17 @@ const MapEffects: FC<MapEffectsProps> = ({ isExpanded }) => {
     if (zoomRequest) return;
 
     // Rule 4: STOP if we have a persisted ViewState — map already shows user's last position
+    // BUT: Ignore the fallback center. If the persisted state is exactly the US default, 
+    // it was likely a synthetic move-end during initialization and shouldn't block geolocation.
     if (persistedViewState) {
-      dispatch(setHasInitialLocationZoom(true));
-      return;
+      const isFallback = 
+        Math.abs(persistedViewState.longitude - (-98.5795)) < 0.001 &&
+        Math.abs(persistedViewState.latitude - 39.8283) < 0.001;
+
+      if (!isFallback) {
+        dispatch(setHasInitialLocationZoom(true));
+        return;
+      }
     }
 
     // Rule 5: Fly to user location if detected (one-time welcome)
@@ -69,7 +77,7 @@ const MapEffects: FC<MapEffectsProps> = ({ isExpanded }) => {
           center: [userLocation.lng, userLocation.lat],
           zoom: USER_LOCATION_ZOOM,
           duration: USER_LOCATION_ANIMATION_MS,
-        });
+        }, { isUserLocationFlyTo: true });
         dispatch(setHasInitialLocationZoom(true));
       };
 

@@ -37,7 +37,7 @@ export const ToolGeneratorHeader = ({
                         </Button>
                         <Button
                             startContent={<FaArrowLeft />}
-                            onPress={() => navigate("/devdashboard/tools")}
+                            onPress={() => navigate("/admindashboard/tools")}
                             variant="flat"
                             size="sm"
                             className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"

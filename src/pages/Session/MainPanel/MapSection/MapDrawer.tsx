@@ -66,6 +66,12 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   ).current;
 
   const handleMoveEnd = useCallback((evt: any) => {
+    // Only persist view state to Redux if the movement was triggered by an actual 
+    // user interaction (mouse/touch/keyboard) OR the special user-location fly-to.
+    // Programmatic moves (initial load or container resize) should NOT be persisted 
+    // as they can prematurely set hasInitialLocationZoom and block the feature.
+    if (!evt.originalEvent && !evt.isUserLocationFlyTo) return;
+
     const vs = evt.viewState;
     dispatch(setViewState({
       longitude: vs.longitude,

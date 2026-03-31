@@ -40,7 +40,7 @@ export default function CodeCard({ entry, index }: CodeCardProps) {
   });
 
   const handleGenerateTool = () => {
-    navigate("/devdashboard/generate-tool", {
+    navigate("/admindashboard/generate-tool", {
       state: {
         code: entry.code,
         description: entry.description

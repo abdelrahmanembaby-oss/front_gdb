@@ -174,7 +174,7 @@ export default function PromptLabIDE() {
             {/* Dark Header for Pro IDE feel */}
             <header className="h-14 border-b border-white/10 flex items-center justify-between px-4 bg-[#161b22] shrink-0 shadow-md relative z-10">
                 <div className="flex items-center gap-4">
-                    <Button isIconOnly variant="light" className="text-slate-400 hover:text-white" onPress={() => navigate("/devdashboard")}>
+                    <Button isIconOnly variant="light" className="text-slate-400 hover:text-white" onPress={() => navigate("/admindashboard")}>
                         <FaArrowLeft size={14} />
                     </Button>
                     <div className="h-6 w-[1px] bg-white/10" />

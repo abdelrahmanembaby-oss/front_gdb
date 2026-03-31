@@ -1,13 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { Button, Popover, PopoverTrigger, PopoverContent } from "@heroui/react";
-import { FaColumns, FaChevronRight, FaChevronDown } from "react-icons/fa";
+import { FaColumns } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import {
   selectColumnVisibility,
   setColumnVisibility,
   resetColumnVisibility,
 } from "@/redux/slices/mapSlice";
-import { useColumnGroups } from "./useColumnGroups";
 
 interface ColumnChooserProps {
   columns: string[];
@@ -18,26 +17,14 @@ const LS_KEY = (assetId: string) => `griidai_col_vis_${assetId}`;
 const ROW_HEIGHT = 28;
 const MAX_LIST_HEIGHT = 380;
 
-type ListItem =
-  | { kind: "group-header"; prefix: string; count: number; visible: number; collapsed: boolean }
-  | { kind: "column"; name: string; checked: boolean; groupPrefix?: string };
+type ListItem = { kind: "column"; name: string; checked: boolean };
 
 const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
   const dispatch = useDispatch();
   const columnVisibility = useSelector(selectColumnVisibility);
-  const { groups, ungrouped } = useColumnGroups(columns);
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
-  const initializedRef = useRef(false);
 
-  // Collapse all groups by default once groups are first known
-  useEffect(() => {
-    if (!initializedRef.current && groups.length > 0) {
-      initializedRef.current = true;
-      setCollapsedGroups(new Set(groups.map(g => g.prefix)));
-    }
-  }, [groups]);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const visibleSet = useMemo<Set<string> | null>(() => {
@@ -72,52 +59,16 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
   const searchLower = useMemo(() => search.toLowerCase(), [search]);
 
   const flatItems = useMemo<ListItem[]>(() => {
-    if (searchLower) {
-      const items: ListItem[] = [];
-      for (const group of groups) {
-        const matching = group.columns.filter(c => c.toLowerCase().includes(searchLower));
-        if (matching.length === 0) continue;
-        const visCount = matching.filter(isVisible).length;
-        items.push({
-          kind: "group-header",
-          prefix: group.prefix,
-          count: matching.length,
-          visible: visCount,
-          collapsed: false,
-        });
-        for (const col of matching) {
-          items.push({ kind: "column", name: col, checked: isVisible(col), groupPrefix: group.prefix });
-        }
-      }
-      const matchingUngrouped = ungrouped.filter(c => c.toLowerCase().includes(searchLower));
-      for (const col of matchingUngrouped) {
-        items.push({ kind: "column", name: col, checked: isVisible(col) });
-      }
-      return items;
-    }
-
     const items: ListItem[] = [];
-    for (const group of groups) {
-      const visCount = group.columns.filter(isVisible).length;
-      const collapsed = collapsedGroups.has(group.prefix);
-      items.push({
-        kind: "group-header",
-        prefix: group.prefix,
-        count: group.columns.length,
-        visible: visCount,
-        collapsed,
-      });
-      if (!collapsed) {
-        for (const col of group.columns) {
-          items.push({ kind: "column", name: col, checked: isVisible(col), groupPrefix: group.prefix });
-        }
-      }
-    }
-    for (const col of ungrouped) {
+    const filtered = searchLower
+      ? columns.filter(c => c.toLowerCase().includes(searchLower))
+      : columns;
+
+    for (const col of filtered) {
       items.push({ kind: "column", name: col, checked: isVisible(col) });
     }
     return items;
-  }, [groups, ungrouped, collapsedGroups, searchLower, isVisible]);
+  }, [columns, searchLower, isVisible]);
 
   // Auto-focus search on open
   useEffect(() => {
@@ -160,24 +111,6 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
     [visibleSet, columns, commit]
   );
 
-  const handleGroupToggle = useCallback(
-    (prefix: string, groupCols: string[], forceOn?: boolean) => {
-      const current = visibleSet ?? new Set(columns);
-      const groupSet = new Set(groupCols);
-      const allVisible = groupCols.every(c => current.has(c));
-      const next = new Set(current);
-      if (forceOn !== undefined ? !forceOn : allVisible) {
-        // deselect group — but keep at least 1 visible total
-        for (const c of groupSet) next.delete(c);
-        if (next.size === 0) next.add(groupCols[0]);
-      } else {
-        for (const c of groupSet) next.add(c);
-      }
-      commit(Array.from(next));
-    },
-    [visibleSet, columns, commit]
-  );
-
   const scopedColumns = useMemo(() => {
     if (!searchLower) return columns;
     return columns.filter(c => c.toLowerCase().includes(searchLower));
@@ -205,18 +138,6 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
     dispatch(resetColumnVisibility({ assetId }));
     localStorage.removeItem(LS_KEY(assetId));
   }, [assetId, dispatch]);
-
-  const toggleGroupCollapse = useCallback((prefix: string) => {
-    setCollapsedGroups(prev => {
-      const next = new Set(prev);
-      if (next.has(prefix)) {
-        next.delete(prefix);
-      } else {
-        next.add(prefix);
-      }
-      return next;
-    });
-  }, []);
 
   const isCustomized = visibleSet !== null && visibleSet.size < columns.length;
 
@@ -276,64 +197,28 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
           style={{ maxHeight: MAX_LIST_HEIGHT, overflowY: "auto" }}
           className="custom-scrollbar"
         >
-          {flatItems.map(item => {
-            if (item.kind === "group-header") {
-              const groupCols = groups.find(g => g.prefix === item.prefix)?.columns ?? [];
-              const allOn = item.visible === item.count;
-              const someOn = item.visible > 0 && !allOn;
-              return (
-                <div
-                  key={`group-${item.prefix}`}
-                  style={{ height: ROW_HEIGHT }}
-                  className="flex items-center px-2 bg-slate-50 border-b border-slate-100 select-none"
-                >
-                  <button
-                    onClick={() => toggleGroupCollapse(item.prefix)}
-                    className="mr-1 text-slate-400 hover:text-slate-600 flex-shrink-0"
-                  >
-                    {item.collapsed ? <FaChevronRight size={8} /> : <FaChevronDown size={8} />}
-                  </button>
-                  <input
-                    type="checkbox"
-                    checked={allOn}
-                    ref={el => { if (el) el.indeterminate = someOn; }}
-                    onChange={() => handleGroupToggle(item.prefix, groupCols)}
-                    className="w-3 h-3 mr-2 accent-blue-600 flex-shrink-0 cursor-pointer"
-                  />
-                  <span className="text-[10px] font-semibold text-slate-600 truncate flex-1">
-                    {item.prefix}_*
-                  </span>
-                  <span className="text-[9px] text-slate-400 flex-shrink-0 ml-1">
-                    {item.visible}/{item.count}
-                  </span>
-                </div>
-              );
-            }
-
-            const isGrouped = !!item.groupPrefix;
-            return (
-              <div
-                key={item.name}
-                style={{ height: ROW_HEIGHT }}
-                className="flex items-center px-2 hover:bg-slate-50 cursor-pointer border-b border-slate-50 select-none"
-                onClick={() => handleToggleColumn(item.name)}
+          {flatItems.map(item => (
+            <div
+              key={item.name}
+              style={{ height: ROW_HEIGHT }}
+              className="flex items-center px-2 hover:bg-slate-50 cursor-pointer border-b border-slate-50 select-none"
+              onClick={() => handleToggleColumn(item.name)}
+            >
+              <input
+                type="checkbox"
+                checked={item.checked}
+                onChange={() => handleToggleColumn(item.name)}
+                className="w-3 h-3 accent-blue-600 flex-shrink-0 cursor-pointer"
+                onClick={e => e.stopPropagation()}
+              />
+              <span
+                className="text-[11px] text-slate-700 truncate ml-2"
+                title={item.name}
               >
-                <input
-                  type="checkbox"
-                  checked={item.checked}
-                  onChange={() => handleToggleColumn(item.name)}
-                  className="w-3 h-3 accent-blue-600 flex-shrink-0 cursor-pointer"
-                  onClick={e => e.stopPropagation()}
-                />
-                <span
-                  className={`text-[11px] text-slate-700 truncate ml-2 ${isGrouped ? "pl-3" : ""}`}
-                  title={item.name}
-                >
-                  {item.name}
-                </span>
-              </div>
-            );
-          })}
+                {item.name}
+              </span>
+            </div>
+          ))}
         </div>
 
         {/* Footer */}

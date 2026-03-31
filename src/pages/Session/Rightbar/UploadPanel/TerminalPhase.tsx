@@ -193,10 +193,16 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
     const title = isQuota ? "Storage Limit Reached"
       : (errorCode ? ERROR_TITLES[errorCode] ?? "Upload failed" : "Upload failed");
     const failedReps = repFiles.filter(f => f.status === "failed");
+    const detailedFailedMessages = failedReps
+      .map((fp) => fp.error?.trim())
+      .filter((msg): msg is string => Boolean(msg) && msg !== "Failed" && msg !== "Processing failed");
+    const uniqueDetailedMessages = Array.from(new Set(detailedFailedMessages));
     const summaryMessage = isQuota
       ? `You are using ${formatBytes(errorDetails?.used_bytes || usedBytes)} of your ${maxStorageGb}GB limit. Please delete some files to continue.`
       : failedReps.length > 0
-        ? (failedReps.length === 1 ? "File validation failed." : "Some files failed validation.")
+        ? uniqueDetailedMessages.length === 1
+          ? uniqueDetailedMessages[0]
+          : (failedReps.length === 1 ? "File validation failed." : "Some files failed validation.")
         : (errorMessage || "Something went wrong. Please try again or check your connection.");
 
     return (
@@ -214,6 +220,9 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
           <p className="text-xs ml-6 mb-3 text-amber-600">{summaryMessage}</p>
         ) : (
           <>
+            {failedReps.length > 0 && uniqueDetailedMessages.length === 1 && (
+              <p className="text-xs ml-6 mb-3 text-red-600">{summaryMessage}</p>
+            )}
             {failedReps.length > 0 ? (
               <div className="ml-1 mb-3 divide-y divide-red-100">
                 {failedReps.map((fp) => (

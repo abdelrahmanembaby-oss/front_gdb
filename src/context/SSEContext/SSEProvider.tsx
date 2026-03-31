@@ -37,14 +37,9 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!API_BASE_URL || !isAuthenticated) return;
     const token = localStorage.getItem("access_token");
     if (!token) return;
-    
-    // Append last_id to the URL so the backend knows where to resume
-    let esUrl = `${API_BASE_URL}/sse?token=${token}`;
-    if (lastEventIdRef.current) {
-      esUrl += `&last_id=${lastEventIdRef.current}`;
-    }
 
-    const es = new EventSource(esUrl);
+    // Prefer native browser SSE resume semantics via Last-Event-ID.
+    const es = new EventSource(`${API_BASE_URL}/sse?token=${token}`);
     eventSourceRef.current = es;
 
     es.onopen = () => {

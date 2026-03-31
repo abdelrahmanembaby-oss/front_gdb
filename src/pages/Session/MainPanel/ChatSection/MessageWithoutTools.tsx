@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Modal, ModalBody, ModalContent, ModalHeader } from "@heroui/react";
 import { LuBrainCircuit } from "react-icons/lu";
 import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
+import StreamingBubblePlaceholder from "../../../../components/StreamingBubblePlaceholder";
 import StreamingCursor from "../../../../components/StreamingCursor";
 import ThinkingIndicator from "../../../../components/ThinkingIndicator";
 import type { Message } from "../../../../types/chat.types";
@@ -53,6 +54,21 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
       msg.isStreaming &&
       !msg.content &&
       !msg.isAnalyzing &&
+      reasoning
+    ) {
+      return (
+        <div className="space-y-3">
+          {renderReasoningIcon(reasoning)}
+          <StreamingBubblePlaceholder />
+        </div>
+      );
+    }
+
+    if (
+      msg.type === "ai" &&
+      msg.isStreaming &&
+      !msg.content &&
+      !msg.isAnalyzing &&
       (!msg.tool_calls || msg.tool_calls.length === 0)
     ) {
       return <ThinkingIndicator />;
@@ -60,6 +76,10 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
 
     // Case 2: AI is analyzing
     if (msg.type === "ai" && msg.isAnalyzing) {
+      if (!msg.content && (!msg.tool_calls || msg.tool_calls.length === 0)) {
+        return <ThinkingIndicator />;
+      }
+
       return (
         <div className="space-y-3">
           {reasoning && renderReasoningIcon(reasoning)}
@@ -121,7 +141,7 @@ const MessageWithoutTools = React.memo(({ msg }: MessageWithoutToolsProps) => {
   // If message content is null (like tool-only messages with no content), don't render the entire message container
   if (messageContent === null) return null;
 
-  if (!msg.content && !(msg.isStreaming || msg.tool_calls?.length)) {
+  if (!msg.content && !(msg.isStreaming || msg.isAnalyzing || msg.tool_calls?.length || msg.reasoning)) {
     return null;
   }
 

@@ -14,7 +14,8 @@ interface TaskCardProps {
   parent: TaskDetails;
   dbChildren: TaskDetails[];
   stepChildren: TaskStep[];
-  isSummarizing: boolean;
+  processingPhase?: "active" | "task_complete" | "resuming";
+  streamConnected?: boolean;
   itemOrderMap: Record<string, number>; // step_id | task_id → arrival order
 }
 
@@ -34,9 +35,11 @@ const renderStatusIcon = (status: string) => {
   }
 };
 
-const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, isSummarizing, itemOrderMap }) => {
+const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, processingPhase, streamConnected = true, itemOrderMap }) => {
   const hasChildren = dbChildren.length > 0 || stepChildren.length > 0;
   const parentProgress = getTaskProgress(parent);
+  const isResuming = processingPhase === "resuming";
+  const isTaskComplete = processingPhase === "task_complete";
 
   // Merge steps and child tasks into a single timeline sorted by arrival order
   const timeline: TimelineItem[] = [
@@ -71,7 +74,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, i
               {parent.name.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase())}
             </span>
           </div>
-          {parentProgress > 0 && !isSummarizing && (
+          {parentProgress > 0 && !isResuming && !isTaskComplete && (
             <div className="px-2 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold">
               {parentProgress}%
             </div>
@@ -81,12 +84,18 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, i
         {/* Body */}
         <div className="p-4 space-y-4">
           {/* Summarizing state — replaces all task content */}
-          {isSummarizing ? (
+          {(isTaskComplete || isResuming) ? (
             <div className="flex items-center gap-3 py-1">
               <FaCircleNotch className="animate-spin text-slate-400 flex-shrink-0" size={14} />
               <div className="flex flex-col gap-0.5">
-                <span className="text-sm font-medium text-slate-700">Generating response based on results</span>
-                <span className="text-xs text-slate-400">Hang tight, almost there…</span>
+                <span className="text-sm font-medium text-slate-700">
+                  {isResuming ? "Generating response based on results" : "Task completed"}
+                </span>
+                <span className="text-xs text-slate-400">
+                  {isResuming
+                    ? (streamConnected ? "Hang tight, almost there..." : "Connection lost. Reconnecting...")
+                    : "Preparing to resume the agent..."}
+                </span>
               </div>
             </div>
           ) : (

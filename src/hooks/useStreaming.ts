@@ -19,6 +19,10 @@ type SessionStreamingState = {
   pendingToolCalls: Set<string>;
   customResponseTimer: number | null;
   backgroundNotified: boolean;
+  pendingEnd: boolean;
+  suppressReasoningPlaceholder: boolean;
+  pendingReasoning: string;
+  preResumeMessageCount: number;
 };
 
 const createSessionStreamingState = (): SessionStreamingState => ({
@@ -28,10 +32,15 @@ const createSessionStreamingState = (): SessionStreamingState => ({
   pendingToolCalls: new Set<string>(),
   customResponseTimer: null,
   backgroundNotified: false,
+  pendingEnd: false,
+  suppressReasoningPlaceholder: false,
+  pendingReasoning: "",
+  preResumeMessageCount: 0,
 });
 
 export const useStreaming = ({
   updateSessionMessages,
+  getSessionMessages,
   getCurrentSessionId,
   getSessionName,
   onComplete,
@@ -75,6 +84,54 @@ export const useStreaming = ({
     [getSessionState]
   );
 
+  const recoverResumedResponse = useCallback(
+    async (sessionId: string, preResumeMessageCount: number) => {
+      try {
+        const res = await api.get<{ messages: Message[] }>("/agent/messages", {
+          params: { session_id: sessionId },
+        });
+        const fetchedMessages = res.data.messages || [];
+
+        if (fetchedMessages.length > preResumeMessageCount) {
+          updateSessionMessages(sessionId, (prev) =>
+            fetchedMessages.length >= prev.length ? fetchedMessages : prev
+          );
+          return true;
+        }
+      } catch (error) {
+        console.warn("Failed to recover resumed response from persisted messages", error);
+      }
+
+      const currentMessages = getSessionMessages(sessionId);
+      const hasVisibleAi = currentMessages.some(
+        (msg) =>
+          msg.type === "ai" &&
+          !msg.additional_kwargs?.is_task_update &&
+          !!msg.content
+      );
+
+      if (!hasVisibleAi) {
+        updateSessionMessages(sessionId, (prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            type: "ai",
+            content: "The task finished, but the assistant did not produce a visible response.",
+            isStreaming: false,
+            isAnalyzing: false,
+            additional_kwargs: {
+              created_at: new Date().toISOString(),
+              isError: true,
+            },
+          },
+        ]);
+      }
+
+      return false;
+    },
+    [getSessionMessages, updateSessionMessages]
+  );
+
   const markAllStreamingMessagesDone = useCallback(
     (sessionId: string, interrupted = false) => {
       updateSessionMessages(sessionId, (prev) =>
@@ -114,6 +171,41 @@ export const useStreaming = ({
     [getCurrentSessionId, getSessionName, getSessionState]
   );
 
+  const finalizeStream = useCallback(
+    async (sessionId: string) => {
+      const state = getSessionState(sessionId);
+      const shouldRecoverResumedResponse =
+        state.suppressReasoningPlaceholder && !state.currentMessageId;
+      const preResumeMessageCount = state.preResumeMessageCount;
+
+      if (shouldRecoverResumedResponse) {
+        await recoverResumedResponse(sessionId, preResumeMessageCount);
+      }
+
+      markAllStreamingMessagesDone(sessionId);
+      setSessionStreaming(sessionId, false);
+      state.currentMessageId = null;
+      state.currentMessageHasTools = false;
+      state.pendingToolCalls.clear();
+      state.pendingEnd = false;
+      state.suppressReasoningPlaceholder = false;
+      state.pendingReasoning = "";
+      state.preResumeMessageCount = 0;
+      clearCustomResponseTimer(sessionId);
+      notifyBackgroundMessage(sessionId);
+      onComplete?.(sessionId);
+    },
+    [
+      clearCustomResponseTimer,
+      getSessionState,
+      markAllStreamingMessagesDone,
+      notifyBackgroundMessage,
+      onComplete,
+      recoverResumedResponse,
+      setSessionStreaming,
+    ]
+  );
+
   const cancelStream = useCallback(
     (targetSessionId?: string) => {
       const sessionId = targetSessionId || getCurrentSessionId();
@@ -133,6 +225,10 @@ export const useStreaming = ({
       state.currentMessageId = null;
       state.currentMessageHasTools = false;
       state.pendingToolCalls.clear();
+      state.pendingEnd = false;
+      state.suppressReasoningPlaceholder = false;
+      state.pendingReasoning = "";
+      state.preResumeMessageCount = 0;
 
       markAllStreamingMessagesDone(sessionId, true);
       setSessionStreaming(sessionId, false);
@@ -262,14 +358,21 @@ export const useStreaming = ({
 
       try {
         switch (event.event_type) {
+          case "AGENT_RESUME_STARTED":
+            state.suppressReasoningPlaceholder = true;
+            state.preResumeMessageCount = getSessionMessages(targetSessionId).length;
+            return;
+
+          case "AGENT_VISIBLE_RESPONSE_STARTED":
+            state.suppressReasoningPlaceholder = false;
+            return;
+
           case "end":
-            markAllStreamingMessagesDone(targetSessionId);
-            setSessionStreaming(targetSessionId, false);
-            state.currentMessageId = null;
-            state.currentMessageHasTools = false;
-            clearCustomResponseTimer(targetSessionId);
-            notifyBackgroundMessage(targetSessionId);
-            onComplete?.(targetSessionId);
+            if (state.customResponseTimer !== null) {
+              state.pendingEnd = true;
+              return;
+            }
+            void finalizeStream(targetSessionId);
             return;
 
           case "on_error":
@@ -292,6 +395,10 @@ export const useStreaming = ({
             setSessionStreaming(targetSessionId, false);
             state.currentMessageId = null;
             state.currentMessageHasTools = false;
+            state.pendingToolCalls.clear();
+            state.pendingEnd = false;
+            state.suppressReasoningPlaceholder = false;
+            state.pendingReasoning = "";
             clearCustomResponseTimer(targetSessionId);
             return;
 
@@ -336,6 +443,9 @@ export const useStreaming = ({
                     )
                   );
                   state.currentMessageId = null;
+                  if (state.pendingEnd) {
+                    void finalizeStream(targetSessionId);
+                  }
                   return;
                 }
 
@@ -357,6 +467,13 @@ export const useStreaming = ({
             return;
 
           case "on_tool_start":
+            // Once a resumed flow moves into its next inline tool, the running-task card
+            // no longer owns the pre-response state. Allow the normal inline tool handoff
+            // placeholder after tool completion.
+            if (state.suppressReasoningPlaceholder) {
+              state.suppressReasoningPlaceholder = false;
+            }
+
             if (!state.currentMessageId) {
               ensureStreamingMessage(
                 targetSessionId,
@@ -395,6 +512,7 @@ export const useStreaming = ({
 
           case "on_tool_end": {
             const toolCallId = event.data.tool_call_id;
+            state.pendingToolCalls.delete(toolCallId);
 
             if (event.data?.output) {
               const toolMsg: Message = {
@@ -427,15 +545,38 @@ export const useStreaming = ({
               )
             );
 
-            const nextAiMsg = createBaseMessage({}, event.data.created_at);
-            updateSessionMessages(targetSessionId, (prev) => [...prev, nextAiMsg]);
-            state.currentMessageId = nextAiMsg.id;
+            state.currentMessageId = null;
             state.currentMessageHasTools = false;
+
+            if (!state.suppressReasoningPlaceholder) {
+              ensureStreamingMessage(
+                targetSessionId,
+                { content: "", isStreaming: true, isAnalyzing: false },
+                event.data.created_at
+              );
+            }
             return;
           }
 
           case "on_agent_reasoning": {
             const reasoningChunk = event.data?.chunk || "";
+            if (reasoningChunk && !state.currentMessageId && state.suppressReasoningPlaceholder) {
+              state.pendingReasoning += reasoningChunk;
+              return;
+            }
+            if (reasoningChunk && !state.currentMessageId) {
+              ensureStreamingMessage(
+                targetSessionId,
+                {
+                  content: "",
+                  isStreaming: true,
+                  isAnalyzing: false,
+                  ...(state.pendingReasoning ? { reasoning: state.pendingReasoning } : {}),
+                },
+                event.data.created_at
+              );
+              state.pendingReasoning = "";
+            }
             if (reasoningChunk && state.currentMessageId) {
               updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((msg) =>
@@ -456,9 +597,15 @@ export const useStreaming = ({
             if (!state.currentMessageId && chunk) {
               ensureStreamingMessage(
                 targetSessionId,
-                { content: chunk, isStreaming: true, isAnalyzing: false },
+                {
+                  content: chunk,
+                  isStreaming: true,
+                  isAnalyzing: false,
+                  ...(state.pendingReasoning ? { reasoning: state.pendingReasoning } : {}),
+                },
                 event.data.created_at
               );
+              state.pendingReasoning = "";
             } else if (state.currentMessageId) {
               updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((msg) =>
@@ -504,10 +651,9 @@ export const useStreaming = ({
       clearCustomResponseTimer,
       createBaseMessage,
       ensureStreamingMessage,
+      finalizeStream,
+      getSessionMessages,
       getSessionState,
-      markAllStreamingMessagesDone,
-      notifyBackgroundMessage,
-      onComplete,
       setSessionStreaming,
       updateSessionMessages,
     ]

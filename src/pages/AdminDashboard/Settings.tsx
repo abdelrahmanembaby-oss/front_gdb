@@ -50,7 +50,7 @@ interface LLMModelEntry {
   isLocal?: boolean;
 }
 
-export default function DevDashboardSettings() {
+export default function AdminDashboardSettings() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: publicConfig } = usePublicConfig();
@@ -464,7 +464,7 @@ export default function DevDashboardSettings() {
                   </Button>
                   <Button
                     startContent={<FaArrowLeft />}
-                    onPress={() => navigate("/devdashboard")}
+                    onPress={() => navigate("/admindashboard")}
                     variant="flat"
                     size="sm"
                     className="bg-white shadow-sm border border-slate-200"

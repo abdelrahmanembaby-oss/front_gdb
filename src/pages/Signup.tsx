@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { 
-  IoFlash, 
   IoCheckmarkCircle, 
   IoSparkles, 
   IoMailOutline, 
@@ -13,22 +12,20 @@ import { TbGift } from "react-icons/tb";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { addToast } from "@heroui/react";
 import { useAuth } from '../hooks/useAuth';
-import { SessionSelection } from '../components/login/SessionSelection';
 import { ForgotPasswordForm } from '../components/login/ForgotPasswordForm';
 import { PasswordInput } from '../components/login/PasswordInput';
-import type { LoginTab, ActiveSession } from '../components/login/types';
+import type { LoginTab } from '../components/login/types';
 
 const PASSWORD_POLICY = "Minimum 8 characters, at least one letter and one number";
 
 const Signup: React.FC = () => {
-  const { isAuthenticated, register, login, requestOtp, loginWithGoogle, sessionLimitData, clearSessionLimit } = useAuth();
+  const { isAuthenticated, register, login, requestOtp, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   
   const [mode, setMode] = useState<LoginTab>('register');
   const [isLoading, setIsLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
-  const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
   
   const [formData, setFormData] = useState({
     email: "",
@@ -48,14 +45,6 @@ const Signup: React.FC = () => {
     }
   }, [isAuthenticated, navigate]);
 
-  // Handle incoming session limit from context
-  useEffect(() => {
-    if (sessionLimitData) {
-      setActiveSessions(sessionLimitData.sessions);
-      setMode("sessions");
-    }
-  }, [sessionLimitData]);
-
   // Optional tab override from URL (?tab=referrals|login|register)
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -64,12 +53,24 @@ const Signup: React.FC = () => {
     }
   }, [searchParams]);
 
+  const setModeAndUrl = (nextMode: LoginTab) => {
+    setMode(nextMode);
+
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextMode === "login" || nextMode === "register" || nextMode === "referrals") {
+      nextParams.set("tab", nextMode);
+    } else {
+      nextParams.delete("tab");
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const onSubmit = async (e: React.FormEvent, revokeSessionId?: string) => {
+  const onSubmit = async (e: React.FormEvent) => {
     e?.preventDefault();
     setIsLoading(true);
 
@@ -84,17 +85,17 @@ const Signup: React.FC = () => {
           description: "We've sent you a password reset link.",
           color: "primary",
         });
-        setMode("login");
+        setModeAndUrl("login");
         return;
       }
 
       // --- LOGIN LOGIC ---
-      if (mode === "login" || mode === "sessions") {
+      if (mode === "login") {
         if (!trimmedEmail || !formData.password) {
           addToast({ title: "Required", description: "Email and password are required", color: "warning" });
           return;
         }
-        await login(trimmedEmail, formData.password, revokeSessionId);
+        await login(trimmedEmail, formData.password);
         return;
       }
 
@@ -113,14 +114,14 @@ const Signup: React.FC = () => {
           color: "primary",
         });
       } else {
-        await register({
-          email: trimmedEmail,
-          password: formData.password,
-          first_name: formData.firstName,
-          last_name: formData.lastName,
-          otp: formData.otp,
-          referral_code: refCode || undefined
-        });
+        await register(
+          trimmedEmail,
+          formData.password,
+          formData.firstName,
+          formData.lastName || undefined,
+          formData.otp,
+          refCode || undefined,
+        );
         
         addToast({
           title: "Welcome!",
@@ -132,17 +133,10 @@ const Signup: React.FC = () => {
     } catch (err: any) {
       console.error(err);
       const detail = err?.response?.data?.detail;
-      
-      if (err.response?.status === 403 && typeof detail === 'object' && detail.code === 'CONCURRENCY_LIMIT_REACHED') {
-        setActiveSessions(detail.active_sessions);
-        setMode("sessions");
-        return; 
-      }
-
       const errorMessage = typeof detail === 'string' ? detail : (detail?.message ?? "Something went wrong");
       
       if (mode === "register" && (errorMessage.includes("already registered") || errorMessage.includes("already linked to a Google account"))) {
-          setMode("login");
+          setModeAndUrl("login");
           setOtpSent(false);
           addToast({
             title: "Account Exists",
@@ -161,7 +155,6 @@ const Signup: React.FC = () => {
   const getHeaderTitle = () => {
     if (mode === "forgot") return "Reset Password";
     if (mode === "login") return "Welcome Back";
-    if (mode === "sessions") return "Session Limit";
     if (mode === "referrals") return "Refer & Earn Credits";
     return "Create Account";
   };
@@ -169,7 +162,6 @@ const Signup: React.FC = () => {
   const getHeaderDesc = () => {
     if (mode === "forgot") return "Enter your email to recover your account";
     if (mode === "login") return "Sign in to access your projects";
-    if (mode === "sessions") return "You have reached the maximum concurrent sessions";
     if (mode === "referrals") return "Share GriidAi with your network and unlock usage credits";
     return "Get started with GriidAi in minutes";
   };
@@ -183,79 +175,68 @@ const Signup: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-purple-50 to-white flex justify-center px-4 sm:px-6 lg:px-8 font-sans overflow-y-scroll">
-      <div className="max-w-6xl w-full grid lg:grid-cols-2 gap-12 items-start pt-12 pb-12 lg:pt-24 lg:pb-24">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(44,121,140,0.12),_transparent_28%),linear-gradient(180deg,#f8fbfc_0%,#ffffff_42%,#f4f7f8_100%)] flex justify-center px-4 sm:px-6 lg:px-8 font-sans overflow-y-scroll">
+      <div className="max-w-6xl w-full grid lg:grid-cols-2 gap-10 items-start pt-10 pb-10 lg:pt-16 lg:pb-16">
         
         {/* Left Side - Benefits (Static & Locked) */}
         <div className="hidden lg:block space-y-8 sticky top-12 lg:top-24">
           <div>
-            <div className="inline-flex items-center gap-2 bg-purple-100 text-[#7c5cff] px-4 py-2 rounded-full text-sm font-medium mb-6">
+            <div className="inline-flex items-center gap-2 bg-[#2C798C]/8 text-[#2C798C] px-4 py-2 rounded-full text-sm font-semibold mb-6">
               <IoSparkles className="w-4 h-4" />
-              Join GriidAi Today
+              Spatial engineering, simplified
             </div>
-            <h1 className="text-4xl font-bold text-gray-900 mb-4 tracking-tight">
-              Start Your Geospatial AI Journey
+            <h1 className="text-4xl font-bold text-slate-900 mb-4 tracking-tight leading-tight">
+              Build, process, and explore geospatial data with GriidAi
             </h1>
-            <p className="text-lg text-gray-600 leading-relaxed">
-              Unlock the power of location intelligence with our advanced AI platform.
+            <p className="text-lg text-slate-600 leading-relaxed max-w-xl">
+              Access powerful tools to visualize, analyze, and manage your spatial data with ease. Join our community of spatial engineers today.
             </p>
           </div>
 
           <div className="grid gap-4">
             {[
-              { icon: IoFlash, title: 'Real-time Processing', desc: 'Process millions of data points in seconds' },
-              { icon: IoCheckmarkCircle, title: 'AI-Powered Insights', desc: 'Machine learning models for spatial analysis' },
-              { icon: TbGift, title: 'Referral Rewards', desc: 'Invite friends and earn platform credits' },
+              { icon: IoCheckmarkCircle, title: 'Production GIS Workflows', desc: 'Move from upload to scouting, preprocessing, tiling, and analysis in one place.' },
+              { icon: IoSparkles, title: 'AI-Native Spatial Operations', desc: 'Use prompts for geospatial processing without losing control over the data pipeline.' },
+              { icon: TbGift, title: 'Referral Rewards', desc: 'Invite your network and unlock credits as they start using the platform.' },
             ].map((benefit) => (
-              <div key={benefit.title} className="flex items-start gap-4 p-5 bg-white rounded-2xl border border-purple-100 shadow-sm transition-transform hover:scale-[1.02]">
-                <div className="w-12 h-12 bg-purple-50 rounded-xl flex items-center justify-center flex-shrink-0">
-                  <benefit.icon className="w-6 h-6 text-[#7c5cff]" />
+              <div key={benefit.title} className="flex items-start gap-4 p-5 bg-white rounded-2xl border border-slate-200 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
+                <div className="w-12 h-12 bg-[#2C798C]/8 rounded-xl flex items-center justify-center flex-shrink-0">
+                  <benefit.icon className="w-6 h-6 text-[#2C798C]" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-gray-900 text-lg">{benefit.title}</h3>
-                  <p className="text-gray-500">{benefit.desc}</p>
+                  <h3 className="font-semibold text-slate-900 text-lg">{benefit.title}</h3>
+                  <p className="text-slate-600">{benefit.desc}</p>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="p-6 bg-[#0a0618] rounded-3xl relative overflow-hidden shadow-2xl shadow-purple-500/20">
-            <div className="relative z-10">
-              <p className="text-white/90 italic text-lg mb-6 leading-relaxed">
-                "GriidAi transformed how we analyze location data. The AI-powered insights are incredible."
-              </p>
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-[#7c5cff] to-[#7337ff] rounded-full flex items-center justify-center font-bold text-white shadow-lg">
-                  JD
-                </div>
-                <div>
-                  <p className="text-white font-semibold">John Doe</p>
-                  <p className="text-white/50 text-sm">CTO, GeoTech Solutions</p>
-                </div>
-              </div>
-            </div>
-            <div className="absolute top-0 right-0 w-32 h-32 bg-[#7c5cff]/10 blur-3xl rounded-full -translate-y-1/2 translate-x-1/2"></div>
-          </div>
         </div>
 
         {/* Right Side - Form (Dynamic) */}
         <div className="w-full">
-          <div className="bg-white rounded-[2rem] shadow-2xl shadow-purple-500/10 border border-gray-100 overflow-hidden min-h-[720px] flex flex-col transition-[height] duration-300 ease-in-out">
+          <div className="bg-white rounded-[2rem] shadow-2xl shadow-slate-200/70 border border-slate-200 overflow-hidden min-h-[720px] flex flex-col transition-[height] duration-300 ease-in-out">
             <div className="p-8 sm:p-12 flex-1 flex flex-col">
               <div className="text-center mb-10">
-                <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-[#7c5cff] to-[#7337ff] rounded-2xl shadow-lg shadow-purple-500/30 mb-6">
-                  <IoFlash className="text-white text-3xl" />
+                <div className="mb-6 flex justify-center">
+                  <a href="/" className="inline-flex items-center gap-2 text-[#2C798C]">
+                    <img src="/logo.png" alt="GriidAi Logo" className="h-8 w-auto" />
+                    <span className="font-raleway text-2xl font-bold whitespace-nowrap leading-none">
+                      GriidAi
+                      <sup className="italic text-[10px] ml-0.5 text-[#2C798C]/70">TM</sup>
+                    </span>
+                  </a>
                 </div>
-                <h2 className="text-3xl font-bold text-gray-900 mb-2">
+                <h2 className="text-3xl font-bold text-slate-900 mb-2">
                   {getHeaderTitle()}
                 </h2>
-                <p className="text-gray-500">
+                <p className="text-slate-500">
                   {getHeaderDesc()}
                 </p>
               </div>
 
               {/* Mode Tabs */}
-              {mode !== "forgot" && mode !== "sessions" && (
+              {mode !== "forgot" && (
                 <div className="mb-8">
                   <div className="flex rounded-2xl bg-gray-50 p-1 border border-gray-100">
                     {[
@@ -267,34 +248,19 @@ const Signup: React.FC = () => {
                         key={tab.key}
                         type="button"
                         onClick={() => {
-                          setMode(tab.key as LoginTab);
+                          setModeAndUrl(tab.key as LoginTab);
                           setOtpSent(false);
                         }}
                         className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition-all ${
                           mode === tab.key
-                            ? "bg-white text-gray-900 shadow-sm"
-                            : "text-gray-500 hover:text-gray-700"
+                            ? "bg-white text-[#2C798C] shadow-sm"
+                            : "text-slate-500 hover:text-slate-700"
                         }`}
                       >
                         {tab.label}
                       </button>
                     ))}
                   </div>
-                </div>
-              )}
-
-              {/* Session Selection Mode */}
-              {mode === 'sessions' && (
-                <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-                  <SessionSelection
-                    sessions={activeSessions}
-                    isLoading={isLoading}
-                    onSelect={(sessionId) => onSubmit(null as any, sessionId)}
-                    onBack={() => {
-                      setMode("login");
-                      clearSessionLimit();
-                    }}
-                  />
                 </div>
               )}
 
@@ -310,20 +276,20 @@ const Signup: React.FC = () => {
                         placeholder="name@company.com"
                         value={formData.email}
                         onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                        className="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
+                        className="w-full pl-11 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2C798C]/15 focus:border-[#2C798C] outline-none transition-all"
                       />
                     </div>
                   </div>
                   <button
                     onClick={(e) => onSubmit(e)}
                     disabled={isLoading || !formData.email}
-                    className="w-full py-4 bg-gradient-to-r from-[#7c5cff] to-[#7337ff] text-white rounded-xl font-bold shadow-xl disabled:opacity-70"
+                    className="w-full py-4 bg-[#2C798C] text-white rounded-xl font-bold shadow-lg shadow-[#2C798C]/20 hover:bg-[#256776] disabled:opacity-70"
                   >
                     {isLoading ? 'Sending...' : 'Send Reset Link'}
                   </button>
                   <button
-                    onClick={() => setMode('login')}
-                    className="w-full text-center text-sm font-bold text-[#7c5cff] hover:underline flex items-center justify-center gap-2"
+                    onClick={() => setModeAndUrl('login')}
+                    className="w-full text-center text-sm font-bold text-[#2C798C] hover:underline flex items-center justify-center gap-2"
                   >
                     <IoArrowBackOutline /> Back to Login
                   </button>
@@ -336,7 +302,7 @@ const Signup: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate("/referrals")}
-                    className="w-full py-4 bg-gradient-to-r from-[#7c5cff] to-[#7337ff] text-white rounded-xl font-bold text-lg shadow-xl shadow-purple-500/25 hover:shadow-purple-500/40 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
+                    className="w-full py-4 bg-[#2C798C] text-white rounded-xl font-bold text-lg shadow-lg shadow-[#2C798C]/20 hover:bg-[#256776] hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
                   >
                     Refer & Earn Credits
                   </button>
@@ -369,7 +335,7 @@ const Signup: React.FC = () => {
                       <div className="space-y-1.5">
                         <label className="text-sm font-semibold text-gray-700 ml-1">First Name</label>
                         <div className="relative group">
-                          <IoPersonOutline className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#7c5cff] transition-colors" />
+                          <IoPersonOutline className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#2C798C] transition-colors" />
                           <input
                             type="text"
                             name="firstName"
@@ -377,7 +343,7 @@ const Signup: React.FC = () => {
                             value={formData.firstName}
                             onChange={handleInputChange}
                             required
-                            className="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
+                            className="w-full pl-11 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2C798C]/15 focus:border-[#2C798C] outline-none transition-all"
                           />
                         </div>
                       </div>
@@ -389,7 +355,7 @@ const Signup: React.FC = () => {
                           placeholder="Doe"
                           value={formData.lastName}
                           onChange={handleInputChange}
-                          className="w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
+                          className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2C798C]/15 focus:border-[#2C798C] outline-none transition-all"
                         />
                       </div>
                     </div>
@@ -400,7 +366,7 @@ const Signup: React.FC = () => {
                       <div className="space-y-1.5">
                         <label className="text-sm font-semibold text-gray-700 ml-1">Email Address</label>
                         <div className="relative group">
-                          <IoMailOutline className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#7c5cff] transition-colors" />
+                          <IoMailOutline className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-[#2C798C] transition-colors" />
                           <input
                             type="email"
                             name="email"
@@ -408,7 +374,7 @@ const Signup: React.FC = () => {
                             value={formData.email}
                             onChange={handleInputChange}
                             required
-                            className="w-full pl-11 pr-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
+                            className="w-full pl-11 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2C798C]/15 focus:border-[#2C798C] outline-none transition-all"
                           />
                         </div>
                       </div>
@@ -427,8 +393,8 @@ const Signup: React.FC = () => {
                           <div className="flex justify-end items-center">
                             <button
                               type="button"
-                              onClick={() => setMode('forgot')}
-                              className="text-xs font-bold text-[#7c5cff] hover:underline"
+                              onClick={() => setModeAndUrl('forgot')}
+                              className="text-xs font-bold text-[#2C798C] hover:underline"
                             >
                               Forgot?
                             </button>
@@ -458,7 +424,7 @@ const Signup: React.FC = () => {
                             placeholder="GRIID-XXXXXX"
                             value={formData.referralCode}
                             onChange={handleInputChange}
-                            className="w-full px-4 py-3.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#7c5cff]/20 focus:border-[#7c5cff] outline-none transition-all"
+                            className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2C798C]/15 focus:border-[#2C798C] outline-none transition-all"
                           />
                         </div>
                       )}
@@ -476,13 +442,13 @@ const Signup: React.FC = () => {
                         onChange={handleInputChange}
                         required
                         maxLength={6}
-                        className="w-full px-4 py-4 bg-gray-50 border-2 border-[#7c5cff]/30 rounded-2xl text-center text-2xl font-bold tracking-widest focus:border-[#7c5cff] outline-none transition-all"
+                        className="w-full px-4 py-4 bg-slate-50 border-2 border-[#2C798C]/20 rounded-2xl text-center text-2xl font-bold tracking-widest focus:border-[#2C798C] outline-none transition-all"
                       />
                       <p className="text-xs text-center text-gray-500 mt-2">Sent to {formData.email}</p>
                       <button 
                         type="button"
                         onClick={() => setOtpSent(false)}
-                        className="text-xs font-bold text-[#7c5cff] hover:underline block mx-auto mt-4"
+                        className="text-xs font-bold text-[#2C798C] hover:underline block mx-auto mt-4"
                       >
                         Change email or password
                       </button>
@@ -492,7 +458,7 @@ const Signup: React.FC = () => {
                   <button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full py-4 bg-gradient-to-r from-[#7c5cff] to-[#7337ff] text-white rounded-xl font-bold text-lg shadow-xl shadow-purple-500/25 hover:shadow-purple-500/40 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-70"
+                    className="w-full py-4 bg-[#2C798C] text-white rounded-xl font-bold text-lg shadow-lg shadow-[#2C798C]/20 hover:bg-[#256776] hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-70"
                   >
                     {isLoading ? (
                       <div className="w-6 h-6 border-3 border-white/30 border-t-white rounded-full animate-spin"></div>
@@ -513,8 +479,8 @@ const Signup: React.FC = () => {
                     <div className="mt-6">
                       <button
                         type="button"
-                        onClick={() => loginWithGoogle(undefined, mode === 'register' ? refCode : undefined)}
-                        className="w-full flex items-center justify-center gap-3 px-4 py-3.5 border-2 border-gray-50 rounded-xl font-semibold text-gray-700 hover:bg-gray-50 hover:border-gray-100 transition-all"
+                        onClick={() => loginWithGoogle(mode === 'register' ? refCode : undefined)}
+                        className="w-full flex items-center justify-center gap-3 px-4 py-3.5 border-2 border-slate-200 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-all"
                       >
                         <FcGoogle className="text-2xl" />
                         {mode === 'register' ? 'Sign up with Google' : 'Sign in with Google'}
@@ -527,10 +493,10 @@ const Signup: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => {
-                        setMode(mode === 'login' ? 'register' : 'login');
+                        setModeAndUrl(mode === 'login' ? 'register' : 'login');
                         setOtpSent(false);
                       }}
-                      className="text-[#7c5cff] font-bold hover:underline ml-1"
+                      className="text-[#2C798C] font-bold hover:underline ml-1"
                     >
                       {mode === 'login' ? 'Sign up' : 'Sign in'}
                     </button>

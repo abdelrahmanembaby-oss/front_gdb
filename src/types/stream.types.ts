@@ -124,6 +124,7 @@ export interface UseStreamingProps {
     sessionId: string,
     updater: React.SetStateAction<Message[]>
   ) => void;
+  getSessionMessages: (sessionId: string) => Message[];
   getCurrentSessionId: () => string | undefined;
   getSessionName?: (sessionId: string) => string | undefined;
   onComplete?: (sessionId: string) => void;

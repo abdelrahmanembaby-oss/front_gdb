@@ -168,6 +168,20 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     }
   };
 
+  const handleRetryFailed = () => {
+    setUploadValidationError(null);
+    const failedNames = new Set(
+      fileProgresses
+        .filter((fp) => fp.status === "failed")
+        .map((fp) => fp.filename)
+    );
+    const retryFiles = files.filter((file) => failedNames.has(file.name));
+    const result = startUploadProcess(onFilesUploaded, supportedFormats, retryFiles);
+    if (result === "validation_failed") {
+      setUploadValidationError("No failed files are available to retry. Re-select the failed file(s) and try again.");
+    }
+  };
+
   const getUploadButtonConfig = () => {
     const isActuallyUploading = sessionId ? isSessionUploading(sessionId) : false;
     if (phase === "uploading" && isActuallyUploading) return { label: "Uploading...", disabled: true };
@@ -209,7 +223,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             usedBytes={usedBytes}
             maxStorageGb={storageUsage?.max_storage_gb || 0}
             onDismiss={handleDismiss}
-            onRetry={handleUpload}
+            onRetry={handleRetryFailed}
             onManageAssets={() => { onClose(); navigate("/profile"); }}
             onOpenCatalog={() => { handleDismiss(); dispatch(setActivePanel("files")); }}
           />

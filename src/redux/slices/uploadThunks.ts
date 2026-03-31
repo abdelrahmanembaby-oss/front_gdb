@@ -9,6 +9,7 @@ import {
 import { rawBasename, extOf } from "../../utils/uploadUtils";
 import { ResumableUploadEngine } from "../../services/ResumableUploadEngine";
 import { calculateOverallProgress, UPLOAD_WEIGHT } from "../../utils/uploadProgress";
+import { deriveRehydratedLoaded, normalizeAssetUploadStatus, PROCESSING_LIKE_ASSET_STATUSES, resolveUploadFileError } from "../../utils/uploadState";
 import { initSession, setSessionState, clearSession, handoffSessionToCatalog } from "./uploadSlice";
 import { setPendingCatalogAction } from "./catalogUiSlice";
 import { type RootState } from "../store";
@@ -158,12 +159,24 @@ const uploadSingleFile = async (
   } else if (res.data.asset_status === "failed") {
     setFileProgress(dispatch, sessionId, file.name, {
       status: "failed",
-      error: res.data.failure_message ?? "Validation failed",
+      error: resolveUploadFileError({
+        metadata: {
+          error_message: res.data.failure_message,
+          validation_error: res.data.failure_message,
+        },
+        fallback: "Validation failed",
+      }),
       loaded: fp.size,
     }, getState);
   } else if (res.data.asset_status === "action_required") {
-    const issue = res.data.blocking_issues?.[0] || null;
-    const errorMessage = issue?.message || res.data.failure_message || "User action required";
+    const errorMessage = resolveUploadFileError({
+      blockingIssues: res.data.blocking_issues,
+      metadata: {
+        error_message: res.data.failure_message,
+        validation_error: res.data.failure_message,
+      },
+      fallback: "User action required",
+    });
     setFileProgress(dispatch, sessionId, file.name, {
       status: "action_required",
       error: errorMessage,
@@ -442,7 +455,11 @@ export const rehydrateUploadSession = createAsyncThunk(
         const meta = a.metadata || {};
         const isCatalogResume = meta.catalog_handoff_complete === true;
         if (isCatalogResume) return false;
-        return a.status === "processing" || a.status === "action_required" || a.status === "uploading";
+        return (
+          a.status === "action_required" ||
+          a.status === "uploading" ||
+          PROCESSING_LIKE_ASSET_STATUSES.has(a.status)
+        );
       });
 
       if (activeAssets.length === 0) return;
@@ -456,14 +473,15 @@ export const rehydrateUploadSession = createAsyncThunk(
         assetIds.push(asset.asset_id);
         const meta = asset.metadata || {};
         lastFormat = meta.ingestion_type || lastFormat;
+        const size = meta.total_size || 0;
 
-        fileProgresses.push({
+          fileProgresses.push({
           filename: asset.asset_name || meta.original_filename || meta.source_filename || asset.asset_id,
-          size: meta.total_size || 0,
-          loaded: 0, 
-          status: asset.status as any,
+          size,
+          loaded: deriveRehydratedLoaded(asset.status, size),
+          status: normalizeAssetUploadStatus(asset.status),
           assetId: asset.asset_id,
-          error: meta.error_message || meta.validation_error,
+          error: resolveUploadFileError({ metadata: meta, blockingIssues: asset.blocking_issues }),
         });
       });
 

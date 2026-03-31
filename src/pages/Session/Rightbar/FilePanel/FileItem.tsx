@@ -39,6 +39,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   onDelete,
   onAssignCrs,
 }) => {
+  const processingLikeStatuses = new Set(["processing", "pending_ingest", "scouting"]);
   const classification = useMemo(() => classifyFile(file.name, {
     kind: file.kind,
     file_format: file.file_format,
@@ -117,7 +118,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   const isLogical = !!file.is_logical;
   const capabilities = file.metadata?.capabilities;
   const isActionRequired = file.status === "action_required";
-  const isProcessing = file.status === "processing";
+  const isProcessing = processingLikeStatuses.has(file.status || "");
   const primaryIssue = file.blocking_issues?.[0];
   
   // A file can be mapped if it's a map-friendly format AND (it's physical OR explicitly marked as can_map)
@@ -172,7 +173,13 @@ const FileItemComponent: React.FC<FileItemProps> = ({
             </div>
             {isProcessing && (
               <div className="mt-1 text-[10px] leading-relaxed text-blue-700">
-                {isAssigningCrs ? "Assigning coordinate system..." : "Processing..."}
+                {isAssigningCrs
+                  ? "Assigning coordinate system..."
+                  : file.status === "pending_ingest"
+                    ? "Verifying upload..."
+                    : file.status === "scouting"
+                      ? "Reading metadata..."
+                      : "Processing..."}
               </div>
             )}
           </div>

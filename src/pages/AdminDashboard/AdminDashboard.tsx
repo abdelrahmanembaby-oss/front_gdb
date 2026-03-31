@@ -8,7 +8,7 @@ import CodeCard from "./CodeCard";
 import DashboardHeader from "./DashboardHeader";
 import StatsCards from "./StatsCards";
 
-export default function DevDashboard() {
+export default function AdminDashboard() {
   const [page, setPage] = useState(1);
   const [pageSize] = useState(10);
   const [codeType, setCodeType] = useState<"tool" | "workflow">("tool");

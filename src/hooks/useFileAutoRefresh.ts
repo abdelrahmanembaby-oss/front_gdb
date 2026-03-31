@@ -6,6 +6,7 @@ import { SSEEventType } from "@/constants/sseEvents";
 import { TaskStatus } from "@/constants/taskStatus";
 import type { SessionFile } from "@/types/session.types";
 import { queryKeys } from "@/utils/queryKeys";
+import { normalizeAssetUploadStatus, PROCESSING_LIKE_ASSET_STATUSES, resolveUploadFileError } from "@/utils/uploadState";
 import { addToast } from "@heroui/react";
 import { getBasename } from "@/utils/files";
 import { selectActivePanel } from "@/redux/slices/sessionSlice";
@@ -14,7 +15,6 @@ const FILE_QUERY_KEYS = (sessionId: string) => [
   queryKeys.allFiles(sessionId),
   queryKeys.catalogFiles(sessionId),
 ];
-
 /**
  * Centralized hook to automatically refresh file-related data
  * when background tasks or agent actions complete.
@@ -58,7 +58,7 @@ export const useFileAutoRefresh = (sessionId?: string) => {
           file.asset_id === assetId
             ? {
                 ...file,
-                status: asset.status || file.status,
+                status: normalizeAssetUploadStatus(asset.status, file.status as any) || file.status,
                 blocking_issues: asset.blocking_issues ?? file.blocking_issues,
                 metadata: asset.metadata ?? file.metadata,
               }
@@ -106,7 +106,19 @@ export const useFileAutoRefresh = (sessionId?: string) => {
             // without waiting for the async refetch to complete.
             patchFileCaches((file) =>
               file.asset_id === assetId
-                ? { ...file, status: "failed" }
+                ? {
+                    ...file,
+                    status: "failed",
+                    metadata: {
+                      ...(file.metadata || {}),
+                      error_message: resolveUploadFileError({
+                        task,
+                        metadata: file.metadata,
+                        blockingIssues: file.blocking_issues,
+                        fallback: task.status === TaskStatus.CANCELLED ? "Cancelled" : "Failed",
+                      }),
+                    },
+                  }
                 : file
             );
           }

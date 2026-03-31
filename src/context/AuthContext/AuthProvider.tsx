@@ -10,59 +10,68 @@ const STORAGE_KEY = "griidai.auth";
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [tokens, setTokens] = useState<TokenPair | null>(null);
-  const [user, setUser] = useState<User | null>(null);
-  const [sessionLimitData, setSessionLimitData] = useState<{ email: string; sessions: any[] } | null>(null);
+  // 🚀 Stale-While-Revalidate: Initialize state from localStorage immediately
+  // This ensures the user stays "logged in" even if the backend is down.
+  const [tokens, setTokens] = useState<TokenPair | null>(() => {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      try {
+        return JSON.parse(stored).tokens;
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  });
+
+  const [user, setUser] = useState<User | null>(() => {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      try {
+        return JSON.parse(stored).user;
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  });
+
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const openSessionLimit = useCallback((email: string, sessions: any[]) => {
-    setSessionLimitData({ email, sessions });
-    navigate("/signup");
-  }, [navigate]);
-
-  const clearSessionLimit = useCallback(() => {
-    setSessionLimitData(null);
-  }, []);
-
   useEffect(() => {
     const validateSession = async () => {
-      // Always try to fetch user if we have a token, otherwise just stop loading
-      const accessToken = localStorage.getItem("access_token");
-      
-      if (!accessToken) {
+      // If no tokens found initially, we are definitely not logged in
+      if (!tokens?.access_token) {
         setIsLoading(false);
         return;
       }
 
       try {
-        // Validate token and get user with roles from backend
-        const { data } = await api.get<{ id: string; email: string; first_name: string; last_name?: string; roles: string[] }>("/auth/me");
+        // Validate token and get fresh user data
+        const { data: freshUser } = await api.get<User>("/auth/me");
 
-        const refreshToken = localStorage.getItem("refresh_token") || "";
-        const tokens: TokenPair = {
-          access_token: accessToken,
-          refresh_token: refreshToken,
-          token_type: "bearer",
-          expires_at: "", // Not needed for validation
-          refresh_expires_at: "", // Not needed for validation
+        // Sync local state with fresh data from server
+        setUser(freshUser);
+        
+        // Re-persist to update any changed fields (credits, roles, etc.)
+        const updatedTokens = {
+          ...tokens,
+          access_token: localStorage.getItem("access_token") || tokens.access_token,
+          refresh_token: localStorage.getItem("refresh_token") || tokens.refresh_token,
         };
-
-        setUser(data);
-        setTokens(tokens);
+        persist(updatedTokens, freshUser);
       } catch (err: any) {
-        // Only clear auth if it's explicitly an auth error (401/403)
-        // If the backend is down (500, network error), keep the token
+        // 🔐 IMPORTANT: Only clear auth if it's explicitly an auth error (401/403)
+        // This means the token is actually INVALID or EXPIRED.
         if (err.response && (err.response.status === 401 || err.response.status === 403)) {
           console.warn("Session expired or invalid, logging out.", err);
-          localStorage.removeItem(STORAGE_KEY);
-          localStorage.removeItem("access_token");
-          localStorage.removeItem("refresh_token");
-          setTokens(null);
-          setUser(null);
+          persist(null, null);
         } else {
-          console.warn("Backend unavailable or network error. Keeping session state.", err);
+          // 🌐 Backend is down or network error: DO NOT LOG OUT.
+          // The user will remain in the "Stale" state (last known user/tokens).
+          console.warn("Backend unavailable or network error. Keeping stale session state.", err);
         }
       } finally {
         setIsLoading(false);
@@ -86,15 +95,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  const login = useCallback(async (email: string, password: string, revokeSessionId?: string) => {
+  const login = useCallback(async (email: string, password: string) => {
     const body = new URLSearchParams({
       username: email,
       password,
       grant_type: "password",
     });
-    if (revokeSessionId) {
-      body.append("revoke_session_id", revokeSessionId);
-    }
+    
     const { data } = await api.post<{ user: User; tokens: TokenPair }>(
       "/auth/login",
       body,
@@ -105,12 +112,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     persist(data.tokens, data.user);
   }, [persist]);
 
-  const loginWithGoogle = useCallback((revokeSessionId?: string, ref?: string) => {
+  const loginWithGoogle = useCallback((ref?: string) => {
     const baseUrl = config.apiBaseUrl.replace(/\/$/, "");
     let url = `${baseUrl}/auth/google/login`;
     
     const params = new URLSearchParams();
-    if (revokeSessionId) params.append("revoke_session_id", revokeSessionId);
     if (ref) params.append("ref", ref);
     
     if (params.toString()) {
@@ -194,10 +200,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       tokens,
       isAuthenticated: !!tokens?.access_token,
       isLoading,
-      sessionLimitData,
       hasRole,
-      openSessionLimit,
-      clearSessionLimit,
       login,
       loginWithGoogle,
       handleExternalAuth,
@@ -209,10 +212,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       tokens, 
       user, 
       isLoading, 
-      sessionLimitData,
       hasRole, 
-      openSessionLimit,
-      clearSessionLimit,
       login, 
       loginWithGoogle, 
       handleExternalAuth, 

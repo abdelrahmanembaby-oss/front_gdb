@@ -264,7 +264,7 @@ export default function ThirdPartyGovernanceHub() {
             <Button
               startContent={<FaArrowLeft />}
               variant="flat"
-              onPress={() => navigate("/devdashboard")}
+              onPress={() => navigate("/admindashboard")}
             >
               Back
             </Button>

@@ -10,6 +10,7 @@ import {
   finishProcessing,
   selectProcessingTasks,
   startProcessing,
+  startResuming,
 } from "../../../../redux/slices/sessionSlice";
 import {
   ACTIVE_TASK_STATUSES,
@@ -47,7 +48,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
   }, [processingTasks]);
 
   const { data: tasks = [] } = useSessionTasks(sessionId, [], true, 30000);
-  const { subscribe } = useSSE();
+  const { subscribe, streamStatus } = useSSE();
   const queryClient = useQueryClient();
 
   const clearFallback = (taskId: string) => {
@@ -57,6 +58,15 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
     }
   };
 
+  const finishResumingTasks = useCallback(() => {
+    Object.entries(processingTasksRef.current).forEach(([taskId, phase]) => {
+      if (phase === "resuming") {
+        clearFallback(taskId);
+        dispatch(finishProcessing(taskId));
+      }
+    });
+  }, [dispatch]);
+
   const handleSSEMessage = useCallback(
     (msg: any) => {
       // 🚀 Global User SSE Filter
@@ -64,22 +74,15 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
         return;
       }
 
-      // Agent stream events and task events now share event_type
-      if (msg.event_type === "on_chat_model_stream") {
-        // First token of the agent response — kill any summarizing cards instantly
-        Object.entries(processingTasksRef.current).forEach(([id, state]) => {
-          if (state === "summarizing") {
-            clearFallback(id);
-            dispatch(finishProcessing(id));
-          }
-        });
-        return;
-      }
-
       const data = msg.data;
       if (!data) return;
 
       switch (msg.event_type) {
+        case "on_tool_start": {
+          finishResumingTasks();
+          break;
+        }
+
         case SSEEventType.TASK_STEP: {
           const { task_id, step_id, step_name, status, message } = data;
           if (!task_id || !step_id) break;
@@ -170,14 +173,31 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
         }
 
         case SSEEventType.AGENT_TASK_COMPLETED: {
-          // Agent resumed — switch card to "summarizing" state
+          // Background task reached terminal state; wait for resume to actually begin.
           clearFallback(data.task_id);
           dispatch(completeProcessing(data.task_id));
 
-          // Fallback: if stream never starts within 15s, remove card
+          // Fallback: if resume never starts, remove the card after a grace period.
+          fallbackTimersRef.current[data.task_id] = setTimeout(() => {
+            dispatch(finishProcessing(data.task_id));
+          }, 30000);
+          break;
+        }
+
+        case SSEEventType.AGENT_RESUME_STARTED: {
+          clearFallback(data.task_id);
+          dispatch(startResuming(data.task_id));
+
+          // Fallback: if visible output never starts, clear the resume card eventually.
           fallbackTimersRef.current[data.task_id] = setTimeout(() => {
             dispatch(finishProcessing(data.task_id));
           }, 15000);
+          break;
+        }
+
+        case SSEEventType.AGENT_VISIBLE_RESPONSE_STARTED: {
+          clearFallback(data.task_id);
+          dispatch(finishProcessing(data.task_id));
           break;
         }
 
@@ -185,7 +205,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
           break;
       }
     },
-    [dispatch, sessionId, queryClient]
+    [dispatch, finishResumingTasks, sessionId, queryClient]
   );
 
   useEffect(() => {
@@ -197,15 +217,8 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
     return () => { Object.values(timers).forEach(clearTimeout); };
   }, []);
 
-  const rootTasks = Object.values(
-    tasks
-      .filter(t => !t.parent_id && (ACTIVE_TASK_STATUSES.has(t.status) || processingTasks[t.task_id]))
-      .reduce((acc, t) => {
-        // Since task_id is now UUIDv7 (string), we compare lexicographically 
-        // which works for UUIDv7 because they are sequential in time.
-        if (!acc[t.name] || t.task_id > acc[t.name].task_id) acc[t.name] = t;
-        return acc;
-      }, {} as Record<string, TaskDetails>)
+  const rootTasks = tasks.filter(
+    (t) => !t.parent_id && (ACTIVE_TASK_STATUSES.has(t.status) || processingTasks[t.task_id])
   );
   const allSubTasks = tasks.filter(t => t.parent_id);
 
@@ -216,7 +229,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
       {rootTasks.map((parent) => {
         const dbChildren = allSubTasks.filter(st => st.parent_id === parent.task_id);
         const stepChildren = Object.values(inlineSteps[parent.task_id] ?? {});
-        const isSummarizing = processingTasks[parent.task_id] === "summarizing";
+        const processingPhase = processingTasks[parent.task_id];
 
         return (
           <TaskCard
@@ -224,7 +237,8 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
             parent={parent}
             dbChildren={dbChildren}
             stepChildren={stepChildren}
-            isSummarizing={isSummarizing}
+            processingPhase={processingPhase}
+            streamConnected={streamStatus === "connected"}
             itemOrderMap={orderMap[parent.task_id] ?? {}}
           />
         );

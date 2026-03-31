@@ -14,7 +14,7 @@ The modern, interactive web interface for the GriidAi platform. Built with React
 
 - `src/` - Application source code
   - `components/` - Reusable UI components (Modals, Editors, Loaders)
-  - `pages/` - Main view components (Session, DevDashboard, ResetPassword)
+  - `pages/` - Main view components (Session, AdminDashboard, ResetPassword)
   - `context/` - React Context providers (Auth, SSE)
   - `hooks/` - Custom React hooks for business logic and map interactions
   - `services/` - External service managers (UploadTaskManager)

@@ -18,6 +18,7 @@ import api from "../../../../axios/Axios";
 import { CodeBlock } from "../../../../components/CodeBlock";
 import CollapsibleJSON from "../../../../components/CollapsibleJSON";
 import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
+import StreamingBubblePlaceholder from "../../../../components/StreamingBubblePlaceholder";
 import StreamingCursor from "../../../../components/StreamingCursor";
 import ThinkingIndicator from "../../../../components/ThinkingIndicator";
 import type { Message, ToolCall } from "../../../../types/chat.types";
@@ -284,12 +285,31 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
       msg.isStreaming &&
       !msg.content &&
       !msg.isAnalyzing &&
+      reasoning &&
+      !msg.tool_calls?.length
+    ) {
+      return (
+        <div className="space-y-3">
+          {renderReasoningIcon(reasoning)}
+          <StreamingBubblePlaceholder />
+        </div>
+      );
+    }
+
+    if (
+      msg.isStreaming &&
+      !msg.content &&
+      !msg.isAnalyzing &&
       !msg.tool_calls?.length
     ) {
       return <ThinkingIndicator />;
     }
 
     if (msg.isAnalyzing) {
+      if (!content && !msg.tool_calls?.length) {
+        return <ThinkingIndicator />;
+      }
+
       return (
         <div className="space-y-3">
           {reasoning && renderReasoningIcon(reasoning)}
@@ -368,7 +388,7 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
   };
 
 
-  if (!msg.content && !(msg.isStreaming || msg.tool_calls?.length)) {
+  if (!msg.content && !(msg.isStreaming || msg.isAnalyzing || msg.tool_calls?.length || msg.reasoning)) {
     return null;
   }
 

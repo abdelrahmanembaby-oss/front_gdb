@@ -7,6 +7,7 @@ import { SSEEventType } from "../constants/sseEvents";
 import type { UploadSessionState, FileProgress } from "../types/upload.types";
 import { getTaskMetadata, getTaskProgress } from "../utils/taskUtils";
 import { calculateLoaded, calculateOverallProgress, calculateProcessingProgressPerAsset, resolveSessionPhase } from "../utils/uploadProgress";
+import { normalizeAssetUploadStatus, PROCESSING_LIKE_ASSET_STATUSES, resolveUploadFileError } from "../utils/uploadState";
 import { setSessionState } from "../redux/slices/uploadSlice";
 import { setPendingCatalogAction } from "../redux/slices/catalogUiSlice";
 import type { RootState } from "../redux/store";
@@ -36,7 +37,11 @@ const applyPreprocessToFile = (fp: FileProgress, normalizedTask: any, rawTask: a
   }
 
   if (["FAILURE", "CANCELLED"].includes(status)) {
-    const errorMsg = rawTask.message || rawTask.error || "Processing failed";
+    const errorMsg = resolveUploadFileError({
+      task: rawTask,
+      existingError: fp.error,
+      fallback: "Processing failed",
+    });
     return { ...fp, status: "failed" as const, error: errorMsg, loaded: fp.size };
   }
 
@@ -142,19 +147,34 @@ const updateFileProgressFromAsset = (sessionId: string, asset: any) =>
     const updatedFiles = fileProgresses.map(fp => {
       if (fp.assetId !== assetId) return fp;
 
-      if (asset.status === "failed") {
-        return { ...fp, status: "failed" as const, error: asset.metadata?.error_message || "Failed", loaded: fp.size };
+      const normalizedStatus = normalizeAssetUploadStatus(asset.status, fp.status);
+
+      if (normalizedStatus === "failed") {
+        return {
+          ...fp,
+          status: "failed" as const,
+          error: resolveUploadFileError({ asset, existingError: fp.error }),
+          loaded: fp.size,
+        };
       }
-      if (asset.status === "action_required") {
-        const errorMessage =
-          asset.blocking_issues?.[0]?.message ||
-          asset.metadata?.error_message ||
-          asset.metadata?.validation_error ||
-          "Action required";
+      if (normalizedStatus === "action_required") {
+        const errorMessage = resolveUploadFileError({
+          asset,
+          existingError: fp.error,
+          fallback: "Action required",
+        });
         return { ...fp, status: "action_required" as const, error: errorMessage, loaded: fp.size };
       }
-      if (asset.status === "ready") {
+      if (normalizedStatus === "completed") {
         return { ...fp, status: "completed" as const, loaded: fp.size };
+      }
+      if (normalizedStatus === "processing") {
+        return {
+          ...fp,
+          status: "processing" as const,
+          loaded: Math.max(fp.loaded, Math.round(fp.size * 0.7)),
+          error: undefined,
+        };
       }
       return fp;
     });

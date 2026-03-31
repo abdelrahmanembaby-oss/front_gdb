@@ -322,7 +322,7 @@ export default function DevPerformance() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <Button startContent={<FaArrowLeft />} variant="flat" aria-label="Back" onPress={() => navigate("/devdashboard")}>Back</Button>
+            <Button startContent={<FaArrowLeft />} variant="flat" aria-label="Back" onPress={() => navigate("/admindashboard")}>Back</Button>
             <div>
               <h1 className="text-3xl font-bold text-slate-800">Job Performance</h1>
               <p className="text-slate-600">Identify under-utilized resources and optimize hardware tiers.</p>

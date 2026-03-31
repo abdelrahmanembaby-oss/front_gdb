@@ -229,7 +229,7 @@ export default function UserUsageReport() {
               startContent={<FaArrowLeft />}
               variant="flat"
               className="bg-white shadow-sm border border-slate-200 hover:border-slate-300"
-              onPress={() => navigate("/devdashboard/usage")}
+              onPress={() => navigate("/admindashboard/usage")}
             >
               Back to users
             </Button>

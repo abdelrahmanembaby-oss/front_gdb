@@ -39,7 +39,7 @@ export function MarkdownRenderer({ children }: MarkdownRendererProps) {
   const content = normalizeMarkdownContent(children);
 
   return (
-    <div className="markdown-content overflow-x-auto w-full scrollbar-thin scrollbar-thumb-gray-300">
+    <div className="markdown-content w-full">
       <Markdown
 
         remarkPlugins={[remarkGfm]}
