@@ -9,7 +9,7 @@ import {
 import { rawBasename, extOf } from "../../utils/uploadUtils";
 import { ResumableUploadEngine } from "../../services/ResumableUploadEngine";
 import { calculateOverallProgress, UPLOAD_WEIGHT } from "../../utils/uploadProgress";
-import { deriveRehydratedLoaded, normalizeAssetUploadStatus, PROCESSING_LIKE_ASSET_STATUSES, resolveUploadFileError } from "../../utils/uploadState";
+import { resolveUploadFileError } from "../../utils/uploadState";
 import { initSession, setSessionState, clearSession, handoffSessionToCatalog } from "./uploadSlice";
 import { setPendingCatalogAction } from "./catalogUiSlice";
 import { type RootState } from "../store";
@@ -455,11 +455,7 @@ export const rehydrateUploadSession = createAsyncThunk(
         const meta = a.metadata || {};
         const isCatalogResume = meta.catalog_handoff_complete === true;
         if (isCatalogResume) return false;
-        return (
-          a.status === "action_required" ||
-          a.status === "uploading" ||
-          PROCESSING_LIKE_ASSET_STATUSES.has(a.status)
-        );
+        return a.status === "processing" || a.status === "action_required" || a.status === "uploading";
       });
 
       if (activeAssets.length === 0) return;
@@ -473,15 +469,13 @@ export const rehydrateUploadSession = createAsyncThunk(
         assetIds.push(asset.asset_id);
         const meta = asset.metadata || {};
         lastFormat = meta.ingestion_type || lastFormat;
-        const size = meta.total_size || 0;
-
-          fileProgresses.push({
+        fileProgresses.push({
           filename: asset.asset_name || meta.original_filename || meta.source_filename || asset.asset_id,
-          size,
-          loaded: deriveRehydratedLoaded(asset.status, size),
-          status: normalizeAssetUploadStatus(asset.status),
+          size: meta.total_size || 0,
+          loaded: 0,
+          status: asset.status as any,
           assetId: asset.asset_id,
-          error: resolveUploadFileError({ metadata: meta, blockingIssues: asset.blocking_issues }),
+          error: meta.error_message || meta.validation_error,
         });
       });
 

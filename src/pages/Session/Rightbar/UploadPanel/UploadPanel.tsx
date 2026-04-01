@@ -1,7 +1,7 @@
 import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/utils/queryKeys";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FiX, FiPaperclip, FiAlertCircle } from "react-icons/fi";
 import { useParams, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
@@ -24,6 +24,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const dispatch = useDispatch();
+  const latestSessionIdRef = useRef<string | undefined>(sessionId);
+  const latestPhaseRef = useRef<string>("idle");
 
   const supportedFormatsQuery = useSupportedFormats();
   const supportedFormats = supportedFormatsQuery.data || {};
@@ -61,6 +63,24 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const [selectedFormat, setSelectedFormat] = useState<string>(uploadState?.selectedFormat ?? "");
   const [primaryExt, setPrimaryExt] = useState<string>(uploadState?.primaryExt ?? "");
   const [requiredFiles, setRequiredFiles] = useState<string[]>([]);
+
+  useEffect(() => {
+    latestSessionIdRef.current = sessionId;
+    latestPhaseRef.current = phase;
+  }, [sessionId, phase]);
+
+  useEffect(() => {
+    return () => {
+      const latestSessionId = latestSessionIdRef.current;
+      const latestPhase = latestPhaseRef.current;
+      if (
+        latestSessionId &&
+        ["failed", "canceled", "done", "action_required", "partial_success"].includes(latestPhase)
+      ) {
+        dispatch(clearUploadSession(latestSessionId) as any);
+      }
+    };
+  }, [dispatch]);
 
   useEffect(() => {
     if (sessionId && isAuthenticated) {

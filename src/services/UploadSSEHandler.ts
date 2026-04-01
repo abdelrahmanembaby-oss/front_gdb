@@ -7,7 +7,7 @@ import { SSEEventType } from "../constants/sseEvents";
 import type { UploadSessionState, FileProgress } from "../types/upload.types";
 import { getTaskMetadata, getTaskProgress } from "../utils/taskUtils";
 import { calculateLoaded, calculateOverallProgress, calculateProcessingProgressPerAsset, resolveSessionPhase } from "../utils/uploadProgress";
-import { normalizeAssetUploadStatus, PROCESSING_LIKE_ASSET_STATUSES, resolveUploadFileError } from "../utils/uploadState";
+import { normalizeAssetUploadStatus, resolveUploadFileError } from "../utils/uploadState";
 import { setSessionState } from "../redux/slices/uploadSlice";
 import { setPendingCatalogAction } from "../redux/slices/catalogUiSlice";
 import type { RootState } from "../redux/store";
@@ -172,7 +172,7 @@ const updateFileProgressFromAsset = (sessionId: string, asset: any) =>
         return {
           ...fp,
           status: "processing" as const,
-          loaded: Math.max(fp.loaded, Math.round(fp.size * 0.7)),
+          loaded: fp.loaded,
           error: undefined,
         };
       }

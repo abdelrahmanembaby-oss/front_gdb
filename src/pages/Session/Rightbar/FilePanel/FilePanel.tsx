@@ -12,7 +12,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useModalState } from "../../../../hooks/useModalState";
 import { queryKeys } from "../../../../utils/queryKeys";
-import { FiSearch, FiX, FiFolder, FiGrid, FiLayers, FiTable, FiLayout, FiMap } from "react-icons/fi";
+import { FiSearch, FiX, FiFolder, FiGrid, FiLayers, FiTable, FiDatabase, FiMap } from "react-icons/fi";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -224,7 +224,7 @@ const FilePanel = () => {
   };
 
   const filterOptions = [
-    { id: "all", label: "All Types", icon: FiLayout },
+    { id: "all", label: "All Types", icon: FiDatabase },
     { id: "thematic", label: "Thematic Maps", icon: FiMap },
     { id: "vector", label: "Vector Layers", icon: FiLayers },
     { id: "raster", label: "Raster Imagery", icon: FiGrid },
