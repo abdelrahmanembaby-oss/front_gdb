@@ -162,9 +162,9 @@ const ChatSection = React.memo<ChatSectionProps>(({
                   </div>
                 )}
                 {showToolCalls ? (
-                  <MessageWithTools msg={msg} />
+                  <MessageWithTools msg={msg} showModelBadge={showToolCalls} />
                 ) : (
-                  <MessageWithoutTools msg={msg} />
+                  <MessageWithoutTools msg={msg} showModelBadge={showToolCalls} />
                 )}
               </React.Fragment>
             );

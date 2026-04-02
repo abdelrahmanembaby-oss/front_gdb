@@ -27,16 +27,22 @@ import formatJSON from "../../../../utils/formatJSON";
 
 type MessageWithToolsProps = {
   msg: Message;
+  showModelBadge?: boolean;
 };
 
-const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
+const MessageWithTools = React.memo(({ msg, showModelBadge = false }: MessageWithToolsProps) => {
   const [expandedToolCalls, setExpandedToolCalls] = useState<Set<string>>(
     new Set()
   );
   const [reasoningOpen, setReasoningOpen] = useState(false);
+  const [routingOpen, setRoutingOpen] = useState(false);
 
   const cleanContent = typeof msg.content === "string" ? msg.content : "";
   const reasoning = msg.reasoning || null;
+  const routingReasoning =
+    msg.routing_reasoning || msg.additional_kwargs?.routing_reasoning || null;
+  const selectedModel =
+    msg.selected_model || msg.additional_kwargs?.selected_model || null;
 
   const toggleToolCall = useCallback((toolCallId: string) => {
     setExpandedToolCalls((prev) => {
@@ -246,37 +252,81 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
     );
   };
 
-  const renderReasoningIcon = (reasoning: string) => (
-    <div className="flex justify-end mb-1">
-      <button
-        type="button"
-        className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#2C798C]/10 text-[#2C798C] hover:bg-[#2C798C]/20 transition-colors"
-        aria-label="Show reasoning"
-        onClick={() => setReasoningOpen(true)}
-      >
-        <LuBrainCircuit size={12} />
-        <span className="text-[10px] font-semibold tracking-wide">Reasoning</span>
-      </button>
-      <Modal
-        isOpen={reasoningOpen}
-        onOpenChange={setReasoningOpen}
-        size="lg"
-        scrollBehavior="inside"
-        backdrop="blur"
-      >
-        <ModalContent>
-          <ModalHeader className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-            Agent Reasoning
-          </ModalHeader>
-          <ModalBody className="pb-4">
-            <p className="text-xs text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
-              {reasoning}
-            </p>
-          </ModalBody>
-        </ModalContent>
-      </Modal>
-    </div>
-  );
+  const renderAssistantMeta = () => {
+    if (!reasoning && !routingReasoning && !selectedModel) return null;
+
+    return (
+      <div className="flex flex-wrap justify-end gap-1 mb-1">
+        {showModelBadge && selectedModel && (
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-semibold tracking-wide border border-amber-200">
+            {selectedModel}
+          </span>
+        )}
+        {showModelBadge && routingReasoning && (
+          <>
+            <button
+              type="button"
+              className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors"
+              aria-label="Show model routing reasoning"
+              onClick={() => setRoutingOpen(true)}
+            >
+              <LuBrainCircuit size={12} />
+              <span className="text-[10px] font-semibold tracking-wide">Model Routing</span>
+            </button>
+            <Modal
+              isOpen={routingOpen}
+              onOpenChange={setRoutingOpen}
+              size="lg"
+              scrollBehavior="inside"
+              backdrop="blur"
+            >
+              <ModalContent>
+                <ModalHeader className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                  Model Routing Reasoning
+                </ModalHeader>
+                <ModalBody className="pb-4">
+                  <p className="text-xs text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
+                    {routingReasoning}
+                  </p>
+                </ModalBody>
+              </ModalContent>
+            </Modal>
+          </>
+        )}
+        {reasoning && (
+          <>
+            <button
+              type="button"
+              className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#2C798C]/10 text-[#2C798C] hover:bg-[#2C798C]/20 transition-colors"
+              aria-label="Show reasoning"
+              onClick={() => setReasoningOpen(true)}
+            >
+              <LuBrainCircuit size={12} />
+              <span className="text-[10px] font-semibold tracking-wide">Reasoning</span>
+            </button>
+            <Modal
+              isOpen={reasoningOpen}
+              onOpenChange={setReasoningOpen}
+              size="lg"
+              scrollBehavior="inside"
+              backdrop="blur"
+            >
+              <ModalContent>
+                <ModalHeader className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                  Agent Reasoning
+                </ModalHeader>
+                <ModalBody className="pb-4">
+                  <p className="text-xs text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
+                    {reasoning}
+                  </p>
+                </ModalBody>
+              </ModalContent>
+            </Modal>
+          </>
+        )}
+      </div>
+    );
+  };
 
   const renderAiMessage = () => {
     const content = cleanContent;
@@ -290,7 +340,7 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
     ) {
       return (
         <div className="space-y-3">
-          {renderReasoningIcon(reasoning)}
+          {renderAssistantMeta()}
           <StreamingBubblePlaceholder />
         </div>
       );
@@ -312,7 +362,7 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
 
       return (
         <div className="space-y-3">
-          {reasoning && renderReasoningIcon(reasoning)}
+          {renderAssistantMeta()}
           {content && <MarkdownRenderer>{content}</MarkdownRenderer>}
           {renderToolCalls(msg.tool_calls)}
         </div>
@@ -322,7 +372,7 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
     if (msg.isStreaming) {
       return (
         <div className="space-y-3">
-          {reasoning && renderReasoningIcon(reasoning)}
+          {renderAssistantMeta()}
           {content && (
             <div>
               <MarkdownRenderer>{content}</MarkdownRenderer>
@@ -336,7 +386,7 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
 
     return (
       <div className="space-y-3">
-        {reasoning && renderReasoningIcon(reasoning)}
+        {renderAssistantMeta()}
         {content && <MarkdownRenderer>{content}</MarkdownRenderer>}
         {renderToolCalls(msg.tool_calls)}
       </div>

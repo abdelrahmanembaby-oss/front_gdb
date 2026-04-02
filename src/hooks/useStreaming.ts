@@ -2,8 +2,8 @@ import { addToast } from "@heroui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import api from "../axios/Axios";
-import { selectAvailableModels } from "../redux/slices/sessionSlice";
 import type { Message, ToolCall } from "../types/chat.types";
+import { selectSelectedProvider } from "../redux/slices/sessionSlice";
 import type {
   StreamEvent,
   UseStreamingProps,
@@ -45,10 +45,10 @@ export const useStreaming = ({
   getSessionName,
   onComplete,
 }: UseStreamingProps): UseStreamingReturn => {
-  const availableModels = useSelector(selectAvailableModels);
   const [streamingBySession, setStreamingBySession] = useState<Record<string, boolean>>({});
   const streamingStateRef = useRef<Map<string, SessionStreamingState>>(new Map());
   const { subscribe, isConnected } = useSSE();
+  const selectedProvider = useSelector(selectSelectedProvider);
   
   // Track connection state in a ref to check from within async callbacks
   const isConnectedRef = useRef(isConnected);
@@ -626,11 +626,26 @@ export const useStreaming = ({
 
           case "on_analyst_meta": {
             const meta = event.data?.additional_kwargs || {};
+            const selectedModel =
+              event.data?.selected_model ??
+              meta.selected_model ??
+              null;
+            const routingCategory =
+              event.data?.routing_category ??
+              meta.routing_category ??
+              null;
+            const routingReasoning =
+              event.data?.routing_reasoning ??
+              meta.routing_reasoning ??
+              null;
             updateSessionMessages(targetSessionId, (prev) =>
               prev.map((msg) =>
                 msg.id === state.currentMessageId
                   ? {
                       ...msg,
+                      selected_model: selectedModel,
+                      routing_category: routingCategory,
+                      routing_reasoning: routingReasoning,
                       additional_kwargs: {
                         ...(msg.additional_kwargs || {}),
                         ...meta,
@@ -727,17 +742,6 @@ export const useStreaming = ({
       setSessionStreaming(sessionId, true);
 
       try {
-        const storedModel = localStorage.getItem(`llm_model_${sessionId}`);
-        const fallbackModel = availableModels[0]?.value || "openai:gpt-4.1";
-        const hasStored = storedModel
-          ? availableModels.some((model) => model.value === storedModel)
-          : false;
-        const modelValue = hasStored ? storedModel : fallbackModel;
-
-        if ((!storedModel || !hasStored) && modelValue) {
-          localStorage.setItem(`llm_model_${sessionId}`, modelValue);
-        }
-
         if (existingPlaceholderId) {
           state.currentMessageId = existingPlaceholderId;
         } else {
@@ -748,7 +752,10 @@ export const useStreaming = ({
 
         await api.post(
           `/agent/stream`,
-          { query, llm_model: modelValue },
+          { 
+            query,
+            provider: selectedProvider || undefined 
+          },
           {
             params: { session_id: sessionId },
             signal: state.abortController.signal,
@@ -783,7 +790,6 @@ export const useStreaming = ({
       }
     },
     [
-      availableModels,
       cancelStream,
       createBaseMessage,
       getCurrentSessionId,

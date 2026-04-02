@@ -8,7 +8,7 @@ import type { LLMModel } from "../../types/api.types";
 import type { RootState } from "../store";
 
 interface SessionSlice {
-  selectedModel: string;
+  selectedProvider: string;
   availableModels: LLMModel[];
   modelsStatus: "idle" | "loading" | "ready" | "error";
   modelsError: string | null;
@@ -19,7 +19,7 @@ interface SessionSlice {
 }
 
 const initialState: SessionSlice = {
-  selectedModel: "",
+  selectedProvider: "",
   availableModels: [],
   modelsStatus: "idle",
   modelsError: null,
@@ -33,8 +33,8 @@ const sessionSlice = createSlice({
   name: "session",
   initialState,
   reducers: {
-    setSelectedModel: (state, action: PayloadAction<string>) => {
-      state.selectedModel = action.payload;
+    setSelectedProvider: (state, action: PayloadAction<string>) => {
+      state.selectedProvider = action.payload;
     },
     setAvailableModels: (state, action: PayloadAction<LLMModel[]>) => {
       state.availableModels = action.payload;
@@ -77,7 +77,7 @@ const sessionSlice = createSlice({
 });
 
 export const {
-  setSelectedModel,
+  setSelectedProvider,
   setAvailableModels,
   setModelsStatus,
   setModelsError,
@@ -94,9 +94,9 @@ export const {
 // --- Selectors ---
 export const selectSessionSlice = (state: RootState) => state.session;
 
-export const selectSelectedModel = createSelector(
+export const selectSelectedProvider = createSelector(
   [selectSessionSlice],
-  (sessionSlice) => sessionSlice.selectedModel
+  (sessionSlice) => sessionSlice.selectedProvider
 );
 
 export const selectLeftbarCollapsed = createSelector(
