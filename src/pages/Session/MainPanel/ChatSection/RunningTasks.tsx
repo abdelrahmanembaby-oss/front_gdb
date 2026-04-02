@@ -196,6 +196,16 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
           break;
         }
 
+        case "on_tool_start": {
+          Object.entries(processingTasksRef.current).forEach(([taskId, phase]) => {
+            if (phase === "resuming") {
+              clearFallback(taskId);
+              dispatch(finishProcessing(taskId));
+            }
+          });
+          break;
+        }
+
         default:
           break;
       }
