@@ -1,0 +1,502 @@
+import {
+  createSelector,
+  createSlice,
+  type PayloadAction,
+} from "@reduxjs/toolkit";
+import type { MapLayer } from "../../types/map.types";
+import type { RootState } from "../store";
+import { LayerType } from "../../constants/layerTypes";
+import type { SessionFile } from "../../types/session.types";
+
+
+interface LayerProgress {
+  [assetId: string]: {
+    isProcessing: boolean;
+    progress: number | null;
+    message: string;
+    taskId?: number;
+  };
+}
+
+interface VectorLayerMetadata {
+  id: string;
+  geometry: string;
+  [key: string]: any;
+}
+
+export interface LayerStyle {
+  fillColor?: string;
+  fillOpacity?: number;
+  showFill?: boolean;
+  markerColor?: string;
+  markerOpacity?: number;
+  showMarkers?: boolean;
+  strokeColor?: string;
+  strokeWidth?: number;
+  showStroke?: boolean;
+  circleRadius?: number;
+}
+
+interface ZoomRequest {
+  id: string;
+  layerType: LayerType;
+  assetId?: string;
+  name?: string;
+  bounds?: any;
+}
+
+interface MapSlice {
+  selectedLayers: MapLayer[];
+  isExpanded: boolean;
+  isTableExpanded: boolean;
+  activeTableFile: SessionFile | null;
+  layerProgress: LayerProgress;
+  thematicLoading: {
+    [mapId: string]: {
+      isLoading: boolean;
+    };
+  };
+  tileServicesWarmed: { vector: boolean; raster: boolean };
+  vectorLayersMetadata: {
+    [assetId: string]: VectorLayerMetadata[];
+  };
+  selectedFeatureFidsByAsset: Record<string, string[]>;
+  layerStyles: {
+    [assetId: string]: LayerStyle;
+  };
+  zoomRequest: ZoomRequest | null;
+  lastManualZoomAt: number;
+  hasInitialLocationZoom: boolean;
+  viewState: {
+    longitude: number;
+    latitude: number;
+    zoom: number;
+    pitch: number;
+    bearing: number;
+  } | null;
+  currentBasemapId: string;
+  isIsolated: boolean;
+  jumpToFeature: { assetId: string; fid: string } | null;
+  flashFeature: { assetId: string; fid: string; nonce: number } | null;
+  columnVisibility: Record<string, string[]>;
+}
+
+const initialState: MapSlice = {
+  selectedLayers: [],
+  isExpanded: false,
+  isTableExpanded: false,
+  activeTableFile: null,
+  layerProgress: {},
+  thematicLoading: {},
+  tileServicesWarmed: { vector: false, raster: false },
+  vectorLayersMetadata: {},
+  selectedFeatureFidsByAsset: {},
+  layerStyles: {},
+  zoomRequest: null,
+  lastManualZoomAt: 0,
+  hasInitialLocationZoom: false,
+  viewState: null,
+  currentBasemapId: "streets",
+  isIsolated: false,
+  jumpToFeature: null,
+  flashFeature: null,
+  columnVisibility: {},
+};
+
+const mapSlice = createSlice({
+  name: "map",
+  initialState,
+  reducers: {
+    setSelectedLayers: (state, action: PayloadAction<MapLayer[]>) => {
+      state.selectedLayers = action.payload;
+    },
+    setIsIsolated: (state, action: PayloadAction<boolean>) => {
+      state.isIsolated = action.payload;
+    },
+    addLayer: (state, action: PayloadAction<MapLayer>) => {
+      const { name, assetId, layerType, mapConfig } = action.payload;
+
+      if (layerType === LayerType.THEMATIC && mapConfig?.id) {
+        // For thematic layers, check by mapConfig.id
+        if (!state.selectedLayers.some(
+          (layer) => layer.layerType === LayerType.THEMATIC && layer.mapConfig?.id === mapConfig.id
+        )) {
+          state.selectedLayers.push(action.payload);
+        }
+      } else {
+        // For other layers, check by assetId (preferred) or name and layerType
+        if (!state.selectedLayers.some(
+          (f) => (assetId ? f.assetId === assetId : f.name === name) && f.layerType === layerType
+        )) {
+          state.selectedLayers.push(action.payload);
+        }
+      }
+    },
+
+    removeLayer: (state, action: PayloadAction<MapLayer>) => {
+      const { name, assetId, layerType, mapConfig } = action.payload;
+
+      if (layerType === LayerType.THEMATIC && mapConfig?.id) {
+        state.selectedLayers = state.selectedLayers.filter(
+          (layer) => !(layer.layerType === LayerType.THEMATIC && layer.mapConfig?.id === mapConfig.id)
+        );
+      } else {
+        state.selectedLayers = state.selectedLayers.filter(
+          (layer) => !((assetId ? layer.assetId === assetId : layer.name === name) && layer.layerType === layerType)
+        );
+      }
+    },
+    updateThematicLayerConfig: (
+      state,
+      action: PayloadAction<{
+        mapId: string;
+        mapConfig: MapLayer["mapConfig"];
+      }>
+    ) => {
+      const { mapId, mapConfig } = action.payload;
+      state.selectedLayers = state.selectedLayers.map((layer) =>
+        layer.layerType === LayerType.THEMATIC && layer.mapConfig?.id === mapId
+          ? { ...layer, mapConfig }
+          : layer
+      );
+    },
+    setIsExpanded: (state, action: PayloadAction<boolean>) => {
+      state.isExpanded = action.payload;
+      // Close table if map is maximizing and there isn't enough space
+    },
+
+    toggleExpanded: (state) => {
+      state.isExpanded = !state.isExpanded;
+    },
+
+    openTable: (state, action: PayloadAction<SessionFile>) => {
+      state.isTableExpanded = true;
+      state.activeTableFile = action.payload;
+    },
+    closeTableForAsset: (state, action: PayloadAction<string>) => {
+      if (state.activeTableFile?.asset_id !== action.payload) return;
+      state.isTableExpanded = false;
+      state.activeTableFile = null;
+      state.isIsolated = false;
+      delete state.selectedFeatureFidsByAsset[action.payload];
+    },
+
+    closeTable: (state) => {
+      state.isTableExpanded = false;
+      state.activeTableFile = null;
+      state.isIsolated = false;
+    },
+
+    toggleTable: (state) => {
+      state.isTableExpanded = !state.isTableExpanded;
+      if (!state.isTableExpanded) {
+        state.activeTableFile = null;
+        state.isIsolated = false;
+      }
+    },
+
+    clearLayers: (state) => {
+      state.selectedLayers = [];
+      state.isExpanded = false;
+      state.isTableExpanded = false;
+      state.activeTableFile = null;
+      state.isIsolated = false;
+      state.selectedFeatureFidsByAsset = {};
+      state.layerProgress = {};
+      state.vectorLayersMetadata = {};
+      state.layerStyles = {};
+      state.tileServicesWarmed = { vector: false, raster: false };
+      state.columnVisibility = {};
+    },
+    setLayerProgress: (state, action: PayloadAction<LayerProgress>) => {
+      state.layerProgress = action.payload;
+    },
+    updateLayerProgress: (
+      state,
+      action: PayloadAction<{
+        assetId: string;
+        progress: {
+          isProcessing: boolean;
+          progress: number | null;
+          message: string;
+          taskId?: number;
+        };
+      }>
+    ) => {
+      state.layerProgress[action.payload.assetId] = action.payload.progress;
+    },
+    removeLayerProgress: (state, action: PayloadAction<string>) => {
+      delete state.layerProgress[action.payload];
+    },
+    setThematicLoading: (
+      state,
+      action: PayloadAction<{
+        mapId: string;
+        isLoading: boolean;
+      }>
+    ) => {
+      const { mapId, isLoading } = action.payload;
+      state.thematicLoading[mapId] = { isLoading };
+    },
+    clearThematicLoading: (state, action: PayloadAction<string>) => {
+      delete state.thematicLoading[action.payload];
+    },
+    setVectorLayerMetadata: (
+      state,
+      action: PayloadAction<{
+        assetId: string;
+        metadata: VectorLayerMetadata[];
+      }>
+    ) => {
+      state.vectorLayersMetadata[action.payload.assetId] =
+        action.payload.metadata;
+    },
+    updateLayerStyle: (
+      state,
+      action: PayloadAction<{
+        assetId: string;
+        style: Partial<LayerStyle>;
+      }>
+    ) => {
+      const { assetId, style } = action.payload;
+      state.layerStyles[assetId] = {
+        ...(state.layerStyles[assetId] || {}),
+        ...style,
+      };
+    },
+    clearVectorLayerMetadata: (state) => {
+      state.vectorLayersMetadata = {};
+    },
+    setSelectedFeatureFidsForAsset: (
+      state,
+      action: PayloadAction<{ assetId: string; fids: string[] }>
+    ) => {
+      const { assetId, fids } = action.payload;
+      if (!assetId) return;
+      state.selectedFeatureFidsByAsset[assetId] = fids;
+    },
+    clearSelectedFeatureFids: (
+      state,
+      action: PayloadAction<{ assetId?: string } | undefined>
+    ) => {
+      const assetId = action.payload?.assetId;
+      if (assetId) {
+        delete state.selectedFeatureFidsByAsset[assetId];
+      } else {
+        state.selectedFeatureFidsByAsset = {};
+      }
+    },
+    requestZoomToLayer: (state, action: PayloadAction<ZoomRequest>) => {
+      state.zoomRequest = action.payload;
+      state.lastManualZoomAt = Date.now();
+    },
+    setHasInitialLocationZoom: (state, action: PayloadAction<boolean>) => {
+      state.hasInitialLocationZoom = action.payload;
+    },
+    setViewState: (state, action: PayloadAction<MapSlice["viewState"]>) => {
+      state.viewState = action.payload;
+    },
+    setCurrentBasemapId: (state, action: PayloadAction<string>) => {
+      state.currentBasemapId = action.payload;
+    },
+    clearZoomRequest: (state, action: PayloadAction<string | undefined>) => {
+      if (!action.payload || state.zoomRequest?.id === action.payload) {
+        state.zoomRequest = null;
+      }
+    },
+    setTileServiceWarmed: (state, action: PayloadAction<"vector" | "raster">) => {
+      state.tileServicesWarmed[action.payload] = true;
+    },
+    setJumpToFeature: (state, action: PayloadAction<{ assetId: string; fid: string } | null>) => {
+      state.jumpToFeature = action.payload;
+    },
+    setColumnVisibility: (
+      state,
+      action: PayloadAction<{ assetId: string; visibleColumns: string[] }>
+    ) => {
+      const { assetId, visibleColumns } = action.payload;
+      state.columnVisibility = { ...state.columnVisibility, [assetId]: visibleColumns };
+    },
+    resetColumnVisibility: (state, action: PayloadAction<{ assetId: string }>) => {
+      const next = { ...state.columnVisibility };
+      delete next[action.payload.assetId];
+      state.columnVisibility = next;
+    },
+    setFlashFeature: (
+      state,
+      action: PayloadAction<{ assetId: string; fid: string; nonce?: number } | null>
+    ) => {
+      if (!action.payload) {
+        state.flashFeature = null;
+        return;
+      }
+      state.flashFeature = {
+        assetId: action.payload.assetId,
+        fid: action.payload.fid,
+        nonce: action.payload.nonce ?? Date.now(),
+      };
+    },
+  },
+});
+
+const selectThematicLoadingState = (state: RootState) =>
+  state.map.thematicLoading || {};
+
+export const selectThematicIsLoading = (mapId: string) =>
+  createSelector([selectThematicLoadingState], (thematicLoading) => {
+    const state = thematicLoading?.[mapId];
+    return !!state?.isLoading;
+  });
+
+export const selectActiveThematicLoadCount = createSelector(
+  [selectThematicLoadingState],
+  (thematicLoading) =>
+    Object.values(thematicLoading).filter((v: any) => v?.isLoading).length
+);
+
+export const {
+  setSelectedLayers,
+  addLayer,
+  removeLayer,
+  updateThematicLayerConfig,
+  setIsExpanded,
+  toggleExpanded,
+  openTable,
+  closeTableForAsset,
+  closeTable,
+  toggleTable,
+  clearLayers,
+  setIsIsolated,
+  setLayerProgress,
+  updateLayerProgress,
+  removeLayerProgress,
+  setThematicLoading,
+  clearThematicLoading,
+  setVectorLayerMetadata,
+  updateLayerStyle,
+  clearVectorLayerMetadata,
+  setSelectedFeatureFidsForAsset,
+  clearSelectedFeatureFids,
+  requestZoomToLayer,
+  setHasInitialLocationZoom,
+  setViewState,
+  setCurrentBasemapId,
+  clearZoomRequest,
+  setTileServiceWarmed,
+  setJumpToFeature,
+  setFlashFeature,
+  setColumnVisibility,
+  resetColumnVisibility,
+} = mapSlice.actions;
+
+// Selectors
+export const selectMapSlice = (state: RootState) => state.map;
+
+export const selectCurrentBasemapId = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.currentBasemapId
+);
+
+export const selectSelectedLayers = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.selectedLayers
+);
+
+export const selectIsExpanded = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.isExpanded
+);
+
+export const selectIsIsolated = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.isIsolated
+);
+
+export const selectIsTableExpanded = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.isTableExpanded
+);
+
+export const selectActiveTableFile = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.activeTableFile
+);
+
+export const selectThematicLayers = createSelector(
+  [selectSelectedLayers],
+  (layers) => layers.filter((l) => l.layerType === LayerType.THEMATIC)
+);
+
+export const selectRasterLayers = createSelector(
+  [selectSelectedLayers],
+  (layers) => layers.filter((l) => l.layerType === LayerType.RASTER)
+);
+
+export const selectVectorLayers = createSelector(
+  [selectSelectedLayers],
+  (layers) => layers.filter((l) => l.layerType === LayerType.VECTOR)
+);
+
+export const selectLayerProgress = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.layerProgress
+);
+
+export const selectVectorLayersMetadata = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.vectorLayersMetadata
+);
+
+export const selectLayerStyles = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.layerStyles
+);
+
+export const selectSelectedFeatureFidsByAsset = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.selectedFeatureFidsByAsset
+);
+
+export const selectZoomRequest = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.zoomRequest
+);
+
+export const selectTileServicesWarmed = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.tileServicesWarmed
+);
+
+export const selectLastManualZoomAt = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.lastManualZoomAt
+);
+
+export const selectHasInitialLocationZoom = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.hasInitialLocationZoom
+);
+
+export const selectViewState = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.viewState
+);
+
+export const selectJumpToFeature = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.jumpToFeature
+);
+
+export const selectFlashFeature = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.flashFeature
+);
+
+export const selectColumnVisibility = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.columnVisibility
+);
+
+export type { LayerProgress, VectorLayerMetadata, ZoomRequest };
+
+export default mapSlice.reducer;

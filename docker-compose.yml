@@ -1,0 +1,14 @@
+# version: '3'
+services:
+  react-app:
+    build:
+      context: ./
+      dockerfile: Dockerfile
+    ports:
+      - "89:80"
+    networks:
+      - app_network
+    restart: unless-stopped
+networks:
+  app_network:
+    driver: bridge
