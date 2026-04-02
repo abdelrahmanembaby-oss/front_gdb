@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useMemo } from "react";
 import type { Message } from "../../../../types/chat.types";
 import Disclaimer from "./Disclaimer";
 import MessageWithTools from "./MessageWithTools";
-import MessageWithoutTools from "./MessageWithoutTools";
 import RunningTasks from "./RunningTasks";
 import { useSessionChat, useSessionControls } from "../../context/SessionContext";
 
@@ -161,11 +160,11 @@ const ChatSection = React.memo<ChatSectionProps>(({
                     </span>
                   </div>
                 )}
-                {showToolCalls ? (
-                  <MessageWithTools msg={msg} showModelBadge={showToolCalls} />
-                ) : (
-                  <MessageWithoutTools msg={msg} showModelBadge={showToolCalls} />
-                )}
+                <MessageWithTools
+                  msg={msg}
+                  showModelBadge={showToolCalls}
+                  showToolCalls={showToolCalls}
+                />
               </React.Fragment>
             );
           })}

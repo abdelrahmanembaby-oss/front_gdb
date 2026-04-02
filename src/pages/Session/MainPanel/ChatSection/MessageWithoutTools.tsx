@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Modal, ModalBody, ModalContent, ModalHeader } from "@heroui/react";
+import { Modal, ModalBody, ModalContent, ModalHeader, Popover, PopoverContent, PopoverTrigger } from "@heroui/react";
 import { LuBrainCircuit } from "react-icons/lu";
 import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
 import StreamingBubblePlaceholder from "../../../../components/StreamingBubblePlaceholder";
@@ -27,40 +27,43 @@ const MessageWithoutTools = React.memo(({ msg, showModelBadge = false }: Message
     return (
       <div className="flex flex-wrap justify-end gap-1 mb-1">
         {showModelBadge && selectedModel && (
-          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-semibold tracking-wide border border-amber-200">
-            {selectedModel}
-          </span>
-        )}
-        {showModelBadge && routingReasoning && (
-          <>
-            <button
-              type="button"
-              className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors"
-              aria-label="Show model routing reasoning"
-              onClick={() => setRoutingOpen(true)}
-            >
-              <LuBrainCircuit size={12} />
-              <span className="text-[10px] font-semibold tracking-wide">Model Routing</span>
-            </button>
-            <Modal
-              isOpen={routingOpen}
-              onOpenChange={setRoutingOpen}
-              size="lg"
-              scrollBehavior="inside"
-              backdrop="blur"
-            >
-              <ModalContent>
-                <ModalHeader className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                  Model Routing Reasoning
-                </ModalHeader>
-                <ModalBody className="pb-4">
-                  <p className="text-xs text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
+          <Popover
+            isOpen={routingOpen}
+            onOpenChange={setRoutingOpen}
+            placement="bottom-end"
+            showArrow
+          >
+            <PopoverTrigger>
+              <button
+                type="button"
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold tracking-wide border transition-colors ${
+                  routingReasoning
+                    ? "bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200"
+                    : "bg-amber-100 text-amber-800 border-amber-200"
+                }`}
+                aria-label={routingReasoning ? "Show model routing details" : "Selected model"}
+                disabled={!routingReasoning}
+              >
+                {routingReasoning && <LuBrainCircuit size={12} />}
+                <span>{selectedModel}</span>
+              </button>
+            </PopoverTrigger>
+            {routingReasoning && (
+              <PopoverContent className="max-w-xs p-3">
+                <div className="space-y-1">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                    Model Routing
+                  </div>
+                  <div className="text-[11px] font-semibold text-slate-800">
+                    {selectedModel}
+                  </div>
+                  <p className="text-xs text-slate-700 whitespace-pre-wrap break-words leading-relaxed">
                     {routingReasoning}
                   </p>
-                </ModalBody>
-              </ModalContent>
-            </Modal>
-          </>
+                </div>
+              </PopoverContent>
+            )}
+          </Popover>
         )}
         {reasoning && (
           <>

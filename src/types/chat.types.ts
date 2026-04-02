@@ -8,10 +8,19 @@ export type ToolCall = {
   id: string;
 };
 
+export type MessagePhase =
+  | "thinking"
+  | "reasoning"
+  | "tool_running"
+  | "streaming"
+  | "done"
+  | "error";
+
 export type Message = {
   id: string;
   type: "human" | "ai" | "tool";
   content: string | Array<{ type: string; text: string }>;
+  phase?: MessagePhase;
   reasoning?: string | null;
   selected_model?: string | null;
   routing_category?: string | null;

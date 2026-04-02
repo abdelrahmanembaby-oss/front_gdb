@@ -78,11 +78,6 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
       if (!data) return;
 
       switch (msg.event_type) {
-        case "on_tool_start": {
-          finishResumingTasks();
-          break;
-        }
-
         case SSEEventType.TASK_STEP: {
           const { task_id, step_id, step_name, status, message } = data;
           if (!task_id || !step_id) break;
@@ -205,7 +200,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
           break;
       }
     },
-    [dispatch, finishResumingTasks, sessionId, queryClient]
+    [dispatch, sessionId, queryClient]
   );
 
   useEffect(() => {
