@@ -2,8 +2,8 @@ import { addToast } from "@heroui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import api from "../axios/Axios";
-import { selectAvailableModels } from "../redux/slices/sessionSlice";
-import type { Message, ToolCall } from "../types/chat.types";
+import type { Message, MessagePhase, ToolCall } from "../types/chat.types";
+import { selectSelectedProvider } from "../redux/slices/sessionSlice";
 import type {
   StreamEvent,
   UseStreamingProps,
@@ -38,6 +38,12 @@ const createSessionStreamingState = (): SessionStreamingState => ({
   preResumeMessageCount: 0,
 });
 
+const phaseFlags = (phase: MessagePhase) => ({
+  phase,
+  isStreaming: phase === "thinking" || phase === "reasoning" || phase === "streaming",
+  isAnalyzing: phase === "tool_running",
+});
+
 export const useStreaming = ({
   updateSessionMessages,
   getSessionMessages,
@@ -45,10 +51,10 @@ export const useStreaming = ({
   getSessionName,
   onComplete,
 }: UseStreamingProps): UseStreamingReturn => {
-  const availableModels = useSelector(selectAvailableModels);
   const [streamingBySession, setStreamingBySession] = useState<Record<string, boolean>>({});
   const streamingStateRef = useRef<Map<string, SessionStreamingState>>(new Map());
   const { subscribe, isConnected } = useSSE();
+  const selectedProvider = useSelector(selectSelectedProvider);
   
   // Track connection state in a ref to check from within async callbacks
   const isConnectedRef = useRef(isConnected);
@@ -117,8 +123,7 @@ export const useStreaming = ({
             id: crypto.randomUUID(),
             type: "ai",
             content: "The task finished, but the assistant did not produce a visible response.",
-            isStreaming: false,
-            isAnalyzing: false,
+            ...phaseFlags("error"),
             additional_kwargs: {
               created_at: new Date().toISOString(),
               isError: true,
@@ -139,8 +144,7 @@ export const useStreaming = ({
           msg.isStreaming || msg.isAnalyzing
             ? {
                 ...msg,
-                isStreaming: false,
-                isAnalyzing: false,
+                ...phaseFlags(interrupted ? "error" : "done"),
                 ...(interrupted ? { interrupted: true } : {}),
               }
             : msg
@@ -271,8 +275,7 @@ export const useStreaming = ({
       id: crypto.randomUUID(),
       type: "ai",
       content: "",
-      isStreaming: true,
-      isAnalyzing: false,
+      ...phaseFlags("thinking"),
       tool_calls: [],
       additional_kwargs: { created_at: eventTime },
       ...overrides,
@@ -339,8 +342,7 @@ export const useStreaming = ({
             ? {
                 ...msg,
                 tool_calls: [...(msg.tool_calls || []), toolCall],
-                isAnalyzing: true,
-                isStreaming: false,
+                ...phaseFlags("tool_running"),
               }
             : msg
         )
@@ -382,12 +384,11 @@ export const useStreaming = ({
                   ? {
                       ...msg,
                       content: `${event.data.message}`,
-                      isStreaming: false,
-                      isAnalyzing: false,
+                      ...phaseFlags("error"),
                       additional_kwargs: { isError: true },
                     }
                   : msg.type === "ai"
-                    ? { ...msg, isStreaming: false, isAnalyzing: false }
+                    ? { ...msg, ...phaseFlags("error") }
                     : msg
               )
             );
@@ -414,8 +415,7 @@ export const useStreaming = ({
                 targetSessionId,
                 {
                   content: "",
-                  isStreaming: true,
-                  isAnalyzing: false,
+                  ...phaseFlags("streaming"),
                   additional_kwargs: additional,
                 },
                 createdAt,
@@ -425,7 +425,7 @@ export const useStreaming = ({
               if (!messageText) {
                 updateSessionMessages(targetSessionId, (prev) =>
                   prev.map((m) =>
-                    m.id === targetId ? { ...m, isStreaming: false } : m
+                    m.id === targetId ? { ...m, ...phaseFlags("done") } : m
                   )
                 );
                 state.currentMessageId = null;
@@ -439,7 +439,7 @@ export const useStreaming = ({
                   clearCustomResponseTimer(targetSessionId);
                   updateSessionMessages(targetSessionId, (prev) =>
                     prev.map((m) =>
-                      m.id === targetId ? { ...m, isStreaming: false } : m
+                      m.id === targetId ? { ...m, ...phaseFlags("done") } : m
                     )
                   );
                   state.currentMessageId = null;
@@ -457,7 +457,7 @@ export const useStreaming = ({
                       ? {
                           ...m,
                           content: m.content + nextChunk,
-                          isStreaming: true,
+                          ...phaseFlags("streaming"),
                         }
                       : m
                   )
@@ -477,7 +477,7 @@ export const useStreaming = ({
             if (!state.currentMessageId) {
               ensureStreamingMessage(
                 targetSessionId,
-                { isStreaming: false, isAnalyzing: true },
+                { ...phaseFlags("tool_running") },
                 event.data.created_at
               );
             }
@@ -495,8 +495,7 @@ export const useStreaming = ({
                   msg.id === state.currentMessageId
                     ? {
                         ...msg,
-                        isAnalyzing: true,
-                        isStreaming: false,
+                        ...phaseFlags("tool_running"),
                         additional_kwargs: {
                           ...msg.additional_kwargs,
                           created_at:
@@ -514,26 +513,12 @@ export const useStreaming = ({
             const toolCallId = event.data.tool_call_id;
             state.pendingToolCalls.delete(toolCallId);
 
-            if (event.data?.output) {
-              const toolMsg: Message = {
-                id: crypto.randomUUID(),
-                type: "tool",
-                content: event.data.output,
-                tool_call_id: toolCallId,
-                name: event.data?.name,
-                additional_kwargs: {
-                  created_at: event.data.created_at || new Date().toISOString(),
-                },
-              };
-              updateSessionMessages(targetSessionId, (prev) => [...prev, toolMsg]);
-            }
-
             updateSessionMessages(targetSessionId, (prev) =>
               prev.map((msg) =>
                 msg.tool_calls?.some((tc) => tc.id === toolCallId)
                   ? {
                       ...msg,
-                      isAnalyzing: false,
+                      ...phaseFlags("streaming"),
                       additional_kwargs: {
                         ...msg.additional_kwargs,
                         created_at:
@@ -544,17 +529,6 @@ export const useStreaming = ({
                   : msg
               )
             );
-
-            state.currentMessageId = null;
-            state.currentMessageHasTools = false;
-
-            if (!state.suppressReasoningPlaceholder) {
-              ensureStreamingMessage(
-                targetSessionId,
-                { content: "", isStreaming: true, isAnalyzing: false },
-                event.data.created_at
-              );
-            }
             return;
           }
 
@@ -569,8 +543,7 @@ export const useStreaming = ({
                 targetSessionId,
                 {
                   content: "",
-                  isStreaming: true,
-                  isAnalyzing: false,
+                  ...phaseFlags("reasoning"),
                   ...(state.pendingReasoning ? { reasoning: state.pendingReasoning } : {}),
                 },
                 event.data.created_at
@@ -583,6 +556,7 @@ export const useStreaming = ({
                   msg.id === state.currentMessageId
                     ? {
                         ...msg,
+                        ...(msg.phase === "thinking" ? phaseFlags("reasoning") : {}),
                         reasoning: (msg.reasoning || "") + reasoningChunk,
                       }
                     : msg
@@ -599,8 +573,7 @@ export const useStreaming = ({
                 targetSessionId,
                 {
                   content: chunk,
-                  isStreaming: true,
-                  isAnalyzing: false,
+                  ...phaseFlags("streaming"),
                   ...(state.pendingReasoning ? { reasoning: state.pendingReasoning } : {}),
                 },
                 event.data.created_at
@@ -613,8 +586,7 @@ export const useStreaming = ({
                     ? {
                         ...msg,
                         content: msg.content + chunk,
-                        isStreaming: true,
-                        isAnalyzing: false,
+                        ...phaseFlags("streaming"),
                       }
                     : msg
                 )
@@ -626,11 +598,26 @@ export const useStreaming = ({
 
           case "on_analyst_meta": {
             const meta = event.data?.additional_kwargs || {};
+            const selectedModel =
+              event.data?.selected_model ??
+              meta.selected_model ??
+              null;
+            const routingCategory =
+              event.data?.routing_category ??
+              meta.routing_category ??
+              null;
+            const routingReasoning =
+              event.data?.routing_reasoning ??
+              meta.routing_reasoning ??
+              null;
             updateSessionMessages(targetSessionId, (prev) =>
               prev.map((msg) =>
                 msg.id === state.currentMessageId
                   ? {
                       ...msg,
+                      selected_model: selectedModel,
+                      routing_category: routingCategory,
+                      routing_reasoning: routingReasoning,
                       additional_kwargs: {
                         ...(msg.additional_kwargs || {}),
                         ...meta,
@@ -727,17 +714,6 @@ export const useStreaming = ({
       setSessionStreaming(sessionId, true);
 
       try {
-        const storedModel = localStorage.getItem(`llm_model_${sessionId}`);
-        const fallbackModel = availableModels[0]?.value || "openai:gpt-4.1";
-        const hasStored = storedModel
-          ? availableModels.some((model) => model.value === storedModel)
-          : false;
-        const modelValue = hasStored ? storedModel : fallbackModel;
-
-        if ((!storedModel || !hasStored) && modelValue) {
-          localStorage.setItem(`llm_model_${sessionId}`, modelValue);
-        }
-
         if (existingPlaceholderId) {
           state.currentMessageId = existingPlaceholderId;
         } else {
@@ -748,7 +724,10 @@ export const useStreaming = ({
 
         await api.post(
           `/agent/stream`,
-          { query, llm_model: modelValue },
+          { 
+            query,
+            provider: selectedProvider || undefined 
+          },
           {
             params: { session_id: sessionId },
             signal: state.abortController.signal,
@@ -765,13 +744,12 @@ export const useStreaming = ({
           updateSessionMessages(sessionId, (prev) => [
             ...prev.map((msg) =>
               msg.type === "ai" && (msg.isStreaming || msg.isAnalyzing)
-                ? { ...msg, isStreaming: false, isAnalyzing: false }
+                ? { ...msg, ...phaseFlags("error") }
                 : msg
             ),
             createBaseMessage({
               content: genericStreamErrorMessage,
-              isStreaming: false,
-              isAnalyzing: false,
+              ...phaseFlags("error"),
               additional_kwargs: { isError: true },
             }),
           ]);
@@ -783,7 +761,6 @@ export const useStreaming = ({
       }
     },
     [
-      availableModels,
       cancelStream,
       createBaseMessage,
       getCurrentSessionId,
@@ -791,6 +768,7 @@ export const useStreaming = ({
       isConnected,
       isSessionStreaming,
       markAllStreamingMessagesDone,
+      selectedProvider,
       setSessionStreaming,
       updateSessionMessages,
     ]

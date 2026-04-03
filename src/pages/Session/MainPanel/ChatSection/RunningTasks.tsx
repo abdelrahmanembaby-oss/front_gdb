@@ -78,11 +78,6 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
       if (!data) return;
 
       switch (msg.event_type) {
-        case "on_tool_start": {
-          finishResumingTasks();
-          break;
-        }
-
         case SSEEventType.TASK_STEP: {
           const { task_id, step_id, step_name, status, message } = data;
           if (!task_id || !step_id) break;
@@ -201,11 +196,21 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
           break;
         }
 
+        case "on_tool_start": {
+          Object.entries(processingTasksRef.current).forEach(([taskId, phase]) => {
+            if (phase === "resuming") {
+              clearFallback(taskId);
+              dispatch(finishProcessing(taskId));
+            }
+          });
+          break;
+        }
+
         default:
           break;
       }
     },
-    [dispatch, finishResumingTasks, sessionId, queryClient]
+    [dispatch, sessionId, queryClient]
   );
 
   useEffect(() => {

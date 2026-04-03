@@ -8,6 +8,9 @@ import {
   ModalBody,
   ModalContent,
   ModalHeader,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
 } from "@heroui/react";
 import { useMutation } from "@tanstack/react-query";
 import React, { useCallback, useState } from "react";
@@ -27,16 +30,29 @@ import formatJSON from "../../../../utils/formatJSON";
 
 type MessageWithToolsProps = {
   msg: Message;
+  showModelBadge?: boolean;
+  showToolCalls?: boolean;
 };
 
-const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
+const MessageWithTools = React.memo(({
+  msg,
+  showModelBadge = false,
+  showToolCalls = true,
+}: MessageWithToolsProps) => {
   const [expandedToolCalls, setExpandedToolCalls] = useState<Set<string>>(
     new Set()
   );
   const [reasoningOpen, setReasoningOpen] = useState(false);
+  const [routingOpen, setRoutingOpen] = useState(false);
 
   const cleanContent = typeof msg.content === "string" ? msg.content : "";
   const reasoning = msg.reasoning || null;
+  const phase = msg.phase || (msg.isAnalyzing ? "tool_running" : msg.reasoning && !cleanContent ? "reasoning" : msg.isStreaming ? "streaming" : "done");
+  const hasVisibleToolCalls = showToolCalls && !!msg.tool_calls?.length;
+  const routingReasoning =
+    msg.routing_reasoning || msg.additional_kwargs?.routing_reasoning || null;
+  const selectedModel =
+    msg.selected_model || msg.additional_kwargs?.selected_model || null;
 
   const toggleToolCall = useCallback((toolCallId: string) => {
     setExpandedToolCalls((prev) => {
@@ -94,6 +110,7 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
   });
 
   const renderToolCalls = (toolCalls?: ToolCall[]) => {
+    if (!showToolCalls) return null;
     if (!toolCalls?.length) return null;
 
     return (
@@ -246,97 +263,138 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
     );
   };
 
-  const renderReasoningIcon = (reasoning: string) => (
-    <div className="flex justify-end mb-1">
-      <button
-        type="button"
-        className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#2C798C]/10 text-[#2C798C] hover:bg-[#2C798C]/20 transition-colors"
-        aria-label="Show reasoning"
-        onClick={() => setReasoningOpen(true)}
-      >
-        <LuBrainCircuit size={12} />
-        <span className="text-[10px] font-semibold tracking-wide">Reasoning</span>
-      </button>
-      <Modal
-        isOpen={reasoningOpen}
-        onOpenChange={setReasoningOpen}
-        size="lg"
-        scrollBehavior="inside"
-        backdrop="blur"
-      >
-        <ModalContent>
-          <ModalHeader className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-            Agent Reasoning
-          </ModalHeader>
-          <ModalBody className="pb-4">
-            <p className="text-xs text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
-              {reasoning}
-            </p>
-          </ModalBody>
-        </ModalContent>
-      </Modal>
-    </div>
-  );
+  const renderAssistantMeta = () => {
+    if (!reasoning && !routingReasoning && !selectedModel) return null;
+
+    return (
+      <div className="flex flex-wrap justify-end gap-1 mb-1">
+        {showModelBadge && selectedModel && (
+          <Popover
+            isOpen={routingOpen}
+            onOpenChange={setRoutingOpen}
+            placement="bottom-end"
+            showArrow
+          >
+            <PopoverTrigger>
+              <button
+                type="button"
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold tracking-wide border transition-colors ${
+                  routingReasoning
+                    ? "bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200"
+                    : "bg-amber-100 text-amber-800 border-amber-200"
+                }`}
+                aria-label={routingReasoning ? "Show model routing details" : "Selected model"}
+                disabled={!routingReasoning}
+              >
+                {routingReasoning && <LuBrainCircuit size={12} />}
+                <span>{selectedModel}</span>
+              </button>
+            </PopoverTrigger>
+            {routingReasoning && (
+              <PopoverContent className="max-w-xs p-3">
+                <div className="space-y-1">
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                    Model Routing
+                  </div>
+                  <div className="text-[11px] font-semibold text-slate-800">
+                    {selectedModel}
+                  </div>
+                  <p className="text-xs text-slate-700 whitespace-pre-wrap break-words leading-relaxed">
+                    {routingReasoning}
+                  </p>
+                </div>
+              </PopoverContent>
+            )}
+          </Popover>
+        )}
+        {reasoning && (
+          <>
+            <button
+              type="button"
+              className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#2C798C]/10 text-[#2C798C] hover:bg-[#2C798C]/20 transition-colors"
+              aria-label="Show reasoning"
+              onClick={() => setReasoningOpen(true)}
+            >
+              <LuBrainCircuit size={12} />
+              <span className="text-[10px] font-semibold tracking-wide">Reasoning</span>
+            </button>
+            <Modal
+              isOpen={reasoningOpen}
+              onOpenChange={setReasoningOpen}
+              size="lg"
+              scrollBehavior="inside"
+              backdrop="blur"
+            >
+              <ModalContent>
+                <ModalHeader className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                  Agent Reasoning
+                </ModalHeader>
+                <ModalBody className="pb-4">
+                  <p className="text-xs text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
+                    {reasoning}
+                  </p>
+                </ModalBody>
+              </ModalContent>
+            </Modal>
+          </>
+        )}
+      </div>
+    );
+  };
 
   const renderAiMessage = () => {
     const content = cleanContent;
 
-    if (
-      msg.isStreaming &&
-      !msg.content &&
-      !msg.isAnalyzing &&
-      reasoning &&
-      !msg.tool_calls?.length
-    ) {
+    if (phase === "reasoning" && !msg.content && !hasVisibleToolCalls) {
       return (
         <div className="space-y-3">
-          {renderReasoningIcon(reasoning)}
+          {renderAssistantMeta()}
           <StreamingBubblePlaceholder />
         </div>
       );
     }
 
     if (
-      msg.isStreaming &&
+      phase === "thinking" &&
       !msg.content &&
-      !msg.isAnalyzing &&
-      !msg.tool_calls?.length
+      !hasVisibleToolCalls
     ) {
       return <ThinkingIndicator />;
     }
 
-    if (msg.isAnalyzing) {
-      if (!content && !msg.tool_calls?.length) {
+    if (phase === "tool_running") {
+      if (!content && !hasVisibleToolCalls) {
         return <ThinkingIndicator />;
       }
 
       return (
         <div className="space-y-3">
-          {reasoning && renderReasoningIcon(reasoning)}
+          {renderAssistantMeta()}
           {content && <MarkdownRenderer>{content}</MarkdownRenderer>}
           {renderToolCalls(msg.tool_calls)}
         </div>
       );
     }
 
-    if (msg.isStreaming) {
+    if (phase === "streaming") {
       return (
         <div className="space-y-3">
-          {reasoning && renderReasoningIcon(reasoning)}
+          {renderAssistantMeta()}
           {content && (
             <div>
               <MarkdownRenderer>{content}</MarkdownRenderer>
-              {!msg.tool_calls?.length && <StreamingCursor />}
+              {!hasVisibleToolCalls && <StreamingCursor />}
             </div>
           )}
           {renderToolCalls(msg.tool_calls)}
+          {!content && hasVisibleToolCalls && <StreamingBubblePlaceholder />}
         </div>
       );
     }
 
     return (
       <div className="space-y-3">
-        {reasoning && renderReasoningIcon(reasoning)}
+        {renderAssistantMeta()}
         {content && <MarkdownRenderer>{content}</MarkdownRenderer>}
         {renderToolCalls(msg.tool_calls)}
       </div>
@@ -344,6 +402,8 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
   };
 
   const renderToolMessage = () => {
+    if (!showToolCalls) return null;
+
     const rawContent = typeof msg.content === "string"
       ? msg.content
       : JSON.stringify(msg.content);
@@ -387,8 +447,12 @@ const MessageWithTools = React.memo(({ msg }: MessageWithToolsProps) => {
     return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 
+  if (msg.type === "tool" && !showToolCalls) {
+    return null;
+  }
 
-  if (!msg.content && !(msg.isStreaming || msg.isAnalyzing || msg.tool_calls?.length || msg.reasoning)) {
+
+  if (!msg.content && !(phase === "thinking" || phase === "tool_running" || phase === "streaming" || hasVisibleToolCalls || msg.reasoning)) {
     return null;
   }
 
