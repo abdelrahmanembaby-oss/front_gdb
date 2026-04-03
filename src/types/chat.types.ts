@@ -8,11 +8,23 @@ export type ToolCall = {
   id: string;
 };
 
+export type MessagePhase =
+  | "thinking"
+  | "reasoning"
+  | "tool_running"
+  | "streaming"
+  | "done"
+  | "error";
+
 export type Message = {
   id: string;
   type: "human" | "ai" | "tool";
   content: string | Array<{ type: string; text: string }>;
+  phase?: MessagePhase;
   reasoning?: string | null;
+  selected_model?: string | null;
+  routing_category?: string | null;
+  routing_reasoning?: string | null;
   additional_kwargs?: Record<string, any>;
   tool_calls?: ToolCall[];
   tool_call_id?: string;
@@ -33,3 +45,7 @@ export type TaskStep = {
   message: string;
 };
 
+export type ChatRequest = {
+  query: string;
+  provider?: "openai" | "google_genai";
+};

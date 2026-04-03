@@ -410,7 +410,7 @@ export default function AdminDashboardSettings() {
           onChange={(e) => {
             let val: any = e.target.value;
             // Auto-cast numbers for known numeric settings
-            if (config.key.includes("storage") || config.key.includes("sessions") || config.key.includes("rate") || config.key.includes("tokens") || config.key.includes("chars") || config.key.includes("iterations") || config.key.includes("messages")) {
+            if (config.key.includes("storage") || config.key.includes("file_upload_size") || config.key.includes("sessions") || config.key.includes("rate") || config.key.includes("tokens") || config.key.includes("chars") || config.key.includes("iterations") || config.key.includes("messages")) {
                if (!isNaN(Number(val)) && val.trim() !== "") val = Number(val);
             }
             handleValueChange(config.key, val);

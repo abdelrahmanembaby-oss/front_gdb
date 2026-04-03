@@ -28,8 +28,8 @@ import {
 } from "@heroui/react";
 import PythonCodeEditor, { usePythonCodeValidation } from "../../components/PythonCodeEditor";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useMemo, useRef } from "react";
-import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaSync, FaSearch, FaCode, FaDownload, FaUpload } from "react-icons/fa";
+import { useState, useMemo } from "react";
+import { FaArrowLeft, FaEdit, FaHome, FaPlus, FaTrash, FaSync, FaSearch, FaCode } from "react-icons/fa";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api from "../../axios/Axios";
 import type { PaginatedToolResponse, Tool, ToolCreateRequest } from "../../types/api.types";
@@ -40,7 +40,6 @@ export default function Tools() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [toolType, setToolType] = useState<"tool" | "workflow">("tool");
   const [formType, setFormType] = useState<"tool" | "workflow">("tool");
@@ -56,10 +55,6 @@ export default function Tools() {
   const [visibility, setVisibility] = useState<string>("user");
   const [status, setStatus] = useState<"pending" | "approved" | "rejected">("approved");
   
-  // Bundle Diff State
-  const [diffData, setDiffData] = useState<any>(null);
-  const [pendingBundle, setPendingBundle] = useState<any>(null);
-
   // Search and Pagination from URL
   const page = Number(searchParams.get("page") || "1");
   const pageSize = Number(searchParams.get("page_size") || DEFAULT_PAGE_SIZE);
@@ -76,12 +71,6 @@ export default function Tools() {
     isOpen: isDeleteOpen,
     onOpen: onDeleteOpen,
     onClose: onDeleteClose,
-  } = useDisclosure();
-
-  const {
-    isOpen: isDiffOpen,
-    onOpen: onDiffOpen,
-    onClose: onDiffClose,
   } = useDisclosure();
 
   // Fetch tools or workflow tools based on selection
@@ -160,97 +149,6 @@ export default function Tools() {
       setEditingItem(null);
     },
   });
-
-  const exportMutation = useMutation({
-    mutationFn: async () => {
-      const res = await api.get("/dev/tools/export");
-      return res.data;
-    },
-    onSuccess: (data) => {
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `griidai-tools-bundle-${new Date().toISOString().split('T')[0]}.json`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      
-      addToast({
-        title: "Export Success",
-        description: `${data.count} tools exported to bundle.`,
-        color: "success"
-      });
-    }
-  });
-
-  const importMutation = useMutation({
-    mutationFn: async (bundle: any) => {
-      const res = await api.post("/dev/tools/import", bundle);
-      return res.data;
-    },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["tools"] });
-      addToast({
-        title: "Import Success",
-        description: `Added: ${data.added}, Updated: ${data.updated}. ${data.errors?.length > 0 ? `${data.errors.length} errors.` : ""}`,
-        color: data.errors?.length > 0 ? "warning" : "success"
-      });
-    },
-    onError: (err: any) => {
-      addToast({
-        title: "Import Failed",
-        description: err.response?.data?.detail || "Invalid bundle format.",
-        color: "danger"
-      });
-    }
-  });
-
-  const handleFileImport = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const bundle = JSON.parse(e.target?.result as string);
-        setPendingBundle(bundle);
-        diffMutation.mutate(bundle);
-      } catch (err) {
-        addToast({ title: "Parse Error", description: "Invalid JSON file.", color: "danger" });
-      }
-    };
-    reader.readAsText(file);
-    event.target.value = ""; // Reset
-  };
-
-  const diffMutation = useMutation({
-    mutationFn: async (bundle: any) => {
-      const res = await api.post("/dev/tools/diff", bundle);
-      return res.data;
-    },
-    onSuccess: (data) => {
-      setDiffData(data);
-      onDiffOpen();
-    },
-    onError: (err: any) => {
-      addToast({
-        title: "Diff Failed",
-        description: err.response?.data?.detail || "Could not analyze bundle.",
-        color: "danger"
-      });
-    }
-  });
-
-  const confirmImport = () => {
-    if (pendingBundle) {
-      importMutation.mutate(pendingBundle);
-      onDiffClose();
-      setPendingBundle(null);
-      setDiffData(null);
-    }
-  };
 
   const resetForm = () => {
     setModalMode(null);
@@ -386,33 +284,6 @@ export default function Tools() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleFileImport}
-                  accept=".json"
-                  className="hidden"
-                />
-                
-                <Button
-                  variant="flat"
-                  startContent={<FaUpload />}
-                  onPress={() => fileInputRef.current?.click()}
-                  isLoading={importMutation.isPending}
-                >
-                  Import Bundle
-                </Button>
-
-                <Button
-                  variant="flat"
-                  startContent={<FaDownload />}
-                  onPress={() => exportMutation.mutate()}
-                  isLoading={exportMutation.isPending}
-                >
-                  Export Bundle
-                </Button>
-
                 <Button
                   color="primary"
                   startContent={<FaPlus />}
@@ -420,7 +291,6 @@ export default function Tools() {
                 >
                   Add Tool
                 </Button>
-              </div>
             </div>
 
             <Card className="border border-slate-200 shadow-sm">
@@ -759,76 +629,6 @@ export default function Tools() {
                 isLoading={deleteMutation.isPending}
               >
                 Delete
-              </Button>
-            </ModalFooter>
-          </ModalContent>
-        </Modal>
-
-        {/* Diff Preview Modal */}
-        <Modal isOpen={isDiffOpen} onClose={onDiffClose} size="5xl" scrollBehavior="inside">
-          <ModalContent>
-            <ModalHeader className="flex flex-col gap-1">
-              Import Bundle Preview
-              <p className="text-sm font-normal text-slate-500">
-                Found {diffData?.summary.added} new, {diffData?.summary.updated} modified, and {diffData?.summary.unchanged} identical tools.
-              </p>
-            </ModalHeader>
-            <ModalBody>
-              <div className="space-y-6">
-                {diffData?.results.filter((r: any) => r.status !== 'identical').map((result: any) => (
-                  <div key={result.name} className="border border-slate-200 rounded-lg overflow-hidden">
-                    <div className={`px-4 py-2 flex items-center justify-between ${result.status === 'new' ? 'bg-green-50' : 'bg-blue-50'}`}>
-                      <div className="flex items-center gap-3">
-                        <span className="font-bold text-slate-800">{result.name}</span>
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${result.status === 'new' ? 'bg-green-200 text-green-800' : 'bg-blue-200 text-blue-800'}`}>
-                          {result.status}
-                        </span>
-                      </div>
-                      {result.status === 'new' && (
-                         <span className="text-xs text-green-700 font-medium">{result.display_name} • {result.visibility}</span>
-                      )}
-                    </div>
-                    
-                    {result.status === 'modified' && (
-                      <div className="p-4 space-y-4">
-                        {result.changes.map((change: any, idx: number) => (
-                          <div key={idx} className="space-y-1">
-                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{change.field}</span>
-                            {change.field === 'code' ? (
-                              <pre className="bg-slate-900 text-slate-100 p-3 rounded text-[11px] overflow-x-auto whitespace-pre font-mono leading-relaxed">
-                                {change.diff}
-                              </pre>
-                            ) : (
-                              <div className="flex items-center gap-2 text-sm">
-                                <span className="line-through text-slate-400 bg-red-50 px-1 rounded">{change.old}</span>
-                                <span className="text-slate-400">→</span>
-                                <span className="text-green-600 bg-green-50 px-1 font-medium rounded">{change.new}</span>
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
-                
-                {diffData?.summary.unchanged > 0 && (
-                  <div className="text-center py-4 bg-slate-50 rounded-lg text-slate-500 text-sm italic">
-                    + {diffData.summary.unchanged} identical tools will be skipped
-                  </div>
-                )}
-              </div>
-            </ModalBody>
-            <ModalFooter>
-              <Button variant="light" onPress={onDiffClose}>
-                Cancel
-              </Button>
-              <Button
-                color="primary"
-                onPress={confirmImport}
-                isLoading={importMutation.isPending}
-              >
-                Confirm Import
               </Button>
             </ModalFooter>
           </ModalContent>

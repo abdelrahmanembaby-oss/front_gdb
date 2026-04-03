@@ -55,6 +55,11 @@ export const resolveUploadFileError = ({
     existingError;
 
   if (message && !GENERIC_FAILURE_MESSAGES.has(message)) {
+    const lowercased = message.toLowerCase();
+    if (lowercased.includes("exceeds the limit") || lowercased.includes("set_int_max_str_digits")) {
+      return "File size is invalid or too large. Please choose a smaller file within your tier limit.";
+    }
+
     return message;
   }
 

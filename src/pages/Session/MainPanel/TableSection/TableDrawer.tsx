@@ -18,7 +18,7 @@ import ColumnChooser from "./ColumnChooser";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { LayerType } from "@/constants/layerTypes";
 import { FaTimes, FaSearchPlus, FaFilter } from "react-icons/fa";
-import AttributeSelectPanel from "./AttributeSelectPanel";
+import AttributeSelectPanel, { type AttributeRuleInput } from "./AttributeSelectPanel";
 
 interface TableDrawerProps {}
 
@@ -33,6 +33,12 @@ interface FeaturePageResponse {
   page: number;
   page_size: number;
   row_number: number;
+}
+
+interface TableRowsResponse {
+  rows: Record<string, unknown>[];
+  page: number;
+  total: number;
 }
 
 const formatCellValue = (value: unknown, key: string) => {
@@ -71,6 +77,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [showAttributeSelect, setShowAttributeSelect] = useState(false);
+  const [attributeFilterRules, setAttributeFilterRules] = useState<AttributeRuleInput[]>([]);
   const [copiedCell, setCopiedCell] = useState<string | null>(null);
   const prevAssetIdRef = useRef<string | undefined>(undefined);
   const tableScrollRef = useRef<HTMLDivElement>(null);
@@ -83,6 +90,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     setHasLoadedOnce(false);
     dispatch(setIsIsolated(false));
     setShowSelectedOnly(false);
+    setAttributeFilterRules([]);
 
     if (prevAssetId && file?.asset_id && prevAssetId !== file.asset_id) {
       dispatch(clearSelectedFeatureFids({ assetId: prevAssetId }));
@@ -90,8 +98,8 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   }, [file?.asset_id, dispatch]);
 
   useEffect(() => {
-    dispatch(setIsIsolated(showSelectedOnly));
-  }, [showSelectedOnly, dispatch]);
+    dispatch(setIsIsolated(showSelectedOnly && attributeFilterRules.length === 0));
+  }, [showSelectedOnly, attributeFilterRules.length, dispatch]);
 
   const fidField = useMemo(() => file?.metadata?.join_field || "griidai_fid", [file]);
 
@@ -118,6 +126,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
         fids: [fid],
       }));
       setShowSelectedOnly(false);
+      setAttributeFilterRules([]);
 
       try {
         const { data } = await api.get<FeaturePageResponse>("/files/feature_page", {
@@ -153,34 +162,47 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     isLoading,
     isFetching,
     isError,
-  } = useQuery<{
-    rows: Record<string, unknown>[];
-    page: number;
-    total: number;
-  }>({
+  } = useQuery<TableRowsResponse>({
     queryKey: [
       "tableRows",
       sessionId,
       file?.asset_id,
       page,
       PAGE_SIZE,
+      attributeFilterRules,
       showSelectedOnly ? Array.from(selectedFids) : null,
     ],
     queryFn: async () => {
       if (!file) return { rows: [], page: 1, total: 0 };
 
-      const params: any = {
-        session_id: sessionId,
-        asset_id: file.asset_id,
-        page: showSelectedOnly ? 1 : page,
-        page_size: PAGE_SIZE,
-      };
+      let data: TableRowsResponse;
+      if (attributeFilterRules.length > 0) {
+        const response = await api.post<TableRowsResponse>(
+          "/files/rows/query",
+          {
+            asset_id: file.asset_id,
+            page,
+            page_size: PAGE_SIZE,
+            rules: attributeFilterRules,
+          },
+          { params: { session_id: sessionId } }
+        );
+        data = response.data;
+      } else {
+        const params: Record<string, string | number> = {
+          session_id: sessionId || "",
+          asset_id: file.asset_id,
+          page: showSelectedOnly ? 1 : page,
+          page_size: PAGE_SIZE,
+        };
 
-      if (showSelectedOnly && selectedFids.size > 0) {
-        params.fids = Array.from(selectedFids).join(",");
+        if (showSelectedOnly && selectedFids.size > 0) {
+          params.fids = Array.from(selectedFids).join(",");
+        }
+
+        const response = await api.get<TableRowsResponse>("/files/rows", { params });
+        data = response.data;
       }
-
-      const { data } = await api.get("/files/rows", { params });
 
       return {
         rows: Array.isArray(data.rows) ? data.rows : [],
@@ -264,6 +286,20 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     dispatch(clearSelectedFeatureFids({ assetId: file.asset_id }));
   }, [dispatch, file?.asset_id]);
 
+  const handleApplyAttributeFilter = useCallback((rules: AttributeRuleInput[]) => {
+    if (!file?.asset_id) return;
+    setAttributeFilterRules(rules);
+    setShowSelectedOnly(false);
+    setPage(1);
+    setShowAttributeSelect(false);
+    dispatch(clearSelectedFeatureFids({ assetId: file.asset_id }));
+  }, [dispatch, file?.asset_id]);
+
+  const handleClearAttributeFilter = useCallback(() => {
+    setAttributeFilterRules([]);
+    setPage(1);
+  }, []);
+
   const handleRowToggle = useCallback((rowFid: string) => {
     const currentPageSelected = new Set(
       Array.from(selectedFids).filter(fid => currentPageFidSet.has(fid))
@@ -318,11 +354,27 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
             className="h-6 text-[10px] px-2"
             onPress={() => setShowAttributeSelect(v => !v)}
           >
-            Select by Attribute
+            Filter by Attribute
           </Button>
+          {attributeFilterRules.length > 0 && (
+            <>
+              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-600/10 px-2 py-0.5 rounded-full border border-emerald-600/20 whitespace-nowrap">
+                Filter active
+              </span>
+              <Button
+                size="sm"
+                variant="flat"
+                color="danger"
+                className="h-6 text-[10px] px-2"
+                onPress={handleClearAttributeFilter}
+              >
+                Clear Filter
+              </Button>
+            </>
+          )}
         </div>
 
-        {selectedFids.size > 0 && (
+        {selectedFids.size > 0 && attributeFilterRules.length === 0 && (
           <div className="flex items-center gap-1 animate-in fade-in slide-in-from-right-2 duration-200 flex-shrink-0">
             <div className="flex items-center gap-2 mr-1">
               <Switch
@@ -385,12 +437,8 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
           columns={columns}
           assetId={file?.asset_id}
           sessionId={sessionId}
-          onSelected={(fids) => {
-            if (file?.asset_id) {
-              dispatch(setSelectedFeatureFidsForAsset({ assetId: file.asset_id, fids }));
-              setShowSelectedOnly(true);
-            }
-          }}
+          initialRules={attributeFilterRules}
+          onApply={handleApplyAttributeFilter}
           onClose={() => setShowAttributeSelect(false)}
         />
       )}
