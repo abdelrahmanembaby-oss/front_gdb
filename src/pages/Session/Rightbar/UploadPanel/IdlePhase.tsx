@@ -16,6 +16,8 @@ interface IdlePhaseProps {
   failedDetails: Record<string, string[]>;
   completedGroupNames: Record<string, string[]>;
   isPreflightQuotaExceeded: boolean;
+  isFileSizeExceeded: boolean;
+  maxFileSizeBytes: number;
   totalSelectedSize: number;
   remainingBytes: number;
   uploadValidationError: string | null;
@@ -35,6 +37,8 @@ export const IdlePhase: React.FC<IdlePhaseProps> = ({
   failedDetails,
   completedGroupNames,
   isPreflightQuotaExceeded,
+  isFileSizeExceeded,
+  maxFileSizeBytes,
   totalSelectedSize,
   remainingBytes,
   uploadValidationError,
@@ -71,6 +75,19 @@ export const IdlePhase: React.FC<IdlePhaseProps> = ({
               <p className="text-[11px] text-amber-600 leading-relaxed">
                 This upload requires <strong>{formatBytes(totalSelectedSize)}</strong>, but you only have{" "}
                 <strong>{formatBytes(remainingBytes)}</strong> available.
+              </p>
+            </div>
+          )}
+
+          {isFileSizeExceeded && (
+            <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg animate-in fade-in zoom-in duration-300">
+              <div className="flex items-center gap-2 mb-1.5">
+                <FiAlertCircle className="text-red-600" size={14} />
+                <span className="text-xs font-bold text-red-700 uppercase tracking-tight">File Size Limit Exceeded</span>
+              </div>
+              <p className="text-[11px] text-red-600 leading-relaxed">
+                One or more files exceed the maximum upload size limit of{" "}
+                <strong>{formatBytes(maxFileSizeBytes)}</strong>.
               </p>
             </div>
           )}

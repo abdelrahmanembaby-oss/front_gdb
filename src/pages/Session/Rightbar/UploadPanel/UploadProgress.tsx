@@ -148,50 +148,54 @@ const AssetProgressItem: React.FC<{ asset: AssetGroup; onCancel?: (assetId: stri
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-      <div className={`w-full px-3 py-3 text-left transition-colors ${canExpand ? "hover:bg-slate-50" : ""}`}>
+      <div className={`w-full px-3 py-2.5 text-left transition-colors ${canExpand ? "hover:bg-slate-50" : ""}`}>
         <div className="flex items-start gap-2">
-          <div className="mt-0.5 flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
-            <FiLayers size={14} />
+          <div className="mt-0.5 flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 text-slate-500">
+            <FiLayers size={13} />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <p className="truncate text-sm font-semibold text-slate-800" title={asset.label}>
                 {asset.label}
               </p>
-              {canExpand && (
-                <button
-                  type="button"
-                  onClick={() => setExpanded((current) => !current)}
-                  className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors"
-                  aria-expanded={expanded}
-                  aria-label={expanded ? `Collapse ${asset.label} files` : `Expand ${asset.label} files`}
-                  title={expanded ? "Hide files" : "Show files"}
-                >
-                  <span>{expanded ? "Hide files" : "Show files"}</span>
-                  {expanded ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />}
-                </button>
-              )}
               {onCancel && ["uploading", "pending", "processing"].includes(asset.status) && (
                 <button
                   type="button"
                   onClick={() => onCancel(asset.assetId)}
-                  className={`${canExpand ? "" : "ml-auto"} p-1 text-slate-400 hover:text-red-500 rounded`}
+                  className="ml-auto inline-flex items-center gap-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-600 hover:bg-rose-100 hover:text-rose-700 transition-colors"
                   title="Cancel this dataset"
+                  aria-label={`Cancel ${asset.label}`}
                 >
                   <FiX size={13} />
+                  <span>Cancel</span>
                 </button>
               )}
             </div>
-            <div className="mt-1 flex items-center justify-between gap-3 text-[11px] text-slate-500">
+            <div className="mt-0.5 flex items-center justify-between gap-3 text-[11px] text-slate-500">
               <span>
                 {asset.files.length} {asset.files.length === 1 ? "file" : "files"}
                 {failedOrStopped > 0 ? `, ${failedOrStopped} stopped` : ""}
               </span>
-              <span className="tabular-nums">
-                {["uploading", "processing"].includes(asset.status)
-                  ? `${formatBytes(asset.loaded)} / ${formatBytes(asset.size)}`
-                  : formatBytes(asset.size)}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="tabular-nums">
+                  {["uploading", "processing"].includes(asset.status)
+                    ? `${formatBytes(asset.loaded)} / ${formatBytes(asset.size)}`
+                    : formatBytes(asset.size)}
+                </span>
+                {canExpand && (
+                  <button
+                    type="button"
+                    onClick={() => setExpanded((current) => !current)}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                    aria-expanded={expanded}
+                    aria-label={expanded ? `Collapse ${asset.label} files` : `Expand ${asset.label} files`}
+                    title={expanded ? "Hide files" : "Show files"}
+                  >
+                    <span>{expanded ? "Hide files" : "Show files"}</span>
+                    {expanded ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />}
+                  </button>
+                )}
+              </div>
             </div>
             {(asset.status === "failed" || asset.status === "action_required") && (() => {
               const errFile = asset.files.find(f => ["failed", "action_required"].includes(f.status));
@@ -201,7 +205,7 @@ const AssetProgressItem: React.FC<{ asset: AssetGroup; onCancel?: (assetId: stri
                 </p>
               ) : null;
             })()}
-            <div className="mt-2 flex items-center gap-3">
+            <div className="mt-1.5 flex items-center gap-3">
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
                 <div
                   className={`h-full transition-all duration-200 ease-out ${

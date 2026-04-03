@@ -54,6 +54,9 @@ export interface AnalystMetaEvent extends BaseStreamingEvent {
   event_type: "on_analyst_meta";
   data: {
     additional_kwargs: { [key: string]: any };
+    selected_model?: string | null;
+    routing_category?: string | null;
+    routing_reasoning?: string | null;
   };
 }
 

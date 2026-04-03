@@ -146,7 +146,6 @@ const Leftbar = () => {
       dispatch(clearUploadSession(deletedId) as any);
       dispatch(clearCatalogUiSession(deletedId));
 
-      localStorage.removeItem(`llm_model_${deletedId}`);
       localStorage.removeItem(`upload_filenames_${deletedId}`);
 
       const isActiveSession = currentSessionId === deletedId;

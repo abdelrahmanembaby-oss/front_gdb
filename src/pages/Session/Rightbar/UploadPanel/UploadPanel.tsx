@@ -7,6 +7,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import api from "../../../../axios/Axios";
 import { useAuth } from "../../../../hooks/useAuth";
+import { usePublicConfig } from "../../../../hooks/usePublicConfig";
 import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { useUploadGrouping } from "../../../../hooks/useUploadGrouping";
 import { cancelUpload, clearUploadSession, isSessionUploading, rehydrateUploadSession } from "../../../../redux/slices/uploadThunks";
@@ -29,6 +30,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const supportedFormatsQuery = useSupportedFormats();
   const supportedFormats = supportedFormatsQuery.data || {};
+
+  const { data: publicConfig } = usePublicConfig();
 
   const { data: existingFiles = [] } = useQuery<SessionFile[]>({
     queryKey: queryKeys.catalogFiles(sessionId!),
@@ -139,6 +142,11 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const remainingBytes = storageUsage?.remaining_bytes ?? Math.max(quotaLimit - usedBytes, 0);
   const isPreflightQuotaExceeded = quotaLimit > 0 && totalSelectedSize > remainingBytes;
 
+  // Check individual file size limits
+  const maxFileSizeBytes = (publicConfig?.max_file_upload_size || 5) * 1024 * 1024 * 1024;
+  const oversizedFiles = files.filter(f => f.size > maxFileSizeBytes);
+  const isFileSizeExceeded = oversizedFiles.length > 0;
+
   const onFilesUploaded = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.allFiles(sessionId!) });
     queryClient.invalidateQueries({ queryKey: queryKeys.catalogFiles(sessionId!) });
@@ -207,6 +215,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     if (phase === "uploading" && isActuallyUploading) return { label: "Uploading...", disabled: true };
     if (phase === "processing") return { label: "Finishing Upload...", disabled: true };
     if (phase === "action_required") return { label: "Needs CRS", disabled: true };
+    if (isFileSizeExceeded && phase === "idle") return { label: "File Too Large", disabled: true };
     if (isPreflightQuotaExceeded && phase === "idle") return { label: "Quota Exceeded", disabled: true };
     if (files.length === 0 && phase === "idle") return { label: "Upload", disabled: true };
     return { label: "Upload", disabled: false };
@@ -259,6 +268,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             failedDetails={failedDetails}
             completedGroupNames={completedGroupNames}
             isPreflightQuotaExceeded={isPreflightQuotaExceeded}
+            isFileSizeExceeded={isFileSizeExceeded}
+            maxFileSizeBytes={maxFileSizeBytes}
             totalSelectedSize={totalSelectedSize}
             remainingBytes={remainingBytes}
             uploadValidationError={uploadValidationError}
