@@ -109,12 +109,18 @@ const mapSlice = createSlice({
   reducers: {
     setSelectedLayers: (state, action: PayloadAction<MapLayer[]>) => {
       state.selectedLayers = action.payload;
+      if (action.payload.length > 0) {
+        state.hasInitialLocationZoom = true;
+      }
     },
     setIsIsolated: (state, action: PayloadAction<boolean>) => {
       state.isIsolated = action.payload;
     },
     addLayer: (state, action: PayloadAction<MapLayer>) => {
       const { name, assetId, layerType, mapConfig } = action.payload;
+
+      // Explicit layer addition should suppress the one-time "welcome" location zoom
+      state.hasInitialLocationZoom = true;
 
       if (layerType === LayerType.THEMATIC && mapConfig?.id) {
         // For thematic layers, check by mapConfig.id
@@ -207,6 +213,9 @@ const mapSlice = createSlice({
       state.layerStyles = {};
       state.tileServicesWarmed = { vector: false, raster: false };
       state.columnVisibility = {};
+      state.hasInitialLocationZoom = false;
+      state.viewState = null;
+      state.zoomRequest = null;
     },
     setLayerProgress: (state, action: PayloadAction<LayerProgress>) => {
       state.layerProgress = action.payload;
@@ -289,6 +298,7 @@ const mapSlice = createSlice({
     requestZoomToLayer: (state, action: PayloadAction<ZoomRequest>) => {
       state.zoomRequest = action.payload;
       state.lastManualZoomAt = Date.now();
+      state.hasInitialLocationZoom = true;
     },
     setHasInitialLocationZoom: (state, action: PayloadAction<boolean>) => {
       state.hasInitialLocationZoom = action.payload;
