@@ -24,7 +24,8 @@ import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
 import StreamingBubblePlaceholder from "../../../../components/StreamingBubblePlaceholder";
 import StreamingCursor from "../../../../components/StreamingCursor";
 import ThinkingIndicator from "../../../../components/ThinkingIndicator";
-import type { Message, ToolCall } from "../../../../types/chat.types";
+import type { Message, ToolCall, SubagentState } from "../../../../types/chat.types";
+import SubagentProgress from "../../../../components/SubagentProgress";
 import { toolCallArgsToHide } from "../../../../utils/data";
 import formatJSON from "../../../../utils/formatJSON";
 
@@ -124,14 +125,25 @@ const MessageWithTools = React.memo(({
 
           const isExpanded = expandedToolCalls.has(toolCall.id);
           const isPythonTool = toolCall.name === "run_python";
+          const isSubagentTool = toolCall.name === "find_external_geodata";
 
-          // Different styling for Python tools vs other tools
           const badgeClasses = isPythonTool
             ? "bg-purple-100 text-purple-800 border border-purple-200"
+            : isSubagentTool
+            ? "bg-indigo-100 text-indigo-800 border border-indigo-200"
             : "bg-blue-100 text-blue-800 border border-blue-200";
 
-          const headerBgClass = isPythonTool ? "bg-purple-50" : "bg-gray-50";
-          const borderClass = isPythonTool ? "border-purple-200" : "border-gray-200";
+          const headerBgClass = isPythonTool
+            ? "bg-purple-50"
+            : isSubagentTool
+            ? "bg-indigo-50"
+            : "bg-gray-50";
+
+          const borderClass = isPythonTool
+            ? "border-purple-200"
+            : isSubagentTool
+            ? "border-indigo-200"
+            : "border-gray-200";
 
           return (
             <div
@@ -144,7 +156,8 @@ const MessageWithTools = React.memo(({
                   className="cursor-pointer flex-1 text-left text-xs font-medium text-gray-700 flex items-center gap-2"
                 >
                   <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${badgeClasses}`}>
-                    {isPythonTool ? "🐍" : "🔧"} {isPythonTool ? "Python" : `Tool - ${toolCall.name}`}
+                    {isPythonTool ? "🐍" : isSubagentTool ? "🤖" : "🔧"}{" "}
+                    {isPythonTool ? "Python" : isSubagentTool ? "Data Research Agent" : `Tool - ${toolCall.name}`}
                   </span>
                   <motion.svg
                     animate={{ rotate: isExpanded ? 180 : 0 }}
@@ -196,6 +209,11 @@ const MessageWithTools = React.memo(({
                   </Dropdown>
                 )}
               </div>
+
+              {/* Subagent live progress — shown when find_external_geodata is running */}
+              {isSubagentTool && toolCall.subagentState && (
+                <SubagentProgress state={toolCall.subagentState} />
+              )}
 
               <AnimatePresence initial={false}>
                 {isExpanded && (

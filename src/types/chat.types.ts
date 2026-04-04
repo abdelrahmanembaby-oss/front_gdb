@@ -2,10 +2,17 @@
  * Chat and message-related types
  */
 
+export type SubagentState = {
+  active: boolean;
+  step: string;
+  searchQuery?: string;
+};
+
 export type ToolCall = {
   name: string;
   args: Record<string, any>;
   id: string;
+  subagentState?: SubagentState;
 };
 
 export type MessagePhase =

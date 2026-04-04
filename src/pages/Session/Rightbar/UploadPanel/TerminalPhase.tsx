@@ -24,7 +24,6 @@ interface TerminalPhaseProps {
   usedBytes?: number;
   maxStorageGb?: number;
   onDismiss: () => void;
-  onRetry?: () => void;
   onManageAssets?: () => void;
   onOpenCatalog?: () => void;
 }
@@ -241,7 +240,7 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
             onPress={onDismiss}
             className={`flex-1 font-medium h-8 ${isQuota ? "bg-amber-600 hover:bg-amber-700" : "bg-red-600 hover:bg-red-700"} text-white`}
           >
-            {isQuota ? "Dismiss" : "Clear & Retry"}
+            {isQuota ? "Dismiss" : "Adjust & Try Again"}
           </Button>
           {isQuota && (
             <Button
@@ -290,11 +289,11 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
         )}
 
         <div className="flex gap-2 ml-6">
-          <Button size="sm" onPress={onRetry} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-medium h-8">
-            Retry
+          <Button size="sm" onPress={onDismiss} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-medium h-8">
+            Adjust & Try Again
           </Button>
-          <Button size="sm" variant="bordered" onPress={onDismiss} className="flex-1 border-amber-200 text-amber-700 h-8">
-            Dismiss
+          <Button size="sm" variant="bordered" onPress={onOpenCatalog} className="flex-1 border-amber-200 text-amber-700 h-8">
+            View Catalog
           </Button>
         </div>
       </div>

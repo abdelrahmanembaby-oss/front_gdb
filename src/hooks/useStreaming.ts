@@ -404,6 +404,70 @@ export const useStreaming = ({
             return;
 
           case "on_custom_event":
+            if (event.data.type === "subagent_start") {
+              // Mark the find_external_geodata tool call as having an active subagent
+              updateSessionMessages(targetSessionId, (prev) =>
+                prev.map((msg) =>
+                  msg.id === state.currentMessageId
+                    ? {
+                        ...msg,
+                        tool_calls: (msg.tool_calls || []).map((tc) =>
+                          tc.name === "find_external_geodata"
+                            ? {
+                                ...tc,
+                                subagentState: {
+                                  active: true,
+                                  step: "Researching best data source…",
+                                },
+                              }
+                            : tc
+                        ),
+                      }
+                    : msg
+                )
+              );
+              return;
+            }
+
+            if (event.data.type === "subagent_search") {
+              updateSessionMessages(targetSessionId, (prev) =>
+                prev.map((msg) =>
+                  msg.id === state.currentMessageId
+                    ? {
+                        ...msg,
+                        tool_calls: (msg.tool_calls || []).map((tc) =>
+                          tc.name === "find_external_geodata"
+                            ? {
+                                ...tc,
+                                subagentState: {
+                                  active: true,
+                                  step: "Searching…",
+                                  searchQuery: event.data.query,
+                                },
+                              }
+                            : tc
+                        ),
+                      }
+                    : msg
+                )
+              );
+              return;
+            }
+
+            if (event.data.type === "subagent_end") {
+              updateSessionMessages(targetSessionId, (prev) =>
+                prev.map((msg) => ({
+                  ...msg,
+                  tool_calls: (msg.tool_calls || []).map((tc) =>
+                    tc.name === "find_external_geodata"
+                      ? { ...tc, subagentState: { active: false, step: "Done" } }
+                      : tc
+                  ),
+                }))
+              );
+              return;
+            }
+
             if (event.data.type === "custom_response") {
               const messageText = event.data.message || "";
               const createdAt = event.data.created_at;

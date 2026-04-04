@@ -161,7 +161,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const handleDismiss = () => {
     if (sessionId) dispatch(clearUploadSession(sessionId) as any);
-    clearFiles();
+    // Note: We deliberately DON'T call clearFiles() here.
+    // This allows the user to go back to the list and adjust/retry without re-selecting.
     setSelectedFormat("");
     setPrimaryExt("");
   };
@@ -193,20 +194,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     const result = startUploadProcess(onFilesUploaded, supportedFormats);
     if (result === "validation_failed") {
       setUploadValidationError("Selected file(s) don't match the required format. Check the file type and try again.");
-    }
-  };
-
-  const handleRetryFailed = () => {
-    setUploadValidationError(null);
-    const failedNames = new Set(
-      fileProgresses
-        .filter((fp) => fp.status === "failed")
-        .map((fp) => fp.filename)
-    );
-    const retryFiles = files.filter((file) => failedNames.has(file.name));
-    const result = startUploadProcess(onFilesUploaded, supportedFormats, retryFiles);
-    if (result === "validation_failed") {
-      setUploadValidationError("No failed files are available to retry. Re-select the failed file(s) and try again.");
     }
   };
 
@@ -252,7 +239,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             usedBytes={usedBytes}
             maxStorageGb={storageUsage?.max_storage_gb || 0}
             onDismiss={handleDismiss}
-            onRetry={handleRetryFailed}
             onManageAssets={() => { onClose(); navigate("/profile"); }}
             onOpenCatalog={() => { handleDismiss(); dispatch(setActivePanel("files")); }}
           />
