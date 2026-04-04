@@ -165,7 +165,10 @@ const Leftbar = () => {
         queryClient.removeQueries({ queryKey: queryKeys.tableRows(deletedId) });
       }
       // Asset cleanup runs async in a background task on the server.
-      // Invalidate after a delay so the query fetches post-cleanup numbers.
+      // However, soft-delete is synchronous, so we refresh immediately.
+      queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
+
+      // Invalidate again after a delay just in case any background residue was cleared.
       setTimeout(() => {
         queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
       }, 3000);
@@ -255,7 +258,7 @@ const Leftbar = () => {
       <LeftbarHeader toggleCollapse={toggleCollapse} />
 
       <motion.div
-        className="flex-1 flex flex-col min-w-0"
+        className="flex-1 flex flex-col min-h-0 min-w-0"
         animate={{ opacity: 1 }}
       >
         <LeftbarBody
@@ -266,8 +269,9 @@ const Leftbar = () => {
           onCreateSession={() => createSession.mutate()}
           isCreatingSession={createSession.isPending}
         />
-        <UserCard />
       </motion.div>
+      
+      <UserCard />
 
       {/* Clear Chat Confirmation Modal */}
       <Modal

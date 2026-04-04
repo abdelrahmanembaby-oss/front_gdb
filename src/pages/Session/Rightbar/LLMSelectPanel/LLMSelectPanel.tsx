@@ -8,8 +8,8 @@ const LLM_PROVIDERS = [
   {
     id: "openai",
     name: "OpenAI",
-    description: "Industry standard models like GPT-4o and GPT-4.1.",
-    models: ["GPT-4o Mini", "GPT-4o", "GPT-4.1", "GPT-5.2"],
+    description: "Industry standard models like GPT-4.1 and GPT-5.2.",
+    models: ["GPT-4.1 Mini", "GPT-4o", "GPT-4.1", "GPT-5.2"],
   },
   {
     id: "google_genai",

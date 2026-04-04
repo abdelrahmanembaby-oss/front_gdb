@@ -104,9 +104,8 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   const { current: map } = useMap();
 
   const fidField = useMemo(() => {
-    const metaJoin = metadata?.[0]?.join_field;
-    return metaJoin || activeTableFile?.metadata?.join_field || "griidai_fid";
-  }, [metadata, activeTableFile?.metadata?.join_field]);
+    return metadata?.[0]?.join_field || "griidai_fid";
+  }, [metadata]);
 
   useEffect(() => {
     if (!map) return;
@@ -132,12 +131,9 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
     ? Math.min(Number(metadata[0].maxzoom), 24)
     : 14;
 
-  let sourceBounds: any = metadata[0]?.bounds_wgs84;
-  if (typeof sourceBounds === "string") {
-    sourceBounds = sourceBounds.split(",").map(Number);
-  } else if (Array.isArray(sourceBounds)) {
-    sourceBounds = sourceBounds.map(Number);
-  }
+  const sourceBounds = Array.isArray(metadata[0]?.bounds_wgs84) 
+    ? metadata[0].bounds_wgs84.map(Number) 
+    : undefined;
 
   const mvtUrl = layerData.url;
   const isTileJson = mvtUrl.toLowerCase().endsWith(".json");

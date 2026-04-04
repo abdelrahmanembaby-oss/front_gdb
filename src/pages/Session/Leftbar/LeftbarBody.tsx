@@ -81,7 +81,7 @@ const LeftbarBody = ({
   );
 
   return (
-    <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide py-2">
+    <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin py-2">
       {/* New Chat */}
       <div className="px-3 py-3">
         {leftbarCollapsed ? (

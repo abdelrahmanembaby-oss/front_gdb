@@ -9,7 +9,7 @@ import type { MapLayer } from "@/types/map.types";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { useParams } from "react-router-dom";
 import api from "@/axios/Axios";
-import { addToast } from "@heroui/react";
+import { addToast, Tooltip } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { classifyFile, getStem } from "@/utils/files";
 import { queryKeys } from "@/utils/queryKeys";
@@ -116,14 +116,16 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   };
 
   const isLogical = !!file.is_logical;
-  const capabilities = file.metadata?.capabilities;
   const isActionRequired = file.status === "action_required";
   const isProcessing = processingLikeStatuses.has(file.status || "");
-  const primaryIssue = file.blocking_issues?.[0];
-  
-  // A file can be mapped if it's a map-friendly format AND (it's physical OR explicitly marked as can_map)
-  const canMap = !isActionRequired && isMapFile && (!isLogical || (capabilities?.can_map ?? true));
-  const isAggregate = capabilities?.is_aggregate === true;
+  const isMappable = file.can_map === true;
+  const showEyeIcon = isMapFile && !isActionRequired;
+
+  const getMapDisabledReason = () => {
+    if (isProcessing) return "Map view will be available once processing is complete.";
+    if (file.status === "failed") return "Map view unavailable due to processing failure.";
+    return "Map preview not available for this file.";
+  };
 
   return (
     <li 
@@ -139,16 +141,28 @@ const FileItemComponent: React.FC<FileItemProps> = ({
         <div className="flex items-center space-x-1.5 min-w-0">
           <div className="w-1" />
 
-          {canMap && (
-            <button
-              onClick={() => toggleSelection(file)}
-              className="flex-shrink-0 cursor-pointer text-gray-500 hover:text-blue-600"
+          {showEyeIcon && (
+            <Tooltip 
+              content={getMapDisabledReason()} 
+              isDisabled={isMappable}
+              size="sm"
+              delay={500}
             >
-              {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
-            </button>
+              <button
+                onClick={() => isMappable && toggleSelection(file)}
+                disabled={!isMappable}
+                className={`flex-shrink-0 transition-all ${
+                  isMappable 
+                    ? "cursor-pointer text-gray-500 hover:text-blue-600" 
+                    : "cursor-not-allowed text-gray-300 opacity-40 grayscale"
+                }`}
+              >
+                {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
+              </button>
+            </Tooltip>
           )}
 
-          {!canMap && isLogical && (
+          {!showEyeIcon && isLogical && (
             <div className="w-[13px] h-[13px]" /> // Placeholder to maintain alignment
           )}
 
@@ -159,11 +173,6 @@ const FileItemComponent: React.FC<FileItemProps> = ({
               <span className="text-xs font-medium text-gray-800 truncate" title={file.name}>
                 {getStem(file.name)} {isLogical && file.kind === 'raster' && "🔗"}
               </span>
-              {isAggregate && (
-                <span className="px-1 py-0 text-[8px] font-bold bg-blue-100 text-blue-700 rounded-sm uppercase tracking-wider">
-                  Summary
-                </span>
-              )}
               <AssetStatusBadge file={file} />
             </div>
             <div className="flex items-center text-[10px] text-gray-500 gap-1">
@@ -188,7 +197,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
         <FileItemActions
           file={file}
           isTableFile={isTableFile && !isActionRequired}
-          canZoom={canMap}
+          canZoom={isMappable}
           onViewTable={onViewTable}
           onViewMetadata={onViewMetadata}
           onDownload={onDownload}

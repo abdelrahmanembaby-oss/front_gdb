@@ -14,41 +14,40 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
   if (!file && !isOpen) return null;
 
   const meta = file?.metadata || {};
-  const lineageMeta = file ? {
-    is_logical: file.is_logical ?? null,
-    asset_role: file.asset_role ?? null,
-    root_asset_id: file.root_asset_id ?? null,
-    parent_asset_id: file.parent_asset_id ?? null,
-    container_asset_id: file.container_asset_id ?? null,
-  } : {};
-  
-  // Helpers to extract specific sections
   const rasterFacts = meta.raster_facts ?? {};
-  const bounds = Array.isArray(rasterFacts.bounds_wgs84) && rasterFacts.bounds_wgs84.length === 4
-    ? rasterFacts.bounds_wgs84
-    : (Array.isArray(meta.bounds_wgs84) && meta.bounds_wgs84.length === 4 ? meta.bounds_wgs84 : null);
   
-  const schemaFields = meta.schema && typeof meta.schema === "object"
-    ? Object.entries(meta.schema).map(([name, type]) => ({ name, type }))
-    : [];
-  const rawFields = Array.isArray(meta.fields) ? meta.fields : [];
-  const fields = (schemaFields.length > 0 ? schemaFields : rawFields).filter((f: any) => {
-    const name = typeof f === 'string' ? f : f.name;
-    return !["geometry_bbox", "bbox", "griidai_fid"].includes(name);
-  });
+  // 1. Authoritative Bounds Resolution
+  const bounds = Array.isArray(meta.bounds_wgs84) && meta.bounds_wgs84.length === 4 
+    ? meta.bounds_wgs84 
+    : (Array.isArray(rasterFacts.bounds_wgs84) && rasterFacts.bounds_wgs84.length === 4 ? rasterFacts.bounds_wgs84 : null);
   
+  // 2. Authoritative Schema Resolution (Ordered List)
+  const fields = (() => {
+    const s = meta.schema;
+    if (Array.isArray(s)) {
+      return s.map((item: any) => ({
+        name: item.name || "unknown",
+        type: item.type || "unknown"
+      }));
+    }
+    // Minimal fallback for legacy dictionary assets
+    if (s && typeof s === "object") {
+      return Object.entries(s).map(([name, type]) => ({ name, type: String(type) }));
+    }
+    return [];
+  })().filter((f: any) => !["geometry_bbox", "bbox", "griidai_fid"].includes(f.name));
+
   const bands = Array.isArray(meta.bands) ? meta.bands : [];
-  const derivedBandsCount =
-    (file?.is_logical && rasterFacts?.bands_count && bands.length === 0)
-      ? rasterFacts.bands_count
-      : null;
   
   const rasterFactsEntries = Object.entries(rasterFacts)
     .filter(([key, value]) => value !== null && value !== undefined)
-    .filter(([key]) => !["bounds_wgs84", "width", "height"].includes(key))
+    .filter(([key]) => !["bounds_wgs84", "width", "height", "bands_count"].includes(key))
     .map(([key, value]) => [key, value]);
 
-  // Add combined dimensions if both exist
+  // Add consolidated stats to the top of raster facts
+  if (rasterFacts.bands_count) {
+    rasterFactsEntries.unshift(["bands count", rasterFacts.bands_count]);
+  }
   if (rasterFacts.width && rasterFacts.height) {
     rasterFactsEntries.unshift(["dimensions", `${rasterFacts.width} x ${rasterFacts.height}`]);
   }
@@ -66,17 +65,28 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
   
   const ignoredKeys = [
     "bounds", "bounds_wgs84", "raster_facts", "visuals", "definition", 
-    "schema", "bands", "file_facts", "raw_metadata",
-    "join_field", "geom_col",
+    "schema", "bands", "file_facts", "raw_metadata", "fields",
+    "join_field", "geom_col", "geometry_type", "geometry_types",
     "layer_name", "asset_role", "is_logical", "root_asset_id",
-    "parent_asset_id", "container_asset_id",
-    "sample_row", "geometry_bbox", "bbox", "dtypes"
+    "parent_asset_id", "container_asset_id", "feature_count",
+    "sample_row", "geometry_bbox", "bbox", "dtypes", "src_geom_col"
   ];
 
   const generalInfo = Object.entries({
     ...meta,
-    ...lineageMeta,
+    is_logical: file?.is_logical,
+    asset_role: file?.asset_role,
   }).filter(([key, value]) => !ignoredKeys.includes(key) && value !== null && value !== undefined);
+
+  // Core Physical Properties
+  if (meta.feature_count !== undefined) {
+    generalInfo.unshift(["feature count", meta.feature_count.toLocaleString()]);
+  }
+  
+  // Standardized Geometry Types Display
+  if (meta.geometry_types && Array.isArray(meta.geometry_types) && meta.geometry_types.length > 0) {
+    generalInfo.push(["geometry types", meta.geometry_types.join(", ")]);
+  }
   
   const displayName = file?.name ? getBasename(file.name) : null;
 
@@ -225,19 +235,6 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
                 </div>
               </section>
             )}
-            {derivedBandsCount && (
-              <section>
-                <h4 className="text-[10px] font-bold text-amber-600 uppercase tracking-widest mb-3 flex items-center gap-2">
-                  <span className="w-1 h-1 rounded-full bg-amber-600" />
-                  Bands
-                </h4>
-                <div className="border border-slate-100 rounded-xl bg-white p-3 text-[11px] text-slate-600">
-                  Derived output ({derivedBandsCount} band{derivedBandsCount === 1 ? "" : "s"}).
-                  Band details are available after materialization.
-                </div>
-              </section>
-            )}
-
             {/* Section: Extent */}
             {bounds && (
               <section>

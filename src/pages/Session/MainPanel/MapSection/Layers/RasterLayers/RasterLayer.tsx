@@ -46,21 +46,15 @@ const RasterLayer: FC<RasterLayerProps> = ({
   const cogInfo = useMemo(() => {
     if (!metadata) return null;
 
-    const gdalToTitiler: Record<string, string> = {
-      Byte: "uint8", UInt16: "uint16", Int16: "int16",
-      UInt32: "uint32", Int32: "int32", Float32: "float32", Float64: "float64",
-    };
     const rasterFacts = metadata.raster_facts ?? {};
     const bands = metadata.bands ?? [];
-    const rawDtype = rasterFacts.dtype || bands?.[0]?.type || "uint8";
-    const dtype = gdalToTitiler[rawDtype] ?? rawDtype;
 
     // We favor the unified fields provided by the backend's consolidation
     return {
       bbox: metadata.bounds_wgs84 as [number, number, number, number],
       count: rasterFacts.bands_count as number,
-      dtype,
-      nodata_value: rasterFacts.nodata ?? bands?.[0]?.noDataValue ?? null,
+      dtype: rasterFacts.dtype || "uint8",
+      nodata_value: rasterFacts.nodata ?? null,
       colorinterp: bands.map((b: any) =>
         (b.colorInterpretation ?? "").toLowerCase()
       ),
@@ -89,9 +83,10 @@ const RasterLayer: FC<RasterLayerProps> = ({
     if (!isSingleBand || cogInfo?.dtype !== "uint8") return false;
     const band = metadata?.bands?.find((b: any) => b.band === 1 || b.index === 1);
     if (!band) return false;
-    const s = band.stats ?? band;
-    const min = s.min;
-    const max = s.max;
+    
+    // Trust flattened band stats provided by standardized backend
+    const min = band.min;
+    const max = band.max;
     if (min == null || max == null) return false;
     return (max - min) < 20;
   }, [isSingleBand, cogInfo, metadata]);
@@ -206,12 +201,12 @@ const RasterLayer: FC<RasterLayerProps> = ({
         if (!bandMeta?.length) return null;
         const band = bandMeta.find((b: any) => b.band === idx || b.index === idx);
         if (!band) return null;
-        // Support both legacy nested stats and flattened band stats.
-        const s = band.stats ?? band;
-        const min = s.min;
-        const max = s.max;
-        const mean = s.mean;
-        const std = s.stddev ?? s.std;
+        
+        // Trust flattened band stats provided by standardized backend
+        const min = band.min;
+        const max = band.max;
+        const mean = band.mean;
+        const std = band.stddev ?? band.std;
         return min != null ? { min, max, mean, std } : null;
       };
 

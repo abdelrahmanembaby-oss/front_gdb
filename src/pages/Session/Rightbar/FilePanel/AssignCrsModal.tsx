@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Button, Input, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@heroui/react";
+import { Button, Input, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Chip, ScrollShadow } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
+import { FaCheck, FaSearch, FaGlobe } from "react-icons/fa";
 import api from "../../../../axios/Axios";
 import { queryKeys } from "../../../../utils/queryKeys";
 import type { CrsSearchResponse } from "../../../../types/api.types";
@@ -40,10 +41,6 @@ export const AssignCrsModal: React.FC<AssignCrsModalProps> = ({
 
   const options = data?.items || [];
   const searchResults = useMemo(() => options, [options]);
-  const selectedOption = useMemo(
-    () => options.find((item) => item.crs === selectedCrs) || null,
-    [options, selectedCrs]
-  );
 
   const handleConfirm = async () => {
     if (!file) return;
@@ -56,69 +53,107 @@ export const AssignCrsModal: React.FC<AssignCrsModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} scrollBehavior="inside" size="lg">
-      <ModalContent className="w-full p-3">
-        <ModalHeader>
-          <h3 className="text-md font-semibold">Assign Coordinate System</h3>
-        </ModalHeader>
-        <ModalBody className="space-y-4">
-          <p className="text-sm leading-relaxed text-slate-600">
-            {file?.name} needs a CRS before it can finish processing.
-          </p>
-          <div className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Search EPSG
+    <Modal 
+      isOpen={isOpen} 
+      onClose={onClose} 
+      size="md"
+      scrollBehavior="inside"
+      classNames={{
+        base: "border border-slate-200 shadow-2xl",
+        header: "border-b border-slate-100 py-4",
+        footer: "border-t border-slate-100 py-3",
+      }}
+    >
+      <ModalContent>
+        <ModalHeader className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="p-2 bg-slate-100 text-slate-600 rounded-lg">
+              <FaGlobe size={16} />
             </div>
+            <h3 className="text-sm font-bold text-slate-900">Assign CRS</h3>
+          </div>
+          <Chip 
+            size="sm" 
+            variant="flat" 
+            color="primary"
+            className="font-mono font-bold"
+          >
+            {selectedCrs}
+          </Chip>
+        </ModalHeader>
+        
+        <ModalBody className="p-0 gap-0">
+          <div className="px-4 py-3 bg-slate-50/50">
             <Input
-              placeholder="WGS 84, UTM 43N, 4326..."
+              autoFocus
+              placeholder="Search by EPSG code or name..."
+              variant="bordered"
+              size="sm"
+              startContent={<FaSearch className="text-slate-400" size={12} />}
               value={searchQuery}
               onValueChange={setSearchQuery}
+              classNames={{
+                inputWrapper: "bg-white border-slate-200 hover:border-primary/50 focus-within:border-primary shadow-sm transition-colors"
+              }}
             />
           </div>
 
-          <div className="max-h-72 min-h-56 space-y-2 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2">
-            {searchResults.length > 0 ? (
-              searchResults.map((item) => {
-                const isSelected = item.crs === selectedCrs;
-                return (
-                  <button
-                    key={item.crs}
-                    type="button"
-                    onClick={() => setSelectedCrs(item.crs)}
-                    className={`w-full rounded-lg border px-3 py-2 text-left transition ${
-                      isSelected
-                        ? "border-rose-300 bg-rose-50"
-                        : "border-transparent bg-white hover:border-slate-200 hover:bg-slate-100"
-                    }`}
-                  >
-                    <div className="text-sm font-medium text-slate-800">{item.crs}</div>
-                    <div className="text-xs text-slate-600">{item.name}</div>
-                  </button>
-                );
-              })
-            ) : (
-              <div className="px-2 py-3 text-sm text-slate-500">
-                {isFetching ? "Searching CRS options..." : "No matching CRS found."}
-              </div>
-            )}
-          </div>
-
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-3">
-            <div className="text-xs font-semibold uppercase tracking-wide text-rose-700">
-              Selected CRS
+          <ScrollShadow className="max-h-[400px] min-h-[300px]">
+            <div className="p-2">
+              {searchResults.length > 0 ? (
+                searchResults.map((item) => {
+                  const isSelected = item.crs === selectedCrs;
+                  return (
+                    <button
+                      key={item.crs}
+                      type="button"
+                      onClick={() => setSelectedCrs(item.crs)}
+                      className={`w-full group flex items-center justify-between rounded-xl px-3 py-2.5 transition-all mb-1 ${
+                        isSelected
+                          ? "bg-primary/10 text-primary shadow-sm"
+                          : "text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className={`text-[13px] font-bold font-mono tracking-tight shrink-0 ${isSelected ? "text-primary" : "text-slate-900"}`}>
+                          {item.crs}
+                        </span>
+                        <span className={`text-[11px] truncate ${isSelected ? "text-primary/70" : "text-slate-500"}`}>
+                          {item.name}
+                        </span>
+                      </div>
+                      {isSelected && (
+                        <FaCheck size={10} className="text-primary shrink-0 ml-2" />
+                      )}
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+                  <div className="text-slate-300 mb-2">
+                    <FaSearch size={24} />
+                  </div>
+                  <p className="text-xs text-slate-500 font-medium">
+                    {isFetching ? "Searching database..." : "No matching CRS found"}
+                  </p>
+                </div>
+              )}
             </div>
-            <div className="mt-2 text-base font-semibold text-slate-800">{selectedCrs}</div>
-            {selectedOption?.name && (
-              <div className="mt-1 text-sm text-slate-600">{selectedOption.name}</div>
-            )}
-          </div>
+          </ScrollShadow>
         </ModalBody>
-        <ModalFooter className="justify-end gap-2">
-          <Button variant="flat" onPress={onClose}>
+
+        <ModalFooter>
+          <Button variant="light" size="sm" className="font-semibold text-slate-500" onPress={onClose}>
             Cancel
           </Button>
-          <Button color="danger" onPress={handleConfirm} isLoading={isSubmitting} isDisabled={isSubmitting}>
-            Assign CRS
+          <Button 
+            color="primary" 
+            size="sm"
+            className="font-bold shadow-lg shadow-blue-100 px-6"
+            onPress={handleConfirm} 
+            isLoading={isSubmitting}
+          >
+            Confirm Assignment
           </Button>
         </ModalFooter>
       </ModalContent>

@@ -120,7 +120,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           color="danger"
           onPress={onDelete}
         >
-          Delete Asset
+          Delete
         </DropdownItem>
       </DropdownMenu>
     </Dropdown>

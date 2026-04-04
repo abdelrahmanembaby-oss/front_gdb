@@ -35,6 +35,7 @@ const ProfilePage: React.FC = () => {
       const { data } = await api.get("/files/storage/usage");
       return data;
     },
+    refetchInterval: 60000,
   });
 
   const { data: sessions = [] } = useQuery({
