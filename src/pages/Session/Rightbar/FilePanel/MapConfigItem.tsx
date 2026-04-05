@@ -16,6 +16,7 @@ import {
   FaEye,
   FaEyeSlash,
   FaMap,
+  FaPen,
   FaTrash,
 } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
@@ -32,7 +33,7 @@ import {
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import type { MapConfig } from "../../../../types/map.types";
 import { LayerType } from "@/constants/layerTypes";
-import type { RootState } from "@/redux/store";
+import { useFilePanelContext } from "./FilePanelContext";
 
 interface MapConfigItemProps {
   mapConfig: MapConfig;
@@ -43,6 +44,7 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
   const selectedLayers = useSelector(selectSelectedLayers);
   const dispatch = useDispatch();
   const { zoomToLayer } = useZoomToLayer();
+  const { onRenameMap } = useFilePanelContext();
   const queryClient = useQueryClient();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
@@ -172,6 +174,14 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
                   onPress={handleZoomToLayer}
                 >
                   Zoom to Layer
+                </DropdownItem>
+
+                <DropdownItem
+                  key="rename"
+                  startContent={<FaPen size={13} />}
+                  onPress={() => onRenameMap(mapConfig)}
+                >
+                  Rename
                 </DropdownItem>
 
                 <DropdownItem

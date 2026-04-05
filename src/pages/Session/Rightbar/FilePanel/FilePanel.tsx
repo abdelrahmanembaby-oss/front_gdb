@@ -30,6 +30,7 @@ import { useFileDownload } from "./hooks/useFileDownload";
 import { useFileOperations } from "./hooks/useFileOperations";
 import MetadataPanel from "./MetadataModal";
 import { AssignCrsModal } from "./AssignCrsModal";
+import { FilePanelProvider } from "./FilePanelContext";
 
 import { openTable } from "../../../../redux/slices/mapSlice";
 
@@ -48,7 +49,7 @@ const FilePanel = () => {
   const [isMetadataPanelOpen, setIsMetadataPanelOpen] = useState(false);
 
   const deleteModal = useModalState<SessionFile>();
-  const renameModal = useModalState<SessionFile>();
+  const renameModal = useModalState<SessionFile | MapConfig>();
   const downloadModal = useModalState<SessionFile>();
   const assignCrsModal = useModalState<SessionFile>();
   const [renameValue, setRenameValue] = useState("");
@@ -62,7 +63,7 @@ const FilePanel = () => {
 
   const { triggerDownload } = useFileDownload();
 
-  const { handleDelete: deleteFile, handleRename, handleAssignCrs } = useFileOperations(
+  const { handleDelete: deleteFile, handleRename, handleRenameMap, handleAssignCrs } = useFileOperations(
     sessionId,
     selectedLayers,
     activeTableFile
@@ -184,6 +185,11 @@ const FilePanel = () => {
     setRenameValue(getStem(file.name) || file.name);
   };
 
+  const openRenameMapModal = (map: MapConfig) => {
+    renameModal.open(map);
+    setRenameValue(map.name);
+  };
+
   const cancelRename = () => {
     renameModal.close();
     setRenameValue("");
@@ -191,7 +197,14 @@ const FilePanel = () => {
 
   const confirmRename = async () => {
     if (!renameModal.item) return;
-    await handleRename(renameModal.item, renameValue);
+    
+    // Check if it's a MapConfig (has 'maplibre' property) or a SessionFile
+    if ("maplibre" in renameModal.item) {
+      await handleRenameMap(renameModal.item as MapConfig, renameValue);
+    } else {
+      await handleRename(renameModal.item as SessionFile, renameValue);
+    }
+    
     cancelRename();
   };
 
@@ -222,6 +235,24 @@ const FilePanel = () => {
   const closeMetadataPanel = () => {
     setIsMetadataPanelOpen(false);
   };
+
+  const contextValue = useMemo(() => ({
+    onViewTable: handleViewTable,
+    onViewMetadata: handleViewMetadata,
+    onDownload: downloadModal.open,
+    onRename: openRenameModal,
+    onRenameMap: openRenameMapModal,
+    onDelete: deleteModal.open,
+    onAssignCrs: assignCrsModal.open
+  }), [
+    handleViewTable,
+    handleViewMetadata,
+    downloadModal.open,
+    openRenameModal,
+    openRenameMapModal,
+    deleteModal.open,
+    assignCrsModal.open
+  ]);
 
   const filterOptions = [
     { id: "all", label: "All Types", icon: FiDatabase },
@@ -291,23 +322,19 @@ const FilePanel = () => {
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 pb-4 border-t border-gray-50 pt-2">
-          <FileSection
-            title=""
-            files={filteredFiles}
-            mapConfigs={filteredMapConfigs}
-            isLoading={
-              isLoading || isFetching || isLoadingMaps || isFetchingMaps
-            }
-            searchQuery={searchQuery}
-            supportedFormats={supportedFormats}
-            selectedLayerKeys={selectedLayerKeys}
-            onViewTable={handleViewTable}
-            onViewMetadata={handleViewMetadata}
-            onDownload={downloadModal.open}
-            onRename={openRenameModal}
-            onDelete={deleteModal.open}
-            onAssignCrs={assignCrsModal.open}
-          />
+          <FilePanelProvider value={contextValue}>
+            <FileSection
+              title=""
+              files={filteredFiles}
+              mapConfigs={filteredMapConfigs}
+              isLoading={
+                isLoading || isFetching || isLoadingMaps || isFetchingMaps
+              }
+              searchQuery={searchQuery}
+              supportedFormats={supportedFormats}
+              selectedLayerKeys={selectedLayerKeys}
+            />
+          </FilePanelProvider>
         </div>
 
         <MetadataPanel

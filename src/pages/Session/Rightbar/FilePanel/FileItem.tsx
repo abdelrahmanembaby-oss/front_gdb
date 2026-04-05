@@ -20,24 +20,12 @@ interface FileItemProps {
   file: SessionFile;
   supportedFormats: string[];
   isSelected: boolean;
-  onViewTable: () => void;
-  onViewMetadata: () => void;
-  onDownload: () => void;
-  onRename: () => void;
-  onDelete: () => void;
-  onAssignCrs: () => void;
 }
 
 const FileItemComponent: React.FC<FileItemProps> = ({
   file,
   supportedFormats,
   isSelected,
-  onViewTable,
-  onViewMetadata,
-  onDownload,
-  onRename,
-  onDelete,
-  onAssignCrs,
 }) => {
   const processingLikeStatuses = new Set(["processing", "pending_ingest", "scouting"]);
   const classification = useMemo(() => classifyFile(file.name, {
@@ -198,12 +186,6 @@ const FileItemComponent: React.FC<FileItemProps> = ({
           file={file}
           isTableFile={isTableFile && !isActionRequired}
           canZoom={isMappable}
-          onViewTable={onViewTable}
-          onViewMetadata={onViewMetadata}
-          onDownload={onDownload}
-          onRename={onRename}
-          onDelete={onDelete}
-          onAssignCrs={onAssignCrs}
           onZoomToLayer={handleZoomToLayer}
         />
       </div>

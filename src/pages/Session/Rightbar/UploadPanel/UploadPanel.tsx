@@ -132,7 +132,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const uploadDurationMs = uploadState?.duration || null;
 
   const isResuming = fileProgresses.some(f => f.isResumed && f.status !== "completed");
-  const failedFileDetails = fileProgresses.filter(f => f.status === "failed");
   const uploadedCount = fileProgresses.filter(f => f.status === "completed").length;
   const skippedCount = fileProgresses.filter(f => f.status === "skipped").length;
 
@@ -202,6 +201,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     if (phase === "uploading" && isActuallyUploading) return { label: "Uploading...", disabled: true };
     if (phase === "processing") return { label: "Finishing Upload...", disabled: true };
     if (phase === "action_required") return { label: "Needs CRS", disabled: true };
+    if (isAnalyzing) return { label: "Analyzing...", disabled: true };
     if (isFileSizeExceeded && phase === "idle") return { label: "File Too Large", disabled: true };
     if (isPreflightQuotaExceeded && phase === "idle") return { label: "Quota Exceeded", disabled: true };
     if (files.length === 0 && phase === "idle") return { label: "Upload", disabled: true };
@@ -234,7 +234,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             errorCode={errorCode}
             errorMessage={errorMessage}
             errorDetails={errorDetails}
-            failedFileDetails={failedFileDetails}
             fileProgresses={fileProgresses}
             usedBytes={usedBytes}
             maxStorageGb={storageUsage?.max_storage_gb || 0}

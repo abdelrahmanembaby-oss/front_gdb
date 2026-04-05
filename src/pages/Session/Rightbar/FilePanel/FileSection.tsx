@@ -12,12 +12,6 @@ interface FileSectionProps {
   searchQuery: string;
   supportedFormats: Record<string, string[]>;
   selectedLayerKeys: Set<string>;
-  onViewTable: (file: SessionFile) => void;
-  onViewMetadata: (file: SessionFile) => void;
-  onDownload: (file: SessionFile) => void;
-  onRename: (file: SessionFile) => void;
-  onDelete: (file: SessionFile) => void;
-  onAssignCrs: (file: SessionFile) => void;
 }
 
 export const FileSection: React.FC<FileSectionProps> = ({
@@ -28,12 +22,6 @@ export const FileSection: React.FC<FileSectionProps> = ({
   searchQuery,
   supportedFormats,
   selectedLayerKeys,
-  onViewTable,
-  onViewMetadata,
-  onDownload,
-  onRename,
-  onDelete,
-  onAssignCrs,
 }) => {
   if (isLoading) {
     return (
@@ -88,12 +76,6 @@ export const FileSection: React.FC<FileSectionProps> = ({
         mapConfigs={mapConfigs}
         supportedFormats={supportedFormats}
         selectedLayerKeys={selectedLayerKeys}
-        onViewTable={onViewTable}
-        onViewMetadata={onViewMetadata}
-        onDownload={onDownload}
-        onRename={onRename}
-        onDelete={onDelete}
-        onAssignCrs={onAssignCrs}
       />
     </div>
   );

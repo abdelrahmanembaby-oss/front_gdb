@@ -50,6 +50,8 @@ const MessageWithTools = React.memo(({
   const reasoning = msg.reasoning || null;
   const phase = msg.phase || (msg.isAnalyzing ? "tool_running" : msg.reasoning && !cleanContent ? "reasoning" : msg.isStreaming ? "streaming" : "done");
   const hasVisibleToolCalls = showToolCalls && !!msg.tool_calls?.length;
+  const routingCategory =
+    msg.routing_category || msg.additional_kwargs?.routing_category || null;
   const routingReasoning =
     msg.routing_reasoning || msg.additional_kwargs?.routing_reasoning || null;
   const selectedModel =
@@ -305,7 +307,7 @@ const MessageWithTools = React.memo(({
                 disabled={!routingReasoning}
               >
                 {routingReasoning && <LuBrainCircuit size={12} />}
-                <span>{selectedModel}</span>
+                <span>{selectedModel}{routingCategory && ` • ${routingCategory.replace(/_/g, ' ')}`}</span>
               </button>
             </PopoverTrigger>
             {routingReasoning && (
@@ -315,7 +317,7 @@ const MessageWithTools = React.memo(({
                     Model Routing
                   </div>
                   <div className="text-[11px] font-semibold text-slate-800">
-                    {selectedModel}
+                    {selectedModel} {routingCategory && `(${routingCategory.replace(/_/g, ' ')})`}
                   </div>
                   <p className="text-xs text-slate-700 whitespace-pre-wrap break-words leading-relaxed">
                     {routingReasoning}

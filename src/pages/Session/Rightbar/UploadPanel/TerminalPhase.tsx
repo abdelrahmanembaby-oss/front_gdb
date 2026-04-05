@@ -19,7 +19,6 @@ interface TerminalPhaseProps {
   errorCode?: string | null;
   errorMessage?: string | null;
   errorDetails?: Record<string, any> | null;
-  failedFileDetails?: FileProgress[];
   fileProgresses?: FileProgress[];
   usedBytes?: number;
   maxStorageGb?: number;
@@ -29,7 +28,7 @@ interface TerminalPhaseProps {
 }
 
 const ERROR_TITLES: Record<string, string> = {
-  no_crs: "Missing coordinate system",
+  missing_crs: "Missing coordinate system",
   DATA_VALIDATION: "Data validation failed",
   PROCESSING_FAILED: "Processing failed",
   metadata_extraction_timeout: "Metadata extraction timed out",
@@ -93,12 +92,10 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
   errorCode,
   errorMessage,
   errorDetails,
-  failedFileDetails = [],
   fileProgresses = [],
   usedBytes = 0,
   maxStorageGb = 0,
   onDismiss,
-  onRetry,
   onManageAssets,
   onOpenCatalog,
 }) => {
@@ -192,17 +189,14 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
     const title = isQuota ? "Storage Limit Reached"
       : (errorCode ? ERROR_TITLES[errorCode] ?? "Upload failed" : "Upload failed");
     const failedReps = repFiles.filter(f => f.status === "failed");
-    const detailedFailedMessages = failedReps
-      .map((fp) => fp.error?.trim())
-      .filter((msg): msg is string => Boolean(msg) && msg !== "Failed" && msg !== "Processing failed");
-    const uniqueDetailedMessages = Array.from(new Set(detailedFailedMessages));
+
     const summaryMessage = isQuota
       ? `You are using ${formatBytes(errorDetails?.used_bytes || usedBytes)} of your ${maxStorageGb}GB limit. Please delete some files to continue.`
-      : failedReps.length > 0
-        ? uniqueDetailedMessages.length === 1
-          ? uniqueDetailedMessages[0]
-          : (failedReps.length === 1 ? "File validation failed." : "Some files failed validation.")
-        : (errorMessage || "Something went wrong. Please try again or check your connection.");
+      : failedReps.length === 1
+        ? (failedReps[0].error || "Processing failed. Please try again or contact support.")
+        : failedReps.length > 1
+          ? "Some files failed validation."
+          : (errorMessage || "Something went wrong. Please try again or check your connection.");
 
     return (
       <div className={`p-3 border rounded-lg ${isQuota ? "bg-amber-50 border-amber-200" : "bg-red-50 border-red-200"}`}>
@@ -219,7 +213,7 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
           <p className="text-xs ml-6 mb-3 text-amber-600">{summaryMessage}</p>
         ) : (
           <>
-            {failedReps.length > 0 && uniqueDetailedMessages.length === 1 && (
+            {failedReps.length <= 1 && (
               <p className="text-xs ml-6 mb-3 text-red-600">{summaryMessage}</p>
             )}
             {failedReps.length > 0 ? (

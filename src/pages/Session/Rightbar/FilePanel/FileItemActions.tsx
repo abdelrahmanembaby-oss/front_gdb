@@ -16,17 +16,12 @@ import {
   FaTrash,
 } from "react-icons/fa";
 import type { SessionFile } from "../../../../types/session.types";
+import { useFilePanelContext } from "./FilePanelContext";
 
 interface FileItemActionsProps {
   file: SessionFile;
   isTableFile: boolean;
   canZoom?: boolean;
-  onViewTable: () => void;
-  onViewMetadata: () => void;
-  onDownload: () => void;
-  onRename: () => void;
-  onDelete: () => void;
-  onAssignCrs?: () => void;
   onZoomToLayer?: () => void;
 }
 
@@ -34,14 +29,17 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
   file,
   isTableFile,
   canZoom = false,
-  onViewTable,
-  onViewMetadata,
-  onDownload,
-  onRename,
-  onDelete,
-  onAssignCrs,
   onZoomToLayer,
 }) => {
+  const {
+    onViewTable,
+    onViewMetadata,
+    onDownload,
+    onRename,
+    onDelete,
+    onAssignCrs,
+  } = useFilePanelContext();
+
   const isUsable = file.status === "ready";
   const needsCrs =
     file.status === "action_required" &&
@@ -55,11 +53,11 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
         </button>
       </DropdownTrigger>
       <DropdownMenu aria-label="File Actions">
-        {needsCrs && onAssignCrs && (
+        {needsCrs && (
           <DropdownItem
             key={`${file.name}-assign-crs`}
             startContent={<FaLocationArrow />}
-            onPress={onAssignCrs}
+            onPress={() => onAssignCrs(file)}
             className="text-danger"
             color="danger"
           >
@@ -71,7 +69,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           <DropdownItem
             key={`${file.name}-view-table`}
             startContent={<FaTable />}
-            onPress={onViewTable}
+            onPress={() => onViewTable(file)}
           >
             View Table
           </DropdownItem>
@@ -80,7 +78,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
         <DropdownItem
           key={`${file.name}-view-metadata`}
           startContent={<FaInfoCircle />}
-          onPress={onViewMetadata}
+          onPress={() => onViewMetadata(file)}
         >
           View Metadata
         </DropdownItem>
@@ -98,7 +96,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
         <DropdownItem
           key={`${file.name}-rename`}
           startContent={<FaPen />}
-          onPress={onRename}
+          onPress={() => onRename(file)}
         >
           Rename
         </DropdownItem>
@@ -107,7 +105,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           <DropdownItem
             key={`${file.name}-download`}
             startContent={<FaDownload />}
-            onPress={onDownload}
+            onPress={() => onDownload(file)}
           >
             Download
           </DropdownItem>
@@ -118,7 +116,7 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           startContent={<FaTrash />}
           className="text-danger"
           color="danger"
-          onPress={onDelete}
+          onPress={() => onDelete(file)}
         >
           Delete
         </DropdownItem>
