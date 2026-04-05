@@ -1,7 +1,18 @@
+export type StorageFileDetail = {
+  file_id: string;
+  size_bytes: number;
+  created_at: string;
+  deleted_at?: string;
+  cost: number;
+};
+
+
 export type BillingSessionData = {
   cost?: number;
   files?: number;
+  file_details?: StorageFileDetail[];
 };
+
 
 export type BillingSummary = {
   user_id: number | string;
@@ -15,6 +26,7 @@ type SessionNode = {
   cost: number;
   file_count?: number;
   jobs: unknown[];
+  file_details?: StorageFileDetail[]; 
 };
 
 type ComponentNode = {
@@ -53,7 +65,7 @@ export function applyBillingSummaryToUser(user: UserNode, summary: BillingSummar
   const storageBySession = summary.storage_by_session || {};
   const infraTotal = summary.breakdown?.INFRA_TOTAL || 0;
   const vmCost = summary.breakdown?.INFRA_VM || 0;
-  const dbCost = summary.breakdown?.INFRA_DB || 0;
+  const dbCost = summary.breakdown?.INFRA_CLOUDSQL || 0;
   const cloudRunTotal =
   vectorCost +
   rasterCost +
@@ -103,10 +115,12 @@ user.components.cloud_run.cost += cloudRunTotal;
         cost: 0,
         file_count: 0,
         jobs: [],
+        file_details: [],
       };
     }
     bucketComp.sessions![sessionId].cost += storageData.cost || 0;
     bucketComp.sessions![sessionId].file_count = storageData.files || 0;
+    bucketComp.sessions![sessionId].file_details = storageData.file_details || [];
   });
 
   user.components.infrastructure.redis_vm = (user.components.infrastructure.redis_vm || 0) + redisCost;
