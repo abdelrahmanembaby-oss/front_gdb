@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import api from "../axios/Axios";
 import type { Message, MessagePhase, ToolCall } from "../types/chat.types";
-import { selectSelectedProvider } from "../redux/slices/sessionSlice";
 import type {
   StreamEvent,
   UseStreamingProps,
@@ -54,7 +53,6 @@ export const useStreaming = ({
   const [streamingBySession, setStreamingBySession] = useState<Record<string, boolean>>({});
   const streamingStateRef = useRef<Map<string, SessionStreamingState>>(new Map());
   const { subscribe, isConnected } = useSSE();
-  const selectedProvider = useSelector(selectSelectedProvider);
   
   // Track connection state in a ref to check from within async callbacks
   const isConnectedRef = useRef(isConnected);
@@ -817,7 +815,6 @@ export const useStreaming = ({
           `/agent/stream`,
           { 
             query,
-            provider: selectedProvider || undefined 
           },
           {
             params: { session_id: sessionId },
@@ -859,7 +856,6 @@ export const useStreaming = ({
       isConnected,
       isSessionStreaming,
       markAllStreamingMessagesDone,
-      selectedProvider,
       setSessionStreaming,
       updateSessionMessages,
     ]

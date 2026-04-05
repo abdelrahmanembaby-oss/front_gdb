@@ -7,12 +7,13 @@ import { useDispatch, useSelector } from "react-redux";
 import { clearThematicLoading, setThematicLoading, selectSelectedFeatureFidsByAsset } from "@/redux/slices/mapSlice";
 import { useParams } from "react-router-dom";
 import type { MapLayer } from "@/types/map.types";
+import { SELECTION_COLOR } from "@/utils/colors";
 
 interface ThematicLayerProps {
   layer: MapLayer;
 }
 
-const SELECTED_COLOR = "#ffb200";
+const SELECTED_COLOR = SELECTION_COLOR;
 
 const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   const { mapConfig } = layer;
@@ -107,28 +108,51 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
       maplibre?.layers?.[0]?.["source-layer"] ||
       "default";
 
-    const prev = prevSelectedByLayerRef.current[sourceLayer] || new Set<string>();
     const next = new Set((selectedFids || []).map(String));
 
-    prev.forEach((fid) => {
-      if (!next.has(fid)) {
-        try {
-          map.setFeatureState({ source: id, sourceLayer, id: coerceFeatureId(fid) }, { selected: false });
-        } catch {}
-      }
-    });
+    const applySelectionState = () => {
+      const prev = prevSelectedByLayerRef.current[sourceLayer] || new Set<string>();
 
-    next.forEach((fid) => {
-      if (!prev.has(fid)) {
-        try {
-          map.setFeatureState({ source: id, sourceLayer, id: coerceFeatureId(fid) }, { selected: true });
-        } catch {}
-      }
-    });
+      prev.forEach((fid) => {
+        if (!next.has(fid)) {
+          try {
+            map.setFeatureState({ source: id, sourceLayer, id: coerceFeatureId(fid) }, { selected: false });
+          } catch {}
+        }
+      });
 
-    prevSelectedByLayerRef.current[sourceLayer] = new Set(next);
+      next.forEach((fid) => {
+        if (!prev.has(fid)) {
+          try {
+            map.setFeatureState({ source: id, sourceLayer, id: coerceFeatureId(fid) }, { selected: true });
+          } catch {}
+        }
+      });
+
+      prevSelectedByLayerRef.current[sourceLayer] = new Set(next);
+    };
+
+    // If source is already registered, apply immediately; otherwise wait for it
+    let applied = false;
+    if (map.getSource(id)) {
+      applySelectionState();
+      applied = true;
+    }
+
+    const onSourceData = (e: any) => {
+      if (!applied && e.sourceId === id && map.getSource(id)) {
+        applied = true;
+        map.off("sourcedata", onSourceData);
+        applySelectionState();
+      }
+    };
+
+    if (!applied) {
+      map.on("sourcedata", onSourceData);
+    }
 
     return () => {
+      map.off("sourcedata", onSourceData);
       const current = prevSelectedByLayerRef.current[sourceLayer] || new Set<string>();
       current.forEach((fid) => {
         try {

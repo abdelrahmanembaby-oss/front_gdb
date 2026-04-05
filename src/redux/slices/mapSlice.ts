@@ -101,6 +101,8 @@ interface MapSlice {
     };
   };
   tileServicesWarmed: { vector: boolean; raster: boolean };
+  vectorSourceLoading: Record<string, boolean>;
+  rasterSourceLoading: boolean;
   vectorLayersMetadata: {
     [assetId: string]: VectorLayerMetadata[];
   };
@@ -133,6 +135,8 @@ const initialState: MapSlice = {
   layerProgress: {},
   thematicLoading: {},
   tileServicesWarmed: { vector: false, raster: false },
+  vectorSourceLoading: {},
+  rasterSourceLoading: false,
   vectorLayersMetadata: {},
   selectedFeatureFidsByAsset: {},
   layerStyles: {},
@@ -256,6 +260,8 @@ const mapSlice = createSlice({
       state.vectorLayersMetadata = {};
       state.layerStyles = {};
       state.tileServicesWarmed = { vector: false, raster: false };
+      state.vectorSourceLoading = {};
+      state.rasterSourceLoading = false;
       state.columnVisibility = {};
       state.hasInitialLocationZoom = false;
       state.viewState = null;
@@ -293,6 +299,20 @@ const mapSlice = createSlice({
     },
     clearThematicLoading: (state, action: PayloadAction<string>) => {
       delete state.thematicLoading[action.payload];
+    },
+    setVectorSourceLoading: (
+      state,
+      action: PayloadAction<{ assetId: string; isLoading: boolean }>
+    ) => {
+      const { assetId, isLoading } = action.payload;
+      if (isLoading) {
+        state.vectorSourceLoading[assetId] = true;
+      } else {
+        delete state.vectorSourceLoading[assetId];
+      }
+    },
+    setRasterSourceLoading: (state, action: PayloadAction<boolean>) => {
+      state.rasterSourceLoading = action.payload;
     },
     setVectorLayerMetadata: (
       state,
@@ -408,6 +428,17 @@ export const selectActiveThematicLoadCount = createSelector(
     Object.values(thematicLoading).filter((v: any) => v?.isLoading).length
 );
 
+const selectVectorSourceLoadingState = (state: RootState) =>
+  state.map.vectorSourceLoading || {};
+
+export const selectActiveVectorSourceLoadCount = createSelector(
+  [selectVectorSourceLoadingState],
+  (vectorSourceLoading) => Object.values(vectorSourceLoading).filter(Boolean).length
+);
+
+export const selectRasterSourceLoading = (state: RootState) =>
+  state.map.rasterSourceLoading;
+
 export const {
   setSelectedLayers,
   addLayer,
@@ -426,6 +457,8 @@ export const {
   removeLayerProgress,
   setThematicLoading,
   clearThematicLoading,
+  setVectorSourceLoading,
+  setRasterSourceLoading,
   setVectorLayerMetadata,
   updateLayerStyle,
   clearVectorLayerMetadata,
