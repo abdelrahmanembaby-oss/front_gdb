@@ -132,7 +132,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const uploadDurationMs = uploadState?.duration || null;
 
   const isResuming = fileProgresses.some(f => f.isResumed && f.status !== "completed");
-  const failedFileDetails = fileProgresses.filter(f => f.status === "failed");
   const uploadedCount = fileProgresses.filter(f => f.status === "completed").length;
   const skippedCount = fileProgresses.filter(f => f.status === "skipped").length;
 
@@ -161,7 +160,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const handleDismiss = () => {
     if (sessionId) dispatch(clearUploadSession(sessionId) as any);
-    clearFiles();
+    // Note: We deliberately DON'T call clearFiles() here.
+    // This allows the user to go back to the list and adjust/retry without re-selecting.
     setSelectedFormat("");
     setPrimaryExt("");
   };
@@ -196,25 +196,12 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     }
   };
 
-  const handleRetryFailed = () => {
-    setUploadValidationError(null);
-    const failedNames = new Set(
-      fileProgresses
-        .filter((fp) => fp.status === "failed")
-        .map((fp) => fp.filename)
-    );
-    const retryFiles = files.filter((file) => failedNames.has(file.name));
-    const result = startUploadProcess(onFilesUploaded, supportedFormats, retryFiles);
-    if (result === "validation_failed") {
-      setUploadValidationError("No failed files are available to retry. Re-select the failed file(s) and try again.");
-    }
-  };
-
   const getUploadButtonConfig = () => {
     const isActuallyUploading = sessionId ? isSessionUploading(sessionId) : false;
     if (phase === "uploading" && isActuallyUploading) return { label: "Uploading...", disabled: true };
     if (phase === "processing") return { label: "Finishing Upload...", disabled: true };
     if (phase === "action_required") return { label: "Needs CRS", disabled: true };
+    if (isAnalyzing) return { label: "Analyzing...", disabled: true };
     if (isFileSizeExceeded && phase === "idle") return { label: "File Too Large", disabled: true };
     if (isPreflightQuotaExceeded && phase === "idle") return { label: "Quota Exceeded", disabled: true };
     if (files.length === 0 && phase === "idle") return { label: "Upload", disabled: true };
@@ -247,12 +234,10 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             errorCode={errorCode}
             errorMessage={errorMessage}
             errorDetails={errorDetails}
-            failedFileDetails={failedFileDetails}
             fileProgresses={fileProgresses}
             usedBytes={usedBytes}
             maxStorageGb={storageUsage?.max_storage_gb || 0}
             onDismiss={handleDismiss}
-            onRetry={handleRetryFailed}
             onManageAssets={() => { onClose(); navigate("/profile"); }}
             onOpenCatalog={() => { handleDismiss(); dispatch(setActivePanel("files")); }}
           />

@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { useDispatch } from "react-redux";
-import { Button, Popover, PopoverContent, PopoverTrigger, Spinner } from "@heroui/react";
+import { useDispatch, useSelector } from "react-redux";
+import { Button, Popover, PopoverContent, PopoverTrigger, Spinner, addToast } from "@heroui/react";
 import { FaSlidersH, FaTimes } from "react-icons/fa";
 import api from "@/axios/Axios";
-import { updateThematicLayerConfig } from "@/redux/slices/mapSlice";
+import { updateThematicLayerConfig, setThematicLoading, selectThematicIsLoading } from "@/redux/slices/mapSlice";
 import type { MapConfig } from "@/types/map.types";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/utils/queryKeys";
@@ -41,6 +41,7 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const isBackgroundLoading = useSelector(selectThematicIsLoading(String(mapConfig.id)));
 
   const legendType = mapConfig.legend?.type || "binned";
   const [mapType, setMapType] = useState(mapConfig.map_type || legendType);
@@ -62,6 +63,7 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
 
   const handleSave = async () => {
     setSaving(true);
+    const mapIdStr = String(mapConfig.id);
     try {
       const payload: Record<string, any> = {
         map_type: mapType,
@@ -69,23 +71,32 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
         opacity: opacity,
       };
 
-      const { data } = await api.patch(
+      // Set global loading state for this map in Redux
+      dispatch(setThematicLoading({ mapId: mapIdStr, isLoading: true }));
+
+      await api.patch(
         `/visualizations/maps/config/${mapConfig.id}`,
         payload,
         { params: { session_id: sessionId } }
       );
-      const updated = data?.maps?.[0] as MapConfig | undefined;
-      if (updated) {
-        dispatch(updateThematicLayerConfig({ mapId: String(updated.id), mapConfig: updated }));
-        queryClient.invalidateQueries({ queryKey: queryKeys.thematicMaps(sessionId) });
-        if (updated.asset_id && updated.column) {
-          queryClient.invalidateQueries({
-            queryKey: ["join-data", updated.asset_id, updated.column, String(updated.id)],
-          });
-        }
-        onSaved?.(updated);
-      }
+
+      // We don't update the Redux config immediately anymore because we wait for the background task
+      // But we show a notification
+      addToast({
+        title: "Updating map style...",
+        description: "This may take a moment for large datasets. We'll notify you when it's ready.",
+        color: "primary",
+      });
+
       setIsOpen(false);
+    } catch (err) {
+      console.error("Failed to trigger thematic update:", err);
+      dispatch(setThematicLoading({ mapId: mapIdStr, isLoading: false }));
+      addToast({
+        title: "Update failed",
+        description: "Could not start the map style update. Please try again.",
+        color: "danger",
+      });
     } finally {
       setSaving(false);
     }
@@ -156,8 +167,13 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
             <Button size="sm" variant="flat" onPress={() => setIsOpen(false)}>
               Cancel
             </Button>
-            <Button size="sm" color="primary" onPress={handleSave} isDisabled={saving}>
-              {saving ? <Spinner size="sm" /> : "Update Map"}
+            <Button 
+              size="sm" 
+              color="primary" 
+              onPress={handleSave} 
+              isDisabled={saving || isBackgroundLoading}
+            >
+              {(saving || isBackgroundLoading) ? <Spinner size="sm" color="white" /> : "Update Map"}
             </Button>
           </div>
         </div>

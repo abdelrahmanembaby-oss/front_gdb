@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import Leftbar from "./Leftbar/Leftbar";
 import MainPanel from "./MainPanel/MainPanel";
 import { useFileAutoRefresh } from "@/hooks/useFileAutoRefresh";
+import { useGisTaskNotifications } from "@/hooks/useGisTaskNotifications";
 import { SessionProvider } from "./context/SessionProvider";
 import api from "@/axios/Axios";
 
@@ -18,6 +19,8 @@ export default function Session() {
   const navigate = useNavigate();
   // 🔹 Global file auto-refresh from background tasks
   useFileAutoRefresh(sessionId);
+  // 🔹 Global GIS task completion notifications
+  useGisTaskNotifications();
 
   useEffect(() => {
     const checkSession = async () => {
@@ -30,7 +33,7 @@ export default function Session() {
           `/session/${sessionId}/exists`
         );
 
-        if (!response.data.exists) {
+        if (!response.data.exists || !response.data.owned) {
           addToast({
             description: "Unable to load session",
             color: "danger",

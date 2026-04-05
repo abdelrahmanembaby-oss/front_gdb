@@ -43,7 +43,9 @@ interface UploadInstruction {
   already_completed?: boolean;
 }
 
-const MAX_PARALLEL_FILES = 4;
+// GCS uploads go directly to GCS (not through our server), and GCS supports HTTP/2
+// multiplexing, so we're not bound by the browser's per-domain TCP connection limit.
+const MAX_PARALLEL_FILES = 6;
 
 // --- Helper: Throttled State Updates ---
 const throttledSetFileProgress = (
@@ -162,7 +164,7 @@ const uploadSingleFile = async (
       error: resolveUploadFileError({
         metadata: {
           error_message: res.data.failure_message,
-          validation_error: res.data.failure_message,
+          validation_error: res.data.failure_code,
         },
         fallback: "Validation failed",
       }),
@@ -173,7 +175,7 @@ const uploadSingleFile = async (
       blockingIssues: res.data.blocking_issues,
       metadata: {
         error_message: res.data.failure_message,
-        validation_error: res.data.failure_message,
+        validation_error: res.data.failure_code,
       },
       fallback: "User action required",
     });

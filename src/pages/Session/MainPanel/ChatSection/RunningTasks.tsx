@@ -197,8 +197,12 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
         }
 
         case "on_tool_start": {
+          // An inline tool during a resume means the agent is now producing visible
+          // activity. Clear both "resuming" and "task_complete" phase cards because
+          // AGENT_RESUME_STARTED and on_tool_start can arrive in the same SSE batch —
+          // the ref may still show "task_complete" if the Redux update hasn't flushed yet.
           Object.entries(processingTasksRef.current).forEach(([taskId, phase]) => {
-            if (phase === "resuming") {
+            if (phase === "resuming" || phase === "task_complete") {
               clearFallback(taskId);
               dispatch(finishProcessing(taskId));
             }
