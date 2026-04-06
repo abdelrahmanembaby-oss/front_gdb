@@ -52,11 +52,19 @@ interface PerformanceItem {
   };
 }
 
+interface StorageFileDetail {
+  file_id: string;
+  size_bytes: number;
+  created_at: string;
+  deleted_at?: string | null;
+  cost: number;
+}
 type Session = {
   id: string;
   cost: number;
   file_count?: number;
   jobs: PerformanceItem[];
+  file_details?: StorageFileDetail[];
 };
 
 type ComponentNode = {
@@ -68,12 +76,12 @@ type ComponentNode = {
   vector_tile?: number;
   raster_tile?: number;
   tile_count?: number;
-  worker_pool_light?:number;
-  worker_pool_heavy?:number;
-  worker_pool_beat?:number;
+  worker_pool_light?: number;
+  worker_pool_heavy?: number;
+  worker_pool_beat?: number;
   api?: number;
   web?: number;
-  flower?: number; 
+  flower?: number;
 };
 
 type UserNode = {
@@ -833,6 +841,50 @@ export default function UserHierarchyReport() {
                                                   <JobTable
                                                     jobs={session.jobs}
                                                   />
+                                                  {isSessionOpen && session.file_details && session.file_details.length > 0 && (
+                                                    <div style={{ paddingLeft: "6.5rem" }} className="pb-4">
+                                                      <Table
+                                                        aria-label="Storage files"
+                                                        removeWrapper
+                                                        classNames={{
+                                                          base: "rounded-xl border border-rose-200 overflow-hidden mt-3",
+                                                          th: "bg-rose-50 text-rose-500 text-xs font-semibold uppercase tracking-wider py-2 px-4",
+                                                          td: "py-2 px-4 text-sm",
+                                                        }}
+                                                      >
+                                                        <TableHeader>
+                                                          <TableColumn>File</TableColumn>
+                                                          <TableColumn>Size</TableColumn>
+                                                          <TableColumn>Created</TableColumn>
+                                                          <TableColumn>Deleted</TableColumn>
+                                                          <TableColumn>Cost</TableColumn>
+                                                        </TableHeader>
+                                                        <TableBody>
+                                                          {session.file_details.map((file) => (
+                                                            <TableRow key={file.file_id}>
+                                                              <TableCell className="font-mono text-xs">
+                                                                {file.file_id.slice(0, 8)}...
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                {(file.size_bytes / (1024 ** 3)).toFixed(2)} GB
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                {new Date(file.created_at).toLocaleDateString()}
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                {file.deleted_at
+                                                                  ? new Date(file.deleted_at).toLocaleDateString()
+                                                                  : "Active"}
+                                                              </TableCell>
+                                                              <TableCell className="font-bold">
+                                                                ${file.cost.toFixed(4)}
+                                                              </TableCell>
+                                                            </TableRow>
+                                                          ))}
+                                                        </TableBody>
+                                                      </Table>
+                                                    </div>
+                                                  )}
                                                 </div>
                                               )}
                                           </div>
@@ -883,11 +935,11 @@ export default function UserHierarchyReport() {
                                         <TableBody>
                                           {[
                                             {
-                                              label: "Vector Tiles",
+                                              label: "Vector origin",
                                               value: comp.vector_tile || 0,
                                             },
                                             {
-                                              label: "Raster Tiles",
+                                              label: "Raster origin",
                                               value: comp.raster_tile || 0,
                                             },
                                             {
@@ -952,7 +1004,7 @@ export default function UserHierarchyReport() {
                                               value: comp.server_vm || 0,
                                             },
                                             {
-                                              label: "Database VM",
+                                              label: "SQL Database",
                                               value: comp.database_vm || 0,
                                             },
                                             {
