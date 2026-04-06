@@ -529,18 +529,20 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
                 </Button>
               </Tooltip>
 
-              <Tooltip content="Clear selection" size="sm" closeDelay={0}>
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="flat"
-                  color="danger"
-                  className="h-6 w-6 min-w-6"
-                  onPress={handleClearSelection}
-                >
-                  <FaTimes size={10} />
-                </Button>
-              </Tooltip>
+              {attributeFilterRules.length === 0 && (
+                <Tooltip content="Clear selection" size="sm" closeDelay={0}>
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="flat"
+                    color="danger"
+                    className="h-6 w-6 min-w-6"
+                    onPress={handleClearSelection}
+                  >
+                    <FaTimes size={10} />
+                  </Button>
+                </Tooltip>
+              )}
             </div>
           </div>
         )}

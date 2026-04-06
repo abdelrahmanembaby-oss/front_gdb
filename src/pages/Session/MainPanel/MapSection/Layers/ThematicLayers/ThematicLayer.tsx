@@ -43,6 +43,7 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
     if (!map) return;
     const onStyleLoad = () => {
       appliedRef.current = null;
+      appliedStateRef.current = new Map(); // clear so delta detection forces full re-application
       setStyleTick(t => t + 1);
     };
     map.on("style.load", onStyleLoad);

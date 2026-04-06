@@ -124,20 +124,11 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
     [visibleSet, columns, commit]
   );
 
-  const scopedColumns = useMemo(() => {
-    if (!searchLower) return columns;
-    return matchedColumns;
-  }, [columns, searchLower, matchedColumns]);
-
   const hasSearch = searchLower.length > 0;
-  const scopedIsEmpty = hasSearch && scopedColumns.length === 0;
 
   const handleSelectAll = useCallback(() => {
-    const current = visibleSet ?? new Set(columns);
-    const next = new Set(current);
-    for (const c of scopedColumns) next.add(c);
-    commit(Array.from(next));
-  }, [visibleSet, columns, scopedColumns, commit]);
+    commit(columns);
+  }, [columns, commit]);
 
   const handleDeselectAll = useCallback(() => {
     const current = visibleSet ?? new Set(columns);
@@ -186,13 +177,8 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
             <div className="flex gap-1">
               <button
                 onClick={handleSelectAll}
-                disabled={scopedIsEmpty}
-                title={hasSearch ? "Applies to matched columns" : "Show all columns"}
-                className={`text-[10px] px-1 py-0.5 rounded transition-colors ${
-                  scopedIsEmpty
-                    ? "text-slate-300 cursor-not-allowed"
-                    : "text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                }`}
+                title="Show all columns"
+                className="text-[10px] px-1 py-0.5 rounded transition-colors text-blue-600 hover:text-blue-700 hover:bg-blue-50"
               >
                 All
               </button>

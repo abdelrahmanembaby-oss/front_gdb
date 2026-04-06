@@ -95,7 +95,7 @@ export default function AdminDashboardSettings() {
 
   const renderBillingPricing = (config: SystemConfig) => {
     const data = (editingValues[config.key] || config.value) as Record<string, number>;
-    const isInfra = config.key.includes("infra_fixed_costs");
+    const isInfra = config.key.includes("infra_components");
 
     return (
       <div className="flex flex-col gap-3">
@@ -116,7 +116,7 @@ export default function AdminDashboardSettings() {
   };
 
   const renderValueInput = (config: SystemConfig) => {
-    if (config.key === "billing.pricing_rates" || config.key === "billing.infra_fixed_costs") return renderBillingPricing(config);
+    if (config.key === "billing.pricing_rates" || config.key === "billing.infra_components") return renderBillingPricing(config);
 
     const currentValue = editingValues[config.key] !== undefined
       ? editingValues[config.key]
@@ -328,7 +328,7 @@ export default function AdminDashboardSettings() {
               if (!activeBillingConfig) return null;
               const config = activeBillingConfig;
               const data = (editingValues[config.key] || config.value) as Record<string, number>;
-              const isInfra = config.key.includes("infra_fixed_costs");
+              const isInfra = config.key.includes("infra_components");
 
               const updateVal = (rateKey: string, val: string) => {
                 const numVal = parseFloat(val);

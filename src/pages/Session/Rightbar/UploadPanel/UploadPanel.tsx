@@ -2,7 +2,7 @@ import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/utils/queryKeys";
 import React, { useEffect, useRef, useState } from "react";
-import { FiX, FiPaperclip, FiAlertCircle } from "react-icons/fi";
+import { FiX, FiUploadCloud, FiAlertCircle } from "react-icons/fi";
 import { useParams, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import api from "../../../../axios/Axios";
@@ -213,7 +213,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     <div className="w-80 h-full bg-white shadow-sm flex flex-col font-sans">
       <div className="flex justify-between items-center py-4 px-5 bg-white border-b border-gray-100">
         <div className="flex items-center gap-2">
-          <FiPaperclip className="text-gray-600" size={18} />
+          <FiUploadCloud className="text-gray-600" size={18} />
           <h2 className="font-semibold text-gray-800 text-base">Upload Datasets</h2>
         </div>
         <button
