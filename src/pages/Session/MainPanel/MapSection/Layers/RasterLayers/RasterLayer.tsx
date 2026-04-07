@@ -90,13 +90,13 @@ const RasterLayer: FC<RasterLayerProps> = ({
 
   const { data: exprStats, isError: statsError } = useQuery({
     queryKey: ["tile-statistics", statsBaseUrl, assetId, metadata?.titiler_params],
-    enabled: needsRescale && !!statsBaseUrl && !!token && !!metadata?.titiler_params,
+    enabled: needsRescale && !!statsBaseUrl && !!token,
     staleTime: Infinity,
     retry: 1,
     queryFn: async () => {
       const params = new URLSearchParams();
 
-      const backendParams = new URLSearchParams(metadata.titiler_params);
+      const backendParams = new URLSearchParams(metadata?.titiler_params || "");
       backendParams.forEach((v, k) => params.append(k, v));
 
       params.set("api_key", token);
@@ -139,13 +139,14 @@ const RasterLayer: FC<RasterLayerProps> = ({
 
   // Build tile URL
   const tileUrl = useMemo(() => {
-    if (!cogInfo || !baseUrl || !token || !metadata?.titiler_params) return null;
+    if (!cogInfo || !baseUrl || !token) return null;
 
     if (needsRescale && !singleBandRescale && !statsError) {
       return null;
     }
 
-    const parts: string[] = [metadata.titiler_params];
+    const parts: string[] = [];
+    if (metadata?.titiler_params) parts.push(metadata.titiler_params);
     if (!isDiscreteColormap && !isPalette) {
       const isMultiBand = (cogInfo?.count ?? 0) > 1 || (bandStatsList?.length ?? 0) > 1;
       if (isMultiBand && rgbRescaleList?.length) {
