@@ -91,7 +91,7 @@ export const useMapClick = () => {
             return { name: layer.name, bands: [], hit: false };
           }
 
-          // Remove bidx to fetch all bands, but include algorithm if present
+          // Build params using standardized backend metadata.
           const buildParams = () => {
             const p = new URLSearchParams({
               coord_crs: "EPSG:4326",
@@ -102,30 +102,11 @@ export const useMapClick = () => {
             }
 
             // Use the same backend-resolved metadata that RasterLayer uses for rendering.
-            // This keeps point inspection consistent with logical raster views.
+            // This keeps point inspection consistent with the rendered raster tiles.
             const rasterMeta = access.metadata ?? layer.metadata;
-            const def = rasterMeta?.definition;
             if (rasterMeta?.titiler_params) {
               const extra = new URLSearchParams(rasterMeta.titiler_params);
               extra.forEach((value, key) => p.append(key, value));
-            } else if (def) {
-              if (def.algorithm) p.set("algorithm", def.algorithm);
-              if (def.algorithm_params) {
-                p.set(
-                  "algorithm_params",
-                  typeof def.algorithm_params === "string"
-                    ? def.algorithm_params
-                    : JSON.stringify(def.algorithm_params)
-                );
-              }
-              if (def.bidx) {
-                if (Array.isArray(def.bidx)) {
-                  def.bidx.forEach((b: number | string) => p.append("bidx", String(b)));
-                } else {
-                  p.set("bidx", String(def.bidx));
-                }
-              }
-              if (def.unscale) p.set("unscale", "true");
             }
             return p;
           };

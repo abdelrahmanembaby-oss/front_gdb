@@ -17,7 +17,6 @@ type SessionStreamingState = {
   currentMessageHasTools: boolean;
   pendingToolCalls: Set<string>;
   customResponseTimer: number | null;
-  backgroundNotified: boolean;
   pendingEnd: boolean;
   suppressReasoningPlaceholder: boolean;
   pendingReasoning: string;
@@ -30,7 +29,6 @@ const createSessionStreamingState = (): SessionStreamingState => ({
   currentMessageHasTools: false,
   pendingToolCalls: new Set<string>(),
   customResponseTimer: null,
-  backgroundNotified: false,
   pendingEnd: false,
   suppressReasoningPlaceholder: false,
   pendingReasoning: "",
@@ -47,7 +45,6 @@ export const useStreaming = ({
   updateSessionMessages,
   getSessionMessages,
   getCurrentSessionId,
-  getSessionName,
   onComplete,
 }: UseStreamingProps): UseStreamingReturn => {
   const [streamingBySession, setStreamingBySession] = useState<Record<string, boolean>>({});
@@ -152,27 +149,6 @@ export const useStreaming = ({
     [updateSessionMessages]
   );
 
-  const notifyBackgroundMessage = useCallback(
-    (sessionId: string) => {
-      const currentSessionId = getCurrentSessionId();
-      if (!sessionId || sessionId === currentSessionId) return;
-
-      const state = getSessionState(sessionId);
-      if (state.backgroundNotified) return;
-
-      state.backgroundNotified = true;
-      const sessionName = getSessionName?.(sessionId);
-      addToast({
-        title: "Message received in another chat",
-        description: sessionName
-          ? `A new message arrived in "${sessionName}".`
-          : "A new message arrived in a previous chat.",
-        color: "primary",
-      });
-    },
-    [getCurrentSessionId, getSessionName, getSessionState]
-  );
-
   const finalizeStream = useCallback(
     async (sessionId: string) => {
       const state = getSessionState(sessionId);
@@ -194,14 +170,12 @@ export const useStreaming = ({
       state.pendingReasoning = "";
       state.preResumeMessageCount = 0;
       clearCustomResponseTimer(sessionId);
-      notifyBackgroundMessage(sessionId);
       onComplete?.(sessionId);
     },
     [
       clearCustomResponseTimer,
       getSessionState,
       markAllStreamingMessagesDone,
-      notifyBackgroundMessage,
       onComplete,
       recoverResumedResponse,
       setSessionStreaming,
@@ -794,7 +768,6 @@ export const useStreaming = ({
       }
 
       const state = getSessionState(sessionId);
-      state.backgroundNotified = false;
       state.suppressReasoningPlaceholder = false;
       state.pendingReasoning = "";
       state.preResumeMessageCount = 0;

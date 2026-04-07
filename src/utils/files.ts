@@ -34,7 +34,7 @@ export type FileClassification = {
 
 export type FileClassificationOptions = {
     isGeoParquet?: boolean;
-    kind?: string;  // Logical type from backend: vector | raster | tabular
+    kind?: string;  // Asset kind from backend: vector | raster | tabular
     file_format?: string; // Canonical format from backend
     supportedFormats?: Record<string, FormatConfig>; // Optional dynamic formats
 };
@@ -60,14 +60,13 @@ export const classifyFile = (
     const knownKind = options.kind?.toLowerCase() || formatInfo?.kind;
     const format = options.file_format?.toLowerCase();
 
-    const isRaster = knownKind === "raster" || format === "cog" || format === "geotiff" || (format === "logical" && knownKind === "raster");
+    const isRaster = knownKind === "raster" || format === "cog" || format === "geotiff";
     const isVector = 
         knownKind === "vector" || 
         format === "geoparquet" || 
         format === "pmtiles" || 
         format === "pbf" || 
         format === "shp" || 
-        (format === "logical" && knownKind === "vector") ||
         (ext === ".parquet" && (knownKind === "vector" || options.isGeoParquet)) || 
         format === "geoparquet";
     
@@ -76,8 +75,7 @@ export const classifyFile = (
         isVector ||
         knownKind === "tabular" || 
         format === "csv" || 
-        format === "parquet" || 
-        (format === "logical" && knownKind !== "raster");
+        format === "parquet";
     
     const isMap = isRaster || isVector;
 
@@ -131,10 +129,14 @@ export const filterToPrimaryFiles = (fileList: SessionFile[], supportedFormats: 
     const chosenByBase = new Map<string, SessionFile>();
     const chosenExtByBase = new Map<string, string>();
 
-    // Helper to get stem (filename without ANY extensions)
+    // Helper to get stem by stripping only the final extension.
+    // Multi-dot basenames like "wc2.1_2.5m_bio_5.tif" must remain
+    // "wc2.1_2.5m_bio_5", not collapse to "wc2".
     const getStem = (name: string) => {
         const base = getBasename(name);
-        return base.split(".")[0].toLowerCase();
+        const dot = base.lastIndexOf(".");
+        const stem = dot > 0 ? base.slice(0, dot) : base;
+        return stem.toLowerCase();
     };
 
     const pickPrimaryCandidate = (file: SessionFile, ext: string, stem: string) => {

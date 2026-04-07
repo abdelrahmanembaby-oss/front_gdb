@@ -20,7 +20,7 @@ export const FileList: React.FC<FileListProps> = ({
 }) => {
   return (
     <ul className="space-y-2">
-      {/* 🚀 Thematic Map Configs (Virtual UI-only layers) */}
+      {/* 🚀 Thematic map configs (UI-only layers) */}
       {mapConfigs.map((config) => (
         <MapConfigItem
           key={config.id}

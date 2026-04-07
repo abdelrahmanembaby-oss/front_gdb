@@ -112,7 +112,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     setFiles,
     incompleteGroups,
     failedDetails,
-    completedGroupNames,
     missingExts,
     clearFiles,
     startUploadProcess,
@@ -192,16 +191,18 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     setUploadValidationError(null);
     const result = startUploadProcess(onFilesUploaded, supportedFormats);
     if (result === "validation_failed") {
-      setUploadValidationError("Selected file(s) don't match the required format. Check the file type and try again.");
+      setUploadValidationError("Some file sets are incomplete. Add the missing files and try again.");
     }
   };
 
   const getUploadButtonConfig = () => {
     const isActuallyUploading = sessionId ? isSessionUploading(sessionId) : false;
+    const hasMissingFiles = incompleteGroups.length > 0 || missingExts.length > 0;
     if (phase === "uploading" && isActuallyUploading) return { label: "Uploading...", disabled: true };
     if (phase === "processing") return { label: "Finishing Upload...", disabled: true };
     if (phase === "action_required") return { label: "Needs CRS", disabled: true };
     if (isAnalyzing) return { label: "Analyzing...", disabled: true };
+    if (hasMissingFiles && phase === "idle") return { label: "Add missing files", disabled: true };
     if (isFileSizeExceeded && phase === "idle") return { label: "File Too Large", disabled: true };
     if (isPreflightQuotaExceeded && phase === "idle") return { label: "Quota Exceeded", disabled: true };
     if (files.length === 0 && phase === "idle") return { label: "Upload", disabled: true };
@@ -251,7 +252,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             missingExts={missingExts}
             incompleteGroups={incompleteGroups}
             failedDetails={failedDetails}
-            completedGroupNames={completedGroupNames}
             isPreflightQuotaExceeded={isPreflightQuotaExceeded}
             isFileSizeExceeded={isFileSizeExceeded}
             maxFileSizeBytes={maxFileSizeBytes}

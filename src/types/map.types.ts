@@ -8,8 +8,13 @@ export interface MapConfig {
   id: string;
   name: string;
   asset_id: string;
+  dataset: string;
   tile_source_layer?: string;
-  bounds?: [number, number, number, number];
+  bounds_wgs84?: [number, number, number, number] | null;
+  bounds?: [number, number, number, number] | [[number, number], [number, number]] | null;
+  minzoom?: number | null;
+  maxzoom?: number | null;
+  geometry_types?: string[] | null;
   pmtiles_url?: string | null;
   pmtiles_asset?: string;
   column: string;
@@ -22,7 +27,6 @@ export interface MapConfig {
   normalize_by?: string | null;
   data_url?: string;
   opacity?: number;
-  bounds: [[number, number], [number, number]];
   maplibre: {
     sources: {
       [key: string]: {
