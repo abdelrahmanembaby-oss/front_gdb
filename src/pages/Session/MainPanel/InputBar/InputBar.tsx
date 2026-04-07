@@ -37,10 +37,9 @@ const InputBar = React.memo(() => {
   const maxChars = publicConfig?.max_input_chars || 16000;
 
   const [text, setText] = useState("");
-    const textareaRef = useRef<HTMLTextAreaElement>(null);
-    const guardResult = useMemo(() => {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const guardResult = useMemo(() => {
     const result = guardPrompt(text);
-    console.log("PROMPT GUARD DEBUG:", { text, result });
     return result;
   }, [text]);
   const { streamStatus } = useSSE();

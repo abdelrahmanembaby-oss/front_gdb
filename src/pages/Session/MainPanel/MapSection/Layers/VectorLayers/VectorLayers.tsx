@@ -3,6 +3,7 @@ import {
   selectVectorLayers,
   selectVectorLayersMetadata,
   setVectorLayerMetadata,
+  setVectorSourceLoading,
 } from "@/redux/slices/mapSlice";
 import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -24,6 +25,15 @@ const VectorLayerWrapper: React.FC<VectorLayerWrapperProps> = ({ assetId, layerI
 
   // Single source of truth: resolve sourceLayer from fresh hook metadata.
   const pmtilesSourceLayer = metadata[0]?.layer_name || metadata[0]?.id || assetId;
+
+  // Propagate token-fetch loading state to Redux so MapDrawer can show a spinner
+  // even before any MapLibre sources exist (TileServiceWarmupMonitor can't fire yet).
+  useEffect(() => {
+    dispatch(setVectorSourceLoading({ assetId, isLoading }));
+    return () => {
+      dispatch(setVectorSourceLoading({ assetId, isLoading: false }));
+    };
+  }, [assetId, isLoading, dispatch]);
 
   // Sync metadata to Redux whenever the hook returns data.
   useEffect(() => {

@@ -19,6 +19,7 @@ import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { LayerType } from "@/constants/layerTypes";
 import { FaTimes, FaSearchPlus, FaFilter } from "react-icons/fa";
 import AttributeSelectPanel, { type AttributeRuleInput } from "./AttributeSelectPanel";
+import { getBasename } from "@/utils/files";
 
 interface TableDrawerProps {}
 
@@ -27,6 +28,7 @@ const COL_WIDTH = 180;
 const ROW_HEIGHT = 36;
 const HEADER_HEIGHT = 40;
 const CHECKBOX_WIDTH = 36;
+const MAX_ATTRIBUTE_SELECTION = 10000;
 
 interface FeaturePageResponse {
   fid: string;
@@ -78,6 +80,11 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [showAttributeSelect, setShowAttributeSelect] = useState(false);
   const [attributeFilterRules, setAttributeFilterRules] = useState<AttributeRuleInput[]>([]);
+  const [attributeSelectionState, setAttributeSelectionState] = useState<{
+    status: "idle" | "loading" | "selected" | "too_many" | "error";
+    total: number | null;
+    selected: number | null;
+  }>({ status: "idle", total: null, selected: null });
   const [copiedCell, setCopiedCell] = useState<string | null>(null);
   const prevAssetIdRef = useRef<string | undefined>(undefined);
   const tableScrollRef = useRef<HTMLDivElement>(null);
@@ -91,6 +98,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     dispatch(setIsIsolated(false));
     setShowSelectedOnly(false);
     setAttributeFilterRules([]);
+    setAttributeSelectionState({ status: "idle", total: null, selected: null });
 
     if (prevAssetId && file?.asset_id && prevAssetId !== file.asset_id) {
       dispatch(clearSelectedFeatureFids({ assetId: prevAssetId }));
@@ -98,10 +106,11 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   }, [file?.asset_id, dispatch]);
 
   useEffect(() => {
-    dispatch(setIsIsolated(showSelectedOnly && attributeFilterRules.length === 0));
-  }, [showSelectedOnly, attributeFilterRules.length, dispatch]);
+    dispatch(setIsIsolated(showSelectedOnly));
+  }, [showSelectedOnly, dispatch]);
 
   const fidField = useMemo(() => file?.metadata?.join_field || "griidai_fid", [file]);
+  const displayName = useMemo(() => getBasename(file?.name) || "Table", [file?.name]);
 
   const selectedFids = useMemo(() => {
     if (!file?.asset_id) return new Set<string>();
@@ -113,6 +122,8 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
       setShowSelectedOnly(false);
     }
   }, [selectedFids.size, showSelectedOnly]);
+
+  const [isJumpingToPage, setIsJumpingToPage] = useState(false);
 
   useEffect(() => {
     if (!jumpToFeature || jumpToFeature.assetId !== file?.asset_id || !sessionId) return;
@@ -127,6 +138,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
       }));
       setShowSelectedOnly(false);
       setAttributeFilterRules([]);
+      setIsJumpingToPage(true);
 
       try {
         const { data } = await api.get<FeaturePageResponse>("/files/feature_page", {
@@ -145,6 +157,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
         if (!cancelled) setPage(1);
       } finally {
         if (!cancelled) {
+          setIsJumpingToPage(false);
           dispatch(setJumpToFeature(null));
         }
       }
@@ -154,6 +167,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
 
     return () => {
       cancelled = true;
+      setIsJumpingToPage(false);
     };
   }, [jumpToFeature, file?.asset_id, sessionId, dispatch]);
 
@@ -232,28 +246,31 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     }));
   }, [file, sessionId, dispatch]);
 
+  const [isZooming, setIsZooming] = useState(false);
+
   const handleZoomToSelection = useCallback(async () => {
     if (!file) return;
     const fids = Array.from(selectedFids);
-    if (fids.length > 0) {
-      try {
-        const { data } = await api.get<{ bounds_wgs84: [number, number, number, number] | null }>(
-          "/files/feature_bounds",
-          { params: { session_id: sessionId, asset_id: file.asset_id, fids: fids.join(",") } }
-        );
-        if (data?.bounds_wgs84 && data.bounds_wgs84.length === 4) {
-          zoomToLayer({
-            layerType: LayerType.VECTOR,
-            assetId: file.asset_id,
-            name: file.name,
-            metadata: file.metadata,
-            bounds: data.bounds_wgs84,
-          });
-          return;
-        }
-      } catch (err) {
-        console.warn("feature_bounds lookup failed", err);
+    if (fids.length === 0) return;
+    setIsZooming(true);
+    try {
+      const { data } = await api.get<{ bounds_wgs84: [number, number, number, number] | null }>(
+        "/files/feature_bounds",
+        { params: { session_id: sessionId, asset_id: file.asset_id, fids: fids.join(",") } }
+      );
+      if (data?.bounds_wgs84 && data.bounds_wgs84.length === 4) {
+        zoomToLayer({
+          layerType: LayerType.VECTOR,
+          assetId: file.asset_id,
+          name: file.name,
+          metadata: file.metadata,
+          bounds: data.bounds_wgs84,
+        });
       }
+    } catch (err) {
+      console.warn("feature_bounds lookup failed", err);
+    } finally {
+      setIsZooming(false);
     }
   }, [file, selectedFids, sessionId, zoomToLayer]);
 
@@ -266,7 +283,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const visibleColumns = useMemo(() => {
     if (!file?.asset_id) return columns;
     const vis = columnVisibility[file.asset_id];
-    if (!vis || vis.length === 0) return columns;
+    if (vis === undefined) return columns;
     const visSet = new Set(vis);
     return columns.filter(c => visSet.has(c));
   }, [columns, columnVisibility, file?.asset_id]);
@@ -274,6 +291,25 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const rows = rowsData?.rows ?? [];
   const pageCount = rowsData ? Math.max(1, Math.ceil(rowsData.total / PAGE_SIZE)) : 1;
   const isVector = file?.kind === "vector";
+  const statusBadgeClass = "text-[10px] font-medium text-slate-600 bg-slate-100/70 px-2 py-0.5 rounded-full border border-slate-200 whitespace-nowrap";
+  const selectionBadgeClass = "text-[10px] font-bold text-blue-600 bg-blue-600/10 px-2 py-0.5 rounded-full border border-blue-600/20 flex items-center gap-1";
+
+  const attributeStatusText = useMemo(() => {
+    if (attributeSelectionState.status === "loading") return "Selecting matches on map...";
+    if (attributeSelectionState.status === "selected" && attributeSelectionState.total === 0) return "No matches";
+    if (attributeSelectionState.status === "too_many") {
+      return `Matched ${attributeSelectionState.total?.toLocaleString() ?? 0}. Too many to select (limit ${MAX_ATTRIBUTE_SELECTION.toLocaleString()})`;
+    }
+    if (attributeSelectionState.status === "error") return "Couldn’t select matches on map";
+    return null;
+  }, [attributeSelectionState.status, attributeSelectionState.total]);
+
+  const selectedBadgeText = useMemo(() => {
+    if (attributeSelectionState.status === "selected" && attributeSelectionState.total && attributeSelectionState.total > 0) {
+      return `Selected ${selectedFids.size} of ${attributeSelectionState.total.toLocaleString()}`;
+    }
+    return `${selectedFids.size} ${selectedFids.size === 1 ? "feature" : "features"} selected`;
+  }, [attributeSelectionState.status, attributeSelectionState.total, selectedFids.size]);
 
   const currentPageFidSet = useMemo(() => {
     return new Set(
@@ -298,7 +334,68 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const handleClearAttributeFilter = useCallback(() => {
     setAttributeFilterRules([]);
     setPage(1);
-  }, []);
+    setShowSelectedOnly(false);
+    setAttributeSelectionState({ status: "idle", total: null, selected: null });
+    if (file?.asset_id) {
+      dispatch(clearSelectedFeatureFids({ assetId: file.asset_id }));
+    }
+  }, [dispatch, file?.asset_id]);
+
+  useEffect(() => {
+    if (!file?.asset_id || !sessionId) return;
+    if (!isVector || attributeFilterRules.length === 0) {
+      setAttributeSelectionState({ status: "idle", total: null, selected: null });
+      return;
+    }
+    const total = rowsData?.total;
+    if (total === undefined || total === null) return;
+
+    let cancelled = false;
+    const run = async () => {
+      if (total === 0) {
+        dispatch(clearSelectedFeatureFids({ assetId: file.asset_id }));
+        setShowSelectedOnly(false);
+        setAttributeSelectionState({ status: "selected", total, selected: 0 });
+        return;
+      }
+
+      if (total > MAX_ATTRIBUTE_SELECTION) {
+        dispatch(clearSelectedFeatureFids({ assetId: file.asset_id }));
+        setShowSelectedOnly(false);
+        setAttributeSelectionState({ status: "too_many", total, selected: null });
+        return;
+      }
+
+      setAttributeSelectionState({ status: "loading", total, selected: null });
+      try {
+        const { data } = await api.post<{ fids: string[] }>(
+          "/files/feature_ids",
+          {
+            asset_id: file.asset_id,
+            rules: attributeFilterRules,
+            limit: Math.min(total, MAX_ATTRIBUTE_SELECTION),
+          },
+          { params: { session_id: sessionId } }
+        );
+        if (cancelled) return;
+        const fids = Array.isArray(data?.fids) ? data.fids : [];
+        dispatch(setSelectedFeatureFidsForAsset({
+          assetId: file.asset_id,
+          fids,
+        }));
+        setShowSelectedOnly(true);
+        setAttributeSelectionState({ status: "selected", total, selected: fids.length });
+      } catch (err) {
+        if (cancelled) return;
+        setAttributeSelectionState({ status: "error", total, selected: null });
+      }
+    };
+
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [attributeFilterRules, rowsData?.total, file?.asset_id, sessionId, dispatch, isVector]);
 
   const handleRowToggle = useCallback((rowFid: string) => {
     const currentPageSelected = new Set(
@@ -340,6 +437,16 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
       {/* Toolbar */}
       <div className="flex-shrink-0 h-9 flex items-center justify-between px-4 pr-14 bg-slate-50 border-b border-slate-200 gap-2">
         <div className="flex items-center gap-2 flex-shrink-0">
+          {file && (
+            <div className="flex items-center gap-2 px-2 py-1 rounded-md border border-slate-200 bg-white/80 shadow-sm">
+              <span
+                className="text-[11px] font-mono text-slate-700 max-w-[200px] truncate"
+                title={displayName}
+              >
+                {displayName}
+              </span>
+            </div>
+          )}
           {rowsData && (
             <span className="text-[10px] text-slate-400 font-mono whitespace-nowrap">
               {columns.length} cols · {rowsData.total.toLocaleString()} rows
@@ -354,27 +461,32 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
             className="h-6 text-[10px] px-2"
             onPress={() => setShowAttributeSelect(v => !v)}
           >
-            Filter by Attribute
+            Select by Attribute
           </Button>
           {attributeFilterRules.length > 0 && (
             <>
-              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-600/10 px-2 py-0.5 rounded-full border border-emerald-600/20 whitespace-nowrap">
-                Filter active
-              </span>
-              <Button
-                size="sm"
-                variant="flat"
-                color="danger"
-                className="h-6 text-[10px] px-2"
-                onPress={handleClearAttributeFilter}
-              >
-                Clear Filter
-              </Button>
+              {isVector && attributeSelectionState.status !== "idle" && attributeStatusText && (
+                <span className={statusBadgeClass}>
+                  {attributeStatusText}
+                </span>
+              )}
+              <Tooltip content="Clear selection" size="sm" closeDelay={0}>
+                <Button
+                  isIconOnly
+                  size="sm"
+                  variant="flat"
+                  color="danger"
+                  className="h-6 w-6 min-w-6"
+                  onPress={handleClearAttributeFilter}
+                >
+                  <FaTimes size={10} />
+                </Button>
+              </Tooltip>
             </>
           )}
         </div>
 
-        {selectedFids.size > 0 && attributeFilterRules.length === 0 && (
+        {selectedFids.size > 0 && isVector && (
           <div className="flex items-center gap-1 animate-in fade-in slide-in-from-right-2 duration-200 flex-shrink-0">
             <div className="flex items-center gap-2 mr-1">
               <Switch
@@ -395,8 +507,8 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
 
             <Divider orientation="vertical" className="h-4 mx-1" />
 
-            <span className="text-[10px] font-bold text-blue-600 bg-blue-600/10 px-2 py-0.5 rounded-full border border-blue-600/20 flex items-center gap-1">
-              {selectedFids.size} {selectedFids.size === 1 ? "feature" : "features"} selected
+            <span className={selectionBadgeClass}>
+              {selectedBadgeText}
             </span>
 
             <Divider orientation="vertical" className="h-4 mx-1" />
@@ -409,24 +521,28 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
                   variant="flat"
                   color="primary"
                   className="h-6 w-6 min-w-6"
+                  isLoading={isZooming}
+                  isDisabled={isZooming}
                   onPress={handleZoomToSelection}
                 >
-                  <FaSearchPlus size={10} />
+                  {!isZooming && <FaSearchPlus size={10} />}
                 </Button>
               </Tooltip>
 
-              <Tooltip content="Clear selection" size="sm" closeDelay={0}>
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="flat"
-                  color="danger"
-                  className="h-6 w-6 min-w-6"
-                  onPress={handleClearSelection}
-                >
-                  <FaTimes size={10} />
-                </Button>
-              </Tooltip>
+              {attributeFilterRules.length === 0 && (
+                <Tooltip content="Clear selection" size="sm" closeDelay={0}>
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="flat"
+                    color="danger"
+                    className="h-6 w-6 min-w-6"
+                    onPress={handleClearSelection}
+                  >
+                    <FaTimes size={10} />
+                  </Button>
+                </Tooltip>
+              )}
             </div>
           </div>
         )}
@@ -445,16 +561,20 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
 
       {/* Table content */}
       <div className="flex-1 overflow-auto custom-scrollbar relative transition-opacity" ref={tableScrollRef}>
-        {isLoading || isFetching ? (
+        {isLoading || isFetching || isJumpingToPage ? (
           <div className="p-6 space-y-4">
             <Skeleton className="h-6 w-1/3 rounded-md bg-slate-100" />
             <Skeleton className="h-4 w-full rounded-md bg-slate-100" />
             <Skeleton className="h-4 w-5/6 rounded-md bg-slate-100" />
-            {!hasLoadedOnce && (
+            {isJumpingToPage && !isFetching ? (
+              <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3 py-2 mt-1">
+                Locating row…
+              </p>
+            ) : !hasLoadedOnce ? (
               <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-3 py-2 mt-1">
                 Preparing data for display... this may take a few seconds.
               </p>
-            )}
+            ) : null}
           </div>
         ) : isError ? (
           <div className="p-10 text-center text-red-500">⚠️ Data unavailable</div>
@@ -487,7 +607,11 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
             </div>
 
             {/* Data rows */}
-            {rows.map((row, rowIndex) => {
+            {visibleColumns.length === 0 ? (
+              <div className="p-10 text-center text-slate-400 italic h-full flex items-center justify-center border-b border-slate-100">
+                All columns are hidden. Use Columns to show fields.
+              </div>
+            ) : rows.map((row, rowIndex) => {
               const rowFid = String(row?.[fidField] ?? row?.griidai_fid ?? `row-${page}-${rowIndex}`);
               const isSelected = selectedFids.has(rowFid);
               return (

@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import api from "../axios/Axios";
 import type { Message, MessagePhase, ToolCall } from "../types/chat.types";
-import { selectSelectedProvider } from "../redux/slices/sessionSlice";
 import type {
   StreamEvent,
   UseStreamingProps,
@@ -18,7 +17,6 @@ type SessionStreamingState = {
   currentMessageHasTools: boolean;
   pendingToolCalls: Set<string>;
   customResponseTimer: number | null;
-  backgroundNotified: boolean;
   pendingEnd: boolean;
   suppressReasoningPlaceholder: boolean;
   pendingReasoning: string;
@@ -31,7 +29,6 @@ const createSessionStreamingState = (): SessionStreamingState => ({
   currentMessageHasTools: false,
   pendingToolCalls: new Set<string>(),
   customResponseTimer: null,
-  backgroundNotified: false,
   pendingEnd: false,
   suppressReasoningPlaceholder: false,
   pendingReasoning: "",
@@ -48,13 +45,11 @@ export const useStreaming = ({
   updateSessionMessages,
   getSessionMessages,
   getCurrentSessionId,
-  getSessionName,
   onComplete,
 }: UseStreamingProps): UseStreamingReturn => {
   const [streamingBySession, setStreamingBySession] = useState<Record<string, boolean>>({});
   const streamingStateRef = useRef<Map<string, SessionStreamingState>>(new Map());
   const { subscribe, isConnected } = useSSE();
-  const selectedProvider = useSelector(selectSelectedProvider);
   
   // Track connection state in a ref to check from within async callbacks
   const isConnectedRef = useRef(isConnected);
@@ -154,27 +149,6 @@ export const useStreaming = ({
     [updateSessionMessages]
   );
 
-  const notifyBackgroundMessage = useCallback(
-    (sessionId: string) => {
-      const currentSessionId = getCurrentSessionId();
-      if (!sessionId || sessionId === currentSessionId) return;
-
-      const state = getSessionState(sessionId);
-      if (state.backgroundNotified) return;
-
-      state.backgroundNotified = true;
-      const sessionName = getSessionName?.(sessionId);
-      addToast({
-        title: "Message received in another chat",
-        description: sessionName
-          ? `A new message arrived in "${sessionName}".`
-          : "A new message arrived in a previous chat.",
-        color: "primary",
-      });
-    },
-    [getCurrentSessionId, getSessionName, getSessionState]
-  );
-
   const finalizeStream = useCallback(
     async (sessionId: string) => {
       const state = getSessionState(sessionId);
@@ -196,14 +170,12 @@ export const useStreaming = ({
       state.pendingReasoning = "";
       state.preResumeMessageCount = 0;
       clearCustomResponseTimer(sessionId);
-      notifyBackgroundMessage(sessionId);
       onComplete?.(sessionId);
     },
     [
       clearCustomResponseTimer,
       getSessionState,
       markAllStreamingMessagesDone,
-      notifyBackgroundMessage,
       onComplete,
       recoverResumedResponse,
       setSessionStreaming,
@@ -796,7 +768,6 @@ export const useStreaming = ({
       }
 
       const state = getSessionState(sessionId);
-      state.backgroundNotified = false;
       state.suppressReasoningPlaceholder = false;
       state.pendingReasoning = "";
       state.preResumeMessageCount = 0;
@@ -817,7 +788,6 @@ export const useStreaming = ({
           `/agent/stream`,
           { 
             query,
-            provider: selectedProvider || undefined 
           },
           {
             params: { session_id: sessionId },
@@ -859,7 +829,6 @@ export const useStreaming = ({
       isConnected,
       isSessionStreaming,
       markAllStreamingMessagesDone,
-      selectedProvider,
       setSessionStreaming,
       updateSessionMessages,
     ]

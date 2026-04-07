@@ -2,7 +2,7 @@ import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/utils/queryKeys";
 import React, { useEffect, useRef, useState } from "react";
-import { FiX, FiPaperclip, FiAlertCircle } from "react-icons/fi";
+import { FiX, FiUploadCloud, FiAlertCircle } from "react-icons/fi";
 import { useParams, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import api from "../../../../axios/Axios";
@@ -112,7 +112,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     setFiles,
     incompleteGroups,
     failedDetails,
-    completedGroupNames,
     missingExts,
     clearFiles,
     startUploadProcess,
@@ -192,16 +191,18 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     setUploadValidationError(null);
     const result = startUploadProcess(onFilesUploaded, supportedFormats);
     if (result === "validation_failed") {
-      setUploadValidationError("Selected file(s) don't match the required format. Check the file type and try again.");
+      setUploadValidationError("Some file sets are incomplete. Add the missing files and try again.");
     }
   };
 
   const getUploadButtonConfig = () => {
     const isActuallyUploading = sessionId ? isSessionUploading(sessionId) : false;
+    const hasMissingFiles = incompleteGroups.length > 0 || missingExts.length > 0;
     if (phase === "uploading" && isActuallyUploading) return { label: "Uploading...", disabled: true };
     if (phase === "processing") return { label: "Finishing Upload...", disabled: true };
     if (phase === "action_required") return { label: "Needs CRS", disabled: true };
     if (isAnalyzing) return { label: "Analyzing...", disabled: true };
+    if (hasMissingFiles && phase === "idle") return { label: "Add missing files", disabled: true };
     if (isFileSizeExceeded && phase === "idle") return { label: "File Too Large", disabled: true };
     if (isPreflightQuotaExceeded && phase === "idle") return { label: "Quota Exceeded", disabled: true };
     if (files.length === 0 && phase === "idle") return { label: "Upload", disabled: true };
@@ -213,7 +214,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     <div className="w-80 h-full bg-white shadow-sm flex flex-col font-sans">
       <div className="flex justify-between items-center py-4 px-5 bg-white border-b border-gray-100">
         <div className="flex items-center gap-2">
-          <FiPaperclip className="text-gray-600" size={18} />
+          <FiUploadCloud className="text-gray-600" size={18} />
           <h2 className="font-semibold text-gray-800 text-base">Upload Datasets</h2>
         </div>
         <button
@@ -251,7 +252,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             missingExts={missingExts}
             incompleteGroups={incompleteGroups}
             failedDetails={failedDetails}
-            completedGroupNames={completedGroupNames}
             isPreflightQuotaExceeded={isPreflightQuotaExceeded}
             isFileSizeExceeded={isFileSizeExceeded}
             maxFileSizeBytes={maxFileSizeBytes}

@@ -11,7 +11,7 @@ import { useParams } from "react-router-dom";
 import api from "@/axios/Axios";
 import { addToast, Tooltip } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { classifyFile, getStem } from "@/utils/files";
+import { classifyFile, getBasename, getStem } from "@/utils/files";
 import { queryKeys } from "@/utils/queryKeys";
 import { FileItemActions } from "./FileItemActions";
 import { AssetStatusBadge } from "./AssetStatusBadge";
@@ -103,7 +103,6 @@ const FileItemComponent: React.FC<FileItemProps> = ({
     zoomToLayer({ layerType, assetId: file.asset_id, name: file.name, metadata: file.metadata });
   };
 
-  const isLogical = !!file.is_logical;
   const isActionRequired = file.status === "action_required";
   const isProcessing = processingLikeStatuses.has(file.status || "");
   const isMappable = file.can_map === true;
@@ -150,21 +149,17 @@ const FileItemComponent: React.FC<FileItemProps> = ({
             </Tooltip>
           )}
 
-          {!showEyeIcon && isLogical && (
-            <div className="w-[13px] h-[13px]" /> // Placeholder to maintain alignment
-          )}
-
           <div className="flex-shrink-0 ml-0.5">{getFileTypeIcon()}</div>
 
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1 min-w-0">
               <span className="text-xs font-medium text-gray-800 truncate" title={file.name}>
-                {getStem(file.name)} {isLogical && file.kind === 'raster' && "🔗"}
+                {getBasename(file.name)}
               </span>
               <AssetStatusBadge file={file} />
             </div>
             <div className="flex items-center text-[10px] text-gray-500 gap-1">
-              <span>{isLogical ? "Virtual" : file.size}</span>
+              <span>{file.size}</span>
               <span className="w-0.5 h-0.5 rounded-full bg-gray-400" />
               <span>{getTypeText()}</span>
             </div>

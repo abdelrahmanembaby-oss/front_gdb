@@ -22,7 +22,7 @@ import { selectActiveTableFile, selectSelectedLayers } from "../../../../redux/s
 import { setActivePanel } from "../../../../redux/slices/sessionSlice";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
-import { classifyFile, filterToPrimaryFiles, getBasename, getStem } from "../../../../utils/files";
+import { classifyFile, filterToPrimaryFiles, getBasename } from "../../../../utils/files";
 import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { LayerType } from "../../../../constants/layerTypes";
 import { FileSection } from "./FileSection";
@@ -182,7 +182,7 @@ const FilePanel = () => {
 
   const openRenameModal = (file: SessionFile) => {
     renameModal.open(file);
-    setRenameValue(getStem(file.name) || file.name);
+    setRenameValue(getBasename(file.name) || file.name);
   };
 
   const openRenameMapModal = (map: MapConfig) => {

@@ -56,9 +56,8 @@ export const FileList: React.FC<FileListProps> = ({ files, missingExts }) => {
       {/* Missing extensions warning */}
       {missingExts.length > 0 && (
         <div className="mt-2 flex items-start gap-1.5 text-xs text-amber-600">
-          <span className="flex-shrink-0">⚠</span>
           <span>
-            Missing required: <span className="font-medium">{missingExts.join(", ")}</span>
+            Add required files: <span className="font-medium">{missingExts.join(", ")}</span>
           </span>
         </div>
       )}

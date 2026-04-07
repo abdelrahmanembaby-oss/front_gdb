@@ -64,17 +64,16 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
   };
   
   const ignoredKeys = [
-    "bounds", "bounds_wgs84", "raster_facts", "visuals", "definition", 
+    "bounds", "bounds_wgs84", "raster_facts", "visuals", 
     "schema", "bands", "file_facts", "raw_metadata", "fields",
     "join_field", "geom_col", "geometry_type", "geometry_types",
-    "layer_name", "asset_role", "is_logical", "root_asset_id",
+    "layer_name", "asset_role", "root_asset_id",
     "parent_asset_id", "container_asset_id", "feature_count",
     "sample_row", "geometry_bbox", "bbox", "dtypes", "src_geom_col"
   ];
 
   const generalInfo = Object.entries({
     ...meta,
-    is_logical: file?.is_logical,
     asset_role: file?.asset_role,
   }).filter(([key, value]) => !ignoredKeys.includes(key) && value !== null && value !== undefined);
 
