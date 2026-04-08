@@ -179,6 +179,8 @@ export interface LLMUsageRangeReportRequest {
 
 export interface LLMUsageRangeReportItem {
   user_id?: string | null; // Changed from number to string
+  user_email?: string | null;
+  user_name?: string | null;
   input_tokens: number;
   output_tokens: number;
   cached_tokens: number;
