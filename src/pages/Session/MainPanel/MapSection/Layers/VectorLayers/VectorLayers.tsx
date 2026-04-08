@@ -3,6 +3,7 @@ import {
   selectVectorLayers,
   selectVectorLayersMetadata,
   setVectorLayerMetadata,
+  setVectorSourceLoading,
 } from "@/redux/slices/mapSlice";
 import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -13,10 +14,9 @@ import { useVectorTileSource } from "@/hooks/useVectorTileSource";
 interface VectorLayerWrapperProps {
   assetId: string;
   layerIndex: number;
-  useDynamicTiles: boolean;
 }
 
-const VectorLayerWrapper: React.FC<VectorLayerWrapperProps> = ({ assetId, layerIndex, useDynamicTiles }) => {
+const VectorLayerWrapper: React.FC<VectorLayerWrapperProps> = ({ assetId, layerIndex }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const dispatch = useDispatch();
   const vectorLayersMetadata = useSelector(selectVectorLayersMetadata);
@@ -26,6 +26,15 @@ const VectorLayerWrapper: React.FC<VectorLayerWrapperProps> = ({ assetId, layerI
   // Single source of truth: resolve sourceLayer from fresh hook metadata.
   const pmtilesSourceLayer = metadata[0]?.layer_name || metadata[0]?.id || assetId;
 
+  // Propagate token-fetch loading state to Redux so MapDrawer can show a spinner
+  // even before any MapLibre sources exist (TileServiceWarmupMonitor can't fire yet).
+  useEffect(() => {
+    dispatch(setVectorSourceLoading({ assetId, isLoading }));
+    return () => {
+      dispatch(setVectorSourceLoading({ assetId, isLoading: false }));
+    };
+  }, [assetId, isLoading, dispatch]);
+
   // Sync metadata to Redux whenever the hook returns data.
   useEffect(() => {
     if (metadata.length > 0 && !vectorLayersMetadata[assetId]) {
@@ -33,35 +42,22 @@ const VectorLayerWrapper: React.FC<VectorLayerWrapperProps> = ({ assetId, layerI
     }
   }, [assetId, metadata, vectorLayersMetadata, dispatch]);
 
-  if (isLoading || (!pmtilesUrl && !useDynamicTiles)) return null;
+  if (isLoading || !pmtilesUrl) return null;
 
   const finalMetadata = vectorLayersMetadata[assetId] || metadata || [];
 
-  const { url, sourceLayer } = useDynamicTiles
-    ? {
-        url: `${import.meta.env.VITE_API_BASE_URL}/visualizations/tiles/dynamic/${assetId}/{z}/{x}/{y}.pbf?session_id=${sessionId}`,
-        sourceLayer: "default",
-      }
-    : { url: pmtilesUrl, sourceLayer: pmtilesSourceLayer };
-
-  if (!url) return null;
-
   return (
     <VectorLayer
-      key={`${assetId}-${useDynamicTiles ? "dynamic" : "pmtiles"}`}
-      layerData={{ name: assetId, url, assetId }}
+      key={`${assetId}-pmtiles`}
+      layerData={{ name: assetId, url: pmtilesUrl, assetId }}
       layerIndex={layerIndex}
       metadata={finalMetadata}
-      sourceLayer={sourceLayer}
+      sourceLayer={pmtilesSourceLayer}
     />
   );
 };
 
-interface VectorLayersProps {
-  useDynamicTiles?: boolean;
-}
-
-const VectorLayers: React.FC<VectorLayersProps> = ({ useDynamicTiles = false }) => {
+const VectorLayers: React.FC = () => {
   const selectedLayers = useSelector(selectSelectedLayers);
   const vectorLayers = useSelector(selectVectorLayers);
 
@@ -78,7 +74,6 @@ const VectorLayers: React.FC<VectorLayersProps> = ({ useDynamicTiles = false }) 
             key={layer.assetId}
             assetId={layer.assetId}
             layerIndex={layerIndex}
-            useDynamicTiles={useDynamicTiles}
           />
         );
       })}

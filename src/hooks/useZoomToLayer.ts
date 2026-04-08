@@ -84,20 +84,13 @@ const zoomToLayer = useCallback(
     dispatch(setIsExpanded(true));
 
     if (target.layerType === LayerType.THEMATIC) {
-      // 🚀 Robust Bounds Check: look at top-level first, then dive into maplibre sources
-      let bounds =
-        (target.mapConfig as any).bounds_wgs84 ||
-        target.mapConfig.bounds;
-      if (!bounds && target.mapConfig.maplibre?.sources) {
-        const firstSource = Object.values(target.mapConfig.maplibre.sources)[0] as any;
-        bounds = firstSource?.bounds_wgs84 || firstSource?.bounds;
-      }
-
       dispatch(
         requestZoomToLayer({
           id: buildZoomId(target.mapConfig.id),
           layerType: LayerType.THEMATIC,
-          bounds: bounds,
+          assetId: target.mapConfig.asset_id,
+          name: target.mapConfig.name,
+          bounds: target.mapConfig.bounds_wgs84 || target.mapConfig.bounds,
         })
       );
       return;

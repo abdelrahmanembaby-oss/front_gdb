@@ -6,9 +6,14 @@ import {
   selectActiveThematicLoadCount,
   selectVectorLayers,
   selectRasterLayers,
+  selectTileServicesWarmed,
+  setTileServiceWarmed,
+  selectActiveVectorSourceLoadCount,
+  selectRasterSourceLoading,
 } from "@/redux/slices/mapSlice";
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { isMapboxURL, transformMapboxUrl } from "maplibregl-mapbox-request-transformer";
 import React, { useCallback, useMemo, useRef, useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -36,6 +41,9 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const currentBasemapId = useSelector(selectCurrentBasemapId);
 
   const activeThematicLoads = useSelector(selectActiveThematicLoadCount);
+  const activeVectorSourceLoadCount = useSelector(selectActiveVectorSourceLoadCount);
+  const rasterSourceLoading = useSelector(selectRasterSourceLoading);
+  const tileServicesWarmed = useSelector(selectTileServicesWarmed);
   const vectorLayers = useSelector(selectVectorLayers);
   const rasterLayers = useSelector(selectRasterLayers);
   const hasTileLayers = vectorLayers.length > 0 || rasterLayers.length > 0;
@@ -43,6 +51,17 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const tracker = useMapUsageTracker(sessionId, currentBasemapId);
   const { data: publicConfig } = usePublicConfig();
   const [showTileActivity, setShowTileActivity] = useState(false);
+  const prevTileLoadingRef = useRef(false);
+
+  const handleTileLoadingChange = useCallback((isLoading: boolean) => {
+    // Once tiles finish loading for the first time this session, mark the service
+    // as warm so the spinner doesn't fire again on normal pan/zoom tile fetches.
+    if (prevTileLoadingRef.current && !isLoading && !tileServicesWarmed.vector) {
+      dispatch(setTileServiceWarmed("vector"));
+    }
+    prevTileLoadingRef.current = isLoading;
+    setShowTileActivity(isLoading);
+  }, [dispatch, tileServicesWarmed.vector]);
 
   useEffect(() => {
     if (isExpanded && hasTileLayers) return;
@@ -165,8 +184,8 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       >
         <MapEffects isExpanded={isExpanded} />
         <TileServiceWarmupMonitor
-          isActive={isExpanded && hasTileLayers}
-          onLoadingChange={setShowTileActivity}
+          isActive={isExpanded && hasTileLayers && !tileServicesWarmed.vector}
+          onLoadingChange={handleTileLoadingChange}
         />
         <NavigationControl position="top-right" />
         <BasemapToggle />
@@ -182,9 +201,12 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
             <span>Setting up thematic map{activeThematicLoads > 1 ? "s" : ""}…</span>
           </div>
         )}
-        {showTileActivity && (
-          <div className="flex items-center rounded-full bg-white/80 px-2 py-1 text-gray-600 shadow-sm border border-gray-200">
+        {(showTileActivity || activeVectorSourceLoadCount > 0 || rasterSourceLoading) && (
+          <div className="flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs text-gray-600 shadow-sm border border-gray-200">
             <Spinner size="sm" />
+            {(activeVectorSourceLoadCount > 0 || rasterSourceLoading) && !showTileActivity && (
+              <span>Loading layer…</span>
+            )}
           </div>
         )}
       </div>

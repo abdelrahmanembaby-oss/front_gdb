@@ -15,7 +15,7 @@ import {
 
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FaChevronRight, FaChevronDown } from "react-icons/fa";
+import { FaChevronRight, FaChevronDown, FaHome, FaArrowLeft } from "react-icons/fa";
 import {
   HiOutlineCloudUpload,
   HiOutlineCog,
@@ -52,11 +52,19 @@ interface PerformanceItem {
   };
 }
 
+interface StorageFileDetail {
+  file_id: string;
+  size_bytes: number;
+  created_at: string;
+  deleted_at?: string | null;
+  cost: number;
+}
 type Session = {
   id: string;
   cost: number;
   file_count?: number;
   jobs: PerformanceItem[];
+  file_details?: StorageFileDetail[];
 };
 
 type ComponentNode = {
@@ -68,12 +76,12 @@ type ComponentNode = {
   vector_tile?: number;
   raster_tile?: number;
   tile_count?: number;
-  worker_pool_light?:number;
-  worker_pool_heavy?:number;
-  worker_pool_beat?:number;
+  worker_pool_light?: number;
+  worker_pool_heavy?: number;
+  worker_pool_beat?: number;
   api?: number;
   web?: number;
-  flower?: number; 
+  flower?: number;
 };
 
 type UserNode = {
@@ -458,13 +466,35 @@ export default function UserHierarchyReport() {
       <div className="max-w-5xl mx-auto space-y-5">
         {/* ── Page header ── */}
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              Job Cost Report
-            </h1>
-            <p className="text-sm text-slate-400 mt-0.5">
-              Breakdown by user, service, and session
-            </p>
+          <div className="flex items-start gap-4">
+            <div className="flex items-center gap-2">
+              <Button
+                startContent={<FaHome />}
+                onPress={() => navigate("/")}
+                variant="flat"
+                size="sm"
+                className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+              >
+                Home
+              </Button>
+              <Button
+                startContent={<FaArrowLeft />}
+                onPress={() => navigate("/admindashboard")}
+                variant="flat"
+                size="sm"
+                className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+              >
+                Back to Dashboard
+              </Button>
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+                Job Cost Report
+              </h1>
+              <p className="text-sm text-slate-400 mt-0.5">
+                Breakdown by user, service, and session
+              </p>
+            </div>
           </div>
           {!isLoading && users.length > 0 && (
             <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-sm">
@@ -833,6 +863,50 @@ export default function UserHierarchyReport() {
                                                   <JobTable
                                                     jobs={session.jobs}
                                                   />
+                                                  {isSessionOpen && session.file_details && session.file_details.length > 0 && (
+                                                    <div style={{ paddingLeft: "6.5rem" }} className="pb-4">
+                                                      <Table
+                                                        aria-label="Storage files"
+                                                        removeWrapper
+                                                        classNames={{
+                                                          base: "rounded-xl border border-rose-200 overflow-hidden mt-3",
+                                                          th: "bg-rose-50 text-rose-500 text-xs font-semibold uppercase tracking-wider py-2 px-4",
+                                                          td: "py-2 px-4 text-sm",
+                                                        }}
+                                                      >
+                                                        <TableHeader>
+                                                          <TableColumn>File</TableColumn>
+                                                          <TableColumn>Size</TableColumn>
+                                                          <TableColumn>Created</TableColumn>
+                                                          <TableColumn>Deleted</TableColumn>
+                                                          <TableColumn>Cost</TableColumn>
+                                                        </TableHeader>
+                                                        <TableBody>
+                                                          {session.file_details.map((file) => (
+                                                            <TableRow key={file.file_id}>
+                                                              <TableCell className="font-mono text-xs">
+                                                                {file.file_id.slice(0, 8)}...
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                {(file.size_bytes / (1024 ** 3)).toFixed(2)} GB
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                {new Date(file.created_at).toLocaleDateString()}
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                {file.deleted_at
+                                                                  ? new Date(file.deleted_at).toLocaleDateString()
+                                                                  : "Active"}
+                                                              </TableCell>
+                                                              <TableCell className="font-bold">
+                                                                ${file.cost.toFixed(4)}
+                                                              </TableCell>
+                                                            </TableRow>
+                                                          ))}
+                                                        </TableBody>
+                                                      </Table>
+                                                    </div>
+                                                  )}
                                                 </div>
                                               )}
                                           </div>
@@ -883,11 +957,11 @@ export default function UserHierarchyReport() {
                                         <TableBody>
                                           {[
                                             {
-                                              label: "Vector Tiles",
+                                              label: "Vector origin",
                                               value: comp.vector_tile || 0,
                                             },
                                             {
-                                              label: "Raster Tiles",
+                                              label: "Raster origin",
                                               value: comp.raster_tile || 0,
                                             },
                                             {
@@ -952,7 +1026,7 @@ export default function UserHierarchyReport() {
                                               value: comp.server_vm || 0,
                                             },
                                             {
-                                              label: "Database VM",
+                                              label: "SQL Database",
                                               value: comp.database_vm || 0,
                                             },
                                             {

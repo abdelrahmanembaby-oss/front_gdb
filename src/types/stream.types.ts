@@ -129,7 +129,6 @@ export interface UseStreamingProps {
   ) => void;
   getSessionMessages: (sessionId: string) => Message[];
   getCurrentSessionId: () => string | undefined;
-  getSessionName?: (sessionId: string) => string | undefined;
   onComplete?: (sessionId: string) => void;
 }
 

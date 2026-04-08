@@ -30,6 +30,7 @@ const normalizeTask = (task: any) => {
 
 // --- Internal Helper: Apply Preprocess to File ---
 const applyPreprocessToFile = (fp: FileProgress, normalizedTask: any, rawTask: any): FileProgress => {
+  if (!fp.isWeighted) return fp;
   const { status, phaseProgress } = normalizedTask;
 
   if (status === "SUCCESS") {
@@ -169,6 +170,7 @@ const updateFileProgressFromAsset = (sessionId: string, asset: any) =>
         return { ...fp, status: "completed" as const, loaded: fp.size };
       }
       if (normalizedStatus === "processing") {
+        if (!fp.isWeighted) return fp;
         return {
           ...fp,
           status: "processing" as const,

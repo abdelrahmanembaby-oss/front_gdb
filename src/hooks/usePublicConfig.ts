@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import api from "../axios/Axios";
+import type { FormatConfig } from "../types/upload.types";
 
 export interface PublicConfig {
     max_input_chars: number;
     max_file_upload_size: number;
+    supported_formats?: Record<string, FormatConfig>;
     vector_tile_server?: string;
     raster_tile_server?: string;
     pricing_rates?: Record<string, number>;

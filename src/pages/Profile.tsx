@@ -35,6 +35,7 @@ const ProfilePage: React.FC = () => {
       const { data } = await api.get("/files/storage/usage");
       return data;
     },
+    refetchInterval: 60000,
   });
 
   const { data: sessions = [] } = useQuery({
@@ -274,6 +275,10 @@ const ProfilePage: React.FC = () => {
                       <span className="text-[11px] font-bold text-gray-500 uppercase">Temporary</span>
                     </div>
                   </div>
+
+                  <p className="text-[10px] text-gray-400 font-medium italic pt-2">
+                    * Storage changes may take a few minutes to reflect.
+                  </p>
                 </div>
               </CardBody>
             </Card>

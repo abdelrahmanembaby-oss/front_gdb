@@ -1,9 +1,6 @@
 import { HeroUIProvider } from "@heroui/react";
 import { ToastProvider } from "@heroui/toast";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import "maplibre-gl/dist/maplibre-gl.css";
-import maplibregl from "maplibre-gl";
-import { Protocol } from "pmtiles";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
@@ -13,9 +10,37 @@ import { AuthProvider } from "./context/AuthContext/AuthProvider";
 import "./index.css";
 import store from "./redux/store";
 
-// Register PMTiles protocol for MapLibre
-const protocol = new Protocol();
-maplibregl.addProtocol("pmtiles", protocol.tile);
+const CHUNK_RELOAD_KEY = "griidai_chunk_reload_once";
+
+const isChunkLoadFailure = (message: string): boolean => {
+  const normalized = message.toLowerCase();
+  return (
+    normalized.includes("failed to fetch dynamically imported module") ||
+    normalized.includes("importing a module script failed") ||
+    normalized.includes("chunkloaderror") ||
+    normalized.includes("loading chunk")
+  );
+};
+
+const reloadForChunkFailureOnce = (): void => {
+  if (sessionStorage.getItem(CHUNK_RELOAD_KEY) === "1") return;
+  sessionStorage.setItem(CHUNK_RELOAD_KEY, "1");
+  window.location.reload();
+};
+
+window.addEventListener("error", (event) => {
+  const message = String(event.error?.message || event.message || "");
+  if (isChunkLoadFailure(message)) {
+    reloadForChunkFailureOnce();
+  }
+});
+
+window.addEventListener("unhandledrejection", (event) => {
+  const message = String(event.reason?.message || event.reason || "");
+  if (isChunkLoadFailure(message)) {
+    reloadForChunkFailureOnce();
+  }
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {

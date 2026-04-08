@@ -5,7 +5,6 @@ import { useDispatch, useSelector } from "react-redux";
 import {
   selectColumnVisibility,
   setColumnVisibility,
-  resetColumnVisibility,
 } from "@/redux/slices/mapSlice";
 
 interface ColumnChooserProps {
@@ -24,12 +23,13 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
   const columnVisibility = useSelector(selectColumnVisibility);
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [portalEl, setPortalEl] = useState<HTMLElement | null>(null);
 
   const searchRef = useRef<HTMLInputElement>(null);
 
   const visibleSet = useMemo<Set<string> | null>(() => {
     const vis = columnVisibility[assetId];
-    if (!vis || vis.length === 0) return null;
+    if (vis === undefined) return null;
     return new Set(vis);
   }, [columnVisibility, assetId]);
 
@@ -48,7 +48,7 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
       if (!Array.isArray(parsed) || !parsed.every(v => typeof v === "string")) return;
       const colSet = new Set(columns);
       const valid = parsed.filter(c => colSet.has(c));
-      if (valid.length > 0 && valid.length < columns.length) {
+      if (valid.length < columns.length) {
         dispatch(setColumnVisibility({ assetId, visibleColumns: valid }));
       }
     } catch {
@@ -58,17 +58,24 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
 
   const searchLower = useMemo(() => search.toLowerCase(), [search]);
 
-  const flatItems = useMemo<ListItem[]>(() => {
-    const items: ListItem[] = [];
-    const filtered = searchLower
-      ? columns.filter(c => c.toLowerCase().includes(searchLower))
-      : columns;
-
-    for (const col of filtered) {
-      items.push({ kind: "column", name: col, checked: isVisible(col) });
+  const matchSet = useMemo(() => {
+    if (!searchLower) return null;
+    const set = new Set<string>();
+    for (const col of columns) {
+      if (col.toLowerCase().includes(searchLower)) set.add(col);
     }
-    return items;
-  }, [columns, searchLower, isVisible]);
+    return set;
+  }, [columns, searchLower]);
+
+  const matchedColumns = useMemo(
+    () => (matchSet ? columns.filter(c => matchSet.has(c)) : []),
+    [columns, matchSet]
+  );
+
+  const otherColumns = useMemo(
+    () => (matchSet ? columns.filter(c => !matchSet.has(c)) : columns),
+    [columns, matchSet]
+  );
 
   // Auto-focus search on open
   useEffect(() => {
@@ -78,6 +85,12 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
       setSearch("");
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") {
+      setPortalEl(document.body);
+    }
+  }, []);
 
   const visibleCount = useMemo(
     () => (visibleSet === null ? columns.length : visibleSet.size),
@@ -111,33 +124,18 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
     [visibleSet, columns, commit]
   );
 
-  const scopedColumns = useMemo(() => {
-    if (!searchLower) return columns;
-    return columns.filter(c => c.toLowerCase().includes(searchLower));
-  }, [columns, searchLower]);
+  const hasSearch = searchLower.length > 0;
 
   const handleSelectAll = useCallback(() => {
-    const current = visibleSet ?? new Set(columns);
-    const next = new Set(current);
-    for (const c of scopedColumns) next.add(c);
-    commit(Array.from(next));
-  }, [visibleSet, columns, scopedColumns, commit]);
+    commit(columns);
+  }, [columns, commit]);
 
   const handleDeselectAll = useCallback(() => {
     const current = visibleSet ?? new Set(columns);
     const next = new Set(current);
-    for (const c of scopedColumns) next.delete(c);
-    if (next.size === 0) {
-      // Keep first column visible at minimum
-      next.add(columns[0]);
-    }
+    for (const c of columns) next.delete(c);
     commit(Array.from(next));
-  }, [visibleSet, columns, scopedColumns, commit]);
-
-  const handleReset = useCallback(() => {
-    dispatch(resetColumnVisibility({ assetId }));
-    localStorage.removeItem(LS_KEY(assetId));
-  }, [assetId, dispatch]);
+  }, [visibleSet, columns, commit]);
 
   const isCustomized = visibleSet !== null && visibleSet.size < columns.length;
 
@@ -147,6 +145,8 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
       isOpen={isOpen}
       onOpenChange={setIsOpen}
       shouldCloseOnBlur
+      portalContainer={portalEl ?? undefined}
+      offset={6}
     >
       <PopoverTrigger>
         <Button
@@ -155,7 +155,7 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
           className={`h-6 text-[10px] px-2 gap-1 ${isCustomized ? "text-blue-600 bg-blue-50" : ""}`}
         >
           <FaColumns size={9} />
-          {isCustomized ? `Columns (${visibleCount}/${columns.length})` : "Columns"}
+          {`Columns (${visibleCount}/${columns.length})`}
         </Button>
       </PopoverTrigger>
 
@@ -177,14 +177,16 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
             <div className="flex gap-1">
               <button
                 onClick={handleSelectAll}
-                className="text-[10px] text-blue-600 hover:text-blue-700 px-1 py-0.5 rounded hover:bg-blue-50 transition-colors"
+                title="Show all columns"
+                className="text-[10px] px-1 py-0.5 rounded transition-colors text-blue-600 hover:text-blue-700 hover:bg-blue-50"
               >
                 All
               </button>
               <span className="text-[10px] text-slate-300">|</span>
               <button
                 onClick={handleDeselectAll}
-                className="text-[10px] text-slate-500 hover:text-slate-700 px-1 py-0.5 rounded hover:bg-slate-50 transition-colors"
+                title="Hide all columns"
+                className="text-[10px] px-1 py-0.5 rounded transition-colors text-slate-500 hover:text-slate-700 hover:bg-slate-50"
               >
                 None
               </button>
@@ -197,25 +199,66 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
           style={{ maxHeight: MAX_LIST_HEIGHT, overflowY: "auto" }}
           className="custom-scrollbar"
         >
-          {flatItems.map(item => (
+          {matchSet && (
+            <div className="px-2 pt-2 pb-1 text-[9px] font-bold uppercase tracking-wider text-blue-600">
+              Matched
+            </div>
+          )}
+
+          {matchSet && matchedColumns.length === 0 && (
+            <div className="px-2 py-2 text-[10px] text-slate-400 italic">
+              No columns match this search.
+            </div>
+          )}
+
+          {(matchSet ? matchedColumns : columns).map(name => (
             <div
-              key={item.name}
+              key={name}
               style={{ height: ROW_HEIGHT }}
-              className="flex items-center px-2 hover:bg-slate-50 cursor-pointer border-b border-slate-50 select-none"
-              onClick={() => handleToggleColumn(item.name)}
+              className={`flex items-center px-2 cursor-pointer border-b border-slate-50 select-none ${matchSet ? "bg-blue-50/40 hover:bg-blue-50" : "hover:bg-slate-50"}`}
+              onClick={() => handleToggleColumn(name)}
             >
               <input
                 type="checkbox"
-                checked={item.checked}
-                onChange={() => handleToggleColumn(item.name)}
+                checked={isVisible(name)}
+                onChange={() => handleToggleColumn(name)}
                 className="w-3 h-3 accent-blue-600 flex-shrink-0 cursor-pointer"
                 onClick={e => e.stopPropagation()}
               />
               <span
                 className="text-[11px] text-slate-700 truncate ml-2"
-                title={item.name}
+                title={name}
               >
-                {item.name}
+                {name}
+              </span>
+            </div>
+          ))}
+
+          {matchSet && matchedColumns.length > 0 && otherColumns.length > 0 && (
+            <div className="px-2 pt-2 pb-1 text-[9px] font-bold uppercase tracking-wider text-slate-400">
+              Other Columns
+            </div>
+          )}
+
+          {matchSet && otherColumns.map(name => (
+            <div
+              key={name}
+              style={{ height: ROW_HEIGHT }}
+              className="flex items-center px-2 hover:bg-slate-50 cursor-pointer border-b border-slate-50 select-none"
+              onClick={() => handleToggleColumn(name)}
+            >
+              <input
+                type="checkbox"
+                checked={isVisible(name)}
+                onChange={() => handleToggleColumn(name)}
+                className="w-3 h-3 accent-blue-600 flex-shrink-0 cursor-pointer"
+                onClick={e => e.stopPropagation()}
+              />
+              <span
+                className="text-[11px] text-slate-700 truncate ml-2"
+                title={name}
+              >
+                {name}
               </span>
             </div>
           ))}
@@ -225,10 +268,10 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
         {isCustomized && (
           <div className="px-3 py-2 border-t border-slate-100 bg-white">
             <button
-              onClick={handleReset}
+              onClick={() => commit(columns)}
               className="w-full text-[10px] text-slate-500 hover:text-slate-700 hover:bg-slate-50 rounded py-1 transition-colors"
             >
-              Reset to default (show all)
+              Show all columns
             </button>
           </div>
         )}

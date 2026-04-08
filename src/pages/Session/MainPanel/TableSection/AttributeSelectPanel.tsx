@@ -62,7 +62,7 @@ const AttributeSelectPanel: React.FC<AttributeSelectPanelProps> = ({
   return (
     <div className="px-4 py-3 border-b border-slate-200 bg-white">
       <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
-        Filter By Attribute (AND)
+        Select By Attribute (AND)
       </div>
       <div className="space-y-2">
         {rules.map((rule, idx) => (
@@ -138,7 +138,7 @@ const AttributeSelectPanel: React.FC<AttributeSelectPanelProps> = ({
             isDisabled={!canApply}
             onPress={applySelection}
           >
-            Apply Filter
+            Apply Selection
           </Button>
           <Button
             size="sm"

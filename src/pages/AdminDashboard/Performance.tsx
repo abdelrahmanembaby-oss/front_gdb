@@ -47,7 +47,8 @@ import {
   FaSync,
   FaCalendarAlt,
   FaList,
-  FaCode
+  FaCode,
+  FaHome
 } from "react-icons/fa";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CodeBlock } from "../../components/CodeBlock";
@@ -322,7 +323,22 @@ export default function DevPerformance() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <Button startContent={<FaArrowLeft />} variant="flat" aria-label="Back" onPress={() => navigate("/admindashboard")}>Back</Button>
+            <Button
+              startContent={<FaHome />}
+              onPress={() => navigate("/")}
+              variant="flat"
+              className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+            >
+              Home
+            </Button>
+            <Button
+              startContent={<FaArrowLeft />}
+              onPress={() => navigate("/admindashboard")}
+              variant="flat"
+              className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+            >
+              Back to Dashboard
+            </Button>
             <div>
               <h1 className="text-3xl font-bold text-slate-800">Job Performance</h1>
               <p className="text-slate-600">Identify under-utilized resources and optimize hardware tiers.</p>

@@ -1,4 +1,7 @@
-const CHUNK_SIZE = 32 * 1024 * 1024; // 32MB — multiple of 256KB (GCS requirement)
+// GCS recommends minimizing chunks to reduce round trips and offset query costs.
+// 100MB (400 × 256KB) is within GCS limits and halves round trips vs 32MB for large files.
+// Small files upload in a single chunk regardless (while loop runs once).
+const CHUNK_SIZE = 100 * 1024 * 1024; // 100MB — multiple of 256KB (GCS requirement)
 
 export class ResumableUploadEngine {
   constructor(

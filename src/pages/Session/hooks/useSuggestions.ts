@@ -162,7 +162,9 @@ export const useSuggestions = ({
   ]);
 
   const getFileIcon = useCallback((filename: string) => {
-    const ext = getBasename(filename)?.toLowerCase();
+    const base = getBasename(filename);
+    const dot = base.lastIndexOf(".");
+    const ext = dot >= 0 ? base.slice(dot + 1).toLowerCase() : "";
     const colors: Record<string, string> = {
       xls: "text-green-500",
       xlsx: "text-green-500",
