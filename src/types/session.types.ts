@@ -15,6 +15,7 @@ export type BlockingIssue = {
 
 export type SessionFile = {
   name: string;
+  display_name?: string;
   asset_id: string;
   kind: string;
   size: string;

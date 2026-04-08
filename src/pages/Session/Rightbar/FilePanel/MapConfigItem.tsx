@@ -17,6 +17,7 @@ import {
   FaEyeSlash,
   FaMap,
   FaPen,
+  FaTable,
   FaTrash,
 } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
@@ -44,7 +45,7 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
   const selectedLayers = useSelector(selectSelectedLayers);
   const dispatch = useDispatch();
   const { zoomToLayer } = useZoomToLayer();
-  const { onRenameMap } = useFilePanelContext();
+  const { onRenameMap, onViewTableForMap } = useFilePanelContext();
   const queryClient = useQueryClient();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
@@ -168,6 +169,14 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
                 </button>
               </DropdownTrigger>
               <DropdownMenu aria-label="Map actions">
+                <DropdownItem
+                  key={`${mapConfig.id}-view-table`}
+                  startContent={<FaTable size={13} />}
+                  onPress={() => onViewTableForMap(mapConfig)}
+                >
+                  View Table
+                </DropdownItem>
+
                 <DropdownItem
                   key={`${mapConfig.id}-zoom-layer`}
                   startContent={<FaCrosshairs size={13} />}

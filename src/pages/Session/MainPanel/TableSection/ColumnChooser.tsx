@@ -155,7 +155,7 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
           className={`h-6 text-[10px] px-2 gap-1 ${isCustomized ? "text-blue-600 bg-blue-50" : ""}`}
         >
           <FaColumns size={9} />
-          {isCustomized ? `Columns (${visibleCount}/${columns.length})` : "Columns"}
+          {`Columns (${visibleCount}/${columns.length})`}
         </Button>
       </PopoverTrigger>
 

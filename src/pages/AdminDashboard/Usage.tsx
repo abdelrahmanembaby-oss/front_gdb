@@ -14,7 +14,7 @@ import {
 } from "@heroui/react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import React, { useMemo, useState } from "react";
-import { FaArrowLeft, FaFilter } from "react-icons/fa";
+import { FaArrowLeft, FaFilter, FaHome } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import type {
@@ -227,12 +227,20 @@ export default function DevUsage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Button
-              startContent={<FaArrowLeft />}
+              startContent={<FaHome />}
+              onPress={() => navigate("/")}
               variant="flat"
-              className="bg-white shadow-sm border border-slate-200 hover:border-slate-300"
-              onPress={() => navigate("/admindashboard")}
+              className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
             >
-              Back
+              Home
+            </Button>
+            <Button
+              startContent={<FaArrowLeft />}
+              onPress={() => navigate("/admindashboard")}
+              variant="flat"
+              className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+            >
+              Back to Dashboard
             </Button>
             <div>
               <h1 className="text-3xl font-bold text-slate-800">Cost Usage</h1>

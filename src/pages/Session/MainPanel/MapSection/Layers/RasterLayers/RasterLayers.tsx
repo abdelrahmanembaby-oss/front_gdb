@@ -7,7 +7,6 @@ import {
   selectRasterLayers,
   setRasterSourceLoading,
 } from "@/redux/slices/mapSlice";
-import { getBasename } from "@/utils/files";
 import { addToast } from "@heroui/react";
 import React, { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -31,7 +30,7 @@ const RasterLayers = React.memo(() => {
           return;
         } else {
           addToast({
-            title: `Failed to prepare ${getBasename(layer.name)}`,
+            title: `Failed to prepare ${layer.name}`,
             color: "danger",
           });
         }

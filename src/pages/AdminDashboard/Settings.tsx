@@ -191,9 +191,9 @@ export default function AdminDashboardSettings() {
                     onPress={() => navigate("/admindashboard")}
                     variant="flat"
                     size="sm"
-                    className="bg-white shadow-sm border border-slate-200"
+                    className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
                   >
-                    Back
+                    Back to Dashboard
                   </Button>
                 </div>
                 <h1 className="text-4xl font-bold text-slate-800">

@@ -30,7 +30,6 @@ export const useStorageStatus = (enabled: boolean) => {
     enabled: enabled && !!sessionId,
     refetchOnWindowFocus: false,
     staleTime: 30000,
-    refetchInterval: 60000, // Poll every minute for background cleanup sync
   });
 
   const storageQuota = useMemo(() => {
