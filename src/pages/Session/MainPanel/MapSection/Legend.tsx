@@ -5,7 +5,6 @@ import {
   selectVectorLayersMetadata,
 } from "@/redux/slices/mapSlice";
 import { getColorForLayerId } from "@/utils/colors";
-import { getBasename } from "@/utils/files";
 import { resolveGeometryType } from "@/utils/mapUtils";
 import { useState } from "react";
 import { FaChevronDown, FaChevronUp } from "react-icons/fa";
@@ -83,8 +82,8 @@ const Legend: React.FC = () => {
     .map((l) => ({
       name: l.name,
       assetId: l.assetId!,
-      assetName: getBasename(l.name),
-      displayName: getBasename(l.name),
+      assetName: l.name,
+      displayName: l.name,
     }));
 
   const rasterItems = selectedLayers
@@ -99,7 +98,7 @@ const Legend: React.FC = () => {
   const rasterLegendItems = rasterData.map((r) => ({
     name: r.name,
     assetId: r.assetId,
-    assetName: getBasename(r.name),
+    assetName: r.name,
     metadata: r.metadata,
   }));
 
@@ -108,7 +107,7 @@ const Legend: React.FC = () => {
     .map((l) => ({
       name: l.name,
       assetId: l.assetId || l.mapConfig?.id,
-      assetName: l.mapConfig?.name || getBasename(l.name),
+      assetName: l.mapConfig?.name || l.name,
       mapConfig: l.mapConfig
     }));
 

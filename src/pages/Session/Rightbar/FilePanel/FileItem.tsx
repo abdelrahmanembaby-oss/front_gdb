@@ -11,7 +11,7 @@ import { useParams } from "react-router-dom";
 import api from "@/axios/Axios";
 import { addToast, Tooltip } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { classifyFile, getBasename, getStem } from "@/utils/files";
+import { classifyFile } from "@/utils/files";
 import { queryKeys } from "@/utils/queryKeys";
 import { FileItemActions } from "./FileItemActions";
 import { AssetStatusBadge } from "./AssetStatusBadge";
@@ -84,7 +84,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
       if (layerProgress[file.asset_id]?.isProcessing) {
         await cancelTask(file.asset_id);
       }
-      dispatch(removeLayer({ name: file.name, assetId: file.asset_id, layerType }));
+      dispatch(removeLayer({ name: file.display_name || file.name, assetId: file.asset_id, layerType }));
     } else {
       if (layerType === LayerType.RASTER) {
         const queryKey = queryKeys.raster(file.asset_id, sessionId!);
@@ -93,14 +93,14 @@ const FileItemComponent: React.FC<FileItemProps> = ({
           await queryClient.invalidateQueries({ queryKey });
         }
       }
-      dispatch(addLayer({ name: file.name, assetId: file.asset_id, layerType }));
+      dispatch(addLayer({ name: file.display_name || file.name, assetId: file.asset_id, layerType }));
       dispatch(setIsExpanded(true));
     }
   };
 
   const handleZoomToLayer = () => {
     if (!isMapFile) return;
-    zoomToLayer({ layerType, assetId: file.asset_id, name: file.name, metadata: file.metadata });
+    zoomToLayer({ layerType, assetId: file.asset_id, name: file.display_name || file.name, metadata: file.metadata });
   };
 
   const isActionRequired = file.status === "action_required";
@@ -154,7 +154,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1 min-w-0">
               <span className="text-xs font-medium text-gray-800 truncate" title={file.name}>
-                {getBasename(file.name)}
+                {file.display_name || file.name}
               </span>
               <AssetStatusBadge file={file} />
             </div>

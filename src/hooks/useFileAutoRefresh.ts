@@ -8,7 +8,6 @@ import type { SessionFile } from "@/types/session.types";
 import { queryKeys } from "@/utils/queryKeys";
 import { normalizeAssetUploadStatus, PROCESSING_LIKE_ASSET_STATUSES, resolveUploadFileError } from "@/utils/uploadState";
 import { addToast } from "@heroui/react";
-import { getBasename } from "@/utils/files";
 import { selectActivePanel } from "@/redux/slices/sessionSlice";
 
 const FILE_QUERY_KEYS = (sessionId: string) => [
@@ -44,7 +43,18 @@ export const useFileAutoRefresh = (sessionId?: string) => {
     };
 
     const handleSSEMessage = (msg: any) => {
-      // 🚀 Global User SSE Filter
+      // 🚀 Real-time User-scoped events
+      if (msg.event_type === SSEEventType.STORAGE_UPDATED) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.storageUsage() });
+        return;
+      }
+
+      if (msg.event_type === SSEEventType.SESSION_DELETED) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.sessions() });
+        return;
+      }
+
+      // 🚀 Global User SSE Filter for session-specific events
       if (msg.session_id !== sessionId && msg.data?.session_id !== sessionId) {
         return;
       }
@@ -97,7 +107,7 @@ export const useFileAutoRefresh = (sessionId?: string) => {
             if (isCatalogOwned && activePanel !== "files") {
               addToast({
                 title: "Dataset ready",
-                description: `${file ? getBasename(file.name) : "Dataset"} is ready in Data Catalog.`,
+                description: `${file ? (file.display_name || file.name) : "Dataset"} is ready in Data Catalog.`,
                 color: "success",
               });
             }

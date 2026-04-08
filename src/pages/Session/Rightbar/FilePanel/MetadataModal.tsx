@@ -2,8 +2,7 @@ import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FiX } from "react-icons/fi";
 import type { SessionFile } from "../../../../types/session.types";
-import { getBasename } from "../../../../utils/files";
-
+import { getFriendlySchemaTypeLabel } from "../../../../utils/schemaTypes";
 interface MetadataPanelProps {
   file: SessionFile | null;
   isOpen: boolean;
@@ -87,7 +86,7 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
     generalInfo.push(["geometry types", meta.geometry_types.join(", ")]);
   }
   
-  const displayName = file?.name ? getBasename(file.name) : null;
+  const displayName = file?.display_name || file?.name || null;
 
   return (
     <AnimatePresence>
@@ -183,7 +182,7 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
                     <thead className="bg-slate-50 border-b border-slate-100">
                       <tr>
                         <th className="px-3 py-2 font-bold text-slate-500">Field</th>
-                        <th className="px-3 py-2 font-bold text-slate-500">Type</th>
+                        <th className="px-3 py-2 font-bold text-slate-500">Data Type</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-50">
@@ -191,7 +190,9 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
                         <tr key={i} className="hover:bg-slate-50/50 transition-colors">
                           <td className="px-3 py-2 text-slate-700 font-mono">{typeof f === 'string' ? f : f.name}</td>
                           <td className="px-3 py-2">
-                            <span className="text-[9px] font-bold text-slate-400 uppercase">{typeof f === 'string' ? 'unknown' : f.type}</span>
+                            <span className="text-[9px] font-bold text-slate-400 uppercase">
+                              {getFriendlySchemaTypeLabel(typeof f === "string" ? "unknown" : f.type)}
+                            </span>
                           </td>
                         </tr>
                       ))}

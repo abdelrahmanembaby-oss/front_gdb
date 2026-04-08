@@ -141,7 +141,11 @@ const FilePanel = () => {
     const primaryOnly = filterToPrimaryFiles(kindFiles, supportedFormats);
     
     const fFiles = query 
-      ? primaryOnly.filter(f => f.name.toLowerCase().includes(query) || getBasename(f.name).toLowerCase().includes(query))
+      ? primaryOnly.filter(f =>
+          f.name.toLowerCase().includes(query) ||
+          (f.display_name || "").toLowerCase().includes(query) ||
+          getBasename(f.name).toLowerCase().includes(query)
+        )
       : primaryOnly;
 
     const fMaps = query
@@ -182,7 +186,7 @@ const FilePanel = () => {
 
   const openRenameModal = (file: SessionFile) => {
     renameModal.open(file);
-    setRenameValue(getBasename(file.name) || file.name);
+    setRenameValue(file.display_name || file.name);
   };
 
   const openRenameMapModal = (map: MapConfig) => {

@@ -29,9 +29,11 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const latestPhaseRef = useRef<string>("idle");
 
   const supportedFormatsQuery = useSupportedFormats();
-  const supportedFormats = supportedFormatsQuery.data || {};
-
   const { data: publicConfig } = usePublicConfig();
+  const supportedFormats =
+    publicConfig?.supported_formats ||
+    supportedFormatsQuery.data ||
+    {};
 
   const { data: existingFiles = [] } = useQuery<SessionFile[]>({
     queryKey: queryKeys.catalogFiles(sessionId!),

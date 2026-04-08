@@ -19,8 +19,6 @@ import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { LayerType } from "@/constants/layerTypes";
 import { FaTimes, FaSearchPlus, FaFilter } from "react-icons/fa";
 import AttributeSelectPanel, { type AttributeRuleInput } from "./AttributeSelectPanel";
-import { getBasename } from "@/utils/files";
-
 interface TableDrawerProps {}
 
 const PAGE_SIZE = 25;
@@ -28,7 +26,7 @@ const COL_WIDTH = 180;
 const ROW_HEIGHT = 36;
 const HEADER_HEIGHT = 40;
 const CHECKBOX_WIDTH = 36;
-const MAX_ATTRIBUTE_SELECTION = 10000;
+const MAX_ATTRIBUTE_SELECTION = 20000;
 
 interface FeaturePageResponse {
   fid: string;
@@ -110,7 +108,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   }, [showSelectedOnly, dispatch]);
 
   const fidField = useMemo(() => file?.metadata?.join_field || "griidai_fid", [file]);
-  const displayName = useMemo(() => getBasename(file?.name) || "Table", [file?.name]);
+  const displayName = useMemo(() => file?.display_name || file?.name || "Table", [file?.display_name, file?.name]);
 
   const selectedFids = useMemo(() => {
     if (!file?.asset_id) return new Set<string>();
@@ -203,19 +201,33 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
         );
         data = response.data;
       } else {
-        const params: Record<string, string | number> = {
-          session_id: sessionId || "",
-          asset_id: file.asset_id,
-          page: showSelectedOnly ? 1 : page,
-          page_size: PAGE_SIZE,
-        };
-
         if (showSelectedOnly && selectedFids.size > 0) {
-          params.fids = Array.from(selectedFids).join(",");
+          const response = await api.post<TableRowsResponse>(
+            "/files/rows/selection",
+            {
+              asset_id: file.asset_id,
+              fids: Array.from(selectedFids),
+            },
+            {
+              params: {
+                session_id: sessionId || "",
+                page: 1,
+                page_size: PAGE_SIZE,
+              },
+            }
+          );
+          data = response.data;
+        } else {
+          const response = await api.get<TableRowsResponse>("/files/rows", {
+            params: {
+              session_id: sessionId || "",
+              asset_id: file.asset_id,
+              page,
+              page_size: PAGE_SIZE,
+            },
+          });
+          data = response.data;
         }
-
-        const response = await api.get<TableRowsResponse>("/files/rows", { params });
-        data = response.data;
       }
 
       return {
@@ -254,9 +266,13 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     if (fids.length === 0) return;
     setIsZooming(true);
     try {
-      const { data } = await api.get<{ bounds_wgs84: [number, number, number, number] | null }>(
-        "/files/feature_bounds",
-        { params: { session_id: sessionId, asset_id: file.asset_id, fids: fids.join(",") } }
+      const { data } = await api.post<{ bounds_wgs84: [number, number, number, number] | null }>(
+        "/files/feature_bounds/query",
+        {
+          asset_id: file.asset_id,
+          fids,
+        },
+        { params: { session_id: sessionId } }
       );
       if (data?.bounds_wgs84 && data.bounds_wgs84.length === 4) {
         zoomToLayer({

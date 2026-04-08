@@ -47,6 +47,15 @@ interface UploadInstruction {
 // multiplexing, so we're not bound by the browser's per-domain TCP connection limit.
 const MAX_PARALLEL_FILES = 6;
 
+const isGroupedUploadFormat = (cfg?: FormatConfig): boolean => {
+  if (!cfg) return false;
+  return (
+    cfg.required.length > 0 ||
+    (cfg.optional?.length || 0) > 0 ||
+    (cfg.compound?.length || 0) > 0
+  );
+};
+
 // --- Helper: Throttled State Updates ---
 const throttledSetFileProgress = (
   dispatch: any,
@@ -268,10 +277,11 @@ export const startUpload = createAsyncThunk(
         const primaryExts = [cfg?.primaryExt, ...(cfg?.alternatePrimaryExts || [])].map(e => e?.toLowerCase());
         const compoundExts = cfg?.compound || [];
 
+        const shouldGroupByBasename = isGroupedUploadFormat(cfg);
         const groupsByBasename = new Map<string, { files: File[]; filenameOverrides: Map<File, string> }>();
         for (const file of files) {
           const basename = rawBasename(file.name, compoundExts);
-          const key = basename.toLowerCase();
+          const key = shouldGroupByBasename ? basename : file.name;
           if (!groupsByBasename.has(key)) {
             groupsByBasename.set(key, { files: [], filenameOverrides: new Map() });
           }
@@ -285,8 +295,9 @@ export const startUpload = createAsyncThunk(
           isPrimary: boolean;
         }> = [];
 
-        for (const [basename, group] of groupsByBasename) {
+        for (const [, group] of groupsByBasename) {
           const { files: groupFiles, filenameOverrides } = group;
+          const assetName = rawBasename(groupFiles[0].name, compoundExts);
           const filesMeta = groupFiles.map(f => ({
             filename: filenameOverrides.get(f) ?? f.name,
             size_bytes: f.size,
@@ -294,7 +305,7 @@ export const startUpload = createAsyncThunk(
 
           const initRes = await api.post<{ asset_id: string; files: UploadInstruction[] }>(
             "/uploads/init",
-            { session_id: sessionId, name: basename, files: filesMeta, ingestion_type: selectedFormat },
+            { session_id: sessionId, name: assetName, files: filesMeta, ingestion_type: selectedFormat },
           );
 
           const newAssetId = initRes.data.asset_id;

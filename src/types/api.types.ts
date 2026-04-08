@@ -77,7 +77,7 @@ export interface DevUser {
   last_name?: string | null;
   is_active: boolean;
   created_at?: string | null;
-  last_login_at?: string | null;
+  last_active_at?: string | null;
   roles: string[];
 }
 

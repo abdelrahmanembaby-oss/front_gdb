@@ -14,13 +14,6 @@ export function getBasename(path?: string | null): string {
     return parts || "";
 }
 
-/** Like getBasename but strips the last extension (e.g. "roads.geojson" → "roads") */
-export function getStem(path?: string | null): string {
-    const base = getBasename(path);
-    const dot = base.lastIndexOf(".");
-    return dot > 0 ? base.slice(0, dot) : base;
-}
-
 export type FileClassification = {
     ext: string;
     fileType: FileType;
@@ -129,14 +122,10 @@ export const filterToPrimaryFiles = (fileList: SessionFile[], supportedFormats: 
     const chosenByBase = new Map<string, SessionFile>();
     const chosenExtByBase = new Map<string, string>();
 
-    // Helper to get stem by stripping only the final extension.
-    // Multi-dot basenames like "wc2.1_2.5m_bio_5.tif" must remain
-    // "wc2.1_2.5m_bio_5", not collapse to "wc2".
-    const getStem = (name: string) => {
+    const getLastExtensionStem = (name: string) => {
         const base = getBasename(name);
         const dot = base.lastIndexOf(".");
-        const stem = dot > 0 ? base.slice(0, dot) : base;
-        return stem.toLowerCase();
+        return dot > 0 ? base.slice(0, dot).toLowerCase() : base.toLowerCase();
     };
 
     const pickPrimaryCandidate = (file: SessionFile, ext: string, stem: string) => {
@@ -162,7 +151,7 @@ export const filterToPrimaryFiles = (fileList: SessionFile[], supportedFormats: 
     return fileList.filter((file) => {
         const lowerName = file.name.toLowerCase();
         const ext = "." + (lowerName.split(".").pop() || "");
-        const stem = getStem(lowerName);
+        const stem = getLastExtensionStem(lowerName);
 
         // 1. If it's a known primary extension, try to pick the best candidate for this stem
         if (primaryExts.has(ext) || alternateToPrimary.has(ext)) {
