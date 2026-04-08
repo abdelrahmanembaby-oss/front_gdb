@@ -4,6 +4,7 @@ import type { MapConfig } from "../../../../types/map.types";
 
 interface FilePanelContextType {
   onViewTable: (file: SessionFile) => void;
+  onViewTableForMap: (map: MapConfig) => void;
   onViewMetadata: (file: SessionFile) => void;
   onDownload: (file: SessionFile) => void;
   onRename: (file: SessionFile) => void;

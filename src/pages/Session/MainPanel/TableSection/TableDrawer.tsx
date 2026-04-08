@@ -458,19 +458,14 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
               <span
                 className="text-[11px] font-mono text-slate-700 max-w-[200px] truncate"
                 title={displayName}
-              >
+                >
                 {displayName}
-              </span>
-            </div>
-          )}
-          {rowsData && (
-            <span className="text-[10px] text-slate-400 font-mono whitespace-nowrap">
-              {columns.length} cols · {rowsData.total.toLocaleString()} rows
-            </span>
-          )}
-          {columns.length > 0 && file?.asset_id && (
-            <ColumnChooser columns={columns} assetId={file.asset_id} />
-          )}
+                </span>
+                </div>
+                )}
+                {columns.length > 0 && file?.asset_id && (
+                <ColumnChooser columns={columns} assetId={file.asset_id} />
+                )}
           <Button
             size="sm"
             variant="flat"
@@ -689,7 +684,14 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
         )}
       </div>
 
-      <div className="flex-shrink-0 flex justify-center py-2 bg-slate-50/50 border-t border-slate-100 h-12 items-center">
+      <div className="flex-shrink-0 flex items-center justify-between px-4 py-2 bg-slate-50/50 border-t border-slate-100 h-12">
+        <div className="min-w-[100px]">
+          {rowsData && (
+            <span className="text-[10px] font-bold font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 shadow-sm">
+              {rowsData.total.toLocaleString()} rows
+            </span>
+          )}
+        </div>
         {rowsData && rowsData.rows.length > 0 && (
           <Pagination
             total={pageCount}
@@ -701,6 +703,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
             onChange={setPage}
           />
         )}
+        <div className="min-w-[80px]" /> {/* Spacer to center pagination */}
       </div>
     </div>
   );

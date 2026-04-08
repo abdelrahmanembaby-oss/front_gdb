@@ -231,6 +231,12 @@ const FilePanel = () => {
     dispatch(openTable(file));
   };
 
+  const handleViewTableForMap = (map: MapConfig) => {
+    const sourceFile = allFiles.find((file) => file.asset_id === map.asset_id);
+    if (!sourceFile) return;
+    dispatch(openTable(sourceFile));
+  };
+
   const handleViewMetadata = (file: SessionFile) => {
     setSelectedMetadataFile(file);
     setIsMetadataPanelOpen(true);
@@ -242,6 +248,7 @@ const FilePanel = () => {
 
   const contextValue = useMemo(() => ({
     onViewTable: handleViewTable,
+    onViewTableForMap: handleViewTableForMap,
     onViewMetadata: handleViewMetadata,
     onDownload: downloadModal.open,
     onRename: openRenameModal,
@@ -250,6 +257,7 @@ const FilePanel = () => {
     onAssignCrs: assignCrsModal.open
   }), [
     handleViewTable,
+    handleViewTableForMap,
     handleViewMetadata,
     downloadModal.open,
     openRenameModal,
