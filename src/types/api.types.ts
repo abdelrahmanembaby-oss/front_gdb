@@ -598,3 +598,14 @@ export interface PaginatedDependencyUsageLogResponse {
   page: number;
   page_size: number;
 }
+
+export type DevUserListItem = {
+  id: string; // UUID comes as string in JSON
+  email: string;
+  first_name: string;
+  last_name?: string | null;
+  is_active: boolean;
+  created_at?: string | null;
+  last_login_at?: string | null;
+  roles: string[];
+};
