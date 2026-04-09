@@ -12,6 +12,7 @@ import {
   FiMessageSquare,
   FiHelpCircle,
 } from "react-icons/fi";
+import { FaMagic } from "react-icons/fa";
 import { TbGift } from "react-icons/tb";
 import { useDispatch, useSelector } from "react-redux";
 import { motion, AnimatePresence } from "framer-motion";
@@ -22,6 +23,7 @@ import SupportModal from "@/components/support/SupportModal";
 
 const FilePanel = lazy(() => import("./FilePanel/FilePanel"));
 const UploadPanel = lazy(() => import("./UploadPanel/UploadPanel"));
+const LLMSelectPanel = lazy(() => import("./LLMSelectPanel/LLMSelectPanel"));
 
 interface RightbarProps {}
 
@@ -117,6 +119,24 @@ const Rightbar: React.FC<RightbarProps> = () => {
               </Suspense>
             </motion.div>
           )}
+
+          {isAuthenticated && sessionId && activePanel === "llm_select" && (
+            <motion.div
+              key="llm_select"
+              variants={contentVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="absolute inset-0"
+              transition={{ duration: 0.15, ease: "easeOut" }}
+            >
+              <Suspense
+                fallback={<div className="w-full h-full bg-white animate-pulse" />}
+              >
+                <LLMSelectPanel />
+              </Suspense>
+            </motion.div>
+          )}
         </AnimatePresence>
       </motion.div>
 
@@ -152,6 +172,18 @@ const Rightbar: React.FC<RightbarProps> = () => {
             <FiUploadCloud size={16} strokeWidth={activePanel === "upload" ? 2.5 : 2} />
           </button>
         </Tooltip>
+
+        {isAuthenticated && sessionId && (
+          <Tooltip content="Model Selection" placement="left" closeDelay={50}>
+            <button
+              onClick={() => dispatch(setActivePanel("llm_select"))}
+              className={`${buttonBase} ${activePanel === "llm_select" ? activeClass : inactiveClass}`}
+              aria-label="Model Selection"
+            >
+              <FaMagic size={16} />
+            </button>
+          </Tooltip>
+        )}
 
         {isAuthenticated && sessionId && (
           <Tooltip content="Share Feedback" placement="left" closeDelay={50}>

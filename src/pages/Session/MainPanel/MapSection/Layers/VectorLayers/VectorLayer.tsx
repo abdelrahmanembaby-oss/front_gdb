@@ -1,7 +1,7 @@
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
 import React, { useEffect, useMemo, useRef } from "react";
 import { useSelector } from "react-redux";
-import { selectLayerStyles, selectIsIsolated, selectSelectedFeatureFidsByAsset, selectActiveTableFile, selectFlashFeature } from "../../../../../../redux/slices/mapSlice";
+import { selectLayerStyles, selectIsIsolated, selectSelectedFeatureFidsByAsset, selectActiveTableAssetId, selectFlashFeature } from "../../../../../../redux/slices/mapSlice";
 import { getColorForLayerId, SELECTION_COLOR } from "../../../../../../utils/colors";
 import { resolveGeometryType } from "../../../../../../utils/mapUtils";
 
@@ -97,7 +97,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   const customStyle = layerData.assetId ? layerStyles[layerData.assetId] : undefined;
   const isIsolated = useSelector(selectIsIsolated);
   const selectedFeatureFidsByAsset = useSelector(selectSelectedFeatureFidsByAsset);
-  const activeTableFile = useSelector(selectActiveTableFile);
+  const activeTableAssetId = useSelector(selectActiveTableAssetId);
   const flashFeature = useSelector(selectFlashFeature);
 
   const sourceId = layerData.assetId || layerData.name;
@@ -171,8 +171,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
   const circleRadius = customStyle?.circleRadius !== undefined ? customStyle.circleRadius : 5;
 
   // 💡 Map Isolation Logic: Dim unselected features if isolated mode is ON
-  const activeAssetId = activeTableFile?.asset_id;
-  const isThisLayerActive = layerData.assetId === activeAssetId;
+  const isThisLayerActive = layerData.assetId === activeTableAssetId;
 
   const selectedFidsForLayer = useMemo(() => {
     const assetId = layerData.assetId;
@@ -182,8 +181,8 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
 
   const selectedFidsForIsolation = useMemo(() => {
     if (!isIsolated || !isThisLayerActive) return [];
-    return selectedFeatureFidsByAsset?.[activeAssetId || ""] || [];
-  }, [isIsolated, isThisLayerActive, selectedFeatureFidsByAsset, activeAssetId]);
+    return selectedFeatureFidsByAsset?.[activeTableAssetId || ""] || [];
+  }, [isIsolated, isThisLayerActive, selectedFeatureFidsByAsset, activeTableAssetId]);
 
   const prevSelectedByLayerRef = useRef<Record<string, Set<string>>>({});
   const flashTimeoutsRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});

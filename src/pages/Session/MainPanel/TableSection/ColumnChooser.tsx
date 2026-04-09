@@ -6,13 +6,13 @@ import {
   selectColumnVisibility,
   setColumnVisibility,
 } from "@/redux/slices/mapSlice";
+import { buildTableSchemaKey } from "@/utils/tableVisibility";
 
 interface ColumnChooserProps {
   columns: string[];
   assetId: string;
 }
 
-const LS_KEY = (assetId: string) => `griidai_col_vis_${assetId}`;
 const ROW_HEIGHT = 28;
 const MAX_LIST_HEIGHT = 380;
 
@@ -26,35 +26,22 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
   const [portalEl, setPortalEl] = useState<HTMLElement | null>(null);
 
   const searchRef = useRef<HTMLInputElement>(null);
+  const schemaKey = useMemo(
+    () => (assetId && columns.length > 0 ? buildTableSchemaKey(assetId, columns) : null),
+    [assetId, columns]
+  );
 
   const visibleSet = useMemo<Set<string> | null>(() => {
-    const vis = columnVisibility[assetId];
+    if (!schemaKey) return null;
+    const vis = columnVisibility[schemaKey];
     if (vis === undefined) return null;
     return new Set(vis);
-  }, [columnVisibility, assetId]);
+  }, [columnVisibility, schemaKey]);
 
   const isVisible = useCallback(
     (col: string) => (visibleSet === null ? true : visibleSet.has(col)),
     [visibleSet]
   );
-
-  // Hydrate from localStorage on mount / assetId change
-  useEffect(() => {
-    if (!assetId || columns.length === 0) return;
-    try {
-      const raw = localStorage.getItem(LS_KEY(assetId));
-      if (!raw) return;
-      const parsed: unknown = JSON.parse(raw);
-      if (!Array.isArray(parsed) || !parsed.every(v => typeof v === "string")) return;
-      const colSet = new Set(columns);
-      const valid = parsed.filter(c => colSet.has(c));
-      if (valid.length < columns.length) {
-        dispatch(setColumnVisibility({ assetId, visibleColumns: valid }));
-      }
-    } catch {
-      // ignore malformed localStorage
-    }
-  }, [assetId, columns.length, dispatch]);
 
   const searchLower = useMemo(() => search.toLowerCase(), [search]);
 
@@ -99,14 +86,10 @@ const ColumnChooser: React.FC<ColumnChooserProps> = ({ columns, assetId }) => {
 
   const commit = useCallback(
     (next: string[]) => {
-      dispatch(setColumnVisibility({ assetId, visibleColumns: next }));
-      if (next.length < columns.length) {
-        localStorage.setItem(LS_KEY(assetId), JSON.stringify(next));
-      } else {
-        localStorage.removeItem(LS_KEY(assetId));
-      }
+      if (!schemaKey) return;
+      dispatch(setColumnVisibility({ assetId, visibilityKey: schemaKey, visibleColumns: next }));
     },
-    [assetId, columns.length, dispatch]
+    [assetId, dispatch, schemaKey]
   );
 
   const handleToggleColumn = useCallback(

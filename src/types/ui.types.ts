@@ -5,5 +5,6 @@
 export type PanelType =
   | "files"
   | "upload"
+  | "llm_select"
   | "feedback"
   | null;

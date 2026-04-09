@@ -27,6 +27,8 @@ export interface MapConfig {
   normalize_by?: string | null;
   data_url?: string;
   opacity?: number;
+  created_at?: string;
+  updated_at?: string;
   maplibre: {
     sources: {
       [key: string]: {
