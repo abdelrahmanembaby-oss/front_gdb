@@ -37,6 +37,17 @@ type ComponentNode = {
   redis_vm?: number;
   vector_tile?: number;
   raster_tile?: number;
+// COST
+vector_tile_cost?: number;
+raster_tile_cost?: number;
+vector_tile_gateway_cost?: number;
+raster_tile_gateway_cost?: number;
+
+// USAGE
+vector_tile_count?: number;
+raster_tile_count?: number;
+vector_tile_gateway_count?: number;
+raster_tile_gateway_count?: number;
   tile_count?: number;
   worker_pool_light?:number;
   worker_pool_heavy?:number;
@@ -57,6 +68,8 @@ export function applyBillingSummaryToUser(user: UserNode, summary: BillingSummar
   const mapboxTiles = summary.usage?.MAPBOX_TILE || 0;
   const vectorCost = summary.breakdown?.VECTOR_TILE || 0;
   const rasterCost = summary.breakdown?.RASTER_TILE || 0;
+  const vectorGatewayCost = summary.breakdown?.VECTOR_TILE_GATEWAY || 0;
+  const rasterGatewayCost = summary.breakdown?.RASTER_TILE_GATEWAY || 0;
   const cloudRunAPI = summary.breakdown?.CLOUD_RUN_API || 0;
   const cloudRunWeb = summary.breakdown?.CLOUD_RUN_WEB || 0;
   const cloudRunFlower = summary.breakdown?.CLOUD_RUN_FLOWER || 0;
@@ -69,6 +82,8 @@ export function applyBillingSummaryToUser(user: UserNode, summary: BillingSummar
   const cloudRunTotal =
   vectorCost +
   rasterCost +
+  vectorGatewayCost +
+  rasterGatewayCost +
   cloudRunAPI +
   cloudRunWeb +
   cloudRunFlower ;
@@ -76,7 +91,10 @@ export function applyBillingSummaryToUser(user: UserNode, summary: BillingSummar
 const workerLight = summary.breakdown?.INFRA_WORKER_POOL_LIGHT || 0;
 const workerHeavy = summary.breakdown?.INFRA_WORKER_POOL_HEAVY || 0;
 const workerBeat = summary.breakdown?.INFRA_WORKER_POOL_BEAT || 0;
-
+const vectorTiles = summary.usage?.VECTOR_TILE || 0;
+const rasterTiles = summary.usage?.RASTER_TILE || 0;
+const vectorGatewayTiles = summary.usage?.VECTOR_TILE_GATEWAY || 0;
+const rasterGatewayTiles = summary.usage?.RASTER_TILE_GATEWAY || 0;
 user.components.infrastructure.worker_pool_light =
   (user.components.infrastructure.worker_pool_light || 0) + workerLight;
 
@@ -94,6 +112,32 @@ user.components.cloud_run.vector_tile =
 user.components.cloud_run.raster_tile =
   (user.components.cloud_run.raster_tile || 0) + rasterCost;
 
+  // COSTS
+user.components.cloud_run.vector_tile_cost =
+  (user.components.cloud_run.vector_tile_cost || 0) + vectorCost;
+
+user.components.cloud_run.raster_tile_cost =
+  (user.components.cloud_run.raster_tile_cost || 0) + rasterCost;
+
+user.components.cloud_run.vector_tile_gateway_cost =
+  (user.components.cloud_run.vector_tile_gateway_cost || 0) + vectorGatewayCost;
+
+user.components.cloud_run.raster_tile_gateway_cost =
+  (user.components.cloud_run.raster_tile_gateway_cost || 0) + rasterGatewayCost;
+
+
+// USAGE
+user.components.cloud_run.vector_tile_count =
+  (user.components.cloud_run.vector_tile_count || 0) + vectorTiles;
+
+user.components.cloud_run.raster_tile_count =
+  (user.components.cloud_run.raster_tile_count || 0) + rasterTiles;
+
+user.components.cloud_run.vector_tile_gateway_count =
+  (user.components.cloud_run.vector_tile_gateway_count || 0) + vectorGatewayTiles;
+
+user.components.cloud_run.raster_tile_gateway_count =
+  (user.components.cloud_run.raster_tile_gateway_count || 0) + rasterGatewayTiles;
 user.components.cloud_run.api =
   (user.components.cloud_run.api || 0) + cloudRunAPI;
 
@@ -138,6 +182,8 @@ user.components.cloud_run.cost += cloudRunTotal;
     cloudRunTotal,
     vectorCost,
     rasterCost,
+    vectorGatewayCost,
+    rasterGatewayCost,
     cloudRunAPI,
     cloudRunWeb,
     cloudRunFlower,

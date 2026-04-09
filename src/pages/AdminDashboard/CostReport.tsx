@@ -75,6 +75,10 @@ type ComponentNode = {
   redis_vm?: number;
   vector_tile?: number;
   raster_tile?: number;
+  raster_tile_gateway_cost?: number;
+  vector_tile_cost?: number;
+  vector_tile_gateway_cost?: number;
+  raster_tile_cost?: number;
   tile_count?: number;
   worker_pool_light?: number;
   worker_pool_heavy?: number;
@@ -274,6 +278,14 @@ export default function UserHierarchyReport() {
     return startDate > endDate || !!dateError;
   }, [startDate, endDate, dateError]);
 
+  const { data: baseUsers = [], isLoading: isUsersLoading } = useQuery({
+    queryKey: ["base-users"],
+    queryFn: async () => {
+      const res = await api.get("/metrics/users/base");
+      return res.data;
+    },
+  });
+
   /* ─── fetch performance ─── */
   const {
     data: performanceData = [],
@@ -297,21 +309,18 @@ export default function UserHierarchyReport() {
   const { data: billingSummaries = [], isLoading: isBillingLoading } = useQuery(
     {
       queryKey: ["billing-summary", startDate, endDate],
-      enabled: performanceData.length > 0 && !isFetchDisabled,
+      enabled: baseUsers.length > 0 && !isFetchDisabled,
       queryFn: async () => {
-        const users = [
-          ...new Set(performanceData.map((p: PerformanceItem) => p.user.id)),
-        ];
         const results = await Promise.all(
-          users.map(async (userId) => {
+          baseUsers.map(async (user: any) => {
             const res = await api.get("/metrics/usage/summary", {
               params: {
-                user_id: userId,
+                user_id: user.id,
                 start_date: startDate,
                 end_date: endDate,
               },
             });
-            return { user_id: userId, ...res.data.summary };
+            return { user_id: user.id, ...res.data.summary };
           }),
         );
         return results;
@@ -320,12 +329,33 @@ export default function UserHierarchyReport() {
   );
 
   const isReportLoading =
-    isLoading || (performanceData.length > 0 && isBillingLoading);
-
+    isLoading || isUsersLoading || isBillingLoading;
   /* ─── build hierarchy ─── */
   const hierarchy = useMemo(() => {
-    const company = { totalCost: 0, users: {} as Record<string, UserNode> };
+    const company = { totalCost: 0, users: {} as Record<string, UserNode> }
 
+    // ✅ STEP 1: Create ALL users first
+    baseUsers.forEach((user: any) => {
+      company.users[user.email] = {
+        id: user.id,
+        name: user.full_name,
+        email: user.email,
+        cost: 0,
+        components: {
+          upload: { cost: 0, sessions: {} },
+          processing: { cost: 0, sessions: {} },
+          mapbox: { cost: 0 },
+          cloud_run: { cost: 0 },
+          bucket: { cost: 0, sessions: {} },
+          infrastructure: {
+            cost: 0,
+            server_vm: 0,
+            database_vm: 0,
+            redis_vm: 0,
+          },
+        },
+      };
+    });
     performanceData.forEach((item: PerformanceItem) => {
       const email = item.user.email;
       const name = item.user.full_name;
@@ -389,7 +419,7 @@ export default function UserHierarchyReport() {
     });
 
     return company;
-  }, [performanceData, billingSummaries]);
+  }, [performanceData, billingSummaries, baseUsers]);
 
   /* ─── Job table ─── */
   const JobTable = ({ jobs }: { jobs: PerformanceItem[] }) => (
@@ -936,12 +966,21 @@ export default function UserHierarchyReport() {
                                           {[
                                             {
                                               label: "Vector origin",
-                                              value: comp.vector_tile || 0,
+                                              value: comp.vector_tile_cost || 0,
+                                            },
+                                            {
+                                              label: "Vector gateway",
+                                              value: comp.vector_tile_gateway_cost || 0,
                                             },
                                             {
                                               label: "Raster origin",
-                                              value: comp.raster_tile || 0,
+                                              value: comp.raster_tile_cost || 0,
                                             },
+                                            {
+                                              label: "Raster gateway",
+                                              value: comp.raster_tile_gateway_cost || 0,
+                                            },
+
                                             {
                                               label: "API",
                                               value: comp.api || 0,
@@ -975,7 +1014,7 @@ export default function UserHierarchyReport() {
                                         </span>
                                       </div>
                                     </div>
-                                  )}
+                                  )},
 
                                   {/* Infrastructure → VM breakdown table */}
                                   {compKey === "infrastructure" && (
