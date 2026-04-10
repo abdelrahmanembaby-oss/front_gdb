@@ -20,6 +20,7 @@ type SessionStreamingState = {
   customResponseTimer: number | null;
   pendingEnd: boolean;
   preResumeMessageCount: number;
+  suppressReasoningPlaceholder: boolean;
 };
 
 const createSessionStreamingState = (): SessionStreamingState => ({
@@ -30,6 +31,7 @@ const createSessionStreamingState = (): SessionStreamingState => ({
   customResponseTimer: null,
   pendingEnd: false,
   preResumeMessageCount: 0,
+  suppressReasoningPlaceholder: false,
 });
 
 const phaseFlags = (phase: MessagePhase) => ({
@@ -556,7 +558,7 @@ export const useStreaming = ({
                 msg.tool_calls?.some((tc) => tc.id === toolCallId)
                   ? {
                       ...msg,
-                      isAnalyzing: false,
+                      ...phaseFlags("done"),
                       additional_kwargs: {
                         ...msg.additional_kwargs,
                         created_at:

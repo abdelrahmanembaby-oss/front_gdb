@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { FiFile } from "react-icons/fi";
+import { FiFile, FiX } from "react-icons/fi";
 import { type FileListProps } from "../../../../types/upload.types";
 
 const formatFileSize = (bytes: number): string => {
@@ -10,7 +10,7 @@ const formatFileSize = (bytes: number): string => {
   return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
 };
 
-export const FileList: React.FC<FileListProps> = ({ files, missingExts }) => {
+export const FileList: React.FC<FileListProps> = ({ files, missingExts, onRemove }) => {
   const displayItems = useMemo(() => {
     if (files.length === 0) return [];
     return files.map((file) => ({
@@ -43,11 +43,22 @@ export const FileList: React.FC<FileListProps> = ({ files, missingExts }) => {
               <span className="flex-1 truncate min-w-0" title={item.name}>
                 {item.name}
               </span>
-              {item.size > 0 && (
-                <span className="text-xs text-gray-400 tabular-nums flex-shrink-0 ml-auto">
-                  {formatFileSize(item.size)}
-                </span>
-              )}
+              <div className="flex items-center gap-2 flex-shrink-0 ml-auto">
+                {item.size > 0 && (
+                  <span className="text-xs text-gray-400 tabular-nums">
+                    {formatFileSize(item.size)}
+                  </span>
+                )}
+                {onRemove && (
+                  <button
+                    onClick={() => onRemove(item.name)}
+                    className="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors cursor-pointer"
+                    title="Remove file"
+                  >
+                    <FiX size={14} />
+                  </button>
+                )}
+              </div>
             </li>
           ))}
         </ul>

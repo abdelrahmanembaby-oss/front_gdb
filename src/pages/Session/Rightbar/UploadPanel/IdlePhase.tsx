@@ -24,6 +24,7 @@ interface IdlePhaseProps {
   isAnalyzing: boolean; // 🚀 New prop
   onFormatChange: (format: string) => void;
   onFilesChange: (files: File[]) => void;
+  onRemoveFile: (fileName: string) => void;
   onUpload: () => void;
 }
 
@@ -44,6 +45,7 @@ export const IdlePhase: React.FC<IdlePhaseProps> = ({
   isAnalyzing,
   onFormatChange,
   onFilesChange,
+  onRemoveFile,
   onUpload,
 }) => {
   const hasFiles = files.length > 0;
@@ -62,7 +64,7 @@ export const IdlePhase: React.FC<IdlePhaseProps> = ({
             supportedFormats={supportedFormats}
             onFileChange={(f) => onFilesChange(f)}
           />
-          <FileList files={files} missingExts={missingExts} />
+          <FileList files={files} missingExts={missingExts} onRemove={onRemoveFile} />
 
           {isPreflightQuotaExceeded && (
             <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg animate-in fade-in zoom-in duration-300">

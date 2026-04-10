@@ -45,7 +45,7 @@ const Rightbar: React.FC<RightbarProps> = () => {
   }, [isAuthenticated, dispatch]);
 
   const disableUploadButton =
-    isLoading || isStreaming || !isAuthenticated || !sessionId;
+    isLoading || !isAuthenticated || !sessionId;
 
   const buttonBase =
     "cursor-pointer group flex items-center justify-center w-10 h-10 rounded-2xl transition-all duration-200 shadow-sm border border-transparent";

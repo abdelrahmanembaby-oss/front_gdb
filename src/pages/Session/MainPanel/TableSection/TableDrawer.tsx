@@ -42,6 +42,7 @@ interface TableRowsResponse {
   rows: Record<string, unknown>[];
   page: number;
   total: number;
+  absolute_total?: number;
   columns?: string[];
 }
 
@@ -85,8 +86,9 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const [attributeSelectionState, setAttributeSelectionState] = useState<{
     status: "idle" | "loading" | "selected" | "too_many" | "error";
     total: number | null;
+    absoluteTotal: number | null;
     selected: number | null;
-  }>({ status: "idle", total: null, selected: null });
+  }>({ status: "idle", total: null, absoluteTotal: null, selected: null });
   const [copiedCell, setCopiedCell] = useState<string | null>(null);
   const prevAssetIdRef = useRef<string | undefined>(undefined);
   const tableScrollRef = useRef<HTMLDivElement>(null);
@@ -118,7 +120,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     dispatch(setIsIsolated(false));
     setShowSelectedOnly(false);
     setAttributeFilterRules([]);
-    setAttributeSelectionState({ status: "idle", total: null, selected: null });
+    setAttributeSelectionState({ status: "idle", total: null, absoluteTotal: null, selected: null });
 
     if (prevAssetId && activeTableAssetId && prevAssetId !== activeTableAssetId) {
       dispatch(clearSelectedFeatureFids({ assetId: prevAssetId }));
@@ -257,6 +259,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
         rows: Array.isArray(data.rows) ? data.rows : [],
         page: data.page ?? 1,
         total: data.total ?? 0,
+        absolute_total: data.absolute_total,
         columns: Array.isArray(data.columns) ? data.columns : undefined,
       };
     },
@@ -356,11 +359,23 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   }, [attributeSelectionState.status, attributeSelectionState.total]);
 
   const selectedBadgeText = useMemo(() => {
-    if (attributeSelectionState.status === "selected" && attributeSelectionState.total && attributeSelectionState.total > 0) {
-      return `Selected ${selectedFids.size} of ${attributeSelectionState.total.toLocaleString()}`;
+    const absoluteTotal =
+      attributeSelectionState.absoluteTotal ??
+      rowsData?.absolute_total ??
+      (file?.metadata?.feature_count as number | undefined);
+
+    if (absoluteTotal && absoluteTotal > 0) {
+      return `Selected ${selectedFids.size.toLocaleString()} of ${absoluteTotal.toLocaleString()}`;
     }
-    return `${selectedFids.size} ${selectedFids.size === 1 ? "feature" : "features"} selected`;
-  }, [attributeSelectionState.status, attributeSelectionState.total, selectedFids.size]);
+    return `${selectedFids.size.toLocaleString()} ${
+      selectedFids.size === 1 ? "feature" : "features"
+    } selected`;
+  }, [
+    attributeSelectionState.absoluteTotal,
+    rowsData?.absolute_total,
+    file?.metadata?.feature_count,
+    selectedFids.size,
+  ]);
 
   const currentPageFidSet = useMemo(() => {
     return new Set(
@@ -386,7 +401,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     setAttributeFilterRules([]);
     setPage(1);
     setShowSelectedOnly(false);
-    setAttributeSelectionState({ status: "idle", total: null, selected: null });
+    setAttributeSelectionState({ status: "idle", total: null, absoluteTotal: null, selected: null });
     if (activeTableAssetId) {
       dispatch(clearSelectedFeatureFids({ assetId: activeTableAssetId }));
     }
@@ -395,10 +410,11 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   useEffect(() => {
     if (!activeTableAssetId || !sessionId) return;
     if (!isVector || attributeFilterRules.length === 0) {
-      setAttributeSelectionState({ status: "idle", total: null, selected: null });
+      setAttributeSelectionState({ status: "idle", total: null, absoluteTotal: null, selected: null });
       return;
     }
     const total = rowsData?.total;
+    const absoluteTotal = rowsData?.absolute_total ?? rowsData?.total;
     if (total === undefined || total === null) return;
 
     let cancelled = false;
@@ -406,18 +422,18 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
       if (total === 0) {
         dispatch(clearSelectedFeatureFids({ assetId: activeTableAssetId }));
         setShowSelectedOnly(false);
-        setAttributeSelectionState({ status: "selected", total, selected: 0 });
+        setAttributeSelectionState({ status: "selected", total, absoluteTotal, selected: 0 });
         return;
       }
 
       if (total > MAX_ATTRIBUTE_SELECTION) {
         dispatch(clearSelectedFeatureFids({ assetId: activeTableAssetId }));
         setShowSelectedOnly(false);
-        setAttributeSelectionState({ status: "too_many", total, selected: null });
+        setAttributeSelectionState({ status: "too_many", total, absoluteTotal, selected: null });
         return;
       }
 
-      setAttributeSelectionState({ status: "loading", total, selected: null });
+      setAttributeSelectionState({ status: "loading", total, absoluteTotal, selected: null });
       try {
         const { data } = await api.post<{ fids: string[] }>(
           "/files/feature_ids",
@@ -435,10 +451,10 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
           fids,
         }));
         setShowSelectedOnly(true);
-        setAttributeSelectionState({ status: "selected", total, selected: fids.length });
+        setAttributeSelectionState({ status: "selected", total, absoluteTotal, selected: fids.length });
       } catch (err) {
         if (cancelled) return;
-        setAttributeSelectionState({ status: "error", total, selected: null });
+        setAttributeSelectionState({ status: "error", total, absoluteTotal, selected: null });
       }
     };
 
@@ -446,7 +462,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     return () => {
       cancelled = true;
     };
-  }, [attributeFilterRules, rowsData?.total, activeTableAssetId, sessionId, dispatch, isVector]);
+  }, [attributeFilterRules, rowsData?.total, rowsData?.absolute_total, activeTableAssetId, sessionId, dispatch, isVector]);
 
   const handleRowToggle = useCallback((rowFid: string) => {
     const currentPageSelected = new Set(
@@ -546,7 +562,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
               >
                 <span className="text-[9px] font-bold text-slate-500 uppercase flex items-center gap-1">
                   <FaFilter size={8} className={showSelectedOnly ? "text-blue-600" : ""} />
-                  Show Selected
+                  Show Only Selected
                 </span>
               </Switch>
             </div>
@@ -723,7 +739,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
         <div className="min-w-[100px]">
           {rowsData && (
             <span className="text-[10px] font-bold font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200 shadow-sm">
-              {rowsData.total.toLocaleString()} rows
+              {(rowsData.absolute_total ?? rowsData.total).toLocaleString()} rows
             </span>
           )}
         </div>

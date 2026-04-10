@@ -51,6 +51,10 @@ export const useUploadGrouping = (
     setPreflightGroups([]);
   }, []);
 
+  const removeFile = useCallback((fileName: string) => {
+    setFiles((prev) => prev.filter((f) => f.name !== fileName));
+  }, []);
+
   // 🚀 The BIG WIN: Ask the backend to analyze the files
   useEffect(() => {
     if (files.length === 0 || !selectedFormat) {
@@ -121,6 +125,7 @@ export const useUploadGrouping = (
     failedDetails,
     missingExts,
     clearFiles,
+    removeFile,
     startUploadProcess,
     showRenameModal,
     setShowRenameModal,
