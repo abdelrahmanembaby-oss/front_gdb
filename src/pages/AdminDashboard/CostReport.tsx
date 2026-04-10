@@ -210,14 +210,6 @@ const EXPANDABLE = new Set([
   "bucket",
 ]);
 
-/* ─── Row indent levels ─── */
-// L0 = Company, L1 = User, L2 = Component, L3 = Session, L4 = Jobs table
-const INDENT = {
-  user: "pl-6",
-  component: "pl-14",
-  session: "pl-24",
-  table: "pl-24 pr-4",
-};
 
 export default function UserHierarchyReport() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -286,6 +278,33 @@ export default function UserHierarchyReport() {
     },
   });
 
+  const fetchAllPerformance = async () => {
+    let page = 1;
+    let totalPages = 1;
+    let allItems: PerformanceItem[] = [];
+
+    do {
+      const res = await api.post("/admin/reports/performance", {
+        start_date: new Date(`${startDate}T00:00:00Z`).toISOString(),
+        end_date: new Date(`${endDate}T23:59:59Z`).toISOString(),
+        page: page,
+        page_size: 100,
+      });
+
+      const data = res.data;
+
+      // merge items
+      allItems = [...allItems, ...(data.items || [])];
+
+      //  get total pages from backend
+      totalPages = data.pages || 1;
+
+      page++;
+    } while (page <= totalPages);
+
+    return allItems;
+  };
+
   /* ─── fetch performance ─── */
   const {
     data: performanceData = [],
@@ -293,15 +312,7 @@ export default function UserHierarchyReport() {
     refetch,
   } = useQuery({
     queryKey: ["performance", startDate, endDate],
-    queryFn: async () => {
-      const res = await api.post("/admin/reports/performance", {
-        start_date: new Date(`${startDate}T00:00:00Z`).toISOString(),
-        end_date: new Date(`${endDate}T23:59:59Z`).toISOString(),
-        page: 1,
-        page_size: 100,
-      });
-      return res.data?.items || [];
-    },
+    queryFn: fetchAllPerformance,
     enabled: !isFetchDisabled,
   });
 
@@ -1060,10 +1071,13 @@ export default function UserHierarchyReport() {
                                         </TableHeader>
                                         <TableBody>
                                           {[
-                                            {
-                                              label: "Server VM",
-                                              value: comp.server_vm || 0,
-                                            },
+                                            // Conditionally include Server VM only if it exists and has value
+                                            ...(comp.server_vm !== undefined && comp.server_vm > 0
+                                              ? [{
+                                                label: "Server VM",
+                                                value: comp.server_vm,
+                                              }]
+                                              : []),
                                             {
                                               label: "SQL Database",
                                               value: comp.database_vm || 0,
@@ -1072,20 +1086,27 @@ export default function UserHierarchyReport() {
                                               label: "Redis",
                                               value: comp.redis_vm || 0,
                                             },
-                                            {
-                                              label: "Worker Pool (Light)",
-                                              value:
-                                                comp.worker_pool_light || 0,
-                                            },
-                                            {
-                                              label: "Worker Pool (Heavy)",
-                                              value:
-                                                comp.worker_pool_heavy || 0,
-                                            },
-                                            {
-                                              label: "Worker Pool (Beat)",
-                                              value: comp.worker_pool_beat || 0,
-                                            },
+                                            // Conditionally include Worker Pool (Light) only if it exists and has value
+                                            ...(comp.worker_pool_light !== undefined && comp.worker_pool_light > 0
+                                              ? [{
+                                                label: "Worker Pool (Light)",
+                                                value: comp.worker_pool_light,
+                                              }]
+                                              : []),
+                                            // Conditionally include Worker Pool (Heavy) only if it exists and has value
+                                            ...(comp.worker_pool_heavy !== undefined && comp.worker_pool_heavy > 0
+                                              ? [{
+                                                label: "Worker Pool (Heavy)",
+                                                value: comp.worker_pool_heavy,
+                                              }]
+                                              : []),
+                                            // Conditionally include Worker Pool (Beat) only if it exists and has value
+                                            ...(comp.worker_pool_beat !== undefined && comp.worker_pool_beat > 0
+                                              ? [{
+                                                label: "Worker Pool (Beat)",
+                                                value: comp.worker_pool_beat,
+                                              }]
+                                              : []),
                                           ].map((row) => (
                                             <TableRow key={row.label}>
                                               <TableCell className="text-slate-600">
