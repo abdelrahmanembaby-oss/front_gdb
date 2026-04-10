@@ -13,7 +13,7 @@ import {
 import api from "@/axios/Axios";
 import { TABLE_HIDDEN_COLUMNS } from "@/utils/data";
 import { useDispatch, useSelector } from "react-redux";
-import { setSelectedFeatureFidsForAsset, clearSelectedFeatureFids, selectActiveTableAssetId, selectSelectedFeatureFidsByAsset, setIsIsolated, selectJumpToFeature, setJumpToFeature, setFlashFeature, selectColumnVisibility } from "@/redux/slices/mapSlice";
+import { setSelectedFeatureFidsForAsset, clearSelectedFeatureFids, selectActiveTableAssetId, selectSelectedFeatureFidsByAsset, setIsIsolated, selectJumpToFeature, setJumpToFeature, setFlashFeature, selectColumnVisibility, setSelectionMode, resetColumnVisibility } from "@/redux/slices/mapSlice";
 import ColumnChooser from "./ColumnChooser";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { LayerType } from "@/constants/layerTypes";
@@ -25,7 +25,7 @@ import { buildTableSchemaKey } from "@/utils/tableVisibility";
 interface TableDrawerProps {}
 
 const PAGE_SIZE = 25;
-const COL_WIDTH = 180;
+const COL_WIDTH = 150;
 const ROW_HEIGHT = 36;
 const HEADER_HEIGHT = 40;
 const CHECKBOX_WIDTH = 36;
@@ -118,6 +118,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     setPage(1);
     setHasLoadedOnce(false);
     dispatch(setIsIsolated(false));
+    dispatch(setSelectionMode("normal"));
     setShowSelectedOnly(false);
     setAttributeFilterRules([]);
     setAttributeSelectionState({ status: "idle", total: null, absoluteTotal: null, selected: null });
@@ -342,6 +343,13 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
     return columns.filter(c => visSet.has(c));
   }, [columns, columnVisibility, schemaKey]);
 
+  const canResetColumns = useMemo(() => {
+    if (!schemaKey) return false;
+    const configured = columnVisibility[schemaKey];
+    if (configured === undefined) return false;
+    return visibleColumns.length < columns.length;
+  }, [schemaKey, columnVisibility, visibleColumns.length, columns.length]);
+
   const rows = rowsData?.rows ?? [];
   const pageCount = rowsData ? Math.max(1, Math.ceil(rowsData.total / PAGE_SIZE)) : 1;
   const isVector = file?.kind === "vector";
@@ -390,6 +398,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
 
   const handleApplyAttributeFilter = useCallback((rules: AttributeRuleInput[]) => {
     if (!activeTableAssetId) return;
+    dispatch(setSelectionMode("attribute_locked"));
     setAttributeFilterRules(rules);
     setShowSelectedOnly(false);
     setPage(1);
@@ -398,6 +407,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   }, [dispatch, activeTableAssetId]);
 
   const handleClearAttributeFilter = useCallback(() => {
+    dispatch(setSelectionMode("normal"));
     setAttributeFilterRules([]);
     setPage(1);
     setShowSelectedOnly(false);
@@ -517,6 +527,16 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
                 {columns.length > 0 && file?.asset_id && (
                 <ColumnChooser columns={columns} assetId={file.asset_id} />
                 )}
+          {columns.length > 0 && file?.asset_id && canResetColumns && (
+            <Button
+              size="sm"
+              variant="flat"
+              className="h-6 text-[10px] px-2"
+              onPress={() => dispatch(resetColumnVisibility({ assetId: file.asset_id }))}
+            >
+              Reset Columns
+            </Button>
+          )}
           <Button
             size="sm"
             variant="flat"
@@ -613,6 +633,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
       {showAttributeSelect && (
         <AttributeSelectPanel
           columns={columns}
+          schema={file?.metadata?.schema}
           assetId={file?.asset_id}
           sessionId={sessionId}
           initialRules={attributeFilterRules}
@@ -645,12 +666,12 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
 
             {/* Header row */}
             <div
-              className="sticky top-0 z-30 flex bg-white backdrop-blur-sm border-b border-slate-200"
+              className="sticky top-0 z-30 flex bg-slate-100 backdrop-blur-sm border-b border-slate-200"
               style={{ height: HEADER_HEIGHT }}
             >
               {isVector && (
                 <div
-                  className="sticky left-0 z-20 bg-white/95 border-r border-slate-200 flex items-center justify-center flex-shrink-0"
+                  className="sticky left-0 z-20 bg-slate-100/95 border-r border-slate-200 flex items-center justify-center flex-shrink-0"
                   style={{ width: CHECKBOX_WIDTH }}
                 />
               )}
@@ -679,14 +700,14 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
               return (
                 <div
                   key={rowFid}
-                  className={`flex border-b border-slate-100/60 transition-colors ${isSelected ? "bg-blue-50/60" : rowIndex % 2 === 0 ? "bg-white" : "bg-slate-50/40"} ${isVector ? "cursor-pointer hover:bg-blue-50/40" : ""}`}
+                  className={`flex border-b border-slate-100/60 transition-colors ${isSelected ? "bg-blue-50/60" : rowIndex % 2 === 0 ? "bg-white" : "bg-slate-100/50"} ${isVector ? "cursor-pointer hover:bg-blue-50/40" : ""}`}
                   style={{ height: ROW_HEIGHT }}
                   onClick={isVector ? () => handleRowToggle(rowFid) : undefined}
                 >
                   {isVector && (
                     <div
                       className="sticky left-0 z-10 border-r border-slate-100 flex items-center justify-center flex-shrink-0"
-                      style={{ width: CHECKBOX_WIDTH, background: isSelected ? "#dbeafe" : rowIndex % 2 === 0 ? "#ffffff" : "#f8fafc" }}
+                      style={{ width: CHECKBOX_WIDTH, background: isSelected ? "#dbeafe" : rowIndex % 2 === 0 ? "#ffffff" : "#f1f5f980" }}
                       onClick={e => { e.stopPropagation(); handleRowToggle(rowFid); }}
                     >
                       <input

@@ -299,27 +299,34 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
   return (
     <div className="mt-2">
       {/* Header Action Buttons */}
-      <div className="flex gap-2 mb-4">
-        <Button isDisabled className="flex-1 bg-gray-300 text-white font-medium transition-colors">
-          {phase === "preparing" ? "Preparing..." : buttonLabel}
-        </Button>
+      <div className="flex justify-between items-center mb-4 pb-2 border-b border-gray-50">
+        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+          {phase === "preparing" ? "Initializing..." : "Live Progress"}
+        </span>
         <Button
           onPress={onCancel}
-          variant="bordered"
-          className="flex-1 border-red-300 text-red-600 hover:bg-red-50"
+          variant="light"
+          size="sm"
+          startContent={<FiX size={14} />}
+          className="text-red-500 hover:bg-red-50 h-8 px-2 font-medium"
         >
-          Cancel Upload
+          Cancel All
         </Button>
       </div>
 
       {/* Preparing State */}
       {phase === "preparing" && (
-        <div className="flex flex-col items-center justify-center py-8 space-y-4">
-          <FiLoader className="text-blue-500 animate-spin" size={32} />
-          <p className="text-sm text-gray-600 font-medium">Preparing your upload...</p>
-          <p className="text-xs text-gray-400 text-center px-4">
-            Initializing {fileCount} {fileCount === 1 ? "file" : "files"} for this dataset upload. This may take a moment.
-          </p>
+        <div className="flex flex-col items-center justify-center py-10 space-y-4 animate-in fade-in duration-500">
+          <div className="relative">
+            <FiLoader className="text-blue-500 animate-spin" size={32} />
+            <div className="absolute inset-0 bg-blue-100/20 blur-xl rounded-full" />
+          </div>
+          <div className="text-center space-y-1">
+            <p className="text-sm text-gray-700 font-semibold">Preparing your files</p>
+            <p className="text-[11px] text-gray-400 max-w-[180px] mx-auto leading-relaxed">
+              Setting up {fileCount} {fileCount === 1 ? "file" : "files"} for upload. Please don't close this panel.
+            </p>
+          </div>
         </div>
       )}
 

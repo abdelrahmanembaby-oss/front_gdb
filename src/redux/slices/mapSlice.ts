@@ -125,6 +125,7 @@ interface MapSlice {
   jumpToFeature: { assetId: string; fid: string } | null;
   flashFeature: { assetId: string; fid: string; nonce: number } | null;
   columnVisibility: Record<string, string[]>;
+  selectionMode: "normal" | "attribute_locked";
 }
 
 const initialState: MapSlice = {
@@ -149,6 +150,7 @@ const initialState: MapSlice = {
   jumpToFeature: null,
   flashFeature: null,
   columnVisibility: {},
+  selectionMode: "normal",
 };
 
 const mapSlice = createSlice({
@@ -266,6 +268,7 @@ const mapSlice = createSlice({
       state.hasInitialLocationZoom = false;
       state.viewState = null;
       state.zoomRequest = null;
+      state.selectionMode = "normal";
     },
     setLayerProgress: (state, action: PayloadAction<LayerProgress>) => {
       state.layerProgress = action.payload;
@@ -372,6 +375,12 @@ const mapSlice = createSlice({
     },
     setCurrentBasemapId: (state, action: PayloadAction<string>) => {
       state.currentBasemapId = action.payload;
+    },
+    setSelectionMode: (
+      state,
+      action: PayloadAction<"normal" | "attribute_locked">
+    ) => {
+      state.selectionMode = action.payload;
     },
     clearZoomRequest: (state, action: PayloadAction<string | undefined>) => {
       if (!action.payload || state.zoomRequest?.id === action.payload) {
@@ -482,6 +491,7 @@ export const {
   setHasInitialLocationZoom,
   setViewState,
   setCurrentBasemapId,
+  setSelectionMode,
   clearZoomRequest,
   setTileServiceWarmed,
   setJumpToFeature,
@@ -596,6 +606,11 @@ export const selectFlashFeature = createSelector(
 export const selectColumnVisibility = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.columnVisibility
+);
+
+export const selectSelectionMode = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.selectionMode
 );
 
 export type { LayerProgress, VectorLayerMetadata, ZoomRequest };

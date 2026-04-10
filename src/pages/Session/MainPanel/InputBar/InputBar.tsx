@@ -16,6 +16,7 @@ import { useSuggestions } from "../../hooks/useSuggestions";
 import { BehindThePromptToggle } from "./components/BehindThePromptToggle";
 import { InputBarActions } from "./components/InputBarActions";
 import { SuggestionsPopups } from "./components/SuggestionsPopups";
+import { config } from "@/config/config";
 
 export interface SessionFile {
   name: string;
@@ -32,6 +33,14 @@ const InputBar = React.memo(() => {
     handleSendMessage: onSend,
     cancelStream,
   } = useSessionControls();
+
+  const isProduction = config.appEnv === "production";
+
+  useEffect(() => {
+    if (isProduction && showToolCalls) {
+      setShowToolCalls(false);
+    }
+  }, [isProduction, showToolCalls, setShowToolCalls]);
 
   const { data: publicConfig } = usePublicConfig();
   const maxChars = publicConfig?.max_input_chars || 16000;
@@ -251,7 +260,7 @@ const InputBar = React.memo(() => {
             isMultiLine ? "flex-col gap-1" : "flex-row items-center gap-2"
           }`}
         >
-          {!isMultiLine && (
+          {!isMultiLine && !isProduction && (
             <BehindThePromptToggle
               showToolCalls={showToolCalls}
               setShowToolCalls={setShowToolCalls}
@@ -284,10 +293,12 @@ const InputBar = React.memo(() => {
 
           {isMultiLine ? (
             <div className="flex items-center justify-between px-1 pb-1">
-              <BehindThePromptToggle
-                showToolCalls={showToolCalls}
-                setShowToolCalls={setShowToolCalls}
-              />
+              {!isProduction && (
+                <BehindThePromptToggle
+                  showToolCalls={showToolCalls}
+                  setShowToolCalls={setShowToolCalls}
+                />
+              )}
 
               <InputBarActions
                 isStreaming={isStreaming}

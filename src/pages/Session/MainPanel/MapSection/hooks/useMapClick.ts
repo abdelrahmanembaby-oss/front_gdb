@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import { selectSelectedLayers, setSelectedFeatureFidsForAsset, clearSelectedFeatureFids } from "@/redux/slices/mapSlice";
+import { selectSelectedLayers, setSelectedFeatureFidsForAsset, clearSelectedFeatureFids, selectSelectionMode } from "@/redux/slices/mapSlice";
 import { useRasterTileAccess } from "@/hooks/useRasterTileAccess";
 import maplibregl from "maplibre-gl";
 import { extractBandValues } from "@/utils/mapUtils";
@@ -13,6 +13,7 @@ export const useMapClick = () => {
   const dispatch = useDispatch();
 
   const selectedLayers = useSelector(selectSelectedLayers);
+  const selectionMode = useSelector(selectSelectionMode);
   const { id: sessionId } = useParams<{ id: string }>();
   const clickRequestIdRef = useRef(0);
   const popupInfoRef = useRef<PopupInfo | null>(null);
@@ -242,16 +243,21 @@ export const useMapClick = () => {
           }
         });
 
-        // Replace selection only for the assets touched by this click.
-        clearSelectionForAssets(fidsByAsset.keys());
-        fidsByAsset.forEach((fids, assetId) => {
-          dispatch(setSelectedFeatureFidsForAsset({ assetId, fids: Array.from(fids) }));
-        });
+        // Replace selection only for the assets touched by this click, unless
+        // attribute-based selection is currently locked from the table.
+        if (selectionMode !== "attribute_locked") {
+          clearSelectionForAssets(fidsByAsset.keys());
+          fidsByAsset.forEach((fids, assetId) => {
+            dispatch(setSelectedFeatureFidsForAsset({ assetId, fids: Array.from(fids) }));
+          });
+        }
       }
 
       if (vectorInfos.length === 0 && rasterLayers.length === 0) {
         setPopupInfo(null);
-        clearSelectionForAssets(popupInfoRef.current?.vector?.map((entry) => entry.assetId));
+        if (selectionMode !== "attribute_locked") {
+          clearSelectionForAssets(popupInfoRef.current?.vector?.map((entry) => entry.assetId));
+        }
         return;
       }
 
@@ -283,7 +289,9 @@ export const useMapClick = () => {
 
       if (vectorInfos.length === 0 && !mayHitRaster) {
         setPopupInfo(null);
-        clearSelectionForAssets(popupInfoRef.current?.vector?.map((entry) => entry.assetId));
+        if (selectionMode !== "attribute_locked") {
+          clearSelectionForAssets(popupInfoRef.current?.vector?.map((entry) => entry.assetId));
+        }
         return;
       }
 
@@ -304,7 +312,9 @@ export const useMapClick = () => {
 
         if (vectorInfos.length === 0 && hits.length === 0) {
           setPopupInfo(null);
-          clearSelectionForAssets(popupInfoRef.current?.vector?.map((entry) => entry.assetId));
+          if (selectionMode !== "attribute_locked") {
+            clearSelectionForAssets(popupInfoRef.current?.vector?.map((entry) => entry.assetId));
+          }
           return;
         }
 
@@ -317,13 +327,15 @@ export const useMapClick = () => {
         });
       }
     },
-    [APP_SOURCE_IDS, clearSelectionForAssets, fetchRasterValues, rasterLayers, thematicLayers, vectorLayers]
+    [APP_SOURCE_IDS, clearSelectionForAssets, fetchRasterValues, rasterLayers, selectionMode, thematicLayers, vectorLayers]
   );
 
   const handleClosePopup = useCallback(() => {
-    clearSelectionForAssets(popupInfoRef.current?.vector?.map((entry) => entry.assetId));
+    if (selectionMode !== "attribute_locked") {
+      clearSelectionForAssets(popupInfoRef.current?.vector?.map((entry) => entry.assetId));
+    }
     setPopupInfo(null);
-  }, [clearSelectionForAssets]);
+  }, [clearSelectionForAssets, selectionMode]);
 
   useEffect(() => {
     popupInfoRef.current = popupInfo;
@@ -331,11 +343,13 @@ export const useMapClick = () => {
 
   useEffect(() => {
     if (popupInfoRef.current) {
-      clearSelectionForAssets(popupInfoRef.current.vector?.map((entry) => entry.assetId));
+      if (selectionMode !== "attribute_locked") {
+        clearSelectionForAssets(popupInfoRef.current.vector?.map((entry) => entry.assetId));
+      }
       setPopupInfo(null);
       return;
     }
-  }, [clearSelectionForAssets, selectedLayers]);
+  }, [clearSelectionForAssets, selectedLayers, selectionMode]);
 
   return { popupInfo, handleFeatureClick, handleClosePopup };
 };
