@@ -19,18 +19,16 @@ interface TerminalPhaseProps {
   errorCode?: string | null;
   errorMessage?: string | null;
   errorDetails?: Record<string, any> | null;
-  failedFileDetails?: FileProgress[];
   fileProgresses?: FileProgress[];
   usedBytes?: number;
   maxStorageGb?: number;
   onDismiss: () => void;
-  onRetry?: () => void;
   onManageAssets?: () => void;
   onOpenCatalog?: () => void;
 }
 
 const ERROR_TITLES: Record<string, string> = {
-  no_crs: "Missing coordinate system",
+  missing_crs: "Missing coordinate system",
   DATA_VALIDATION: "Data validation failed",
   PROCESSING_FAILED: "Processing failed",
   metadata_extraction_timeout: "Metadata extraction timed out",
@@ -45,7 +43,7 @@ const buildRepresentativeFiles = (fileProgresses: FileProgress[]): FileProgress[
     grouped.get(key)!.push(fp);
   });
   return Array.from(grouped.values()).map(
-    (files) => files.find((f) => f.isWeighted) || files[0]
+    (files) => files.find((f) => f.isPrimary) || files[0]
   );
 };
 
@@ -94,12 +92,10 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
   errorCode,
   errorMessage,
   errorDetails,
-  failedFileDetails = [],
   fileProgresses = [],
   usedBytes = 0,
   maxStorageGb = 0,
   onDismiss,
-  onRetry,
   onManageAssets,
   onOpenCatalog,
 }) => {
@@ -193,17 +189,14 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
     const title = isQuota ? "Storage Limit Reached"
       : (errorCode ? ERROR_TITLES[errorCode] ?? "Upload failed" : "Upload failed");
     const failedReps = repFiles.filter(f => f.status === "failed");
-    const detailedFailedMessages = failedReps
-      .map((fp) => fp.error?.trim())
-      .filter((msg): msg is string => Boolean(msg) && msg !== "Failed" && msg !== "Processing failed");
-    const uniqueDetailedMessages = Array.from(new Set(detailedFailedMessages));
+
     const summaryMessage = isQuota
       ? `You are using ${formatBytes(errorDetails?.used_bytes || usedBytes)} of your ${maxStorageGb}GB limit. Please delete some files to continue.`
-      : failedReps.length > 0
-        ? uniqueDetailedMessages.length === 1
-          ? uniqueDetailedMessages[0]
-          : (failedReps.length === 1 ? "File validation failed." : "Some files failed validation.")
-        : (errorMessage || "Something went wrong. Please try again or check your connection.");
+      : failedReps.length === 1
+        ? (failedReps[0].error || "Processing failed. Please try again or contact support.")
+        : failedReps.length > 1
+          ? "Some files failed validation."
+          : (errorMessage || "Something went wrong. Please try again or check your connection.");
 
     return (
       <div className={`p-3 border rounded-lg ${isQuota ? "bg-amber-50 border-amber-200" : "bg-red-50 border-red-200"}`}>
@@ -220,7 +213,7 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
           <p className="text-xs ml-6 mb-3 text-amber-600">{summaryMessage}</p>
         ) : (
           <>
-            {failedReps.length > 0 && uniqueDetailedMessages.length === 1 && (
+            {failedReps.length <= 1 && (
               <p className="text-xs ml-6 mb-3 text-red-600">{summaryMessage}</p>
             )}
             {failedReps.length > 0 ? (
@@ -241,7 +234,7 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
             onPress={onDismiss}
             className={`flex-1 font-medium h-8 ${isQuota ? "bg-amber-600 hover:bg-amber-700" : "bg-red-600 hover:bg-red-700"} text-white`}
           >
-            {isQuota ? "Dismiss" : "Clear & Retry"}
+            {isQuota ? "Dismiss" : "Adjust & Try Again"}
           </Button>
           {isQuota && (
             <Button
@@ -290,11 +283,11 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
         )}
 
         <div className="flex gap-2 ml-6">
-          <Button size="sm" onPress={onRetry} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-medium h-8">
-            Retry
+          <Button size="sm" onPress={onDismiss} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-medium h-8">
+            Adjust & Try Again
           </Button>
-          <Button size="sm" variant="bordered" onPress={onDismiss} className="flex-1 border-amber-200 text-amber-700 h-8">
-            Dismiss
+          <Button size="sm" variant="bordered" onPress={onOpenCatalog} className="flex-1 border-amber-200 text-amber-700 h-8">
+            View Catalog
           </Button>
         </div>
       </div>

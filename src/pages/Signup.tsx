@@ -48,7 +48,7 @@ const Signup: React.FC = () => {
   // Optional tab override from URL (?tab=referrals|login|register)
   useEffect(() => {
     const tabParam = searchParams.get('tab');
-    if (tabParam === 'referrals' || tabParam === 'login' || tabParam === 'register') {
+    if (tabParam === 'login' || tabParam === 'register') {
       setMode(tabParam as LoginTab);
     }
   }, [searchParams]);
@@ -57,7 +57,7 @@ const Signup: React.FC = () => {
     setMode(nextMode);
 
     const nextParams = new URLSearchParams(searchParams);
-    if (nextMode === "login" || nextMode === "register" || nextMode === "referrals") {
+    if (nextMode === "login" || nextMode === "register") {
       nextParams.set("tab", nextMode);
     } else {
       nextParams.delete("tab");
@@ -155,14 +155,12 @@ const Signup: React.FC = () => {
   const getHeaderTitle = () => {
     if (mode === "forgot") return "Reset Password";
     if (mode === "login") return "Welcome Back";
-    if (mode === "referrals") return "Refer & Earn Credits";
     return "Create Account";
   };
 
   const getHeaderDesc = () => {
     if (mode === "forgot") return "Enter your email to recover your account";
     if (mode === "login") return "Sign in to access your projects";
-    if (mode === "referrals") return "Share GriidAi with your network and unlock usage credits";
     return "Get started with GriidAi in minutes";
   };
 
@@ -242,7 +240,6 @@ const Signup: React.FC = () => {
                     {[
                       { key: "login", label: "Login" },
                       { key: "register", label: "Register" },
-                      { key: "referrals", label: "Referrals" },
                     ].map((tab) => (
                       <button
                         key={tab.key}
@@ -297,24 +294,6 @@ const Signup: React.FC = () => {
               )}
 
               {/* Referrals Mode */}
-              {mode === "referrals" && (
-                <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                  <button
-                    type="button"
-                    onClick={() => navigate("/referrals")}
-                    className="w-full py-4 bg-[#2C798C] text-white rounded-xl font-bold text-lg shadow-lg shadow-[#2C798C]/20 hover:bg-[#256776] hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2"
-                  >
-                    Refer & Earn Credits
-                  </button>
-                  <p className="text-sm text-gray-500 text-center">
-                    Share GriidAi with your network and unlock usage credits as they get started
-                  </p>
-                  <p className="text-xs text-gray-400 text-center">
-                    Sign in required to access referral link and history.
-                  </p>
-                </div>
-              )}
-
               {/* Referral Badge */}
               {refCode && mode === 'register' && (
                 <div className="mb-8 p-4 bg-green-50 border border-green-100 rounded-2xl flex items-center gap-4 animate-in fade-in slide-in-from-top-4 duration-500">

@@ -24,7 +24,8 @@ import { MarkdownRenderer } from "../../../../components/MarkdownRenderer";
 import StreamingBubblePlaceholder from "../../../../components/StreamingBubblePlaceholder";
 import StreamingCursor from "../../../../components/StreamingCursor";
 import ThinkingIndicator from "../../../../components/ThinkingIndicator";
-import type { Message, ToolCall } from "../../../../types/chat.types";
+import type { Message, ToolCall, SubagentState } from "../../../../types/chat.types";
+import SubagentProgress from "../../../../components/SubagentProgress";
 import { toolCallArgsToHide } from "../../../../utils/data";
 import formatJSON from "../../../../utils/formatJSON";
 
@@ -42,13 +43,13 @@ const MessageWithTools = React.memo(({
   const [expandedToolCalls, setExpandedToolCalls] = useState<Set<string>>(
     new Set()
   );
-  const [reasoningOpen, setReasoningOpen] = useState(false);
   const [routingOpen, setRoutingOpen] = useState(false);
 
   const cleanContent = typeof msg.content === "string" ? msg.content : "";
-  const reasoning = msg.reasoning || null;
-  const phase = msg.phase || (msg.isAnalyzing ? "tool_running" : msg.reasoning && !cleanContent ? "reasoning" : msg.isStreaming ? "streaming" : "done");
+  const phase = msg.phase || (msg.isAnalyzing ? "tool_running" : msg.isStreaming ? "streaming" : "done");
   const hasVisibleToolCalls = showToolCalls && !!msg.tool_calls?.length;
+  const routingCategory =
+    msg.routing_category || msg.additional_kwargs?.routing_category || null;
   const routingReasoning =
     msg.routing_reasoning || msg.additional_kwargs?.routing_reasoning || null;
   const selectedModel =
@@ -124,14 +125,25 @@ const MessageWithTools = React.memo(({
 
           const isExpanded = expandedToolCalls.has(toolCall.id);
           const isPythonTool = toolCall.name === "run_python";
+          const isSubagentTool = toolCall.name === "find_external_geodata";
 
-          // Different styling for Python tools vs other tools
           const badgeClasses = isPythonTool
             ? "bg-purple-100 text-purple-800 border border-purple-200"
+            : isSubagentTool
+            ? "bg-indigo-100 text-indigo-800 border border-indigo-200"
             : "bg-blue-100 text-blue-800 border border-blue-200";
 
-          const headerBgClass = isPythonTool ? "bg-purple-50" : "bg-gray-50";
-          const borderClass = isPythonTool ? "border-purple-200" : "border-gray-200";
+          const headerBgClass = isPythonTool
+            ? "bg-purple-50"
+            : isSubagentTool
+            ? "bg-indigo-50"
+            : "bg-gray-50";
+
+          const borderClass = isPythonTool
+            ? "border-purple-200"
+            : isSubagentTool
+            ? "border-indigo-200"
+            : "border-gray-200";
 
           return (
             <div
@@ -144,7 +156,8 @@ const MessageWithTools = React.memo(({
                   className="cursor-pointer flex-1 text-left text-xs font-medium text-gray-700 flex items-center gap-2"
                 >
                   <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${badgeClasses}`}>
-                    {isPythonTool ? "🐍" : "🔧"} {isPythonTool ? "Python" : `Tool - ${toolCall.name}`}
+                    {isPythonTool ? "🐍" : isSubagentTool ? "🤖" : "🔧"}{" "}
+                    {isPythonTool ? "Python" : isSubagentTool ? "Data Research Agent" : `Tool - ${toolCall.name}`}
                   </span>
                   <motion.svg
                     animate={{ rotate: isExpanded ? 180 : 0 }}
@@ -196,6 +209,11 @@ const MessageWithTools = React.memo(({
                   </Dropdown>
                 )}
               </div>
+
+              {/* Subagent live progress — shown when find_external_geodata is running */}
+              {isSubagentTool && toolCall.subagentState && (
+                <SubagentProgress state={toolCall.subagentState} />
+              )}
 
               <AnimatePresence initial={false}>
                 {isExpanded && (
@@ -264,7 +282,7 @@ const MessageWithTools = React.memo(({
   };
 
   const renderAssistantMeta = () => {
-    if (!reasoning && !routingReasoning && !selectedModel) return null;
+    if (!routingReasoning && !selectedModel) return null;
 
     return (
       <div className="flex flex-wrap justify-end gap-1 mb-1">
@@ -287,7 +305,7 @@ const MessageWithTools = React.memo(({
                 disabled={!routingReasoning}
               >
                 {routingReasoning && <LuBrainCircuit size={12} />}
-                <span>{selectedModel}</span>
+                <span>{selectedModel}{routingCategory && ` • ${routingCategory.replace(/_/g, ' ')}`}</span>
               </button>
             </PopoverTrigger>
             {routingReasoning && (
@@ -297,7 +315,7 @@ const MessageWithTools = React.memo(({
                     Model Routing
                   </div>
                   <div className="text-[11px] font-semibold text-slate-800">
-                    {selectedModel}
+                    {selectedModel} {routingCategory && `(${routingCategory.replace(/_/g, ' ')})`}
                   </div>
                   <p className="text-xs text-slate-700 whitespace-pre-wrap break-words leading-relaxed">
                     {routingReasoning}
@@ -307,52 +325,12 @@ const MessageWithTools = React.memo(({
             )}
           </Popover>
         )}
-        {reasoning && (
-          <>
-            <button
-              type="button"
-              className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#2C798C]/10 text-[#2C798C] hover:bg-[#2C798C]/20 transition-colors"
-              aria-label="Show reasoning"
-              onClick={() => setReasoningOpen(true)}
-            >
-              <LuBrainCircuit size={12} />
-              <span className="text-[10px] font-semibold tracking-wide">Reasoning</span>
-            </button>
-            <Modal
-              isOpen={reasoningOpen}
-              onOpenChange={setReasoningOpen}
-              size="lg"
-              scrollBehavior="inside"
-              backdrop="blur"
-            >
-              <ModalContent>
-                <ModalHeader className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                  Agent Reasoning
-                </ModalHeader>
-                <ModalBody className="pb-4">
-                  <p className="text-xs text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
-                    {reasoning}
-                  </p>
-                </ModalBody>
-              </ModalContent>
-            </Modal>
-          </>
-        )}
       </div>
     );
   };
 
   const renderAiMessage = () => {
     const content = cleanContent;
-
-    if (phase === "reasoning" && !msg.content && !hasVisibleToolCalls) {
-      return (
-        <div className="space-y-3">
-          {renderAssistantMeta()}
-          <StreamingBubblePlaceholder />
-        </div>
-      );
-    }
 
     if (
       phase === "thinking" &&
@@ -452,7 +430,7 @@ const MessageWithTools = React.memo(({
   }
 
 
-  if (!msg.content && !(phase === "thinking" || phase === "tool_running" || phase === "streaming" || hasVisibleToolCalls || msg.reasoning)) {
+  if (!msg.content && !(phase === "thinking" || phase === "tool_running" || phase === "streaming" || hasVisibleToolCalls)) {
     return null;
   }
 

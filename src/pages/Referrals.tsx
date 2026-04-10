@@ -41,10 +41,41 @@ import {
 } from "react-icons/tb";
 import { useNavigate } from "react-router-dom";
 import api from "../axios/Axios";
-import { useAuth } from "../hooks/useAuth";
+
+type ReferralStats = {
+  total_invited: number;
+  signed_up: number;
+  qualified: number;
+  pending_qualification: number;
+  rewards_earned: number;
+  next_reward_tier: string;
+  next_tier_count: number;
+  next_tier_remaining: number;
+  progress_basis: string;
+  progress_percent: number;
+  qualification_window_hours: number;
+  next_qualification_at?: string | null;
+  next_qualification_in_seconds?: number | null;
+};
+
+type ReferralHistoryItem = {
+  id: string;
+  referred_user_name: string;
+  email: string;
+  status: string;
+  reward_granted: boolean;
+  created_at: string;
+  qualified_at?: string | null;
+  qualifies_at?: string | null;
+  qualifies_in_seconds?: number | null;
+};
+
+type ReferralLinkData = {
+  referral_code: string;
+  referral_link: string;
+};
 
 const ReferralsPage: React.FC = () => {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const { isOpen, onOpen, onClose } = useDisclosure();
   const queryClient = useQueryClient();
@@ -52,10 +83,21 @@ const ReferralsPage: React.FC = () => {
   const [inviteEmail, setInviteEmail] = React.useState("");
   const [personalMessage, setPersonalMessage] = React.useState("");
 
+  const formatCountdown = (seconds?: number | null) => {
+    if (seconds == null) return null;
+    if (seconds <= 0) return "Ready for qualification check";
+    const days = Math.floor(seconds / 86400);
+    const hours = Math.floor((seconds % 86400) / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    if (days > 0) return `${days}d ${hours}h`;
+    if (hours > 0) return `${hours}h ${minutes}m`;
+    return `${minutes}m`;
+  };
+
   // 1. Fetch Referral Stats
   const { data: stats, isLoading: isLoadingStats, isFetching: isFetchingStats } = useQuery({
     queryKey: ["referralStats"],
-    queryFn: async () => {
+    queryFn: async (): Promise<ReferralStats> => {
       const { data } = await api.get("/referrals/stats");
       return data;
     },
@@ -63,9 +105,9 @@ const ReferralsPage: React.FC = () => {
   });
 
   // 2. Fetch Referral History
-  const { data: history = [], isLoading: isLoadingHistory, isFetching: isFetchingHistory } = useQuery({
+  const { data: history = [], isFetching: isFetchingHistory } = useQuery({
     queryKey: ["referralHistory"],
-    queryFn: async () => {
+    queryFn: async (): Promise<ReferralHistoryItem[]> => {
       const { data } = await api.get("/referrals/history");
       return data;
     },
@@ -75,7 +117,7 @@ const ReferralsPage: React.FC = () => {
   // 3. Fetch Referral Link
   const { data: linkData } = useQuery({
     queryKey: ["referralLink"],
-    queryFn: async () => {
+    queryFn: async (): Promise<ReferralLinkData> => {
       const { data } = await api.get("/referrals/link");
       return data;
     },
@@ -200,7 +242,7 @@ const ReferralsPage: React.FC = () => {
                       Grow the GriidAi <br /> Community
                     </h2>
                     <p className="text-lg text-gray-500 font-medium max-w-xl leading-relaxed">
-                      Share your unique link with colleagues. When they join and verify their account, you'll earn compute credits toward your next project.
+                      Share your unique link with colleagues. Rewards are based on qualified referrals after the {stats?.qualification_window_hours ?? 48}h qualification window.
                     </p>
                   </div>
                   
@@ -236,14 +278,14 @@ const ReferralsPage: React.FC = () => {
                           <span className="text-xs font-black text-gray-400 uppercase tracking-[0.2em]">Your Progress</span>
                           <div className="flex items-center gap-2 bg-[#2C798C]/10 px-3 py-1 rounded-full">
                             <span className="text-sm font-black text-[#2C798C]">
-                              {stats?.qualified || 0} / {stats?.next_tier_count || 3}
+                              {stats?.qualified ?? 0} / {stats?.next_tier_count ?? 1}
                             </span>
                           </div>
                         </div>
                         
                         <div className="space-y-4">
                           <Progress 
-                            value={stats?.progress_percent || 0}
+                            value={stats?.progress_percent ?? 0}
                             className="h-4"
                             classNames={{
                               indicator: "bg-gradient-to-r from-[#2C798C] to-[#3db3cf] rounded-full",
@@ -254,6 +296,17 @@ const ReferralsPage: React.FC = () => {
                             <span>Started</span>
                             <span>Next Reward</span>
                           </div>
+                          <div className="text-[11px] text-gray-500 font-semibold px-1">
+                            Progress is based on qualified referrals only.
+                          </div>
+                          {stats && (stats.pending_qualification ?? 0) > 0 && (
+                            <div className="text-[11px] text-gray-500 font-semibold px-1">
+                              {stats.pending_qualification} pending qualification
+                              {stats.next_qualification_in_seconds != null
+                                ? ` • Next in ${formatCountdown(stats.next_qualification_in_seconds)}`
+                                : ""}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -270,10 +323,11 @@ const ReferralsPage: React.FC = () => {
         </motion.div>
 
         {/* Stats Grid */}
-        <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+        <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
           {[
             { label: "Total Invited", value: stats?.total_invited, icon: TbUsers, color: "blue" },
             { label: "Signed Up", value: stats?.signed_up, icon: TbShare, color: "orange" },
+            { label: "Pending (48h)", value: stats?.pending_qualification, icon: TbInfoCircle, color: "yellow" },
             { label: "Qualified", value: stats?.qualified, icon: TbCircleCheck, color: "green" },
             { label: "Credits Earned", value: `$${stats?.rewards_earned?.toFixed(2) || "0.00"}`, icon: TbGift, color: "purple", expiryInfo: true },
           ].map((item, idx) => (
@@ -346,6 +400,7 @@ const ReferralsPage: React.FC = () => {
                   <TableColumn className="bg-white text-xs font-bold uppercase text-gray-400 py-4 px-8">Friend</TableColumn>
                   <TableColumn className="bg-white text-xs font-bold uppercase text-gray-400 py-4">Joined At</TableColumn>
                   <TableColumn className="bg-white text-xs font-bold uppercase text-gray-400 py-4">Status</TableColumn>
+                  <TableColumn className="bg-white text-xs font-bold uppercase text-gray-400 py-4">Qualification</TableColumn>
                   <TableColumn className="bg-white text-xs font-bold uppercase text-gray-400 py-4 px-8 text-right">Reward</TableColumn>
                 </TableHeader>
                 <TableBody emptyContent="No invitations yet. Share your link to get started!">
@@ -361,6 +416,15 @@ const ReferralsPage: React.FC = () => {
                         {new Date(item.created_at).toLocaleDateString()}
                       </TableCell>
                       <TableCell>{getStatusChip(item.status)}</TableCell>
+                      <TableCell className="text-sm font-semibold text-gray-500">
+                        {item.status === "qualified" || item.status === "rewarded" ? (
+                          <span className="text-green-600">Qualified</span>
+                        ) : item.qualifies_in_seconds != null ? (
+                          <span>In {formatCountdown(item.qualifies_in_seconds)}</span>
+                        ) : (
+                          "—"
+                        )}
+                      </TableCell>
                       <TableCell className="text-right px-8 font-bold text-sm text-gray-400">
                         {item.reward_granted ? <span className="text-[#2C798C]">Rewarded</span> : "—"}
                       </TableCell>

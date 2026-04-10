@@ -37,10 +37,9 @@ const InputBar = React.memo(() => {
   const maxChars = publicConfig?.max_input_chars || 16000;
 
   const [text, setText] = useState("");
-    const textareaRef = useRef<HTMLTextAreaElement>(null);
-    const guardResult = useMemo(() => {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const guardResult = useMemo(() => {
     const result = guardPrompt(text);
-    console.log("PROMPT GUARD DEBUG:", { text, result });
     return result;
   }, [text]);
   const { streamStatus } = useSSE();
@@ -217,6 +216,11 @@ const InputBar = React.memo(() => {
     }
   };
 
+  const isMultiLine = useMemo(
+    () => text.includes("\n") || text.length > 120,
+    [text]
+  );
+
   return (
     <div
       className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
@@ -242,38 +246,74 @@ const InputBar = React.memo(() => {
           </div>
         )}
 
-        <div className="border border-gray-200 shadow-sm rounded-2xl p-2 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-          <BehindThePromptToggle
-            showToolCalls={showToolCalls}
-            setShowToolCalls={setShowToolCalls}
-          />
+        <div
+          className={`border border-gray-200 shadow-sm rounded-2xl p-2 flex ${
+            isMultiLine ? "flex-col gap-1" : "flex-row items-center gap-2"
+          }`}
+        >
+          {!isMultiLine && (
+            <BehindThePromptToggle
+              showToolCalls={showToolCalls}
+              setShowToolCalls={setShowToolCalls}
+            />
+          )}
 
-          <Textarea
-            ref={textareaRef}
-            value={text}
-            onChange={(e) => handleInputChange(e.target.value)}
-            onKeyDown={onKeyDown}
-            autoFocus
-            minRows={1}
-            maxLength={maxChars}
-            placeholder={`Enter your prompt ${
-              !!sessionId ? "(type 'file:', 'workflow:' or 'tool:' to search)" : ""
-            }`}
-            isDisabled={disableInputBar}
-            className="w-full sm:flex-1 sm:min-w-0"
-          />
+          <div className="flex-1 min-w-0">
+            <Textarea
+              ref={textareaRef}
+              value={text}
+              onChange={(e) => handleInputChange(e.target.value)}
+              onKeyDown={onKeyDown}
+              autoFocus
+              minRows={1}
+              maxRows={10}
+              maxLength={maxChars}
+              placeholder={`Enter your prompt ${
+                !!sessionId ? "(type 'file:', 'workflow:' or 'tool:' to search)" : ""
+              }`}
+              isDisabled={disableInputBar}
+              className="w-full"
+              classNames={{
+                input: "resize-none",
+                inputWrapper: `bg-transparent shadow-none border-none min-h-unit-8 ${
+                  isMultiLine ? "mb-1" : ""
+                }`,
+              }}
+            />
+          </div>
 
-          <InputBarActions
-            isStreaming={isStreaming}
-            hasActiveTasks={hasActiveTasks}
-            stopTasksPending={stopTasksMutation.isPending}
-            disableSendButton={disableSendButton}
-            onSend={handleSendClick}
-            onStop={() => {
-              if (isStreaming) cancelStream();
-              if (hasActiveTasks) stopTasksMutation.mutate();
-            }}
-          />
+          {isMultiLine ? (
+            <div className="flex items-center justify-between px-1 pb-1">
+              <BehindThePromptToggle
+                showToolCalls={showToolCalls}
+                setShowToolCalls={setShowToolCalls}
+              />
+
+              <InputBarActions
+                isStreaming={isStreaming}
+                hasActiveTasks={hasActiveTasks}
+                stopTasksPending={stopTasksMutation.isPending}
+                disableSendButton={disableSendButton}
+                onSend={handleSendClick}
+                onStop={() => {
+                  if (isStreaming) cancelStream();
+                  if (hasActiveTasks) stopTasksMutation.mutate();
+                }}
+              />
+            </div>
+          ) : (
+            <InputBarActions
+              isStreaming={isStreaming}
+              hasActiveTasks={hasActiveTasks}
+              stopTasksPending={stopTasksMutation.isPending}
+              disableSendButton={disableSendButton}
+              onSend={handleSendClick}
+              onStop={() => {
+                if (isStreaming) cancelStream();
+                if (hasActiveTasks) stopTasksMutation.mutate();
+              }}
+            />
+          )}
         </div>
 
         <SuggestionsPopups

@@ -1,6 +1,5 @@
 import { TABLE_HIDDEN_COLUMNS } from "@/utils/data";
 import { queryKeys } from "@/utils/queryKeys";
-import { getBasename } from "@/utils/files";
 import { Popup as MapPopup } from "@vis.gl/react-maplibre";
 import React from "react";
 import { useParams } from "react-router-dom";
@@ -14,7 +13,7 @@ import {
   setJumpToFeature,
   setSelectedFeatureFidsForAsset,
   clearSelectedFeatureFids,
-  selectActiveTableFile,
+  selectActiveTableAssetId,
 } from "@/redux/slices/mapSlice";
 import type { SessionFile } from "@/types/session.types";
 
@@ -26,7 +25,7 @@ interface MapPopupProps {
 const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const dispatch = useDispatch();
-  const activeTableFile = useSelector(selectActiveTableFile);
+  const activeTableAssetId = useSelector(selectActiveTableAssetId);
 
   const { data: sessionFiles } = useQuery<SessionFile[]>({
     queryKey: queryKeys.allFiles(sessionId!),
@@ -102,7 +101,7 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
     const fid = String(vFeature.fid);
     const file = sessionFiles?.find((f) => f.asset_id === vFeature.assetId);
 
-    if (file && activeTableFile?.asset_id !== file.asset_id) {
+    if (file && activeTableAssetId !== file.asset_id) {
       dispatch(openTable(file));
     }
 
@@ -191,7 +190,7 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
                         className="mt-3 w-full text-[11px] font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 py-1.5 rounded transition-colors duration-200"
                         onClick={() => handleViewInTable(vFeature)}
                       >
-                        View in Data Table →
+                        View in Table →
                       </button>
                     )}
                   </div>
@@ -220,7 +219,7 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
                 <div key={row.name} className="space-y-1.5">
                   <div className="flex justify-between items-center px-1">
                     <span className="text-[11px] font-bold text-slate-700 truncate max-w-[180px]" title={row.name}>
-                      {getBasename(row.name)}
+                      {row.name}
                     </span>
                     {isRasterLoading && (
                       <Spinner size="sm" color="success" className="scale-75 origin-right" />
@@ -285,4 +284,3 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
 };
 
 export default Popup;
-

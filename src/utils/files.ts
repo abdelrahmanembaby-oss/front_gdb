@@ -14,13 +14,6 @@ export function getBasename(path?: string | null): string {
     return parts || "";
 }
 
-/** Like getBasename but strips the last extension (e.g. "roads.geojson" → "roads") */
-export function getStem(path?: string | null): string {
-    const base = getBasename(path);
-    const dot = base.lastIndexOf(".");
-    return dot > 0 ? base.slice(0, dot) : base;
-}
-
 export type FileClassification = {
     ext: string;
     fileType: FileType;
@@ -34,7 +27,7 @@ export type FileClassification = {
 
 export type FileClassificationOptions = {
     isGeoParquet?: boolean;
-    kind?: string;  // Logical type from backend: vector | raster | tabular
+    kind?: string;  // Asset kind from backend: vector | raster | tabular
     file_format?: string; // Canonical format from backend
     supportedFormats?: Record<string, FormatConfig>; // Optional dynamic formats
 };
@@ -60,14 +53,13 @@ export const classifyFile = (
     const knownKind = options.kind?.toLowerCase() || formatInfo?.kind;
     const format = options.file_format?.toLowerCase();
 
-    const isRaster = knownKind === "raster" || format === "cog" || format === "geotiff" || (format === "logical" && knownKind === "raster");
+    const isRaster = knownKind === "raster" || format === "cog" || format === "geotiff";
     const isVector = 
         knownKind === "vector" || 
         format === "geoparquet" || 
         format === "pmtiles" || 
         format === "pbf" || 
         format === "shp" || 
-        (format === "logical" && knownKind === "vector") ||
         (ext === ".parquet" && (knownKind === "vector" || options.isGeoParquet)) || 
         format === "geoparquet";
     
@@ -76,8 +68,7 @@ export const classifyFile = (
         isVector ||
         knownKind === "tabular" || 
         format === "csv" || 
-        format === "parquet" || 
-        (format === "logical" && knownKind !== "raster");
+        format === "parquet";
     
     const isMap = isRaster || isVector;
 
@@ -131,10 +122,10 @@ export const filterToPrimaryFiles = (fileList: SessionFile[], supportedFormats: 
     const chosenByBase = new Map<string, SessionFile>();
     const chosenExtByBase = new Map<string, string>();
 
-    // Helper to get stem (filename without ANY extensions)
-    const getStem = (name: string) => {
+    const getLastExtensionStem = (name: string) => {
         const base = getBasename(name);
-        return base.split(".")[0].toLowerCase();
+        const dot = base.lastIndexOf(".");
+        return dot > 0 ? base.slice(0, dot).toLowerCase() : base.toLowerCase();
     };
 
     const pickPrimaryCandidate = (file: SessionFile, ext: string, stem: string) => {
@@ -160,7 +151,7 @@ export const filterToPrimaryFiles = (fileList: SessionFile[], supportedFormats: 
     return fileList.filter((file) => {
         const lowerName = file.name.toLowerCase();
         const ext = "." + (lowerName.split(".").pop() || "");
-        const stem = getStem(lowerName);
+        const stem = getLastExtensionStem(lowerName);
 
         // 1. If it's a known primary extension, try to pick the best candidate for this stem
         if (primaryExts.has(ext) || alternateToPrimary.has(ext)) {

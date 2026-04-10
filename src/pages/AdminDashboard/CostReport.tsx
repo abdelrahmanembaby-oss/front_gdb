@@ -15,7 +15,7 @@ import {
 
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FaChevronRight, FaChevronDown } from "react-icons/fa";
+import { FaChevronRight, FaChevronDown, FaHome, FaArrowLeft } from "react-icons/fa";
 import {
   HiOutlineCloudUpload,
   HiOutlineCog,
@@ -52,11 +52,19 @@ interface PerformanceItem {
   };
 }
 
+interface StorageFileDetail {
+  file_id: string;
+  size_bytes: number;
+  created_at: string;
+  deleted_at?: string | null;
+  cost: number;
+}
 type Session = {
   id: string;
   cost: number;
   file_count?: number;
   jobs: PerformanceItem[];
+  file_details?: StorageFileDetail[];
 };
 
 type ComponentNode = {
@@ -67,13 +75,17 @@ type ComponentNode = {
   redis_vm?: number;
   vector_tile?: number;
   raster_tile?: number;
+  raster_tile_gateway_cost?: number;
+  vector_tile_cost?: number;
+  vector_tile_gateway_cost?: number;
+  raster_tile_cost?: number;
   tile_count?: number;
-  worker_pool_light?:number;
-  worker_pool_heavy?:number;
-  worker_pool_beat?:number;
+  worker_pool_light?: number;
+  worker_pool_heavy?: number;
+  worker_pool_beat?: number;
   api?: number;
   web?: number;
-  flower?: number; 
+  flower?: number;
 };
 
 type UserNode = {
@@ -266,6 +278,14 @@ export default function UserHierarchyReport() {
     return startDate > endDate || !!dateError;
   }, [startDate, endDate, dateError]);
 
+  const { data: baseUsers = [], isLoading: isUsersLoading } = useQuery({
+    queryKey: ["base-users"],
+    queryFn: async () => {
+      const res = await api.get("/metrics/users/base");
+      return res.data;
+    },
+  });
+
   /* ─── fetch performance ─── */
   const {
     data: performanceData = [],
@@ -289,21 +309,18 @@ export default function UserHierarchyReport() {
   const { data: billingSummaries = [], isLoading: isBillingLoading } = useQuery(
     {
       queryKey: ["billing-summary", startDate, endDate],
-      enabled: performanceData.length > 0 && !isFetchDisabled,
+      enabled: baseUsers.length > 0 && !isFetchDisabled,
       queryFn: async () => {
-        const users = [
-          ...new Set(performanceData.map((p: PerformanceItem) => p.user.id)),
-        ];
         const results = await Promise.all(
-          users.map(async (userId) => {
+          baseUsers.map(async (user: any) => {
             const res = await api.get("/metrics/usage/summary", {
               params: {
-                user_id: userId,
+                user_id: user.id,
                 start_date: startDate,
                 end_date: endDate,
               },
             });
-            return { user_id: userId, ...res.data.summary };
+            return { user_id: user.id, ...res.data.summary };
           }),
         );
         return results;
@@ -312,12 +329,33 @@ export default function UserHierarchyReport() {
   );
 
   const isReportLoading =
-    isLoading || (performanceData.length > 0 && isBillingLoading);
-
+    isLoading || isUsersLoading || isBillingLoading;
   /* ─── build hierarchy ─── */
   const hierarchy = useMemo(() => {
-    const company = { totalCost: 0, users: {} as Record<string, UserNode> };
+    const company = { totalCost: 0, users: {} as Record<string, UserNode> }
 
+    // ✅ STEP 1: Create ALL users first
+    baseUsers.forEach((user: any) => {
+      company.users[user.email] = {
+        id: user.id,
+        name: user.full_name,
+        email: user.email,
+        cost: 0,
+        components: {
+          upload: { cost: 0, sessions: {} },
+          processing: { cost: 0, sessions: {} },
+          mapbox: { cost: 0 },
+          cloud_run: { cost: 0 },
+          bucket: { cost: 0, sessions: {} },
+          infrastructure: {
+            cost: 0,
+            server_vm: 0,
+            database_vm: 0,
+            redis_vm: 0,
+          },
+        },
+      };
+    });
     performanceData.forEach((item: PerformanceItem) => {
       const email = item.user.email;
       const name = item.user.full_name;
@@ -381,7 +419,7 @@ export default function UserHierarchyReport() {
     });
 
     return company;
-  }, [performanceData, billingSummaries]);
+  }, [performanceData, billingSummaries, baseUsers]);
 
   /* ─── Job table ─── */
   const JobTable = ({ jobs }: { jobs: PerformanceItem[] }) => (
@@ -458,13 +496,35 @@ export default function UserHierarchyReport() {
       <div className="max-w-5xl mx-auto space-y-5">
         {/* ── Page header ── */}
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              Job Cost Report
-            </h1>
-            <p className="text-sm text-slate-400 mt-0.5">
-              Breakdown by user, service, and session
-            </p>
+          <div className="flex items-start gap-4">
+            <div className="flex items-center gap-2">
+              <Button
+                startContent={<FaHome />}
+                onPress={() => navigate("/")}
+                variant="flat"
+                size="sm"
+                className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+              >
+                Home
+              </Button>
+              <Button
+                startContent={<FaArrowLeft />}
+                onPress={() => navigate("/admindashboard")}
+                variant="flat"
+                size="sm"
+                className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+              >
+                Back to Dashboard
+              </Button>
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+                Job Cost Report
+              </h1>
+              <p className="text-sm text-slate-400 mt-0.5">
+                Breakdown by user, service, and session
+              </p>
+            </div>
           </div>
           {!isLoading && users.length > 0 && (
             <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-sm">
@@ -833,6 +893,50 @@ export default function UserHierarchyReport() {
                                                   <JobTable
                                                     jobs={session.jobs}
                                                   />
+                                                  {isSessionOpen && session.file_details && session.file_details.length > 0 && (
+                                                    <div style={{ paddingLeft: "6.5rem" }} className="pb-4">
+                                                      <Table
+                                                        aria-label="Storage files"
+                                                        removeWrapper
+                                                        classNames={{
+                                                          base: "rounded-xl border border-rose-200 overflow-hidden mt-3",
+                                                          th: "bg-rose-50 text-rose-500 text-xs font-semibold uppercase tracking-wider py-2 px-4",
+                                                          td: "py-2 px-4 text-sm",
+                                                        }}
+                                                      >
+                                                        <TableHeader>
+                                                          <TableColumn>File</TableColumn>
+                                                          <TableColumn>Size</TableColumn>
+                                                          <TableColumn>Created</TableColumn>
+                                                          <TableColumn>Deleted</TableColumn>
+                                                          <TableColumn>Cost</TableColumn>
+                                                        </TableHeader>
+                                                        <TableBody>
+                                                          {session.file_details.map((file) => (
+                                                            <TableRow key={file.file_id}>
+                                                              <TableCell className="font-mono text-xs">
+                                                                {file.file_id.slice(0, 8)}...
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                {(file.size_bytes / (1024 ** 3)).toFixed(2)} GB
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                {new Date(file.created_at).toLocaleDateString()}
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                {file.deleted_at
+                                                                  ? new Date(file.deleted_at).toLocaleDateString()
+                                                                  : "Active"}
+                                                              </TableCell>
+                                                              <TableCell className="font-bold">
+                                                                ${file.cost.toFixed(4)}
+                                                              </TableCell>
+                                                            </TableRow>
+                                                          ))}
+                                                        </TableBody>
+                                                      </Table>
+                                                    </div>
+                                                  )}
                                                 </div>
                                               )}
                                           </div>
@@ -883,13 +987,22 @@ export default function UserHierarchyReport() {
                                         <TableBody>
                                           {[
                                             {
-                                              label: "Vector Tiles",
-                                              value: comp.vector_tile || 0,
+                                              label: "Vector origin",
+                                              value: comp.vector_tile_cost || 0,
                                             },
                                             {
-                                              label: "Raster Tiles",
-                                              value: comp.raster_tile || 0,
+                                              label: "Vector gateway",
+                                              value: comp.vector_tile_gateway_cost || 0,
                                             },
+                                            {
+                                              label: "Raster origin",
+                                              value: comp.raster_tile_cost || 0,
+                                            },
+                                            {
+                                              label: "Raster gateway",
+                                              value: comp.raster_tile_gateway_cost || 0,
+                                            },
+
                                             {
                                               label: "API",
                                               value: comp.api || 0,
@@ -923,7 +1036,7 @@ export default function UserHierarchyReport() {
                                         </span>
                                       </div>
                                     </div>
-                                  )}
+                                  )},
 
                                   {/* Infrastructure → VM breakdown table */}
                                   {compKey === "infrastructure" && (
@@ -952,7 +1065,7 @@ export default function UserHierarchyReport() {
                                               value: comp.server_vm || 0,
                                             },
                                             {
-                                              label: "Database VM",
+                                              label: "SQL Database",
                                               value: comp.database_vm || 0,
                                             },
                                             {

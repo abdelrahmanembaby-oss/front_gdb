@@ -8,8 +8,7 @@ import {
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
   FiFolder,
-  FiPaperclip,
-  FiTool,
+  FiUploadCloud,
   FiMessageSquare,
   FiHelpCircle,
 } from "react-icons/fi";
@@ -23,9 +22,8 @@ import { useNavigate } from "react-router-dom";
 import SupportModal from "@/components/support/SupportModal";
 
 const FilePanel = lazy(() => import("./FilePanel/FilePanel"));
-const LLMSelectPanel = lazy(() => import("./LLMSelectPanel/LLMSelectPanel"));
-const ToolsPanel = lazy(() => import("./ToolsPanel/ToolsPanel"));
 const UploadPanel = lazy(() => import("./UploadPanel/UploadPanel"));
+const LLMSelectPanel = lazy(() => import("./LLMSelectPanel/LLMSelectPanel"));
 
 interface RightbarProps {}
 
@@ -122,24 +120,6 @@ const Rightbar: React.FC<RightbarProps> = () => {
             </motion.div>
           )}
 
-          {isAuthenticated && sessionId && activePanel === "library" && (
-            <motion.div
-              key="library"
-              variants={contentVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              className="absolute inset-0"
-              transition={{ duration: 0.15, ease: "easeOut" }}
-            >
-              <Suspense
-                fallback={<div className="w-full h-full bg-white animate-pulse" />}
-              >
-                <ToolsPanel />
-              </Suspense>
-            </motion.div>
-          )}
-
           {isAuthenticated && sessionId && activePanel === "llm_select" && (
             <motion.div
               key="llm_select"
@@ -189,32 +169,18 @@ const Rightbar: React.FC<RightbarProps> = () => {
             aria-label="Upload Files"
             disabled={disableUploadButton}
           >
-            <FiPaperclip size={16} strokeWidth={activePanel === "upload" ? 2.5 : 2} />
+            <FiUploadCloud size={16} strokeWidth={activePanel === "upload" ? 2.5 : 2} />
           </button>
         </Tooltip>
-
-        {isAuthenticated && sessionId && (
-          <Tooltip content="Tools Library" placement="left" closeDelay={50}>
-            <button
-              onClick={() => dispatch(setActivePanel("library"))}
-              className={`${buttonBase} ${activePanel === "library" ? activeClass : inactiveClass
-                }`}
-              aria-label="Tools Library"
-            >
-              <FiTool size={16} strokeWidth={activePanel === "library" ? 2.5 : 2} />
-            </button>
-          </Tooltip>
-        )}
 
         {isAuthenticated && sessionId && (
           <Tooltip content="Model Selection" placement="left" closeDelay={50}>
             <button
               onClick={() => dispatch(setActivePanel("llm_select"))}
-              className={`${buttonBase} ${activePanel === "llm_select" ? activeClass : inactiveClass
-                }`}
+              className={`${buttonBase} ${activePanel === "llm_select" ? activeClass : inactiveClass}`}
               aria-label="Model Selection"
             >
-              <FaMagic size={16} strokeWidth={activePanel === "llm_select" ? 2.5 : 2} />
+              <FaMagic size={16} />
             </button>
           </Tooltip>
         )}

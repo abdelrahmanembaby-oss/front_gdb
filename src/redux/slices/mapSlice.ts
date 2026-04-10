@@ -1,12 +1,56 @@
 import {
   createSelector,
   createSlice,
+  createAsyncThunk,
   type PayloadAction,
 } from "@reduxjs/toolkit";
 import type { MapLayer } from "../../types/map.types";
 import type { RootState } from "../store";
 import { LayerType } from "../../constants/layerTypes";
 import type { SessionFile } from "../../types/session.types";
+import { addToast } from "@heroui/react";
+import { queryKeys } from "../../utils/queryKeys";
+
+export const handleThematicUpdateTask = createAsyncThunk(
+  "map/handleThematicUpdateTask",
+  async (payload: { task: any; queryClient: any }, { dispatch, getState }) => {
+    const { task, queryClient } = payload;
+    const { status, name, result, session_id } = task;
+
+    if (name !== "update_thematic_style") return;
+
+    const mapId = task.details?.args?.map_id || result?.payload?.map_id;
+    if (!mapId) return;
+
+    if (status === "SUCCESS") {
+      addToast({
+        title: "Map style updated",
+        description: "The thematic layer has been refreshed with your changes.",
+        color: "success",
+      });
+
+      // Invalidate queries to fetch the fresh config
+      queryClient.invalidateQueries({ queryKey: queryKeys.thematicMaps(session_id) });
+      
+      // If we have result maps, update Redux immediately too
+      const updatedMap = result?.payload?.map_config; // Ensure backend returns this if possible, or we rely on query invalidation
+      if (updatedMap) {
+        dispatch(updateThematicLayerConfig({ mapId, mapConfig: updatedMap }));
+      }
+    } else if (status === "FAILURE") {
+      addToast({
+        title: "Update failed",
+        description: result?.message || "Failed to update the map style.",
+        color: "danger",
+      });
+    }
+
+    // Always clear loading state on terminal status
+    if (["SUCCESS", "FAILURE", "CANCELLED"].includes(status)) {
+      dispatch(clearThematicLoading(mapId));
+    }
+  }
+);
 
 
 interface LayerProgress {
@@ -49,7 +93,7 @@ interface MapSlice {
   selectedLayers: MapLayer[];
   isExpanded: boolean;
   isTableExpanded: boolean;
-  activeTableFile: SessionFile | null;
+  activeTableAssetId: string | null;
   layerProgress: LayerProgress;
   thematicLoading: {
     [mapId: string]: {
@@ -57,6 +101,8 @@ interface MapSlice {
     };
   };
   tileServicesWarmed: { vector: boolean; raster: boolean };
+  vectorSourceLoading: Record<string, boolean>;
+  rasterSourceLoading: boolean;
   vectorLayersMetadata: {
     [assetId: string]: VectorLayerMetadata[];
   };
@@ -85,10 +131,12 @@ const initialState: MapSlice = {
   selectedLayers: [],
   isExpanded: false,
   isTableExpanded: false,
-  activeTableFile: null,
+  activeTableAssetId: null,
   layerProgress: {},
   thematicLoading: {},
   tileServicesWarmed: { vector: false, raster: false },
+  vectorSourceLoading: {},
+  rasterSourceLoading: false,
   vectorLayersMetadata: {},
   selectedFeatureFidsByAsset: {},
   layerStyles: {},
@@ -109,12 +157,18 @@ const mapSlice = createSlice({
   reducers: {
     setSelectedLayers: (state, action: PayloadAction<MapLayer[]>) => {
       state.selectedLayers = action.payload;
+      if (action.payload.length > 0) {
+        state.hasInitialLocationZoom = true;
+      }
     },
     setIsIsolated: (state, action: PayloadAction<boolean>) => {
       state.isIsolated = action.payload;
     },
     addLayer: (state, action: PayloadAction<MapLayer>) => {
       const { name, assetId, layerType, mapConfig } = action.payload;
+
+      // Explicit layer addition should suppress the one-time "welcome" location zoom
+      state.hasInitialLocationZoom = true;
 
       if (layerType === LayerType.THEMATIC && mapConfig?.id) {
         // For thematic layers, check by mapConfig.id
@@ -171,26 +225,26 @@ const mapSlice = createSlice({
 
     openTable: (state, action: PayloadAction<SessionFile>) => {
       state.isTableExpanded = true;
-      state.activeTableFile = action.payload;
+      state.activeTableAssetId = action.payload.asset_id;
     },
     closeTableForAsset: (state, action: PayloadAction<string>) => {
-      if (state.activeTableFile?.asset_id !== action.payload) return;
+      if (state.activeTableAssetId !== action.payload) return;
       state.isTableExpanded = false;
-      state.activeTableFile = null;
+      state.activeTableAssetId = null;
       state.isIsolated = false;
       delete state.selectedFeatureFidsByAsset[action.payload];
     },
 
     closeTable: (state) => {
       state.isTableExpanded = false;
-      state.activeTableFile = null;
+      state.activeTableAssetId = null;
       state.isIsolated = false;
     },
 
     toggleTable: (state) => {
       state.isTableExpanded = !state.isTableExpanded;
       if (!state.isTableExpanded) {
-        state.activeTableFile = null;
+        state.activeTableAssetId = null;
         state.isIsolated = false;
       }
     },
@@ -199,14 +253,19 @@ const mapSlice = createSlice({
       state.selectedLayers = [];
       state.isExpanded = false;
       state.isTableExpanded = false;
-      state.activeTableFile = null;
+      state.activeTableAssetId = null;
       state.isIsolated = false;
       state.selectedFeatureFidsByAsset = {};
       state.layerProgress = {};
       state.vectorLayersMetadata = {};
       state.layerStyles = {};
       state.tileServicesWarmed = { vector: false, raster: false };
+      state.vectorSourceLoading = {};
+      state.rasterSourceLoading = false;
       state.columnVisibility = {};
+      state.hasInitialLocationZoom = false;
+      state.viewState = null;
+      state.zoomRequest = null;
     },
     setLayerProgress: (state, action: PayloadAction<LayerProgress>) => {
       state.layerProgress = action.payload;
@@ -240,6 +299,20 @@ const mapSlice = createSlice({
     },
     clearThematicLoading: (state, action: PayloadAction<string>) => {
       delete state.thematicLoading[action.payload];
+    },
+    setVectorSourceLoading: (
+      state,
+      action: PayloadAction<{ assetId: string; isLoading: boolean }>
+    ) => {
+      const { assetId, isLoading } = action.payload;
+      if (isLoading) {
+        state.vectorSourceLoading[assetId] = true;
+      } else {
+        delete state.vectorSourceLoading[assetId];
+      }
+    },
+    setRasterSourceLoading: (state, action: PayloadAction<boolean>) => {
+      state.rasterSourceLoading = action.payload;
     },
     setVectorLayerMetadata: (
       state,
@@ -289,6 +362,7 @@ const mapSlice = createSlice({
     requestZoomToLayer: (state, action: PayloadAction<ZoomRequest>) => {
       state.zoomRequest = action.payload;
       state.lastManualZoomAt = Date.now();
+      state.hasInitialLocationZoom = true;
     },
     setHasInitialLocationZoom: (state, action: PayloadAction<boolean>) => {
       state.hasInitialLocationZoom = action.payload;
@@ -312,15 +386,29 @@ const mapSlice = createSlice({
     },
     setColumnVisibility: (
       state,
-      action: PayloadAction<{ assetId: string; visibleColumns: string[] }>
+      action: PayloadAction<{
+        assetId: string;
+        visibilityKey: string;
+        visibleColumns: string[];
+      }>
     ) => {
-      const { assetId, visibleColumns } = action.payload;
-      state.columnVisibility = { ...state.columnVisibility, [assetId]: visibleColumns };
+      const { assetId, visibilityKey, visibleColumns } = action.payload;
+      const assetPrefix = `${assetId}:`;
+      const nextEntries = Object.entries(state.columnVisibility).filter(
+        ([key]) => !key.startsWith(assetPrefix) || key === visibilityKey
+      );
+      state.columnVisibility = {
+        ...Object.fromEntries(nextEntries),
+        [visibilityKey]: visibleColumns,
+      };
     },
     resetColumnVisibility: (state, action: PayloadAction<{ assetId: string }>) => {
-      const next = { ...state.columnVisibility };
-      delete next[action.payload.assetId];
-      state.columnVisibility = next;
+      const assetPrefix = `${action.payload.assetId}:`;
+      state.columnVisibility = Object.fromEntries(
+        Object.entries(state.columnVisibility).filter(
+          ([key]) => !key.startsWith(assetPrefix)
+        )
+      );
     },
     setFlashFeature: (
       state,
@@ -354,6 +442,17 @@ export const selectActiveThematicLoadCount = createSelector(
     Object.values(thematicLoading).filter((v: any) => v?.isLoading).length
 );
 
+const selectVectorSourceLoadingState = (state: RootState) =>
+  state.map.vectorSourceLoading || {};
+
+export const selectActiveVectorSourceLoadCount = createSelector(
+  [selectVectorSourceLoadingState],
+  (vectorSourceLoading) => Object.values(vectorSourceLoading).filter(Boolean).length
+);
+
+export const selectRasterSourceLoading = (state: RootState) =>
+  state.map.rasterSourceLoading;
+
 export const {
   setSelectedLayers,
   addLayer,
@@ -372,6 +471,8 @@ export const {
   removeLayerProgress,
   setThematicLoading,
   clearThematicLoading,
+  setVectorSourceLoading,
+  setRasterSourceLoading,
   setVectorLayerMetadata,
   updateLayerStyle,
   clearVectorLayerMetadata,
@@ -417,9 +518,9 @@ export const selectIsTableExpanded = createSelector(
   (mapSlice) => mapSlice.isTableExpanded
 );
 
-export const selectActiveTableFile = createSelector(
+export const selectActiveTableAssetId = createSelector(
   [selectMapSlice],
-  (mapSlice) => mapSlice.activeTableFile
+  (mapSlice) => mapSlice.activeTableAssetId
 );
 
 export const selectThematicLayers = createSelector(

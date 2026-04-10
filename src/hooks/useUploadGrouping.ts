@@ -40,12 +40,7 @@ export const useUploadGrouping = (
   const incompleteGroups = preflightGroups.filter(g => !g.is_complete).map(g => g.stem);
   
   const failedDetails = preflightGroups.reduce((acc, g) => {
-    if (!g.is_complete) acc[g.stem] = g.missing.map(m => `Missing ${m}`);
-    return acc;
-  }, {} as Record<string, string[]>);
-
-  const completedGroupNames = preflightGroups.reduce((acc, g) => {
-    acc[g.stem] = g.files;
+    if (!g.is_complete) acc[g.stem] = g.missing;
     return acc;
   }, {} as Record<string, string[]>);
 
@@ -88,6 +83,10 @@ export const useUploadGrouping = (
   ): "validation_failed" | void => {
     const sourceFiles = filesOverride ?? files;
 
+    if (preflightGroups.length === 0 || preflightGroups.some(g => !g.is_complete)) {
+      return "validation_failed";
+    }
+
     // Only upload files that belong to complete groups
     const filesToUpload = sourceFiles.filter(f => {
       // In a real app, we'd match the file to its stem from the preflight response
@@ -120,7 +119,6 @@ export const useUploadGrouping = (
     completeGroups,
     incompleteGroups,
     failedDetails,
-    completedGroupNames,
     missingExts,
     clearFiles,
     startUploadProcess,

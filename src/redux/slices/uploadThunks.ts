@@ -8,8 +8,13 @@ import {
 } from "../../types/upload.types";
 import { rawBasename, extOf } from "../../utils/uploadUtils";
 import { ResumableUploadEngine } from "../../services/ResumableUploadEngine";
-import { calculateOverallProgress, UPLOAD_WEIGHT } from "../../utils/uploadProgress";
-import { resolveUploadFileError } from "../../utils/uploadState";
+import { calculateOverallProgress } from "../../utils/uploadProgress";
+import {
+  deriveRehydratedLoaded,
+  normalizeAssetUploadStatus,
+  PROCESSING_LIKE_ASSET_STATUSES,
+  resolveUploadFileError,
+} from "../../utils/uploadState";
 import { initSession, setSessionState, clearSession, handoffSessionToCatalog } from "./uploadSlice";
 import { setPendingCatalogAction } from "./catalogUiSlice";
 import { type RootState } from "../store";
@@ -43,7 +48,18 @@ interface UploadInstruction {
   already_completed?: boolean;
 }
 
-const MAX_PARALLEL_FILES = 4;
+// GCS uploads go directly to GCS (not through our server), and GCS supports HTTP/2
+// multiplexing, so we're not bound by the browser's per-domain TCP connection limit.
+const MAX_PARALLEL_FILES = 6;
+
+const isGroupedUploadFormat = (cfg?: FormatConfig): boolean => {
+  if (!cfg) return false;
+  return (
+    cfg.required.length > 0 ||
+    (cfg.optional?.length || 0) > 0 ||
+    (cfg.compound?.length || 0) > 0
+  );
+};
 
 // --- Helper: Throttled State Updates ---
 const throttledSetFileProgress = (
@@ -113,7 +129,7 @@ const uploadSingleFile = async (
   const fp = state?.fileProgresses.find(f => f.filename === file.name);
   if (!fp) return;
 
-  const isWeighted = fp.isWeighted || false;
+  const isPrimary = fp.isPrimary || false;
 
   if (instr.already_completed) {
     setFileProgress(dispatch, sessionId, file.name, { status: "completed", loaded: fp.size }, getState);
@@ -124,14 +140,14 @@ const uploadSingleFile = async (
   if (!controllers.has(sessionId)) controllers.set(sessionId, new Map());
   controllers.get(sessionId)!.set(file.name, fileController);
 
-  setFileProgress(dispatch, sessionId, file.name, { status: "uploading", isWeighted }, getState);
+  setFileProgress(dispatch, sessionId, file.name, { status: "uploading", isPrimary }, getState);
 
   const engine = new ResumableUploadEngine(file, instr.upload_url, {
     signal: fileController.signal,
     resumeOffset: instr.resume_offset || 0,
     onProgress: (loaded) => {
-      const newLoaded = isWeighted ? Math.round(loaded * UPLOAD_WEIGHT) : loaded;
-      throttledSetFileProgress(dispatch, sessionId, file.name, { loaded: newLoaded }, getState);
+      // Raw GCS bytes — no weighting. Display % computed at render time.
+      throttledSetFileProgress(dispatch, sessionId, file.name, { loaded }, getState);
     },
   });
 
@@ -143,15 +159,6 @@ const uploadSingleFile = async (
     { signal: fileController.signal },
   );
 
-  const currentState = getState().upload.sessions[sessionId];
-  if (res.data.processing_tasks?.length) {
-    const currentTasks = currentState?.processingTasks || [];
-    dispatch(setSessionState({
-      sessionId,
-      patch: { processingTasks: Array.from(new Set([...currentTasks, ...res.data.processing_tasks])) }
-    }));
-  }
-
   // RACE CONDITION GUARD
   const currentStatus = getState().upload.sessions[sessionId]?.fileProgresses.find(f => f.filename === file.name)?.status;
   if (["failed", "action_required", "completed", "skipped", "cancelled"].includes(currentStatus || "")) {
@@ -162,7 +169,7 @@ const uploadSingleFile = async (
       error: resolveUploadFileError({
         metadata: {
           error_message: res.data.failure_message,
-          validation_error: res.data.failure_message,
+          validation_error: res.data.failure_code,
         },
         fallback: "Validation failed",
       }),
@@ -173,7 +180,7 @@ const uploadSingleFile = async (
       blockingIssues: res.data.blocking_issues,
       metadata: {
         error_message: res.data.failure_message,
-        validation_error: res.data.failure_message,
+        validation_error: res.data.failure_code,
       },
       fallback: "User action required",
     });
@@ -184,8 +191,12 @@ const uploadSingleFile = async (
     }, getState);
   } else {
     const assetReady = res.data.asset_status === "ready";
-    if (isWeighted && !assetReady) {
-      setFileProgress(dispatch, sessionId, file.name, { status: "processing" }, getState);
+    if (isPrimary && !assetReady) {
+      // Upload done — set loaded to full size (raw bytes). Display % comes from task progress.
+      setFileProgress(dispatch, sessionId, file.name, {
+        status: "processing",
+        loaded: fp.size,
+      }, getState);
     } else {
       setFileProgress(dispatch, sessionId, file.name, { status: "completed", loaded: fp.size }, getState);
     }
@@ -242,7 +253,6 @@ export const startUpload = createAsyncThunk(
       patch: {
         uploadPct: 0,
         processingPct: 0,
-        processingTasks: [],
         taskProgresses: {},
         taskStatuses: {},
         taskMeta: {},
@@ -266,10 +276,11 @@ export const startUpload = createAsyncThunk(
         const primaryExts = [cfg?.primaryExt, ...(cfg?.alternatePrimaryExts || [])].map(e => e?.toLowerCase());
         const compoundExts = cfg?.compound || [];
 
+        const shouldGroupByBasename = isGroupedUploadFormat(cfg);
         const groupsByBasename = new Map<string, { files: File[]; filenameOverrides: Map<File, string> }>();
         for (const file of files) {
           const basename = rawBasename(file.name, compoundExts);
-          const key = basename.toLowerCase();
+          const key = shouldGroupByBasename ? basename : file.name;
           if (!groupsByBasename.has(key)) {
             groupsByBasename.set(key, { files: [], filenameOverrides: new Map() });
           }
@@ -283,8 +294,9 @@ export const startUpload = createAsyncThunk(
           isPrimary: boolean;
         }> = [];
 
-        for (const [basename, group] of groupsByBasename) {
+        for (const [, group] of groupsByBasename) {
           const { files: groupFiles, filenameOverrides } = group;
+          const assetName = rawBasename(groupFiles[0].name, compoundExts);
           const filesMeta = groupFiles.map(f => ({
             filename: filenameOverrides.get(f) ?? f.name,
             size_bytes: f.size,
@@ -292,7 +304,7 @@ export const startUpload = createAsyncThunk(
 
           const initRes = await api.post<{ asset_id: string; files: UploadInstruction[] }>(
             "/uploads/init",
-            { session_id: sessionId, name: basename, files: filesMeta, ingestion_type: selectedFormat },
+            { session_id: sessionId, name: assetName, files: filesMeta, ingestion_type: selectedFormat },
           );
 
           const newAssetId = initRes.data.asset_id;
@@ -315,22 +327,17 @@ export const startUpload = createAsyncThunk(
         }
 
         const initialProgresses: FileProgress[] = allInstructions.map(
-          ({ file, instruction: instr, assetId, isPrimary }) => {
-            const isWeighted = isPrimary;
-            let initialLoaded = instr.resume_offset || 0;
-            if (isWeighted) initialLoaded = Math.round(initialLoaded * UPLOAD_WEIGHT);
-            return {
-              filename: file.name,
-              size: file.size,
-              loaded: initialLoaded,
-              status: "pending" as const,
-              uploadId: instr.upload_id,
-              assetId,
-              isResumed: (instr.resume_offset != null && instr.resume_offset > 0),
-              isWeighted,
-              file_format: (instr.file_format as any) || "raw",
-            };
-          },
+          ({ file, instruction: instr, assetId, isPrimary }) => ({
+            filename: file.name,
+            size: file.size,
+            loaded: instr.resume_offset || 0, // raw GCS bytes
+            status: "pending" as const,
+            uploadId: instr.upload_id,
+            assetId,
+            isResumed: (instr.resume_offset != null && instr.resume_offset > 0),
+            isPrimary,
+            file_format: (instr.file_format as any) || "raw",
+          }),
         );
         dispatch(setSessionState({ sessionId, patch: { fileProgresses: initialProgresses, localPhase: "uploading" } }));
 
@@ -455,7 +462,11 @@ export const rehydrateUploadSession = createAsyncThunk(
         const meta = a.metadata || {};
         const isCatalogResume = meta.catalog_handoff_complete === true;
         if (isCatalogResume) return false;
-        return a.status === "processing" || a.status === "action_required" || a.status === "uploading";
+        return (
+          a.status === "action_required" ||
+          a.status === "uploading" ||
+          PROCESSING_LIKE_ASSET_STATUSES.has(a.status)
+        );
       });
 
       if (activeAssets.length === 0) return;
@@ -468,21 +479,27 @@ export const rehydrateUploadSession = createAsyncThunk(
       activeAssets.forEach(asset => {
         assetIds.push(asset.asset_id);
         const meta = asset.metadata || {};
+        const normalizedStatus = normalizeAssetUploadStatus(asset.status, "processing");
         lastFormat = meta.ingestion_type || lastFormat;
         fileProgresses.push({
           filename: asset.asset_name || meta.original_filename || meta.source_filename || asset.asset_id,
           size: meta.total_size || 0,
-          loaded: 0,
-          status: asset.status as any,
+          loaded: deriveRehydratedLoaded(asset.status, meta.total_size || 0),
+          status: normalizedStatus,
           assetId: asset.asset_id,
           error: meta.error_message || meta.validation_error,
+          isPrimary: normalizedStatus === "processing",
+          isResumed: true,
+          file_format: meta.ingestion_type || "raw",
         });
       });
 
       // Determine starting phase based on active assets found
       let phase: UploadPhase = "processing";
       const anyAction = fileProgresses.some(f => f.status === "action_required");
+      const anyUploading = fileProgresses.some(f => f.status === "pending" || f.status === "uploading");
       if (anyAction) phase = "action_required";
+      else if (anyUploading) phase = "uploading";
 
       dispatch(initSession({
         sessionId,
@@ -491,7 +508,8 @@ export const rehydrateUploadSession = createAsyncThunk(
           fileProgresses,
           assetIds,
           selectedFormat: lastFormat,
-          uploadPct: 70, // Start at 70% for processing re-hydration
+          processingPct: 0,
+          uploadPct: calculateOverallProgress(fileProgresses),
         }
       }));
 

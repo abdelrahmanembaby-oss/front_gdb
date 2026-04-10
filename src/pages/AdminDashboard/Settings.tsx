@@ -1,9 +1,9 @@
-import { 
-  Button, 
-  Card, 
-  CardBody, 
-  Input, 
-  Skeleton, 
+import {
+  Button,
+  Card,
+  CardBody,
+  Input,
+  Skeleton,
   Chip,
   Table,
   TableHeader,
@@ -11,16 +11,7 @@ import {
   TableBody,
   TableRow,
   TableCell,
-  Tooltip,
   addToast,
-  Select,
-  SelectItem,
-  Switch,
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
   useDisclosure,
   Drawer,
   DrawerContent,
@@ -29,7 +20,7 @@ import {
 } from "@heroui/react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo } from "react";
-import { FaHome, FaArrowLeft, FaSave, FaSync, FaInfoCircle, FaTerminal, FaRobot, FaMicrochip, FaDatabase, FaPlus, FaTrash, FaCog, FaSearch, FaMoneyBillWave } from "react-icons/fa";
+import { FaHome, FaArrowLeft, FaSave, FaSync, FaInfoCircle, FaTerminal, FaRobot, FaMicrochip, FaDatabase, FaCog, FaSearch, FaMoneyBillWave } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import { usePublicConfig } from "../../hooks/usePublicConfig";
@@ -42,33 +33,15 @@ interface SystemConfig {
   updated_at: string;
 }
 
-interface LLMModelEntry {
-  value: string;
-  display: string;
-  disabled: boolean;
-  internalOnly: boolean;
-  isLocal?: boolean;
-}
-
 export default function AdminDashboardSettings() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { data: publicConfig } = usePublicConfig();
-  const { isOpen: isAddModalOpen, onOpen: onAddModalOpen, onOpenChange: onAddModalOpenChange } = useDisclosure();
-  const { isOpen: isDrawerOpen, onOpen: onDrawerOpen, onOpenChange: onDrawerOpenChange } = useDisclosure();
   const { isOpen: isBillingDrawerOpen, onOpen: onBillingDrawerOpen, onOpenChange: onBillingDrawerOpenChange } = useDisclosure();
-  
+
   const [editingValues, setEditingValues] = useState<Record<string, any>>({});
   const [searchTerm, setSearchTerm] = useState("");
   const [activeBillingConfig, setActiveBillingConfig] = useState<SystemConfig | null>(null);
-  
-  // New Model State for Modal
-  const [newModel, setNewModel] = useState<Partial<LLMModelEntry>>({
-    display: "",
-    value: "",
-    internalOnly: false,
-    disabled: false
-  });
 
   const { data: configs, isLoading, isFetching } = useQuery<SystemConfig[]>({
     queryKey: ["admin-configs"],
@@ -82,8 +55,8 @@ export default function AdminDashboardSettings() {
     if (!configs) return [];
     if (!searchTerm.trim()) return configs;
     const s = searchTerm.toLowerCase();
-    return configs.filter(c => 
-      c.key.toLowerCase().includes(s) || 
+    return configs.filter(c =>
+      c.key.toLowerCase().includes(s) ||
       (c.description || "").toLowerCase().includes(s) ||
       c.category.toLowerCase().includes(s)
     );
@@ -122,13 +95,13 @@ export default function AdminDashboardSettings() {
 
   const renderBillingPricing = (config: SystemConfig) => {
     const data = (editingValues[config.key] || config.value) as Record<string, number>;
-    const isInfra = config.key.includes("infra_fixed_costs");
-    
+    const isInfra = config.key.includes("infra_components");
+
     return (
       <div className="flex flex-col gap-3">
-        <Button 
-          variant="flat" 
-          color={isInfra ? "primary" : "success"} 
+        <Button
+          variant="flat"
+          color={isInfra ? "primary" : "success"}
           onPress={() => {
             setActiveBillingConfig(config);
             onBillingDrawerOpen();
@@ -142,263 +115,15 @@ export default function AdminDashboardSettings() {
     );
   };
 
-  // Specialized Render: AI Model Registry (Option 2: Drawer Management)
-  const renderModelRegistry = (config: SystemConfig) => {
-    const models = (editingValues[config.key] || config.value) as LLMModelEntry[];
-    
-    const updateModelField = (index: number, field: keyof LLMModelEntry, val: any) => {
-      const updatedModels = [...models];
-      updatedModels[index] = { ...updatedModels[index], [field]: val };
-      handleValueChange(config.key, updatedModels);
-    };
-
-    const handleAddFromModal = (onClose: () => void) => {
-      if (!newModel.display || !newModel.value) {
-        addToast({ title: "Validation Error", description: "Name and ID are required", color: "danger" });
-        return;
-      }
-      handleValueChange(config.key, [...models, { ...newModel, disabled: false } as LLMModelEntry]);
-      setNewModel({ display: "", value: "", internalOnly: false });
-      onClose();
-    };
-
-    const removeModel = (index: number) => {
-      const updatedModels = models.filter((_, i) => i !== index);
-      handleValueChange(config.key, updatedModels);
-    };
-
-    const activeCount = models.filter(m => !m.disabled).length;
-
-    return (
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-4">
-           <Button 
-             variant="flat" 
-             color="primary" 
-             onPress={onDrawerOpen}
-             startContent={<FaCog />}
-             className="font-bold"
-           >
-             Manage Model Registry ({models.length} Models)
-           </Button>
-           <div className="flex items-center gap-2">
-             <Chip size="sm" color="success" variant="flat">{activeCount} Active</Chip>
-             <Chip size="sm" color="default" variant="flat">{models.length - activeCount} Disabled</Chip>
-           </div>
-        </div>
-
-        {/* Side Drawer for Model Management */}
-        <Drawer 
-          isOpen={isDrawerOpen} 
-          onOpenChange={onDrawerOpenChange}
-          size="2xl"
-          backdrop="blur"
-        >
-          <DrawerContent>
-            {(onClose) => (
-              <>
-                <DrawerHeader className="border-b border-slate-100 flex items-center justify-between pr-8">
-                  <div className="flex items-center gap-2">
-                    <FaRobot className="text-blue-500" />
-                    <span className="text-xl font-bold">AI Model Registry</span>
-                  </div>
-                  <Button 
-                    size="sm" 
-                    color="primary" 
-                    startContent={<FaPlus />}
-                    onPress={onAddModalOpen}
-                  >
-                    Register New Model
-                  </Button>
-                </DrawerHeader>
-                <DrawerBody className="p-0 overflow-hidden flex flex-col">
-                  <div className="flex-1 overflow-y-auto p-6">
-                    <div className="space-y-4">
-                      {models.map((model, index) => (
-                        <Card key={`${model.value}-${index}`} className="border border-slate-200 shadow-sm overflow-visible">
-                          <CardBody className="p-4 flex flex-row items-center gap-4">
-                            <div className="flex-1 grid grid-cols-2 gap-4">
-                              <div className="space-y-1">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase">Display Name</span>
-                                <Input 
-                                  size="sm" 
-                                  variant="bordered"
-                                  value={model.display} 
-                                  onChange={(e) => updateModelField(index, "display", e.target.value)}
-                                  className="font-bold"
-                                />
-                              </div>
-                              <div className="space-y-1">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase">Provider ID</span>
-                                <Input 
-                                  size="sm" 
-                                  variant="flat"
-                                  value={model.value} 
-                                  onChange={(e) => updateModelField(index, "value", e.target.value)}
-                                  className="font-mono text-[11px]"
-                                />
-                              </div>
-                              <div className="space-y-1">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase">Visibility Role</span>
-                                <Select 
-                                  size="sm" 
-                                  variant="bordered"
-                                  selectedKeys={[model.internalOnly ? "internal" : "public"]}
-                                  onSelectionChange={(keys) => updateModelField(index, "internalOnly", Array.from(keys)[0] === "internal")}
-                                >
-                                  <SelectItem key="public">Public (Main Chat)</SelectItem>
-                                  <SelectItem key="internal">Internal (Utility Tasks)</SelectItem>
-                                </Select>
-                              </div>
-                              <div className="flex items-center justify-between pt-4">
-                                <div className="flex items-center gap-3">
-                                  <Switch 
-                                    size="sm"
-                                    isSelected={!model.disabled}
-                                    onValueChange={(val) => updateModelField(index, "disabled", !val)}
-                                  />
-                                  <span className={`text-[11px] font-bold uppercase ${!model.disabled ? "text-green-600" : "text-slate-400"}`}>
-                                    {!model.disabled ? "Online" : "Offline"}
-                                  </span>
-                                </div>
-                                <Button 
-                                  isIconOnly 
-                                  size="sm" 
-                                  color="danger" 
-                                  variant="light"
-                                  onPress={() => removeModel(index)}
-                                >
-                                  <FaTrash />
-                                </Button>
-                              </div>
-                            </div>
-                          </CardBody>
-                        </Card>
-                      ))}
-                    </div>
-                  </div>
-                  
-                  <div className="p-6 border-t border-slate-100 bg-slate-50 flex justify-between items-center shrink-0">
-                    <p className="text-xs text-slate-500 italic max-w-sm">
-                      Note: Changes here must be saved to the system config to take effect globally.
-                    </p>
-                    <div className="flex gap-3">
-                      <Button variant="bordered" onPress={onClose}>
-                        Close Panel
-                      </Button>
-                      <Button 
-                        color="primary" 
-                        className="px-8 shadow-md"
-                        startContent={<FaSave />}
-                        isDisabled={editingValues[config.key] === undefined || updateMutation.isPending}
-                        onPress={() => {
-                          saveSetting(config.key);
-                          onClose();
-                        }}
-                      >
-                        Apply Registry
-                      </Button>
-                    </div>
-                  </div>
-                </DrawerBody>
-              </>
-            )}
-          </DrawerContent>
-        </Drawer>
-
-        {/* Modal for Adding New Model */}
-        <Modal isOpen={isAddModalOpen} onOpenChange={onAddModalOpenChange} placement="center" backdrop="blur" className="z-[200]">
-          <ModalContent>
-            {(onClose) => (
-              <>
-                <ModalHeader className="flex flex-col gap-1">Register New LLM</ModalHeader>
-                <ModalBody className="space-y-4">
-                  <Input
-                    label="Display Name"
-                    placeholder="e.g. GPT 4.5 Turbo"
-                    variant="bordered"
-                    value={newModel.display}
-                    onValueChange={(v) => setNewModel(prev => ({ ...prev, display: v }))}
-                  />
-                  <Input
-                    label="Internal Value (ID)"
-                    placeholder="e.g. openai:gpt-4.5-turbo"
-                    variant="bordered"
-                    description="Format: provider:model-id"
-                    value={newModel.value}
-                    onValueChange={(v) => setNewModel(prev => ({ ...prev, value: v }))}
-                  />
-                  <Select 
-                    label="Visibility"
-                    variant="bordered"
-                    selectedKeys={[newModel.internalOnly ? "internal" : "public"]}
-                    onSelectionChange={(keys) => setNewModel(prev => ({ ...prev, internalOnly: Array.from(keys)[0] === "internal" }))}
-                  >
-                    <SelectItem key="public">Public (Main Agent)</SelectItem>
-                    <SelectItem key="internal">Internal (Utility Tasks)</SelectItem>
-                  </Select>
-                </ModalBody>
-                <ModalFooter>
-                  <Button color="danger" variant="light" onPress={onClose}>
-                    Cancel
-                  </Button>
-                  <Button color="primary" onPress={() => handleAddFromModal(onClose)}>
-                    Add to Registry
-                  </Button>
-                </ModalFooter>
-              </>
-            )}
-          </ModalContent>
-        </Modal>
-      </div>
-    );
-  };
-
-  // Specialized Render: Default Model Selector
-  const renderModelSelector = (config: SystemConfig) => {
-    const registry = configs?.find(c => c.key === "ai.supported_models")?.value as LLMModelEntry[] || [];
-    const currentValue = editingValues[config.key] || config.value;
-
-    return (
-      <div className="flex items-center gap-2">
-        <Select 
-          size="sm"
-          className="max-w-xs"
-          variant="bordered"
-          selectedKeys={[currentValue]}
-          onSelectionChange={(keys) => handleValueChange(config.key, Array.from(keys)[0])}
-        >
-          {registry.map((m) => (
-            <SelectItem key={m.value} textValue={m.display}>
-              {m.display} ({(m.value.split(":")[0] || "unknown").toUpperCase()})
-            </SelectItem>
-          ))}
-        </Select>
-        <Button
-          isIconOnly
-          size="sm"
-          color="primary"
-          variant="flat"
-          isDisabled={editingValues[config.key] === undefined || updateMutation.isPending}
-          onPress={() => saveSetting(config.key)}
-        >
-          <FaSave />
-        </Button>
-      </div>
-    );
-  };
-
   const renderValueInput = (config: SystemConfig) => {
-    if (config.key === "ai.supported_models") return renderModelRegistry(config);
-    if (config.key === "ai.default_model" || config.key === "ai.utility_model") return renderModelSelector(config);
-    if (config.key === "billing.pricing_rates" || config.key === "billing.infra_fixed_costs") return renderBillingPricing(config);
+    if (config.key === "billing.pricing_rates" || config.key === "billing.infra_components") return renderBillingPricing(config);
 
-    const currentValue = editingValues[config.key] !== undefined 
-      ? editingValues[config.key] 
+    const currentValue = editingValues[config.key] !== undefined
+      ? editingValues[config.key]
       : config.value;
-    
-    const displayValue = typeof currentValue === 'object' 
-      ? JSON.stringify(currentValue) 
+
+    const displayValue = typeof currentValue === 'object'
+      ? JSON.stringify(currentValue)
       : String(currentValue);
 
     return (
@@ -409,7 +134,6 @@ export default function AdminDashboardSettings() {
           value={displayValue}
           onChange={(e) => {
             let val: any = e.target.value;
-            // Auto-cast numbers for known numeric settings
             if (config.key.includes("storage") || config.key.includes("file_upload_size") || config.key.includes("sessions") || config.key.includes("rate") || config.key.includes("tokens") || config.key.includes("chars") || config.key.includes("iterations") || config.key.includes("messages")) {
                if (!isNaN(Number(val)) && val.trim() !== "") val = Number(val);
             }
@@ -442,7 +166,7 @@ export default function AdminDashboardSettings() {
     }
   };
 
-  const categories = useMemo(() => 
+  const categories = useMemo(() =>
     Array.from(new Set(filteredConfigs.map(c => c.category))),
   [filteredConfigs]);
 
@@ -467,9 +191,9 @@ export default function AdminDashboardSettings() {
                     onPress={() => navigate("/admindashboard")}
                     variant="flat"
                     size="sm"
-                    className="bg-white shadow-sm border border-slate-200"
+                    className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
                   >
-                    Back
+                    Back to Dashboard
                   </Button>
                 </div>
                 <h1 className="text-4xl font-bold text-slate-800">
@@ -480,7 +204,7 @@ export default function AdminDashboardSettings() {
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <Input 
+                <Input
                   placeholder="Search settings..."
                   variant="bordered"
                   className="w-72 bg-white rounded-xl shadow-sm"
@@ -526,7 +250,7 @@ export default function AdminDashboardSettings() {
 
                 <Card className="shadow-sm border border-slate-200 overflow-hidden">
                   <CardBody className="p-0">
-                    <Table 
+                    <Table
                       aria-label={`Settings for ${category}`}
                       classNames={{
                         wrapper: "shadow-none border-none",
@@ -578,7 +302,6 @@ export default function AdminDashboardSettings() {
           </div>
         )}
 
-        {/* Global Action Warning */}
         <div className="mt-12 p-6 bg-amber-50 border border-amber-200 rounded-2xl flex items-start gap-4">
           <div className="bg-amber-100 p-3 rounded-xl">
             <FaTerminal className="text-amber-600" size={24} />
@@ -586,7 +309,7 @@ export default function AdminDashboardSettings() {
           <div>
             <h3 className="font-bold text-amber-800 mb-1">Operational Note</h3>
             <p className="text-amber-700 text-sm leading-relaxed max-w-3xl">
-              Changes to system configurations take effect immediately across all workers and API instances. 
+              Changes to system configurations take effect immediately across all workers and API instances.
               Rate limits and LLM settings are cached for 1 hour but can be force-refreshed by restarting the services.
               Use caution when modifying <strong>quota</strong> settings as they impact active user sessions.
             </p>
@@ -594,8 +317,8 @@ export default function AdminDashboardSettings() {
         </div>
 
         {/* Billing Drawer */}
-        <Drawer 
-          isOpen={isBillingDrawerOpen} 
+        <Drawer
+          isOpen={isBillingDrawerOpen}
           onOpenChange={onBillingDrawerOpenChange}
           size="xl"
           backdrop="blur"
@@ -605,7 +328,7 @@ export default function AdminDashboardSettings() {
               if (!activeBillingConfig) return null;
               const config = activeBillingConfig;
               const data = (editingValues[config.key] || config.value) as Record<string, number>;
-              const isInfra = config.key.includes("infra_fixed_costs");
+              const isInfra = config.key.includes("infra_components");
 
               const updateVal = (rateKey: string, val: string) => {
                 const numVal = parseFloat(val);
@@ -626,12 +349,12 @@ export default function AdminDashboardSettings() {
                   </DrawerHeader>
                   <DrawerBody className="space-y-6 py-6">
                     <p className="text-sm text-slate-500 bg-blue-50 p-4 rounded-xl border border-blue-100">
-                      {isInfra 
+                      {isInfra
                         ? "Set the total monthly cost for your core infrastructure. These values are divided by active users for cost attribution."
                         : "Set canonical unit rates for consumption. These values are used platform-wide for cost estimation and reporting."
                       }
                     </p>
-                    
+
                     <div className="grid grid-cols-1 gap-4">
                       {Object.entries(data).map(([rateKey, value]) => (
                         <Card key={rateKey} className="border border-slate-200 shadow-none">
@@ -641,14 +364,15 @@ export default function AdminDashboardSettings() {
                               <span className="text-[10px] font-bold text-[#2C798C] uppercase">
                                 {publicConfig?.resource_units?.[rateKey] || "per unit"}
                               </span>
-                            </div>                            <div className="flex items-center gap-2">
+                            </div>
+                            <div className="flex items-center gap-2">
                               <span className="text-slate-400 font-bold">$</span>
-                              <Input 
-                                size="sm" 
+                              <Input
+                                size="sm"
                                 type="number"
                                 step="0.00001"
                                 variant="bordered"
-                                value={String(value)} 
+                                value={String(value)}
                                 onChange={(e) => updateVal(rateKey, e.target.value)}
                                 className="w-32 font-bold"
                               />
@@ -660,8 +384,8 @@ export default function AdminDashboardSettings() {
                   </DrawerBody>
                   <div className="p-6 border-t border-slate-100 bg-slate-50 flex justify-end gap-3">
                     <Button variant="bordered" onPress={onClose}>Cancel</Button>
-                    <Button 
-                      color={isInfra ? "primary" : "success"} 
+                    <Button
+                      color={isInfra ? "primary" : "success"}
                       className="px-8 shadow-md font-bold"
                       startContent={<FaSave />}
                       isDisabled={editingValues[config.key] === undefined || updateMutation.isPending}

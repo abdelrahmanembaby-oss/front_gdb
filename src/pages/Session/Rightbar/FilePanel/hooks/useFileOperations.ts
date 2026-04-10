@@ -6,17 +6,18 @@ import {
   closeTableForAsset,
   setIsExpanded,
   setSelectedLayers,
+  updateThematicLayerConfig,
 } from "../../../../../redux/slices/mapSlice";
 import { assignCrs, renameAsset } from "../../../../../redux/slices/uploadThunks";
 import type { SessionFile } from "../../../../../types/session.types";
-import type { MapLayer } from "../../../../../types/map.types";
+import type { MapLayer, MapConfig } from "../../../../../types/map.types";
 import { LayerType } from "@/constants/layerTypes";
 import { queryKeys } from "@/utils/queryKeys";
 
 export const useFileOperations = (
   sessionId: string | undefined,
   selectedLayers: MapLayer[],
-  activeTableFile: SessionFile | null
+  activeTableAssetId: string | null
 ) => {
   const queryClient = useQueryClient();
   const dispatch = useDispatch();
@@ -39,7 +40,7 @@ export const useFileOperations = (
         dispatch(setSelectedLayers(newSelectedLayers));
         dispatch(setIsExpanded(!!newSelectedLayers.length));
       }
-      if (activeTableFile?.asset_id === file.asset_id) {
+      if (activeTableAssetId === file.asset_id) {
         dispatch(closeTableForAsset(file.asset_id));
       }
 
@@ -101,6 +102,46 @@ export const useFileOperations = (
     }
   };
 
+  const handleRenameMap = async (mapConfig: MapConfig, newName: string) => {
+    if (!sessionId) return;
+    const trimmed = newName.trim();
+    if (!trimmed) {
+      addToast({ title: "Name cannot be empty", color: "danger" });
+      return;
+    }
+    try {
+      await api.patch(
+        `/visualizations/maps/config/${mapConfig.id}`,
+        { name: trimmed },
+        { params: { session_id: sessionId } }
+      );
+
+      // Invalidate the thematic maps query
+      queryClient.invalidateQueries({ queryKey: queryKeys.thematicMaps(sessionId) });
+
+      // Update Redux state if it's currently selected
+      const isSelected = selectedLayers.some(
+        (l) => l.layerType === LayerType.THEMATIC && l.mapConfig?.id === mapConfig.id
+      );
+      if (isSelected) {
+        dispatch(
+          setSelectedLayers(
+            selectedLayers.map((layer) =>
+              layer.layerType === LayerType.THEMATIC && layer.mapConfig?.id === mapConfig.id
+                ? { ...layer, name: trimmed, mapConfig: { ...layer.mapConfig!, name: trimmed } }
+                : layer
+            )
+          )
+        );
+      }
+
+      addToast({ title: "Map Renamed", color: "success" });
+    } catch (err) {
+      console.error(err);
+      addToast({ title: "Failed to rename map", color: "danger" });
+    }
+  };
+
   const handleAssignCrs = async (file: SessionFile, crs: string) => {
     if (!sessionId) return;
     const trimmed = crs.trim();
@@ -122,5 +163,5 @@ export const useFileOperations = (
     }
   };
 
-  return { handleDelete, handleRename, handleAssignCrs };
+  return { handleDelete, handleRename, handleRenameMap, handleAssignCrs };
 };

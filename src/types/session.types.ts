@@ -15,6 +15,7 @@ export type BlockingIssue = {
 
 export type SessionFile = {
   name: string;
+  display_name?: string;
   asset_id: string;
   kind: string;
   size: string;
@@ -24,7 +25,7 @@ export type SessionFile = {
   status?: string;
   blocking_issues?: BlockingIssue[];
   metadata?: Record<string, any>;
-  is_logical?: boolean;
+  can_map?: boolean;
   asset_role?: string;
   root_asset_id?: string;
   parent_asset_id?: string;

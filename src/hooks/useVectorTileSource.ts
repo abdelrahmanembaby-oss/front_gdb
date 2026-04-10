@@ -50,14 +50,21 @@ export const useVectorTileSource = (assetId?: string, sessionId?: string, filena
       let vectorUrl = tokenData.url;
 
       // 3. Extract metadata directly from response
-      let detectedGeometry = rawMetadata.geometry_type || rawMetadata.kind || "Polygon";
+      const getFirstGeom = (m: any) => {
+        if (Array.isArray(m.geometry_types) && m.geometry_types.length > 0) return m.geometry_types[0];
+        if (typeof m.geometry_type === 'string') return m.geometry_type;
+        return null;
+      };
+
+      let detectedGeometry = getFirstGeom(rawMetadata) || rawMetadata.kind || "Polygon";
       let minzoom = rawMetadata.minzoom;
       let maxzoom = rawMetadata.maxzoom;
 
       // Fallback for rich layers array (common in vector metadata).
       if (Array.isArray(rawMetadata.layers) && rawMetadata.layers.length > 0) {
         const firstLayer = rawMetadata.layers[0];
-        if (!rawMetadata.geometry_type && firstLayer.geometry_type) detectedGeometry = firstLayer.geometry_type;
+        const layerGeom = getFirstGeom(firstLayer);
+        if (!getFirstGeom(rawMetadata) && layerGeom) detectedGeometry = layerGeom;
         if (minzoom === undefined) minzoom = firstLayer.minzoom;
         if (maxzoom === undefined) maxzoom = firstLayer.maxzoom;
       }

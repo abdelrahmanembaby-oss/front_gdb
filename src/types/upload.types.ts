@@ -38,7 +38,7 @@ export interface FileProgress {
   assetId?: string; // Added: Asset ID for task tracking (replaces filename-based lookup)
   isResumed?: boolean; // Added: To accurately show "Resuming" UI without flicker
   error?: string;
-  isWeighted?: boolean; // Track if file uses 70/30 weighted progress
+  isPrimary?: boolean; // True for the primary file driving progress (not sidecars)
   file_format?: string; // File format: "geoparquet", "cog", etc.
 }
 
@@ -47,8 +47,7 @@ export interface UploadSessionState {
   assetIds: string[]; // Asset IDs known after /uploads/init — drives server-derived phase
   uploadPct: number;
   processingPct: number; // Added: 0-100 for background tasks
-  processingTasks: string[]; // Changed from number[] to string[] (Task UUIDs)
-  taskProgresses: Record<string, number>; // Changed from number to string key
+  taskProgresses: Record<string, number>;
   taskStatuses: Record<string, string>; // Changed from number to string key
   taskMeta?: Record<string, {
     assetId?: string;

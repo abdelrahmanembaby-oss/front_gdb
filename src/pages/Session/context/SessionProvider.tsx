@@ -129,12 +129,6 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     (targetSessionId: string) => messagesBySessionRef.current[targetSessionId] || [],
     []
   );
-  const getSessionName = useCallback(
-    (targetSessionId: string) =>
-      sessions?.find((s) => s.session_id === targetSessionId)?.name,
-    [sessions]
-  );
-
   const {
     streamResponse,
     isStreaming,
@@ -145,7 +139,6 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     updateSessionMessages,
     getSessionMessages,
     getCurrentSessionId,
-    getSessionName,
     onComplete: onStreamComplete,
   });
 

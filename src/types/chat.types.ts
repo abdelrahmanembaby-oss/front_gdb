@@ -2,15 +2,21 @@
  * Chat and message-related types
  */
 
+export type SubagentState = {
+  active: boolean;
+  step: string;
+  searchQuery?: string;
+};
+
 export type ToolCall = {
   name: string;
   args: Record<string, any>;
   id: string;
+  subagentState?: SubagentState;
 };
 
 export type MessagePhase =
   | "thinking"
-  | "reasoning"
   | "tool_running"
   | "streaming"
   | "done"
@@ -21,7 +27,6 @@ export type Message = {
   type: "human" | "ai" | "tool";
   content: string | Array<{ type: string; text: string }>;
   phase?: MessagePhase;
-  reasoning?: string | null;
   selected_model?: string | null;
   routing_category?: string | null;
   routing_reasoning?: string | null;
@@ -43,6 +48,7 @@ export type TaskStep = {
   step_name: string;
   status: "pending" | "progress" | "success" | "failure";
   message: string;
+  percent?: number | null;
 };
 
 export type ChatRequest = {

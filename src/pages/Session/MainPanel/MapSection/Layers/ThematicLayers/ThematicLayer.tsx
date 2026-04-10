@@ -7,12 +7,22 @@ import { useDispatch, useSelector } from "react-redux";
 import { clearThematicLoading, setThematicLoading, selectSelectedFeatureFidsByAsset } from "@/redux/slices/mapSlice";
 import { useParams } from "react-router-dom";
 import type { MapLayer } from "@/types/map.types";
+import { SELECTION_COLOR } from "@/utils/colors";
 
 interface ThematicLayerProps {
   layer: MapLayer;
 }
 
-const SELECTED_COLOR = "#ffb200";
+const SELECTED_COLOR = SELECTION_COLOR;
+
+const buildJoinDataQueryKey = (mapConfig: NonNullable<MapLayer["mapConfig"]>) => [
+  "join-data",
+  mapConfig.asset_id,
+  mapConfig.column,
+  (mapConfig.map_type || mapConfig.legend?.type || "binned").toLowerCase(),
+  (mapConfig.normalize_mode || mapConfig.legend?.normalize_mode || "none").toLowerCase(),
+  mapConfig.normalize_by || mapConfig.legend?.normalize_by || null,
+] as const;
 
 const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   const { mapConfig } = layer;
@@ -30,6 +40,7 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   if (!mapConfig?.id) return null;
 
   const { id, maplibre, data_url, join_field = "griidai_fid", asset_id } = mapConfig;
+  const joinDataQueryKey = useMemo(() => buildJoinDataQueryKey(mapConfig), [mapConfig]);
   const selectedFids = useMemo(() => {
     if (!asset_id) return [] as string[];
     return selectedFeatureFidsByAsset?.[asset_id] || [];
@@ -42,6 +53,7 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
     if (!map) return;
     const onStyleLoad = () => {
       appliedRef.current = null;
+      appliedStateRef.current = new Map(); // clear so delta detection forces full re-application
       setStyleTick(t => t + 1);
     };
     map.on("style.load", onStyleLoad);
@@ -61,7 +73,7 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
 
   // 2. Fetch Analytical Data for Join (if using Feature State)
   const { data: joinData, isLoading: loadingData, dataUpdatedAt } = useQuery({
-    queryKey: ["join-data", asset_id, mapConfig.column, mapConfig.id],
+    queryKey: joinDataQueryKey,
     queryFn: async ({ signal }) => {
       if (!data_url) return null;
       const { data } = await api.get(data_url, { signal });
@@ -107,28 +119,51 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
       maplibre?.layers?.[0]?.["source-layer"] ||
       "default";
 
-    const prev = prevSelectedByLayerRef.current[sourceLayer] || new Set<string>();
     const next = new Set((selectedFids || []).map(String));
 
-    prev.forEach((fid) => {
-      if (!next.has(fid)) {
-        try {
-          map.setFeatureState({ source: id, sourceLayer, id: coerceFeatureId(fid) }, { selected: false });
-        } catch {}
-      }
-    });
+    const applySelectionState = () => {
+      const prev = prevSelectedByLayerRef.current[sourceLayer] || new Set<string>();
 
-    next.forEach((fid) => {
-      if (!prev.has(fid)) {
-        try {
-          map.setFeatureState({ source: id, sourceLayer, id: coerceFeatureId(fid) }, { selected: true });
-        } catch {}
-      }
-    });
+      prev.forEach((fid) => {
+        if (!next.has(fid)) {
+          try {
+            map.setFeatureState({ source: id, sourceLayer, id: coerceFeatureId(fid) }, { selected: false });
+          } catch {}
+        }
+      });
 
-    prevSelectedByLayerRef.current[sourceLayer] = new Set(next);
+      next.forEach((fid) => {
+        if (!prev.has(fid)) {
+          try {
+            map.setFeatureState({ source: id, sourceLayer, id: coerceFeatureId(fid) }, { selected: true });
+          } catch {}
+        }
+      });
+
+      prevSelectedByLayerRef.current[sourceLayer] = new Set(next);
+    };
+
+    // If source is already registered, apply immediately; otherwise wait for it
+    let applied = false;
+    if (map.getSource(id)) {
+      applySelectionState();
+      applied = true;
+    }
+
+    const onSourceData = (e: any) => {
+      if (!applied && e.sourceId === id && map.getSource(id)) {
+        applied = true;
+        map.off("sourcedata", onSourceData);
+        applySelectionState();
+      }
+    };
+
+    if (!applied) {
+      map.on("sourcedata", onSourceData);
+    }
 
     return () => {
+      map.off("sourcedata", onSourceData);
       const current = prevSelectedByLayerRef.current[sourceLayer] || new Set<string>();
       current.forEach((fid) => {
         try {

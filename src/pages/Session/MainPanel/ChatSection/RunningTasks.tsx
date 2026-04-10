@@ -51,6 +51,75 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
   const { subscribe, streamStatus } = useSSE();
   const queryClient = useQueryClient();
 
+  const finalizeInlineSteps = useCallback((taskId: string, terminalStatus: string) => {
+    const prev = inlineStepsRef.current;
+    const taskSteps = prev[taskId];
+    if (!taskSteps) return;
+
+    let changed = false;
+    const finalizedEntries = Object.entries(taskSteps).map(([stepId, step]) => {
+      if (step.status !== "progress") return [stepId, step] as const;
+      changed = true;
+      return [
+        stepId,
+        {
+          ...step,
+          status: terminalStatus === TaskStatus.SUCCESS ? "success" : "failure",
+        },
+      ] as const;
+    });
+
+    if (!changed) return;
+
+    const updated: StepMap = {
+      ...prev,
+      [taskId]: Object.fromEntries(finalizedEntries),
+    };
+    inlineStepsRef.current = updated;
+    setInlineSteps(updated);
+  }, []);
+
+  const advanceInlinePhase = useCallback((taskId: string, stepId: string, stepName: string, message: string, percent?: number | null) => {
+    const prev = inlineStepsRef.current;
+    const currentSteps = prev[taskId] ?? {};
+    const updatedTaskSteps: Record<string, TaskStep> = {};
+
+    Object.entries(currentSteps).forEach(([existingId, step]) => {
+      updatedTaskSteps[existingId] =
+        step.status === "progress" && existingId !== stepId
+          ? { ...step, status: "success" }
+          : step;
+    });
+
+    updatedTaskSteps[stepId] = {
+      step_id: stepId,
+      step_name: stepName,
+      status: "progress",
+      message,
+      percent,
+    };
+
+    const updated: StepMap = {
+      ...prev,
+      [taskId]: updatedTaskSteps,
+    };
+    inlineStepsRef.current = updated;
+    setInlineSteps(updated);
+  }, []);
+
+  const updateInlineStep = useCallback((taskId: string, stepId: string, stepName: string, status: TaskStep["status"], message: string, percent?: number | null) => {
+    const prev = inlineStepsRef.current;
+    const updated: StepMap = {
+      ...prev,
+      [taskId]: {
+        ...(prev[taskId] ?? {}),
+        [stepId]: { step_id: stepId, step_name: stepName, status, message, percent },
+      },
+    };
+    inlineStepsRef.current = updated;
+    setInlineSteps(updated);
+  }, []);
+
   const clearFallback = (taskId: string) => {
     if (fallbackTimersRef.current[taskId]) {
       clearTimeout(fallbackTimersRef.current[taskId]);
@@ -79,7 +148,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
 
       switch (msg.event_type) {
         case SSEEventType.TASK_STEP: {
-          const { task_id, step_id, step_name, status, message } = data;
+          const { task_id, step_id, step_name, status, message, percent } = data;
           if (!task_id || !step_id) break;
 
           // Record arrival order for this step (first time only)
@@ -95,16 +164,11 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
             setOrderMap(updatedOrder);
           }
 
-          const prev = inlineStepsRef.current;
-          const updated: StepMap = {
-            ...prev,
-            [task_id]: {
-              ...(prev[task_id] ?? {}),
-              [step_id]: { step_id, step_name, status, message },
-            },
-          };
-          inlineStepsRef.current = updated;
-          setInlineSteps(updated);
+          if (status && status !== "progress") {
+            updateInlineStep(task_id, step_id, step_name, status, message, percent);
+          } else {
+            advanceInlinePhase(task_id, step_id, step_name, message, percent);
+          }
           break;
         }
 
@@ -128,6 +192,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
           }
 
           if (![TaskStatus.PENDING, TaskStatus.PROGRESS, TaskStatus.CANCELLED].includes(task.status)) {
+            finalizeInlineSteps(task.task_id, task.status);
             dispatch(startProcessing(task.task_id));
 
             // 30s hard fallback if AGENT_TASK_COMPLETED never arrives
@@ -197,8 +262,12 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
         }
 
         case "on_tool_start": {
+          // An inline tool during a resume means the agent is now producing visible
+          // activity. Clear both "resuming" and "task_complete" phase cards because
+          // AGENT_RESUME_STARTED and on_tool_start can arrive in the same SSE batch —
+          // the ref may still show "task_complete" if the Redux update hasn't flushed yet.
           Object.entries(processingTasksRef.current).forEach(([taskId, phase]) => {
-            if (phase === "resuming") {
+            if (phase === "resuming" || phase === "task_complete") {
               clearFallback(taskId);
               dispatch(finishProcessing(taskId));
             }
@@ -210,12 +279,64 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
           break;
       }
     },
-    [dispatch, sessionId, queryClient]
+    [advanceInlinePhase, dispatch, finalizeInlineSteps, sessionId, queryClient, updateInlineStep]
   );
 
   useEffect(() => {
     return subscribe(handleSSEMessage);
   }, [subscribe, handleSSEMessage]);
+
+  useEffect(() => {
+    let inlineChanged = false;
+    let orderChanged = false;
+
+    const prevInlineSteps = inlineStepsRef.current;
+    const prevOrderMap = orderMapRef.current;
+    const nextInlineSteps: StepMap = { ...prevInlineSteps };
+    const nextOrderMap: OrderMap = { ...prevOrderMap };
+    const nextCounters: Record<string, number> = { ...orderCounterRef.current };
+
+    tasks.forEach((task) => {
+      const cachedSteps = task.inline_steps ?? [];
+      if (!cachedSteps.length) return;
+
+      const hasLiveSteps = Object.keys(prevInlineSteps[task.task_id] ?? {}).length > 0;
+      if (hasLiveSteps) return;
+
+      const orderedSteps = [...cachedSteps].sort((a, b) => a.order - b.order);
+      nextInlineSteps[task.task_id] = Object.fromEntries(
+        orderedSteps.map((step) => [
+          step.step_id,
+          {
+            step_id: step.step_id,
+            step_name: step.step_name,
+            status: step.status,
+            message: step.message,
+            percent: step.percent,
+          },
+        ])
+      );
+      nextOrderMap[task.task_id] = Object.fromEntries(
+        orderedSteps.map((step) => [step.step_id, step.order])
+      );
+      nextCounters[task.task_id] = Math.max(
+        nextCounters[task.task_id] ?? 0,
+        orderedSteps.length
+      );
+      inlineChanged = true;
+      orderChanged = true;
+    });
+
+    if (inlineChanged) {
+      inlineStepsRef.current = nextInlineSteps;
+      setInlineSteps(nextInlineSteps);
+    }
+    if (orderChanged) {
+      orderMapRef.current = nextOrderMap;
+      setOrderMap(nextOrderMap);
+      orderCounterRef.current = nextCounters;
+    }
+  }, [tasks]);
 
   useEffect(() => {
     const timers = fallbackTimersRef.current;

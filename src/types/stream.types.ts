@@ -94,24 +94,10 @@ export interface ErrorEvent extends BaseStreamingEvent {
 }
 
 /**
- * Reasoning block event (OpenAI o-series, Anthropic thinking).
- * Emitted token-by-token before text chunks for the same run_id.
- */
-export interface AgentReasoningEvent extends BaseStreamingEvent {
-  event_type: "on_agent_reasoning";
-  data: {
-    run_id: string;
-    chunk: string;
-    created_at?: string;
-  };
-}
-
-/**
  * Unified event type.
  */
 export type StreamEvent =
   | ChatStreamEvent
-  | AgentReasoningEvent
   | ToolStartEvent
   | ToolEndEvent
   | AnalystMetaEvent
@@ -129,7 +115,6 @@ export interface UseStreamingProps {
   ) => void;
   getSessionMessages: (sessionId: string) => Message[];
   getCurrentSessionId: () => string | undefined;
-  getSessionName?: (sessionId: string) => string | undefined;
   onComplete?: (sessionId: string) => void;
 }
 
