@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import api from "../axios/Axios";
 import type { Message, MessagePhase, ToolCall } from "../types/chat.types";
+import { selectSelectedProvider } from "../redux/slices/sessionSlice";
 import type {
   StreamEvent,
   UseStreamingProps,
@@ -18,8 +19,6 @@ type SessionStreamingState = {
   pendingToolCalls: Set<string>;
   customResponseTimer: number | null;
   pendingEnd: boolean;
-  suppressReasoningPlaceholder: boolean;
-  pendingReasoning: string;
   preResumeMessageCount: number;
 };
 
@@ -30,14 +29,12 @@ const createSessionStreamingState = (): SessionStreamingState => ({
   pendingToolCalls: new Set<string>(),
   customResponseTimer: null,
   pendingEnd: false,
-  suppressReasoningPlaceholder: false,
-  pendingReasoning: "",
   preResumeMessageCount: 0,
 });
 
 const phaseFlags = (phase: MessagePhase) => ({
   phase,
-  isStreaming: phase === "thinking" || phase === "reasoning" || phase === "streaming",
+  isStreaming: phase === "thinking" || phase === "streaming",
   isAnalyzing: phase === "tool_running",
 });
 
@@ -50,6 +47,7 @@ export const useStreaming = ({
   const [streamingBySession, setStreamingBySession] = useState<Record<string, boolean>>({});
   const streamingStateRef = useRef<Map<string, SessionStreamingState>>(new Map());
   const { subscribe, isConnected } = useSSE();
+  const selectedProvider = useSelector(selectSelectedProvider);
   
   // Track connection state in a ref to check from within async callbacks
   const isConnectedRef = useRef(isConnected);
@@ -152,13 +150,6 @@ export const useStreaming = ({
   const finalizeStream = useCallback(
     async (sessionId: string) => {
       const state = getSessionState(sessionId);
-      const shouldRecoverResumedResponse =
-        state.suppressReasoningPlaceholder && !state.currentMessageId;
-      const preResumeMessageCount = state.preResumeMessageCount;
-
-      if (shouldRecoverResumedResponse) {
-        await recoverResumedResponse(sessionId, preResumeMessageCount);
-      }
 
       markAllStreamingMessagesDone(sessionId);
       setSessionStreaming(sessionId, false);
@@ -166,8 +157,6 @@ export const useStreaming = ({
       state.currentMessageHasTools = false;
       state.pendingToolCalls.clear();
       state.pendingEnd = false;
-      state.suppressReasoningPlaceholder = false;
-      state.pendingReasoning = "";
       state.preResumeMessageCount = 0;
       clearCustomResponseTimer(sessionId);
       onComplete?.(sessionId);
@@ -177,7 +166,6 @@ export const useStreaming = ({
       getSessionState,
       markAllStreamingMessagesDone,
       onComplete,
-      recoverResumedResponse,
       setSessionStreaming,
     ]
   );
@@ -202,8 +190,6 @@ export const useStreaming = ({
       state.currentMessageHasTools = false;
       state.pendingToolCalls.clear();
       state.pendingEnd = false;
-      state.suppressReasoningPlaceholder = false;
-      state.pendingReasoning = "";
       state.preResumeMessageCount = 0;
 
       markAllStreamingMessagesDone(sessionId, true);
@@ -370,8 +356,6 @@ export const useStreaming = ({
             state.currentMessageHasTools = false;
             state.pendingToolCalls.clear();
             state.pendingEnd = false;
-            state.suppressReasoningPlaceholder = false;
-            state.pendingReasoning = "";
             clearCustomResponseTimer(targetSessionId);
             return;
 
@@ -592,40 +576,6 @@ export const useStreaming = ({
             return;
           }
 
-          case "on_agent_reasoning": {
-            const reasoningChunk = event.data?.chunk || "";
-            if (reasoningChunk && !state.currentMessageId && state.suppressReasoningPlaceholder) {
-              state.pendingReasoning += reasoningChunk;
-              return;
-            }
-            if (reasoningChunk && !state.currentMessageId) {
-              ensureStreamingMessage(
-                targetSessionId,
-                {
-                  content: "",
-                  ...phaseFlags("reasoning"),
-                  ...(state.pendingReasoning ? { reasoning: state.pendingReasoning } : {}),
-                },
-                event.data.created_at
-              );
-              state.pendingReasoning = "";
-            }
-            if (reasoningChunk && state.currentMessageId) {
-              updateSessionMessages(targetSessionId, (prev) =>
-                prev.map((msg) =>
-                  msg.id === state.currentMessageId
-                    ? {
-                        ...msg,
-                        ...(msg.phase === "thinking" ? phaseFlags("reasoning") : {}),
-                        reasoning: (msg.reasoning || "") + reasoningChunk,
-                      }
-                    : msg
-                )
-              );
-            }
-            return;
-          }
-
           case "on_chat_model_stream": {
             const chunk = event.data?.chunk?.content || "";
             if (!state.currentMessageId && chunk) {
@@ -634,11 +584,9 @@ export const useStreaming = ({
                 {
                   content: chunk,
                   ...phaseFlags("streaming"),
-                  ...(state.pendingReasoning ? { reasoning: state.pendingReasoning } : {}),
                 },
                 event.data.created_at
               );
-              state.pendingReasoning = "";
             } else if (state.currentMessageId) {
               updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((msg) =>
@@ -768,8 +716,6 @@ export const useStreaming = ({
       }
 
       const state = getSessionState(sessionId);
-      state.suppressReasoningPlaceholder = false;
-      state.pendingReasoning = "";
       state.preResumeMessageCount = 0;
       state.abortController = new AbortController();
       state.pendingToolCalls.clear();
@@ -788,6 +734,7 @@ export const useStreaming = ({
           `/agent/stream`,
           { 
             query,
+            provider: selectedProvider || undefined,
           },
           {
             params: { session_id: sessionId },
@@ -830,6 +777,7 @@ export const useStreaming = ({
       isSessionStreaming,
       markAllStreamingMessagesDone,
       setSessionStreaming,
+      selectedProvider,
       updateSessionMessages,
     ]
   );

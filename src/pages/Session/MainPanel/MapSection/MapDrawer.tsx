@@ -3,7 +3,6 @@ import {
   selectViewState,
   setViewState,
   selectCurrentBasemapId,
-  selectActiveThematicLoadCount,
   selectVectorLayers,
   selectRasterLayers,
   selectTileServicesWarmed,
@@ -40,7 +39,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const persistedViewState = useSelector(selectViewState);
   const currentBasemapId = useSelector(selectCurrentBasemapId);
 
-  const activeThematicLoads = useSelector(selectActiveThematicLoadCount);
   const activeVectorSourceLoadCount = useSelector(selectActiveVectorSourceLoadCount);
   const rasterSourceLoading = useSelector(selectRasterSourceLoading);
   const tileServicesWarmed = useSelector(selectTileServicesWarmed);
@@ -195,12 +193,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         <Popup popupInfo={popupInfo} onClose={handleClosePopup} />
       </ReactMap>
       <div className="absolute left-4 top-4 z-10 flex flex-col gap-2">
-        {activeThematicLoads > 0 && (
-          <div className="flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-xs text-gray-700 shadow-sm border border-gray-200">
-            <Spinner size="sm" />
-            <span>Setting up thematic map{activeThematicLoads > 1 ? "s" : ""}…</span>
-          </div>
-        )}
         {(showTileActivity || activeVectorSourceLoadCount > 0 || rasterSourceLoading) && (
           <div className="flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs text-gray-600 shadow-sm border border-gray-200">
             <Spinner size="sm" />

@@ -15,6 +15,15 @@ interface ThematicLayerProps {
 
 const SELECTED_COLOR = SELECTION_COLOR;
 
+const buildJoinDataQueryKey = (mapConfig: NonNullable<MapLayer["mapConfig"]>) => [
+  "join-data",
+  mapConfig.asset_id,
+  mapConfig.column,
+  (mapConfig.map_type || mapConfig.legend?.type || "binned").toLowerCase(),
+  (mapConfig.normalize_mode || mapConfig.legend?.normalize_mode || "none").toLowerCase(),
+  mapConfig.normalize_by || mapConfig.legend?.normalize_by || null,
+] as const;
+
 const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   const { mapConfig } = layer;
   const { id: sessionId } = useParams<{ id: string }>();
@@ -31,6 +40,7 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   if (!mapConfig?.id) return null;
 
   const { id, maplibre, data_url, join_field = "griidai_fid", asset_id } = mapConfig;
+  const joinDataQueryKey = useMemo(() => buildJoinDataQueryKey(mapConfig), [mapConfig]);
   const selectedFids = useMemo(() => {
     if (!asset_id) return [] as string[];
     return selectedFeatureFidsByAsset?.[asset_id] || [];
@@ -63,7 +73,7 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
 
   // 2. Fetch Analytical Data for Join (if using Feature State)
   const { data: joinData, isLoading: loadingData, dataUpdatedAt } = useQuery({
-    queryKey: ["join-data", asset_id, mapConfig.column, mapConfig.id],
+    queryKey: joinDataQueryKey,
     queryFn: async ({ signal }) => {
       if (!data_url) return null;
       const { data } = await api.get(data_url, { signal });

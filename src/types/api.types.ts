@@ -259,6 +259,14 @@ export type TaskDetails = {
   executor?: string | null;
   progress_message?: string | null;
   progress_percent?: number | null;
+  inline_steps?: Array<{
+    step_id: string;
+    step_name: string;
+    status: "pending" | "progress" | "success" | "failure";
+    message: string;
+    percent?: number | null;
+    order: number;
+  }>;
   toolcall_id?: string;
   parent_id?: string | null;
   tool_type?: 'tool' | 'workflow';
@@ -590,3 +598,14 @@ export interface PaginatedDependencyUsageLogResponse {
   page: number;
   page_size: number;
 }
+
+export type DevUserListItem = {
+  id: string; // UUID comes as string in JSON
+  email: string;
+  first_name: string;
+  last_name?: string | null;
+  is_active: boolean;
+  created_at?: string | null;
+  last_login_at?: string | null;
+  roles: string[];
+};

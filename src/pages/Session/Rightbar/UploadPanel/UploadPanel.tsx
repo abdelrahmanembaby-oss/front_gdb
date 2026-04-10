@@ -274,6 +274,9 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             uploadPct={uploadPct}
             processingPct={processingPct}
             fileProgresses={fileProgresses}
+            taskProgresses={uploadState?.taskProgresses}
+            taskStatuses={uploadState?.taskStatuses}
+            taskMeta={uploadState?.taskMeta}
             isResuming={isResuming}
             fileCount={files.length}
             buttonLabel={buttonConfig.label}

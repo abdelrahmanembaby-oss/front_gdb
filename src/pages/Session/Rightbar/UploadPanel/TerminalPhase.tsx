@@ -43,7 +43,7 @@ const buildRepresentativeFiles = (fileProgresses: FileProgress[]): FileProgress[
     grouped.get(key)!.push(fp);
   });
   return Array.from(grouped.values()).map(
-    (files) => files.find((f) => f.isWeighted) || files[0]
+    (files) => files.find((f) => f.isPrimary) || files[0]
   );
 };
 

@@ -13,7 +13,7 @@ import {
   setJumpToFeature,
   setSelectedFeatureFidsForAsset,
   clearSelectedFeatureFids,
-  selectActiveTableFile,
+  selectActiveTableAssetId,
 } from "@/redux/slices/mapSlice";
 import type { SessionFile } from "@/types/session.types";
 
@@ -25,7 +25,7 @@ interface MapPopupProps {
 const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const dispatch = useDispatch();
-  const activeTableFile = useSelector(selectActiveTableFile);
+  const activeTableAssetId = useSelector(selectActiveTableAssetId);
 
   const { data: sessionFiles } = useQuery<SessionFile[]>({
     queryKey: queryKeys.allFiles(sessionId!),
@@ -101,7 +101,7 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
     const fid = String(vFeature.fid);
     const file = sessionFiles?.find((f) => f.asset_id === vFeature.assetId);
 
-    if (file && activeTableFile?.asset_id !== file.asset_id) {
+    if (file && activeTableAssetId !== file.asset_id) {
       dispatch(openTable(file));
     }
 

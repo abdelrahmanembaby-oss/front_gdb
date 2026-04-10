@@ -93,7 +93,7 @@ interface MapSlice {
   selectedLayers: MapLayer[];
   isExpanded: boolean;
   isTableExpanded: boolean;
-  activeTableFile: SessionFile | null;
+  activeTableAssetId: string | null;
   layerProgress: LayerProgress;
   thematicLoading: {
     [mapId: string]: {
@@ -131,7 +131,7 @@ const initialState: MapSlice = {
   selectedLayers: [],
   isExpanded: false,
   isTableExpanded: false,
-  activeTableFile: null,
+  activeTableAssetId: null,
   layerProgress: {},
   thematicLoading: {},
   tileServicesWarmed: { vector: false, raster: false },
@@ -225,26 +225,26 @@ const mapSlice = createSlice({
 
     openTable: (state, action: PayloadAction<SessionFile>) => {
       state.isTableExpanded = true;
-      state.activeTableFile = action.payload;
+      state.activeTableAssetId = action.payload.asset_id;
     },
     closeTableForAsset: (state, action: PayloadAction<string>) => {
-      if (state.activeTableFile?.asset_id !== action.payload) return;
+      if (state.activeTableAssetId !== action.payload) return;
       state.isTableExpanded = false;
-      state.activeTableFile = null;
+      state.activeTableAssetId = null;
       state.isIsolated = false;
       delete state.selectedFeatureFidsByAsset[action.payload];
     },
 
     closeTable: (state) => {
       state.isTableExpanded = false;
-      state.activeTableFile = null;
+      state.activeTableAssetId = null;
       state.isIsolated = false;
     },
 
     toggleTable: (state) => {
       state.isTableExpanded = !state.isTableExpanded;
       if (!state.isTableExpanded) {
-        state.activeTableFile = null;
+        state.activeTableAssetId = null;
         state.isIsolated = false;
       }
     },
@@ -253,7 +253,7 @@ const mapSlice = createSlice({
       state.selectedLayers = [];
       state.isExpanded = false;
       state.isTableExpanded = false;
-      state.activeTableFile = null;
+      state.activeTableAssetId = null;
       state.isIsolated = false;
       state.selectedFeatureFidsByAsset = {};
       state.layerProgress = {};
@@ -386,15 +386,29 @@ const mapSlice = createSlice({
     },
     setColumnVisibility: (
       state,
-      action: PayloadAction<{ assetId: string; visibleColumns: string[] }>
+      action: PayloadAction<{
+        assetId: string;
+        visibilityKey: string;
+        visibleColumns: string[];
+      }>
     ) => {
-      const { assetId, visibleColumns } = action.payload;
-      state.columnVisibility = { ...state.columnVisibility, [assetId]: visibleColumns };
+      const { assetId, visibilityKey, visibleColumns } = action.payload;
+      const assetPrefix = `${assetId}:`;
+      const nextEntries = Object.entries(state.columnVisibility).filter(
+        ([key]) => !key.startsWith(assetPrefix) || key === visibilityKey
+      );
+      state.columnVisibility = {
+        ...Object.fromEntries(nextEntries),
+        [visibilityKey]: visibleColumns,
+      };
     },
     resetColumnVisibility: (state, action: PayloadAction<{ assetId: string }>) => {
-      const next = { ...state.columnVisibility };
-      delete next[action.payload.assetId];
-      state.columnVisibility = next;
+      const assetPrefix = `${action.payload.assetId}:`;
+      state.columnVisibility = Object.fromEntries(
+        Object.entries(state.columnVisibility).filter(
+          ([key]) => !key.startsWith(assetPrefix)
+        )
+      );
     },
     setFlashFeature: (
       state,
@@ -504,9 +518,9 @@ export const selectIsTableExpanded = createSelector(
   (mapSlice) => mapSlice.isTableExpanded
 );
 
-export const selectActiveTableFile = createSelector(
+export const selectActiveTableAssetId = createSelector(
   [selectMapSlice],
-  (mapSlice) => mapSlice.activeTableFile
+  (mapSlice) => mapSlice.activeTableAssetId
 );
 
 export const selectThematicLayers = createSelector(

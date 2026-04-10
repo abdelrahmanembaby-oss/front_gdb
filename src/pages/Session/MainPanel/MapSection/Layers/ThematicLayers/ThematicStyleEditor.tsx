@@ -9,22 +9,34 @@ import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/utils/queryKeys";
 
 const COLOR_SCHEMES = [
-  "YlOrRd",
-  "viridis",
-  "plasma",
-  "magma",
-  "inferno",
-  "Blues",
-  "Greens",
-  "RdYlGn",
-  "Set1",
+  { value: "YlOrRd", label: "YlOrRd" },
+  { value: "Viridis", label: "Viridis" },
+  { value: "Plasma", label: "Plasma" },
+  { value: "Magma", label: "Magma" },
+  { value: "Inferno", label: "Inferno" },
+  { value: "Blues", label: "Blues" },
+  { value: "Greens", label: "Greens" },
+  { value: "RdYlGn", label: "RdYlGn" },
+  { value: "Set1", label: "Set1" },
 ];
 
-const MAP_TYPES = [
-  { value: "binned", label: "Binned" },
-  { value: "gradient", label: "Gradient" },
-  { value: "categorical", label: "Categorical" },
-];
+const CANONICAL_COLOR_SCHEMES: Record<string, string> = {
+  ylorrd: "YlOrRd",
+  viridis: "Viridis",
+  plasma: "Plasma",
+  magma: "Magma",
+  inferno: "Inferno",
+  blues: "Blues",
+  greens: "Greens",
+  rdylgn: "RdYlGn",
+  set1: "Set1",
+};
+
+const normalizeColorScheme = (scheme?: string) => {
+  const raw = (scheme || "").trim();
+  if (!raw) return "YlOrRd";
+  return CANONICAL_COLOR_SCHEMES[raw.toLowerCase()] || raw;
+};
 
 interface ThematicStyleEditorProps {
   mapConfig: MapConfig;
@@ -43,20 +55,14 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
   const [saving, setSaving] = useState(false);
   const isBackgroundLoading = useSelector(selectThematicIsLoading(String(mapConfig.id)));
 
-  const legendType = mapConfig.legend?.type || "binned";
-  const [mapType, setMapType] = useState(mapConfig.map_type || legendType);
-  const [colorScheme, setColorScheme] = useState(mapConfig.color_scheme || "YlOrRd");
+  const [colorScheme, setColorScheme] = useState(normalizeColorScheme(mapConfig.color_scheme));
   const [opacity, setOpacity] = useState<number>(mapConfig.opacity ?? 0.7);
 
   useEffect(() => {
-    const nextLegendType = mapConfig.legend?.type || "binned";
-    setMapType(mapConfig.map_type || nextLegendType);
-    setColorScheme(mapConfig.color_scheme || "YlOrRd");
+    setColorScheme(normalizeColorScheme(mapConfig.color_scheme));
     setOpacity(mapConfig.opacity ?? 0.7);
   }, [
     mapConfig.id,
-    mapConfig.legend,
-    mapConfig.map_type,
     mapConfig.color_scheme,
     mapConfig.opacity,
   ]);
@@ -66,7 +72,6 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
     const mapIdStr = String(mapConfig.id);
     try {
       const payload: Record<string, any> = {
-        map_type: mapType,
         color_scheme: colorScheme,
         opacity: opacity,
       };
@@ -125,19 +130,6 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Map Type</label>
-            <select
-              className="w-full rounded-md border border-gray-200 bg-white px-2 py-1.5 text-sm"
-              value={mapType}
-              onChange={(e) => setMapType(e.target.value)}
-            >
-              {MAP_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>{t.label}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex flex-col gap-2">
             <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Color Scheme</label>
             <select
               className="w-full rounded-md border border-gray-200 bg-white px-2 py-1.5 text-sm"
@@ -145,7 +137,7 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
               onChange={(e) => setColorScheme(e.target.value)}
             >
               {COLOR_SCHEMES.map((c) => (
-                <option key={c} value={c}>{c}</option>
+                <option key={c.value} value={c.value}>{c.label}</option>
               ))}
             </select>
           </div>

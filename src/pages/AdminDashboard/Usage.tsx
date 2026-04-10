@@ -17,6 +17,7 @@ import React, { useMemo, useState, useEffect, useCallback } from "react";
 import { FaArrowLeft, FaFilter, FaHome } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
+
 import type {
   PaginatedDevUserResponse,
   LLMUsageRangeReportResponse,
@@ -51,7 +52,7 @@ export default function DevUsage() {
 
   // ─── Expand State (Changed to single values instead of Sets) ───
   const [expandedUsers, setExpandedUsers] = useState<Set<string>>(new Set());
-  const [expandedSession, setExpandedSession] = useState<string | null>(null); // Only one session at a time
+  const [expandedSession, setExpandedSession] = useState<string | null>(null);
   const [expandedModels, setExpandedModels] = useState<Set<string>>(new Set());
   const [expandedCompany, setExpandedCompany] = useState(true);
 
@@ -173,15 +174,14 @@ export default function DevUsage() {
     [startDate, endDate, selectedUser, selectedModel, selectedProvider],
   );
 
-  const isModelAllowed = (modelName: string) => {
-    if (!appliedFilters?.models) return true;
-    return appliedFilters.models.includes(modelName);
-  };
-
   // ─── Applied Filters ───
   const [appliedFilters, setAppliedFilters] = useState<RangePayload | null>(
     null,
   );
+  const isModelAllowed = (modelName: string) => {
+    if (!appliedFilters?.models) return true;
+    return appliedFilters.models.includes(modelName);
+  };
 
   // ─── Report Query ───
   const {
@@ -245,7 +245,7 @@ export default function DevUsage() {
     const payload = buildPayload();
     console.log("[DevUsage] Report payload:", JSON.stringify(payload, null, 2));
     setExpandedUsers(new Set());
-    setExpandedSession(null); // Reset to null
+    setExpandedSession(null);
     setExpandedModels(new Set());
     setExpandedCompany(true);
     setAppliedFilters(payload);
@@ -475,264 +475,293 @@ export default function DevUsage() {
                     <TableColumn>Total Cost</TableColumn>
                   </TableHeader>
                   <TableBody>
-                    {/* COMPANY ROW */}
-                    {companyStats && (
-                      <TableRow className="bg-slate-100 font-semibold">
-                        <TableCell>
-                          <button
-                            onClick={() => {
-                              if (expandedCompany) {
-                                setExpandedUsers(new Set());
-                                setExpandedSession(null);
-                                setExpandedModels(new Set());
-                              }
-                              setExpandedCompany(!expandedCompany);
-                            }}
-                          >
-                            {expandedCompany ? "▼" : "▶"} Company
-                          </button>
-                        </TableCell>
+                    {/* COMPANY ROW - Now properly wrapped in fragment */}
+                    {companyStats ? (
+                      <>
+                        <TableRow className="bg-slate-100 font-semibold">
+                          <TableCell>
+                            <button
+                              onClick={() => {
+                                if (expandedCompany) {
+                                  setExpandedUsers(new Set());
+                                  setExpandedSession(null);
+                                  setExpandedModels(new Set());
+                                }
+                                setExpandedCompany(!expandedCompany);
+                              }}
+                            >
+                              {expandedCompany ? "▼" : "▶"} Company
+                            </button>
+                          </TableCell>
+                          <TableCell> </TableCell>
+                          <TableCell>
+                            {companyStats.cached_tokens.toLocaleString()}
+                          </TableCell>
+                          <TableCell>
+                            {(
+                              companyStats.input_tokens -
+                              companyStats.cached_tokens
+                            ).toLocaleString()}
+                          </TableCell>
+                          <TableCell>
+                            {companyStats.output_tokens.toLocaleString()}
+                          </TableCell>
+                          <TableCell>
+                            ${companyStats.total_cost_usd.toFixed(4)}
+                          </TableCell>
+                        </TableRow>
+
+                        {/* USER ROWS */}
+                        {expandedCompany &&
+                          reportData?.items.map((user) => {
+                            const isUserExpanded = user.user_id
+                              ? expandedUsers.has(user.user_id)
+                              : false;
+
+                            return (
+                              <React.Fragment key={`user-${user.user_id}`}>
+                                <TableRow>
+                                  <TableCell className="pl-4">
+                                    <button
+                                      onClick={() => {
+                                        const isExpanded = user.user_id
+                                          ? expandedUsers.has(user.user_id)
+                                          : false;
+                                        if (user.user_id)
+                                          toggleSet(
+                                            setExpandedUsers,
+                                            user.user_id,
+                                          );
+
+                                        // Close session and models when collapsing user
+                                        if (isExpanded) {
+                                          setExpandedSession(null);
+                                          setExpandedModels(new Set());
+                                        }
+                                      }}
+                                    >
+                                      {isUserExpanded ? "▼" : "▶"}{" "}
+                                      {user.user_name ||
+                                        user.user_email ||
+                                        `User ${user.user_id}`}
+                                    </button>
+                                  </TableCell>
+                                  <TableCell> </TableCell>
+                                  <TableCell>
+                                    {user.cached_tokens?.toLocaleString() || 0}
+                                  </TableCell>
+                                  <TableCell>
+                                    {(
+                                      (user.input_tokens ?? 0) -
+                                      (user.cached_tokens ?? 0)
+                                    ).toLocaleString()}
+                                  </TableCell>
+                                  <TableCell>
+                                    {user.output_tokens?.toLocaleString() || 0}
+                                  </TableCell>
+                                  <TableCell>
+                                    ${user.total_cost_usd.toFixed(4)}
+                                  </TableCell>
+                                </TableRow>
+
+                                {/* SESSION ROWS */}
+                                {isUserExpanded &&
+                                  Object.entries(user.by_session || {}).map(
+                                    ([sessionId, session]: any) => {
+                                      const sessionKey = `${user.user_id}-${sessionId}`;
+                                      const isSessionExpanded =
+                                        expandedSession === sessionKey;
+
+                                      return (
+                                        <React.Fragment
+                                          key={`session-${sessionKey}`}
+                                        >
+                                          <TableRow>
+                                            <TableCell className="pl-8">
+                                              <button
+                                                onClick={() => {
+                                                  // Toggle: if clicking same session, close it; otherwise open new one
+                                                  if (isSessionExpanded) {
+                                                    setExpandedSession(null);
+                                                    setExpandedModels(
+                                                      new Set(),
+                                                    );
+                                                  } else {
+                                                    setExpandedSession(
+                                                      sessionKey,
+                                                    );
+                                                    setExpandedModels(
+                                                      new Set(),
+                                                    ); // Clear models when opening new session
+                                                  }
+                                                }}
+                                              >
+                                                {isSessionExpanded ? "▼" : "▶"}{" "}
+                                                Session {sessionId}
+                                              </button>
+                                            </TableCell>
+                                            <TableCell>
+                                              {session.session_start_date
+                                                ? new Date(
+                                                    session.session_start_date,
+                                                  )
+                                                    .toISOString()
+                                                    .slice(0, 10)
+                                                : "-"}
+                                            </TableCell>
+                                            <TableCell>
+                                              {session.cached_tokens?.toLocaleString() ||
+                                                0}
+                                            </TableCell>
+                                            <TableCell>
+                                              {(
+                                                (session.input_tokens ?? 0) -
+                                                (session.cached_tokens ?? 0)
+                                              ).toLocaleString()}
+                                            </TableCell>
+                                            <TableCell>
+                                              {session.output_tokens?.toLocaleString() ||
+                                                0}
+                                            </TableCell>
+                                            <TableCell>
+                                              $
+                                              {session.total_cost_usd.toFixed(
+                                                4,
+                                              )}
+                                            </TableCell>
+                                          </TableRow>
+
+                                          {/* MODEL ROWS */}
+                                          {isSessionExpanded &&
+                                            Object.entries(
+                                              session.models ?? {},
+                                            )
+                                              .filter(([modelName]) => {
+                                                if (!appliedFilters?.models)
+                                                  return true;
+                                                return appliedFilters.models.includes(
+                                                  modelName,
+                                                );
+                                              })
+                                              .map(
+                                                (
+                                                  [modelName, model]: any,
+                                                  modelIndex: number,
+                                                ) => {
+                                                  const modelKey = `${sessionKey}-${modelName}-${modelIndex}`;
+                                                  const isModelExpanded =
+                                                    expandedModels.has(
+                                                      modelKey,
+                                                    );
+
+                                                  return (
+                                                    <React.Fragment
+                                                      key={modelKey}
+                                                    >
+                                                      <TableRow>
+                                                        <TableCell className="pl-12">
+                                                          <button
+                                                            onClick={() =>
+                                                              toggleSet(
+                                                                setExpandedModels,
+                                                                modelKey,
+                                                              )
+                                                            }
+                                                          >
+                                                            {isModelExpanded
+                                                              ? "▼"
+                                                              : "▶"}{" "}
+                                                            {modelName}
+                                                          </button>
+                                                        </TableCell>
+                                                        <TableCell> </TableCell>
+                                                        <TableCell>
+                                                          {model.cached_tokens?.toLocaleString() ||
+                                                            0}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                          {(
+                                                            (model.input_tokens ??
+                                                              0) -
+                                                            (model.cached_tokens ??
+                                                              0)
+                                                          ).toLocaleString()}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                          {model.output_tokens?.toLocaleString() ||
+                                                            0}
+                                                        </TableCell>
+                                                        <TableCell>
+                                                          $
+                                                          {model.total_cost_usd.toFixed(
+                                                            4,
+                                                          )}
+                                                        </TableCell>
+                                                      </TableRow>
+
+                                                      {/* PROMPT ROWS */}
+                                                      {isModelExpanded &&
+                                                        model.prompts?.map(
+                                                          (
+                                                            prompt: any,
+                                                            promptIndex: number,
+                                                          ) => (
+                                                            <TableRow
+                                                              key={`prompt-${modelKey}-${promptIndex}`}
+                                                            >
+                                                              <TableCell className="pl-16 text-xs text-slate-600">
+                                                                {prompt.prompt}
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                {" "}
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                {prompt.cached_tokens?.toLocaleString() ||
+                                                                  0}
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                {(
+                                                                  (prompt.input_tokens ??
+                                                                    0) -
+                                                                  (prompt.cached_tokens ??
+                                                                    0)
+                                                                ).toLocaleString()}
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                {prompt.output_tokens?.toLocaleString() ||
+                                                                  0}
+                                                              </TableCell>
+                                                              <TableCell>
+                                                                $
+                                                                {prompt.cost_usd.toFixed(
+                                                                  6,
+                                                                )}
+                                                              </TableCell>
+                                                            </TableRow>
+                                                          ),
+                                                        )}
+                                                    </React.Fragment>
+                                                  );
+                                                },
+                                              )}
+                                        </React.Fragment>
+                                      );
+                                    },
+                                  )}
+                              </React.Fragment>
+                            );
+                          })}
+                      </>
+                    ) : (
+                      <TableRow>
+                        <TableCell>No data available</TableCell>
                         <TableCell> </TableCell>
-                        <TableCell>
-                          {companyStats.cached_tokens.toLocaleString()}
-                        </TableCell>
-                        <TableCell>
-                          {(
-                            companyStats.input_tokens -
-                            companyStats.cached_tokens
-                          ).toLocaleString()}
-                        </TableCell>
-                        <TableCell>
-                          {companyStats.output_tokens.toLocaleString()}
-                        </TableCell>
-                        <TableCell>
-                          ${companyStats.total_cost_usd.toFixed(4)}
-                        </TableCell>
+                        <TableCell> </TableCell>
+                        <TableCell> </TableCell>
+                        <TableCell> </TableCell>
+                        <TableCell> </TableCell>
                       </TableRow>
                     )}
-
-                    {/* USER ROWS */}
-                    {expandedCompany &&
-                      reportData?.items.map((user) => {
-                        const isUserExpanded = user.user_id
-                          ? expandedUsers.has(user.user_id)
-                          : false;
-
-                        return (
-                          <React.Fragment key={`user-${user.user_id}`}>
-                            <TableRow>
-                              <TableCell className="pl-4">
-                                <button
-                                  onClick={() => {
-                                    const isExpanded = user.user_id
-                                      ? expandedUsers.has(user.user_id)
-                                      : false;
-                                    if (user.user_id)
-                                      toggleSet(setExpandedUsers, user.user_id);
-
-                                    // Close session and models when collapsing user
-                                    if (isExpanded) {
-                                      setExpandedSession(null);
-                                      setExpandedModels(new Set());
-                                    }
-                                  }}
-                                >
-                                  {isUserExpanded ? "▼" : "▶"}{" "}
-                                  {user.user_name ||
-                                    user.user_email ||
-                                    `User ${user.user_id}`}
-                                </button>
-                              </TableCell>
-                              <TableCell> </TableCell>
-                              <TableCell>
-                                {user.cached_tokens?.toLocaleString() || 0}
-                              </TableCell>
-                              <TableCell>
-                                {(
-                                  (user.input_tokens ?? 0) -
-                                  (user.cached_tokens ?? 0)
-                                ).toLocaleString()}
-                              </TableCell>
-                              <TableCell>
-                                {user.output_tokens?.toLocaleString() || 0}
-                              </TableCell>
-                              <TableCell>
-                                ${user.total_cost_usd.toFixed(4)}
-                              </TableCell>
-                            </TableRow>
-
-                            {/* SESSION ROWS */}
-                            {isUserExpanded &&
-                              Object.entries(user.by_session || {}).map(
-                                ([sessionId, session]: any) => {
-                                  const sessionKey = `${user.user_id}-${sessionId}`;
-                                  const isSessionExpanded =
-                                    expandedSession === sessionKey;
-
-                                  return (
-                                    <React.Fragment
-                                      key={`session-${sessionKey}`}
-                                    >
-                                      <TableRow>
-                                        <TableCell className="pl-8">
-                                          <button
-                                            onClick={() => {
-                                              // Toggle: if clicking same session, close it; otherwise open new one
-                                              if (isSessionExpanded) {
-                                                setExpandedSession(null);
-                                                setExpandedModels(new Set());
-                                              } else {
-                                                setExpandedSession(sessionKey);
-                                                setExpandedModels(new Set()); // Clear models when opening new session
-                                              }
-                                            }}
-                                          >
-                                            {isSessionExpanded ? "▼" : "▶"}{" "}
-                                            Session {sessionId}
-                                          </button>
-                                        </TableCell>
-                                        <TableCell>
-                                          {session.session_start_date
-                                            ? new Date(
-                                              session.session_start_date,
-                                            )
-                                              .toISOString()
-                                              .slice(0, 10)
-                                            : "-"}
-                                        </TableCell>
-                                        <TableCell>
-                                          {session.cached_tokens?.toLocaleString() ||
-                                            0}
-                                        </TableCell>
-                                        <TableCell>
-                                          {(
-                                            (session.input_tokens ?? 0) -
-                                            (session.cached_tokens ?? 0)
-                                          ).toLocaleString()}
-                                        </TableCell>
-                                        <TableCell>
-                                          {session.output_tokens?.toLocaleString() ||
-                                            0}
-                                        </TableCell>
-                                        <TableCell>
-                                          ${session.total_cost_usd.toFixed(4)}
-                                        </TableCell>
-                                      </TableRow>
-
-                                      {/* MODEL ROWS */}
-                                      {isSessionExpanded &&
-                                        Object.entries(session.models ?? {})
-                                          .filter(([modelName]) => {
-                                            if (!appliedFilters?.models)
-                                              return true;
-                                            return appliedFilters.models.includes(
-                                              modelName,
-                                            );
-                                          })
-                                          .map(
-                                            (
-                                              [modelName, model]: any,
-                                              modelIndex: number,
-                                            ) => {
-                                              const modelKey = `${sessionKey}-${modelName}-${modelIndex}`;
-                                              const isModelExpanded =
-                                                expandedModels.has(modelKey);
-
-                                              return (
-                                                <React.Fragment key={modelKey}>
-                                                  <TableRow>
-                                                    <TableCell className="pl-12">
-                                                      <button
-                                                        onClick={() =>
-                                                          toggleSet(
-                                                            setExpandedModels,
-                                                            modelKey,
-                                                          )
-                                                        }
-                                                      >
-                                                        {isModelExpanded
-                                                          ? "▼"
-                                                          : "▶"}{" "}
-                                                        {modelName}
-                                                      </button>
-                                                    </TableCell>
-                                                    <TableCell> </TableCell>
-                                                    <TableCell>
-                                                      {model.cached_tokens?.toLocaleString() ||
-                                                        0}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                      {(
-                                                        (model.input_tokens ??
-                                                          0) -
-                                                        (model.cached_tokens ??
-                                                          0)
-                                                      ).toLocaleString()}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                      {model.output_tokens?.toLocaleString() ||
-                                                        0}
-                                                    </TableCell>
-                                                    <TableCell>
-                                                      $
-                                                      {model.total_cost_usd.toFixed(
-                                                        4,
-                                                      )}
-                                                    </TableCell>
-                                                  </TableRow>
-
-                                                  {/* PROMPT ROWS */}
-                                                  {isModelExpanded &&
-                                                    model.prompts?.map(
-                                                      (
-                                                        prompt: any,
-                                                        promptIndex: number,
-                                                      ) => (
-                                                        <TableRow
-                                                          key={`prompt-${modelKey}-${promptIndex}`}
-                                                        >
-                                                          <TableCell className="pl-16 text-xs text-slate-600">
-                                                            {prompt.prompt}
-                                                          </TableCell>
-                                                          <TableCell>
-                                                            {" "}
-                                                          </TableCell>
-                                                          <TableCell>
-                                                            {prompt.cached_tokens?.toLocaleString() ||
-                                                              0}
-                                                          </TableCell>
-                                                          <TableCell>
-                                                            {(
-                                                              (prompt.input_tokens ??
-                                                                0) -
-                                                              (prompt.cached_tokens ??
-                                                                0)
-                                                            ).toLocaleString()}
-                                                          </TableCell>
-                                                          <TableCell>
-                                                            {prompt.output_tokens?.toLocaleString() ||
-                                                              0}
-                                                          </TableCell>
-                                                          <TableCell>
-                                                            $
-                                                            {prompt.cost_usd.toFixed(
-                                                              6,
-                                                            )}
-                                                          </TableCell>
-                                                        </TableRow>
-                                                      ),
-                                                    )}
-                                                </React.Fragment>
-                                              );
-                                            },
-                                          )}
-                                    </React.Fragment>
-                                  );
-                                },
-                              )}
-                          </React.Fragment>
-                        );
-                      })}
                   </TableBody>
                 </Table>
               </CardBody>

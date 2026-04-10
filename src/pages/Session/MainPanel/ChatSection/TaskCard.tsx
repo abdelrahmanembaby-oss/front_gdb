@@ -40,6 +40,8 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
   const parentProgress = getTaskProgress(parent);
   const isResuming = processingPhase === "resuming";
   const isTaskComplete = processingPhase === "task_complete";
+  const rawTitle = parent.name.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
+  const hideRawTitle = ["run_python", "ai_python_script"].includes(parent.name);
 
   // Merge steps and child tasks into a single timeline sorted by arrival order
   const timeline: TimelineItem[] = [
@@ -57,6 +59,15 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
     })),
   ].sort((a, b) => a.order - b.order);
 
+  const activeStepPercent =
+    stepChildren.find((step) => step.status === "progress" && step.percent != null)?.percent ?? null;
+  const displayProgress =
+    parentProgress > 0
+      ? parentProgress
+      : activeStepPercent != null
+        ? Number(activeStepPercent)
+        : 0;
+
   return (
     <div className="flex items-start gap-2 justify-start animate-in fade-in slide-in-from-left-4 duration-500">
       <div className="w-6 h-6 flex-shrink-0 mt-1">
@@ -70,13 +81,15 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
               {parent.tool_type === "workflow" ? "Workflow" : "Tool"}
             </span>
-            <span className="font-semibold text-slate-800">
-              {parent.name.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase())}
-            </span>
+            {!hideRawTitle && (
+              <span className="font-semibold text-slate-800">
+                {rawTitle}
+              </span>
+            )}
           </div>
-          {parentProgress > 0 && !isResuming && !isTaskComplete && (
+          {displayProgress > 0 && !isResuming && !isTaskComplete && (
             <div className="px-2 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold">
-              {parentProgress}%
+              {Math.round(displayProgress)}%
             </div>
           )}
         </div>
@@ -106,8 +119,8 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
                 </p>
               )}
 
-              {/* Steps Timeline — workflows only */}
-              {parent.tool_type === "workflow" && hasChildren && (
+              {/* Steps Timeline */}
+              {hasChildren && (
                 <div className="relative pl-2 pt-2">
                   <div className="absolute left-[15px] top-4 bottom-4 w-[2px] bg-slate-100" />
                   <div className="space-y-5">
@@ -153,6 +166,11 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
                                   {Math.round(item.data.progress_percent)}%
                                 </span>
                               )}
+                              {item.kind === "step" && isRunning && item.data.percent != null && (
+                                <span className="text-[10px] font-bold text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded">
+                                  {Math.round(item.data.percent)}%
+                                </span>
+                              )}
                             </div>
                             <span className="text-xs text-slate-500">{sublabel}</span>
                           </div>
@@ -181,20 +199,16 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
                 </div>
               )}
 
-              {/* Status bar: always for tools, pre-steps for workflows, progress footer for active workflows */}
-              {parent.tool_type !== "workflow" && (
+              {/* Status bar: pre-steps fallback for tools and workflows */}
+              {!hasChildren && (
                 <div className="flex items-center gap-3 text-sm text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200">
                   <FaCircleNotch className={`animate-spin flex-shrink-0 ${parent.status === TaskStatus.PROGRESS ? "text-blue-400" : "text-slate-300"}`} />
-                  <span>{parent.progress_message || "Executing tool…"}</span>
+                  <span>
+                    {parent.progress_message || (parent.tool_type === "workflow" ? "Getting things ready…" : "Getting started…")}
+                  </span>
                 </div>
               )}
-              {parent.tool_type === "workflow" && !hasChildren && (
-                <div className="flex items-center gap-3 text-sm text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200">
-                  <FaCircleNotch className="animate-spin flex-shrink-0 text-blue-400" />
-                  <span>{parent.progress_message || "Initializing workflow…"}</span>
-                </div>
-              )}
-              {parent.tool_type === "workflow" && hasChildren && parent.progress_message && parent.status === TaskStatus.PROGRESS && (
+              {hasChildren && parent.progress_message && parent.status === TaskStatus.PROGRESS && (
                 <div className="flex items-center gap-2 text-xs text-slate-400 pt-1 pl-1">
                   <FaCircleNotch className="animate-spin flex-shrink-0" size={10} />
                   <span>{parent.progress_message}</span>

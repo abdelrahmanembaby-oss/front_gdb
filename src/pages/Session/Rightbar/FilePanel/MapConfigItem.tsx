@@ -36,6 +36,15 @@ import type { MapConfig } from "../../../../types/map.types";
 import { LayerType } from "@/constants/layerTypes";
 import { useFilePanelContext } from "./FilePanelContext";
 
+const buildJoinDataQueryKey = (mapConfig: MapConfig) => [
+  "join-data",
+  mapConfig.asset_id,
+  mapConfig.column,
+  (mapConfig.map_type || mapConfig.legend?.type || "binned").toLowerCase(),
+  (mapConfig.normalize_mode || mapConfig.legend?.normalize_mode || "none").toLowerCase(),
+  mapConfig.normalize_by || mapConfig.legend?.normalize_by || null,
+] as const;
+
 interface MapConfigItemProps {
   mapConfig: MapConfig;
 }
@@ -67,7 +76,7 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
     if (isSelected) {
       if (sessionId) {
         queryClient.cancelQueries({
-          queryKey: ["join-data", mapConfig.asset_id, mapConfig.column, mapId],
+          queryKey: buildJoinDataQueryKey(mapConfig),
         });
       }
       dispatch(clearThematicLoading(mapId));
