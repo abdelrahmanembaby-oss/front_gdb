@@ -116,6 +116,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     failedDetails,
     missingExts,
     clearFiles,
+    removeFile,
     startUploadProcess,
     showRenameModal,
     setShowRenameModal,
@@ -263,7 +264,19 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             buttonConfig={buttonConfig}
             isAnalyzing={isAnalyzing}
             onFormatChange={handleFormatSelect}
-            onFilesChange={(f) => { setUploadValidationError(null); setFiles(f); }}
+            onFilesChange={(newFiles) => {
+              setUploadValidationError(null);
+              setFiles((prev) => {
+                const combined = [...prev];
+                newFiles.forEach((nf) => {
+                  if (!combined.some((f) => f.name === nf.name)) {
+                    combined.push(nf);
+                  }
+                });
+                return combined;
+              });
+            }}
+            onRemoveFile={removeFile}
             onUpload={handleUpload}
           />
         )}

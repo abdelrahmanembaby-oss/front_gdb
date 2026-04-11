@@ -84,6 +84,7 @@ export interface UploadProgressProps {
 export interface FileListProps {
   files: File[];
   missingExts: string[];
+  onRemove?: (fileName: string) => void;
 }
 
 export interface FormatSelectorProps {
