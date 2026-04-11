@@ -1,5 +1,5 @@
 import React from "react";
-import { Button } from "@heroui/react";
+import { Button, Tooltip } from "@heroui/react";
 import { AiOutlineLoading3Quarters } from "react-icons/ai";
 import { FaStop } from "react-icons/fa";
 import { FiSend } from "react-icons/fi";
@@ -23,20 +23,26 @@ export const InputBarActions: React.FC<InputBarActionsProps> = ({
 }) => {
   if (isStreaming || hasActiveTasks) {
     return (
-      <Button
-        isDisabled={stopTasksPending}
-        onPress={onStop}
-        isIconOnly
-        aria-label="Stop"
-        color="default"
-        className="self-end sm:self-auto"
+      <Tooltip 
+        content="Stop generating response and cancel running operations"
+        placement="top"
+        showArrow
       >
-        {stopTasksPending ? (
-          <AiOutlineLoading3Quarters className="h-5 w-5 animate-spin" />
-        ) : (
-          <FaStop className="h-5 w-5" />
-        )}
-      </Button>
+        <Button
+          isDisabled={stopTasksPending}
+          onPress={onStop}
+          isIconOnly
+          aria-label="Stop"
+          color="default"
+          className="self-end sm:self-auto"
+        >
+          {stopTasksPending ? (
+            <AiOutlineLoading3Quarters className="h-5 w-5 animate-spin" />
+          ) : (
+            <FaStop className="h-5 w-5" />
+          )}
+        </Button>
+      </Tooltip>
     );
   }
 
