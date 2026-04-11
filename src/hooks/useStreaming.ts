@@ -760,8 +760,6 @@ export const useStreaming = ({
           }
         );
 
-        markAllStreamingMessagesDone(sessionId);
-        setSessionStreaming(sessionId, false);
       } catch (error: any) {
         if (error.name === "CanceledError") {
           console.log("Stream aborted");
