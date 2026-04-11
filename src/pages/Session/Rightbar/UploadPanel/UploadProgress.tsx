@@ -300,9 +300,11 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
     <div className="mt-2">
       {/* Header Action Buttons */}
       <div className="flex justify-between items-center mb-4 pb-2 border-b border-gray-50">
-        <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-          {phase === "preparing" ? "Initializing..." : "Live Progress"}
-        </span>
+        {phase === "preparing" && (
+          <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+            Initializing...
+          </span>
+        )}
         <Button
           onPress={onCancel}
           variant="light"

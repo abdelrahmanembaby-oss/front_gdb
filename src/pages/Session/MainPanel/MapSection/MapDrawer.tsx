@@ -193,6 +193,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         <MapEffects isExpanded={isExpanded} />
         <TileServiceWarmupMonitor
           isActive={isExpanded && hasTileLayers && (mapTileLoading || !tileServicesWarmed.vector)}
+          isSourceLoading={activeVectorSourceLoadCount > 0 || rasterSourceLoading}
           onLoadingChange={handleTileLoadingChange}
         />
         <NavigationControl position="top-right" />

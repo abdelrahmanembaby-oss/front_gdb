@@ -9,7 +9,7 @@ import type { MapLayer } from "@/types/map.types";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { useParams } from "react-router-dom";
 import api from "@/axios/Axios";
-import { addToast, Tooltip } from "@heroui/react";
+import { Tooltip } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { classifyFile } from "@/utils/files";
 import { queryKeys } from "@/utils/queryKeys";
@@ -71,9 +71,8 @@ const FileItemComponent: React.FC<FileItemProps> = ({
       if (!taskId || !sessionId) return;
       try {
         await api.post(`/tasks/${taskId}/stop`, {}, { params: { session_id: sessionId } });
-        addToast({ title: `Cancelled task`, color: "default" });
       } catch (err) {
-        addToast({ title: `Failed to cancel task`, color: "danger" });
+        console.error("Failed to cancel task", err);
       }
     },
     [layerProgress, sessionId]

@@ -581,14 +581,30 @@ export const useStreaming = ({
           case "on_chat_model_stream": {
             const chunk = event.data?.chunk?.content || "";
             if (!state.currentMessageId && chunk) {
-              ensureStreamingMessage(
-                targetSessionId,
-                {
-                  content: chunk,
-                  ...phaseFlags("streaming"),
-                },
-                event.data.created_at
-              );
+              // Reconnect mid-stream: if the last AI message is still marked as
+              // streaming (tab switch caused SSE drop), re-attach to it instead
+              // of creating a duplicate orphan message.
+              const messages = getSessionMessages(targetSessionId);
+              const lastAi = [...messages].reverse().find((m) => m.type === "ai");
+              if (lastAi?.isStreaming) {
+                state.currentMessageId = lastAi.id;
+                updateSessionMessages(targetSessionId, (prev) =>
+                  prev.map((msg) =>
+                    msg.id === lastAi.id
+                      ? { ...msg, content: msg.content + chunk, ...phaseFlags("streaming") }
+                      : msg
+                  )
+                );
+              } else {
+                ensureStreamingMessage(
+                  targetSessionId,
+                  {
+                    content: chunk,
+                    ...phaseFlags("streaming"),
+                  },
+                  event.data.created_at
+                );
+              }
             } else if (state.currentMessageId) {
               updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((msg) =>
