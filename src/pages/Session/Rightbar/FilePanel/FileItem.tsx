@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo } from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
-import { addLayer, removeLayer, selectLayerProgress, setIsExpanded } from "@/redux/slices/mapSlice";
+import { addLayer, removeLayer, selectLayerProgress, setIsExpanded, setMapTileLoading } from "@/redux/slices/mapSlice";
 import { type RootState } from "@/redux/store";
 import { LayerType } from "@/constants/layerTypes";
 import type { SessionFile } from "@/types/session.types";
@@ -42,7 +42,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   const queryClient = useQueryClient();
   const { zoomToLayer } = useZoomToLayer();
   const { id: sessionId } = useParams<{ id: string }>();
-  const pendingAction = useSelector((state: RootState) => 
+  const pendingAction = useSelector((state: RootState) =>
     sessionId ? state.catalogUi.sessions[sessionId]?.pendingActions?.[file.asset_id] : null
   );
   const isAssigningCrs = pendingAction === "assign_crs";
@@ -95,6 +95,9 @@ const FileItemComponent: React.FC<FileItemProps> = ({
       }
       dispatch(addLayer({ name: file.display_name || file.name, assetId: file.asset_id, layerType }));
       dispatch(setIsExpanded(true));
+      // Tile server may still be cold — signal intent so the warmup monitor re-arms
+      // even if tileServicesWarmed.vector is already true from a previous layer.
+      dispatch(setMapTileLoading(true));
     }
   };
 
@@ -115,22 +118,21 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   };
 
   return (
-    <li 
-      className={`p-1.5 rounded-md relative border ${
-        isActionRequired
+    <li
+      className={`p-1.5 rounded-md relative border ${isActionRequired
           ? "bg-rose-50 border-rose-200"
           : isProcessing
             ? "bg-blue-50 border-blue-200"
-          : "bg-gray-50 border-transparent"
-      }`}
+            : "bg-gray-50 border-transparent"
+        }`}
     >
       <div className="flex justify-between items-center">
         <div className="flex items-center space-x-1.5 min-w-0">
           <div className="w-1" />
 
           {showEyeIcon && (
-            <Tooltip 
-              content={getMapDisabledReason()} 
+            <Tooltip
+              content={getMapDisabledReason()}
               isDisabled={isMappable}
               size="sm"
               delay={500}
@@ -138,11 +140,10 @@ const FileItemComponent: React.FC<FileItemProps> = ({
               <button
                 onClick={() => isMappable && toggleSelection(file)}
                 disabled={!isMappable}
-                className={`flex-shrink-0 transition-all ${
-                  isMappable 
-                    ? "cursor-pointer text-gray-500 hover:text-blue-600" 
+                className={`flex-shrink-0 transition-all ${isMappable
+                    ? "cursor-pointer text-gray-500 hover:text-blue-600"
                     : "cursor-not-allowed text-gray-300 opacity-40 grayscale"
-                }`}
+                  }`}
               >
                 {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
               </button>

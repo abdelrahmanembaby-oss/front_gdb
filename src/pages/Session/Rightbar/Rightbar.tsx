@@ -25,7 +25,7 @@ const FilePanel = lazy(() => import("./FilePanel/FilePanel"));
 const UploadPanel = lazy(() => import("./UploadPanel/UploadPanel"));
 const LLMSelectPanel = lazy(() => import("./LLMSelectPanel/LLMSelectPanel"));
 
-interface RightbarProps {}
+interface RightbarProps { }
 
 const Rightbar: React.FC<RightbarProps> = () => {
   const { isStreaming, isLoading, sessionId } = useSessionControls();
@@ -120,7 +120,7 @@ const Rightbar: React.FC<RightbarProps> = () => {
             </motion.div>
           )}
 
-          {isAuthenticated && sessionId && activePanel === "llm_select" && (
+          {import.meta.env.DEV && isAuthenticated && sessionId && activePanel === "llm_select" && (
             <motion.div
               key="llm_select"
               variants={contentVariants}
@@ -159,13 +159,12 @@ const Rightbar: React.FC<RightbarProps> = () => {
               if (disableUploadButton) return;
               dispatch(setActivePanel("upload"));
             }}
-            className={`${buttonBase} ${
-              disableUploadButton
+            className={`${buttonBase} ${disableUploadButton
                 ? "bg-gray-100 text-gray-300 shadow-none cursor-not-allowed"
                 : activePanel === "upload"
                   ? activeClass
                   : inactiveClass
-            }`}
+              }`}
             aria-label="Upload Files"
             disabled={disableUploadButton}
           >
@@ -173,7 +172,7 @@ const Rightbar: React.FC<RightbarProps> = () => {
           </button>
         </Tooltip>
 
-        {isAuthenticated && sessionId && (
+        {import.meta.env.DEV && isAuthenticated && sessionId && (
           <Tooltip content="Model Selection" placement="left" closeDelay={50}>
             <button
               onClick={() => dispatch(setActivePanel("llm_select"))}
@@ -195,7 +194,7 @@ const Rightbar: React.FC<RightbarProps> = () => {
               <FiMessageSquare size={16} strokeWidth={2} />
             </button>
           </Tooltip>
-        )}  
+        )}
         {isAuthenticated && sessionId && (
           <Tooltip content="Refer & Earn Credits" placement="left" closeDelay={50}>
             <button

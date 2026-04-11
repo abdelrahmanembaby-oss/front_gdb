@@ -10,11 +10,13 @@ const TableDrawer = React.lazy(() => import("./TableDrawer"));
 
 interface TableSectionProps {
   isTableExpanded: boolean;
+  shouldRenderTable: boolean;
   handleMouseDown: (e: React.MouseEvent) => void;
 }
 
 export const TableSection: React.FC<TableSectionProps> = ({
   isTableExpanded,
+  shouldRenderTable,
   handleMouseDown,
 }) => {
   const dispatch = useDispatch();
@@ -32,7 +34,8 @@ export const TableSection: React.FC<TableSectionProps> = ({
           height: isTableExpanded ? `var(--table-panel-height, 40%)` : "0%",
           transition: `var(--drawer-transition, height 0.2s ease-in-out, right 0.2s ease-in-out)`,
           overflow: "hidden",
-          visibility: isTableExpanded ? "visible" : "hidden",
+          // Stay visible for the full close animation before hiding
+          visibility: isTableExpanded || shouldRenderTable ? "visible" : "hidden",
         }}
       >
         {isTableExpanded && (
@@ -47,14 +50,14 @@ export const TableSection: React.FC<TableSectionProps> = ({
           </div>
         )}
 
-        {isTableExpanded && (
+        {shouldRenderTable && (
           <React.Suspense
             fallback={<div className="w-full h-full bg-gray-100 animate-pulse" />}
           >
             <TableDrawer />
           </React.Suspense>
         )}
-        
+
         {/* Close Button overlaying the drawer content */}
         {isTableExpanded && (
           <Button

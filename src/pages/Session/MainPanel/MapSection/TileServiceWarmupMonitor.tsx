@@ -101,13 +101,22 @@ const TileServiceWarmupMonitor: React.FC<TileServiceWarmupMonitorProps> = ({
     map.on("sourcedata", onSourceData);
     map.on("idle", onIdle);
 
-    if (map.areTilesLoaded()) {
-      hide();
-    } else {
-      beginLoading();
-    }
+    // Defer the initial tile-state check by one animation frame.
+    // This lets any newly-added <Source> components register with MapLibre
+    // before we evaluate areTilesLoaded() — without the delay, the check runs
+    // while the source is still in its token-fetch phase (VectorLayerWrapper
+    // returns null), sees "no pending tiles", and deactivates too early,
+    // missing the actual cold-boot tile fetch that follows.
+    let rafId = requestAnimationFrame(() => {
+      if (map.areTilesLoaded()) {
+        hide();
+      } else {
+        beginLoading();
+      }
+    });
 
     return () => {
+      cancelAnimationFrame(rafId);
       map.off("sourcedataloading", onSourceDataLoading);
       map.off("sourcedata", onSourceData);
       map.off("idle", onIdle);

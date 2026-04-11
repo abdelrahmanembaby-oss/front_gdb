@@ -1,10 +1,17 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { FaCheckCircle, FaCircleNotch, FaExclamationCircle, FaRegCircle } from "react-icons/fa";
 import BrandLoading from "../../../../components/BrandLoading";
 import { TaskStatus } from "../../../../constants/taskStatus";
 import type { TaskDetails } from "../../../../types/api.types";
 import type { TaskStep } from "../../../../types/chat.types";
 import { getTaskProgress } from "@/utils/taskUtils";
+
+const BOOT_STAGES = [
+  { message: "Getting things ready…", duration: 8000 },
+  { message: "Setting up the environment…", duration: 15000 },
+  { message: "Preparing your data…", duration: 12000 },
+  { message: "Almost there, hang tight…", duration: Infinity },
+] as const;
 
 type TimelineItem =
   | { kind: "step"; key: string; order: number; data: TaskStep }
@@ -40,6 +47,33 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
   const parentProgress = getTaskProgress(parent);
   const isResuming = processingPhase === "resuming";
   const isTaskComplete = processingPhase === "task_complete";
+
+  // Cold boot staged animation — only runs while PENDING with no steps yet
+  const [bootStage, setBootStage] = useState(0);
+  const bootTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const isPendingWithNoSteps = parent.status === TaskStatus.PENDING && !hasChildren && !isTaskComplete && !isResuming;
+
+  useEffect(() => {
+    if (!isPendingWithNoSteps) {
+      // Clear timers and reset when we get real steps
+      bootTimersRef.current.forEach(clearTimeout);
+      bootTimersRef.current = [];
+      setBootStage(0);
+      return;
+    }
+
+    let elapsed = 0;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    BOOT_STAGES.slice(0, -1).forEach((stage, idx) => {
+      elapsed += stage.duration;
+      timers.push(setTimeout(() => setBootStage(idx + 1), elapsed));
+    });
+    bootTimersRef.current = timers;
+
+    return () => {
+      timers.forEach(clearTimeout);
+    };
+  }, [isPendingWithNoSteps]);
 
   // Merge steps and child tasks into a single timeline sorted by arrival order
   const timeline: TimelineItem[] = [
@@ -89,12 +123,6 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
 
         {/* Body */}
         <div className="p-4 space-y-4">
-          {parent.description && (
-            <p className="text-sm text-slate-600 italic border-l-2 border-slate-200 pl-3">
-              {parent.description}
-            </p>
-          )}
-
           {/* Steps Timeline */}
           {hasChildren && (
             <div className="relative pl-2 pt-2">
@@ -176,11 +204,38 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
 
           {/* Status bar: pre-steps fallback for tools and workflows (only shown if not finishing) */}
           {!hasChildren && !isTaskComplete && !isResuming && (
-            <div className="flex items-center gap-3 text-sm text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200">
-              <FaCircleNotch className={`animate-spin flex-shrink-0 ${parent.status === TaskStatus.PROGRESS ? "text-blue-400" : "text-slate-300"}`} />
-              <span>
-                {parent.progress_message || "Initializing..."}
-              </span>
+            <div className="space-y-3">
+              {isPendingWithNoSteps ? (
+                // Cold boot animated stages
+                <div className="space-y-2">
+                  <div
+                    key={bootStage}
+                    className="flex items-center gap-3 text-sm text-slate-600 bg-slate-50 px-4 py-3 rounded-xl border border-dashed border-slate-200 animate-in fade-in slide-in-from-bottom-1 duration-500"
+                  >
+                    <FaCircleNotch className="animate-spin flex-shrink-0 text-blue-400" />
+                    <span>{BOOT_STAGES[bootStage].message}</span>
+                  </div>
+                  {/* Indeterminate progress bar */}
+                  <div className="h-1 w-full bg-slate-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-blue-300 rounded-full animate-[shimmer_2s_ease-in-out_infinite]" style={{ width: "40%", animation: "pulse 1.5s ease-in-out infinite alternate" }} />
+                  </div>
+                  {/* Stage dots */}
+                  <div className="flex gap-1.5 justify-end pr-1">
+                    {BOOT_STAGES.slice(0, -1).map((_, i) => (
+                      <div
+                        key={i}
+                        className={`h-1.5 w-1.5 rounded-full transition-colors duration-700 ${i <= bootStage ? "bg-blue-400" : "bg-slate-200"}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                // Active progress message (PROGRESS status with a message)
+                <div className="flex items-center gap-3 text-sm text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200">
+                  <FaCircleNotch className="animate-spin flex-shrink-0 text-blue-400" />
+                  <span>{parent.progress_message || "Working on it…"}</span>
+                </div>
+              )}
             </div>
           )}
 

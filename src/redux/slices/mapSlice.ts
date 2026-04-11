@@ -31,7 +31,7 @@ export const handleThematicUpdateTask = createAsyncThunk(
 
       // Invalidate queries to fetch the fresh config
       queryClient.invalidateQueries({ queryKey: queryKeys.thematicMaps(session_id) });
-      
+
       // If we have result maps, update Redux immediately too
       const updatedMap = result?.payload?.map_config; // Ensure backend returns this if possible, or we rely on query invalidation
       if (updatedMap) {
@@ -103,6 +103,7 @@ interface MapSlice {
   tileServicesWarmed: { vector: boolean; raster: boolean };
   vectorSourceLoading: Record<string, boolean>;
   rasterSourceLoading: boolean;
+  mapTileLoading: boolean;
   vectorLayersMetadata: {
     [assetId: string]: VectorLayerMetadata[];
   };
@@ -138,6 +139,7 @@ const initialState: MapSlice = {
   tileServicesWarmed: { vector: false, raster: false },
   vectorSourceLoading: {},
   rasterSourceLoading: false,
+  mapTileLoading: false,
   vectorLayersMetadata: {},
   selectedFeatureFidsByAsset: {},
   layerStyles: {},
@@ -151,6 +153,14 @@ const initialState: MapSlice = {
   flashFeature: null,
   columnVisibility: {},
   selectionMode: "normal",
+};
+
+const clearColumnVisibilityForAsset = (state: MapSlice, assetId: string | null | undefined) => {
+  if (!assetId) return;
+  const assetPrefix = `${assetId}:`;
+  state.columnVisibility = Object.fromEntries(
+    Object.entries(state.columnVisibility).filter(([key]) => !key.startsWith(assetPrefix))
+  );
 };
 
 const mapSlice = createSlice({
@@ -235,19 +245,24 @@ const mapSlice = createSlice({
       state.activeTableAssetId = null;
       state.isIsolated = false;
       delete state.selectedFeatureFidsByAsset[action.payload];
+      clearColumnVisibilityForAsset(state, action.payload);
     },
 
     closeTable: (state) => {
+      const closingAssetId = state.activeTableAssetId;
       state.isTableExpanded = false;
       state.activeTableAssetId = null;
       state.isIsolated = false;
+      clearColumnVisibilityForAsset(state, closingAssetId);
     },
 
     toggleTable: (state) => {
       state.isTableExpanded = !state.isTableExpanded;
       if (!state.isTableExpanded) {
+        const closingAssetId = state.activeTableAssetId;
         state.activeTableAssetId = null;
         state.isIsolated = false;
+        clearColumnVisibilityForAsset(state, closingAssetId);
       }
     },
 
@@ -264,6 +279,7 @@ const mapSlice = createSlice({
       state.tileServicesWarmed = { vector: false, raster: false };
       state.vectorSourceLoading = {};
       state.rasterSourceLoading = false;
+      state.mapTileLoading = false;
       state.columnVisibility = {};
       state.hasInitialLocationZoom = false;
       state.viewState = null;
@@ -390,6 +406,9 @@ const mapSlice = createSlice({
     setTileServiceWarmed: (state, action: PayloadAction<"vector" | "raster">) => {
       state.tileServicesWarmed[action.payload] = true;
     },
+    setMapTileLoading: (state, action: PayloadAction<boolean>) => {
+      state.mapTileLoading = action.payload;
+    },
     setJumpToFeature: (state, action: PayloadAction<{ assetId: string; fid: string } | null>) => {
       state.jumpToFeature = action.payload;
     },
@@ -494,6 +513,7 @@ export const {
   setSelectionMode,
   clearZoomRequest,
   setTileServiceWarmed,
+  setMapTileLoading,
   setJumpToFeature,
   setFlashFeature,
   setColumnVisibility,
@@ -576,6 +596,11 @@ export const selectZoomRequest = createSelector(
 export const selectTileServicesWarmed = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.tileServicesWarmed
+);
+
+export const selectMapTileLoading = createSelector(
+  [selectMapSlice],
+  (mapSlice) => mapSlice.mapTileLoading
 );
 
 export const selectLastManualZoomAt = createSelector(
