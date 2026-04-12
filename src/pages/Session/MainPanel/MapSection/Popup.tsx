@@ -22,6 +22,22 @@ interface MapPopupProps {
   onClose: () => void;
 }
 
+function formatAttributeValue(v: unknown): string {
+  if (v === null || v === undefined) return "—";
+  if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") return String(v);
+  if (Array.isArray(v)) {
+    if (v.length === 0) return "[]";
+    const items = v.map((item) =>
+      typeof item === "object" && item !== null
+        ? JSON.stringify(item)
+        : String(item)
+    );
+    return items.join(", ");
+  }
+  if (typeof v === "object") return JSON.stringify(v);
+  return String(v);
+}
+
 const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
   const { id: sessionId } = useParams<{ id: string }>();
   const dispatch = useDispatch();
@@ -159,7 +175,7 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
                       {vFeature.thematicValueField && properties[vFeature.thematicValueField] !== undefined && (
                         <div className="flex justify-between items-start bg-blue-50/50 p-2 rounded border border-blue-100 mb-1">
                           <span className="font-semibold text-[11px] text-blue-700">{vFeature.thematicValueField}</span>
-                          <span className="font-bold text-xs text-blue-900">{String(properties[vFeature.thematicValueField])}</span>
+                          <span className="font-bold text-xs text-blue-900">{formatAttributeValue(properties[vFeature.thematicValueField])}</span>
                         </div>
                       )}
                       
@@ -173,8 +189,8 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
                       {!isFeatureDetailsLoading && preview.map(([k, v]) => (
                         <div key={k} className="flex justify-between items-center text-[11px] py-0.5 border-b border-gray-50 last:border-0">
                           <span className="text-gray-500 font-medium mr-4">{k}</span>
-                          <span className="text-gray-900 font-semibold truncate max-w-[140px]" title={String(v)}>
-                            {String(v)}
+                          <span className="text-gray-900 font-semibold truncate max-w-[140px]" title={formatAttributeValue(v)}>
+                            {formatAttributeValue(v)}
                           </span>
                         </div>
                       ))}

@@ -5,10 +5,13 @@ import {
   selectCurrentBasemapId,
   selectVectorLayers,
   selectRasterLayers,
+  selectThematicLayers,
   selectTileServicesWarmed,
   setTileServiceWarmed,
   selectActiveVectorSourceLoadCount,
   selectRasterSourceLoading,
+  selectMapTileLoading,
+  setMapTileLoading,
 } from "@/redux/slices/mapSlice";
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
@@ -42,9 +45,11 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const activeVectorSourceLoadCount = useSelector(selectActiveVectorSourceLoadCount);
   const rasterSourceLoading = useSelector(selectRasterSourceLoading);
   const tileServicesWarmed = useSelector(selectTileServicesWarmed);
+  const mapTileLoading = useSelector(selectMapTileLoading);
   const vectorLayers = useSelector(selectVectorLayers);
   const rasterLayers = useSelector(selectRasterLayers);
-  const hasTileLayers = vectorLayers.length > 0 || rasterLayers.length > 0;
+  const thematicLayers = useSelector(selectThematicLayers);
+  const hasTileLayers = vectorLayers.length > 0 || rasterLayers.length > 0 || thematicLayers.length > 0;
   const { popupInfo, handleFeatureClick, handleClosePopup } = useMapClick();
   const tracker = useMapUsageTracker(sessionId, currentBasemapId);
   const { data: publicConfig } = usePublicConfig();
@@ -56,6 +61,11 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     // as warm so the spinner doesn't fire again on normal pan/zoom tile fetches.
     if (prevTileLoadingRef.current && !isLoading && !tileServicesWarmed.vector) {
       dispatch(setTileServiceWarmed("vector"));
+    }
+    // Clear the intent flag whenever tiles settle — ensures the re-armed warmup
+    // monitor deactivates after a zoom-to-layer or eye-icon cold boot completes.
+    if (!isLoading) {
+      dispatch(setMapTileLoading(false));
     }
     prevTileLoadingRef.current = isLoading;
     setShowTileActivity(isLoading);
@@ -104,9 +114,9 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     resourceType: maplibregl.ResourceType | undefined
   ) => {
     // Recognize both mapbox:// protocol and mapbox.com domains
-    const isMapbox = isMapboxURL(url) || 
-                    url.includes("api.mapbox.com") || 
-                    url.includes("tiles.mapbox.com");
+    const isMapbox = isMapboxURL(url) ||
+      url.includes("api.mapbox.com") ||
+      url.includes("tiles.mapbox.com");
 
     // 1. Mapbox Authentication & Usage Tracking
     if (isMapbox) {
@@ -182,7 +192,8 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       >
         <MapEffects isExpanded={isExpanded} />
         <TileServiceWarmupMonitor
-          isActive={isExpanded && hasTileLayers && !tileServicesWarmed.vector}
+          isActive={isExpanded && hasTileLayers && (mapTileLoading || !tileServicesWarmed.vector)}
+          isSourceLoading={activeVectorSourceLoadCount > 0 || rasterSourceLoading}
           onLoadingChange={handleTileLoadingChange}
         />
         <NavigationControl position="top-right" />
@@ -193,7 +204,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         <Popup popupInfo={popupInfo} onClose={handleClosePopup} />
       </ReactMap>
       <div className="absolute left-4 top-4 z-10 flex flex-col gap-2">
-        {(showTileActivity || activeVectorSourceLoadCount > 0 || rasterSourceLoading) && (
+        {(showTileActivity || mapTileLoading || activeVectorSourceLoadCount > 0 || rasterSourceLoading) && (
           <div className="flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs text-gray-600 shadow-sm border border-gray-200">
             <Spinner size="sm" />
             {(activeVectorSourceLoadCount > 0 || rasterSourceLoading) && !showTileActivity && (

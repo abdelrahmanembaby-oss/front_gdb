@@ -20,6 +20,7 @@ type SessionStreamingState = {
   customResponseTimer: number | null;
   pendingEnd: boolean;
   preResumeMessageCount: number;
+  suppressReasoningPlaceholder: boolean;
 };
 
 const createSessionStreamingState = (): SessionStreamingState => ({
@@ -30,6 +31,7 @@ const createSessionStreamingState = (): SessionStreamingState => ({
   customResponseTimer: null,
   pendingEnd: false,
   preResumeMessageCount: 0,
+  suppressReasoningPlaceholder: false,
 });
 
 const phaseFlags = (phase: MessagePhase) => ({
@@ -556,7 +558,7 @@ export const useStreaming = ({
                 msg.tool_calls?.some((tc) => tc.id === toolCallId)
                   ? {
                       ...msg,
-                      isAnalyzing: false,
+                      ...phaseFlags("done"),
                       additional_kwargs: {
                         ...msg.additional_kwargs,
                         created_at:
@@ -579,14 +581,30 @@ export const useStreaming = ({
           case "on_chat_model_stream": {
             const chunk = event.data?.chunk?.content || "";
             if (!state.currentMessageId && chunk) {
-              ensureStreamingMessage(
-                targetSessionId,
-                {
-                  content: chunk,
-                  ...phaseFlags("streaming"),
-                },
-                event.data.created_at
-              );
+              // Reconnect mid-stream: if the last AI message is still marked as
+              // streaming (tab switch caused SSE drop), re-attach to it instead
+              // of creating a duplicate orphan message.
+              const messages = getSessionMessages(targetSessionId);
+              const lastAi = [...messages].reverse().find((m) => m.type === "ai");
+              if (lastAi?.isStreaming) {
+                state.currentMessageId = lastAi.id;
+                updateSessionMessages(targetSessionId, (prev) =>
+                  prev.map((msg) =>
+                    msg.id === lastAi.id
+                      ? { ...msg, content: msg.content + chunk, ...phaseFlags("streaming") }
+                      : msg
+                  )
+                );
+              } else {
+                ensureStreamingMessage(
+                  targetSessionId,
+                  {
+                    content: chunk,
+                    ...phaseFlags("streaming"),
+                  },
+                  event.data.created_at
+                );
+              }
             } else if (state.currentMessageId) {
               updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((msg) =>
@@ -742,8 +760,6 @@ export const useStreaming = ({
           }
         );
 
-        markAllStreamingMessagesDone(sessionId);
-        setSessionStreaming(sessionId, false);
       } catch (error: any) {
         if (error.name === "CanceledError") {
           console.log("Stream aborted");

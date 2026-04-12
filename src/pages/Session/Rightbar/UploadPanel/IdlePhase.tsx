@@ -24,6 +24,7 @@ interface IdlePhaseProps {
   isAnalyzing: boolean; // 🚀 New prop
   onFormatChange: (format: string) => void;
   onFilesChange: (files: File[]) => void;
+  onRemoveFile: (fileName: string) => void;
   onUpload: () => void;
 }
 
@@ -44,6 +45,7 @@ export const IdlePhase: React.FC<IdlePhaseProps> = ({
   isAnalyzing,
   onFormatChange,
   onFilesChange,
+  onRemoveFile,
   onUpload,
 }) => {
   const hasFiles = files.length > 0;
@@ -62,7 +64,7 @@ export const IdlePhase: React.FC<IdlePhaseProps> = ({
             supportedFormats={supportedFormats}
             onFileChange={(f) => onFilesChange(f)}
           />
-          <FileList files={files} missingExts={missingExts} />
+          <FileList files={files} missingExts={missingExts} onRemove={onRemoveFile} />
 
           {isPreflightQuotaExceeded && (
             <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg animate-in fade-in zoom-in duration-300">
@@ -114,10 +116,10 @@ export const IdlePhase: React.FC<IdlePhaseProps> = ({
             <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
               <div className="flex items-center gap-2 mb-1.5">
                 <FiAlertCircle className="text-amber-600" size={16} />
-                <span className="text-sm font-semibold text-amber-700">Missing files to continue</span>
+                <span className="text-sm font-semibold text-amber-700">Incomplete Datasets</span>
               </div>
               <p className="text-[11px] text-amber-700 mb-2">
-                Add the required sidecar files for each dataset. Upload is disabled until all required files are included.
+                Some datasets are missing files required for processing. Please add the missing extensions listed below to proceed with the upload.
               </p>
               <ul className="space-y-1.5 ml-5">
                 {Object.entries(failedDetails).map(([key, missing]) => (
@@ -125,8 +127,8 @@ export const IdlePhase: React.FC<IdlePhaseProps> = ({
                     <span className="font-medium">{key}</span>
                     <span className="text-amber-600">
                       {missing.length > 0
-                        ? ` — add: ${missing.join(", ")}`
-                        : " — add required companion files"}
+                        ? ` — missing: ${missing.join(", ")}`
+                        : " — missing required supporting files"}
                     </span>
                   </li>
                 ))}

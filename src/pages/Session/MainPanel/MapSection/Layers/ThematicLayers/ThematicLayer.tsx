@@ -54,6 +54,7 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
     const onStyleLoad = () => {
       appliedRef.current = null;
       appliedStateRef.current = new Map(); // clear so delta detection forces full re-application
+      prevSelectedByLayerRef.current = {};
       setStyleTick(t => t + 1);
     };
     map.on("style.load", onStyleLoad);
@@ -172,7 +173,7 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
       });
       delete prevSelectedByLayerRef.current[sourceLayer];
     };
-  }, [map, id, asset_id, maplibre, mapConfig?.tile_source_layer, selectedFids]);
+  }, [map, id, asset_id, maplibre, mapConfig?.tile_source_layer, selectedFids, styleTick]);
 
   // 3. Apply Feature State when map and data are ready
   useEffect(() => {
