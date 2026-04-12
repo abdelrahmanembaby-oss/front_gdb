@@ -100,10 +100,6 @@ interface MapSlice {
       isLoading: boolean;
     };
   };
-  tileServicesWarmed: { vector: boolean; raster: boolean };
-  vectorSourceLoading: Record<string, boolean>;
-  rasterSourceLoading: boolean;
-  mapTileLoading: boolean;
   vectorLayersMetadata: {
     [assetId: string]: VectorLayerMetadata[];
   };
@@ -136,10 +132,6 @@ const initialState: MapSlice = {
   activeTableAssetId: null,
   layerProgress: {},
   thematicLoading: {},
-  tileServicesWarmed: { vector: false, raster: false },
-  vectorSourceLoading: {},
-  rasterSourceLoading: false,
-  mapTileLoading: false,
   vectorLayersMetadata: {},
   selectedFeatureFidsByAsset: {},
   layerStyles: {},
@@ -276,10 +268,6 @@ const mapSlice = createSlice({
       state.layerProgress = {};
       state.vectorLayersMetadata = {};
       state.layerStyles = {};
-      state.tileServicesWarmed = { vector: false, raster: false };
-      state.vectorSourceLoading = {};
-      state.rasterSourceLoading = false;
-      state.mapTileLoading = false;
       state.columnVisibility = {};
       state.hasInitialLocationZoom = false;
       state.viewState = null;
@@ -318,20 +306,6 @@ const mapSlice = createSlice({
     },
     clearThematicLoading: (state, action: PayloadAction<string>) => {
       delete state.thematicLoading[action.payload];
-    },
-    setVectorSourceLoading: (
-      state,
-      action: PayloadAction<{ assetId: string; isLoading: boolean }>
-    ) => {
-      const { assetId, isLoading } = action.payload;
-      if (isLoading) {
-        state.vectorSourceLoading[assetId] = true;
-      } else {
-        delete state.vectorSourceLoading[assetId];
-      }
-    },
-    setRasterSourceLoading: (state, action: PayloadAction<boolean>) => {
-      state.rasterSourceLoading = action.payload;
     },
     setVectorLayerMetadata: (
       state,
@@ -403,12 +377,6 @@ const mapSlice = createSlice({
         state.zoomRequest = null;
       }
     },
-    setTileServiceWarmed: (state, action: PayloadAction<"vector" | "raster">) => {
-      state.tileServicesWarmed[action.payload] = true;
-    },
-    setMapTileLoading: (state, action: PayloadAction<boolean>) => {
-      state.mapTileLoading = action.payload;
-    },
     setJumpToFeature: (state, action: PayloadAction<{ assetId: string; fid: string } | null>) => {
       state.jumpToFeature = action.payload;
     },
@@ -470,17 +438,6 @@ export const selectActiveThematicLoadCount = createSelector(
     Object.values(thematicLoading).filter((v: any) => v?.isLoading).length
 );
 
-const selectVectorSourceLoadingState = (state: RootState) =>
-  state.map.vectorSourceLoading || {};
-
-export const selectActiveVectorSourceLoadCount = createSelector(
-  [selectVectorSourceLoadingState],
-  (vectorSourceLoading) => Object.values(vectorSourceLoading).filter(Boolean).length
-);
-
-export const selectRasterSourceLoading = (state: RootState) =>
-  state.map.rasterSourceLoading;
-
 export const {
   setSelectedLayers,
   addLayer,
@@ -499,8 +456,6 @@ export const {
   removeLayerProgress,
   setThematicLoading,
   clearThematicLoading,
-  setVectorSourceLoading,
-  setRasterSourceLoading,
   setVectorLayerMetadata,
   updateLayerStyle,
   clearVectorLayerMetadata,
@@ -512,8 +467,6 @@ export const {
   setCurrentBasemapId,
   setSelectionMode,
   clearZoomRequest,
-  setTileServiceWarmed,
-  setMapTileLoading,
   setJumpToFeature,
   setFlashFeature,
   setColumnVisibility,
@@ -591,16 +544,6 @@ export const selectSelectedFeatureFidsByAsset = createSelector(
 export const selectZoomRequest = createSelector(
   [selectMapSlice],
   (mapSlice) => mapSlice.zoomRequest
-);
-
-export const selectTileServicesWarmed = createSelector(
-  [selectMapSlice],
-  (mapSlice) => mapSlice.tileServicesWarmed
-);
-
-export const selectMapTileLoading = createSelector(
-  [selectMapSlice],
-  (mapSlice) => mapSlice.mapTileLoading
 );
 
 export const selectLastManualZoomAt = createSelector(

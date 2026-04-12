@@ -5,10 +5,9 @@ import {
   removeLayerProgress,
   selectIsExpanded,
   selectRasterLayers,
-  setRasterSourceLoading,
 } from "@/redux/slices/mapSlice";
 import { addToast } from "@heroui/react";
-import React, { useEffect } from "react";
+import React from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import { useRasterLayerData } from "../../hooks/useRasterLayerData";
@@ -21,7 +20,7 @@ const RasterLayers = React.memo(() => {
   const { id: sessionId } = useParams<{ id: string }>();
   const handleTileServerUnavailable = useTileServerUnavailable();
 
-  const { rasterData, isAnyLoading } = useRasterLayerData({
+  const { rasterData } = useRasterLayerData({
     sessionId,
     rasterLayers,
     enabled: isExpanded,
@@ -38,13 +37,6 @@ const RasterLayers = React.memo(() => {
         dispatch(removeLayer({ name: layer.name, assetId: layer.assetId, layerType: LayerType.RASTER }));
     },
   });
-
-  useEffect(() => {
-    dispatch(setRasterSourceLoading(isAnyLoading));
-    return () => {
-      dispatch(setRasterSourceLoading(false));
-    };
-  }, [isAnyLoading, dispatch]);
 
   return (
     <>

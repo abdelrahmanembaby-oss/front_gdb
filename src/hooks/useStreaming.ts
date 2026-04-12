@@ -311,6 +311,59 @@ export const useStreaming = ({
     [getSessionState, updateSessionMessages]
   );
 
+  const startFakeStreaming = useCallback(
+    (
+      sessionId: string,
+      messageText: string,
+      createdAt: string | undefined,
+      additionalKwargs: Record<string, any>
+    ) => {
+      const state = getSessionState(sessionId);
+      clearCustomResponseTimer(sessionId);
+
+      const targetId = ensureStreamingMessage(
+        sessionId,
+        { content: "", ...phaseFlags("streaming"), additional_kwargs: additionalKwargs },
+        createdAt,
+        true
+      );
+
+      if (!messageText) {
+        updateSessionMessages(sessionId, (prev) =>
+          prev.map((m) => (m.id === targetId ? { ...m, ...phaseFlags("done") } : m))
+        );
+        state.currentMessageId = null;
+        return;
+      }
+
+      const words = messageText.split(" ");
+      let index = 0;
+      state.customResponseTimer = window.setInterval(() => {
+        if (index >= words.length) {
+          clearCustomResponseTimer(sessionId);
+          updateSessionMessages(sessionId, (prev) =>
+            prev.map((m) => (m.id === targetId ? { ...m, ...phaseFlags("done") } : m))
+          );
+          state.currentMessageId = null;
+          if (state.pendingEnd) {
+            void finalizeStream(sessionId);
+          }
+          return;
+        }
+        const nextChunk = index === 0 ? words[index] : ` ${words[index]}`;
+        index += 1;
+        updateSessionMessages(sessionId, (prev) =>
+          prev.map((m) =>
+            m.id === targetId
+              ? { ...m, content: m.content + nextChunk, ...phaseFlags("streaming") }
+              : m
+          )
+        );
+      }, 25);
+    },
+    [clearCustomResponseTimer, ensureStreamingMessage, finalizeStream, getSessionState, updateSessionMessages]
+  );
+
   const handleSSEMessage = useCallback(
     (event: StreamEvent | any) => {
       const targetSessionId = event.session_id;
@@ -334,7 +387,10 @@ export const useStreaming = ({
               state.pendingEnd = true;
               return;
             }
-            void finalizeStream(targetSessionId);
+            // 50ms grace window — lets any in-flight final on_chat_model_stream
+            // chunk finish processing before finalizeStream resets currentMessageId
+            // and marks messages done, which would cause the chunk to be dropped.
+            setTimeout(() => void finalizeStream(targetSessionId), 50);
             return;
 
           case "on_error":
@@ -427,64 +483,12 @@ export const useStreaming = ({
             }
 
             if (event.data.type === "custom_response") {
-              const messageText = event.data.message || "";
-              const createdAt = event.data.created_at;
-              const additional = event.data.additional_kwargs || {};
-
-              clearCustomResponseTimer(targetSessionId);
-
-              const targetId = ensureStreamingMessage(
+              startFakeStreaming(
                 targetSessionId,
-                {
-                  content: "",
-                  ...phaseFlags("streaming"),
-                  additional_kwargs: additional,
-                },
-                createdAt,
-                true
+                event.data.message || "",
+                event.data.created_at,
+                event.data.additional_kwargs || {}
               );
-
-              if (!messageText) {
-                updateSessionMessages(targetSessionId, (prev) =>
-                  prev.map((m) =>
-                    m.id === targetId ? { ...m, ...phaseFlags("done") } : m
-                  )
-                );
-                state.currentMessageId = null;
-                return;
-              }
-
-              const words = messageText.split(" ");
-              let index = 0;
-              state.customResponseTimer = window.setInterval(() => {
-                if (index >= words.length) {
-                  clearCustomResponseTimer(targetSessionId);
-                  updateSessionMessages(targetSessionId, (prev) =>
-                    prev.map((m) =>
-                      m.id === targetId ? { ...m, ...phaseFlags("done") } : m
-                    )
-                  );
-                  state.currentMessageId = null;
-                  if (state.pendingEnd) {
-                    void finalizeStream(targetSessionId);
-                  }
-                  return;
-                }
-
-                const nextChunk = index === 0 ? words[index] : ` ${words[index]}`;
-                index += 1;
-                updateSessionMessages(targetSessionId, (prev) =>
-                  prev.map((m) =>
-                    m.id === targetId
-                      ? {
-                          ...m,
-                          content: m.content + nextChunk,
-                          ...phaseFlags("streaming"),
-                        }
-                      : m
-                  )
-                );
-              }, 25);
             }
             return;
 
@@ -579,7 +583,22 @@ export const useStreaming = ({
           }
 
           case "on_chat_model_stream": {
-            const chunk = event.data?.chunk?.content || "";
+            const chunkObj = event.data?.chunk;
+            const chunk = chunkObj?.content || "";
+
+            // Small-talk / custom-response: backend sends the entire hardcoded
+            // reply as a single CHAT_MODEL_STREAM chunk. Detect via the
+            // is_custom_response flag and route through fake word-by-word streaming.
+            if (chunkObj?.additional_kwargs?.is_custom_response && chunk) {
+              startFakeStreaming(
+                targetSessionId,
+                chunk,
+                event.data.created_at,
+                chunkObj.additional_kwargs || {}
+              );
+              return;
+            }
+
             if (!state.currentMessageId && chunk) {
               // Reconnect mid-stream: if the last AI message is still marked as
               // streaming (tab switch caused SSE drop), re-attach to it instead
@@ -668,6 +687,7 @@ export const useStreaming = ({
       getSessionMessages,
       getSessionState,
       setSessionStreaming,
+      startFakeStreaming,
       updateSessionMessages,
     ]
   );
