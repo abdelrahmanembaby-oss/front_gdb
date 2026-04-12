@@ -6,12 +6,6 @@ import {
   selectVectorLayers,
   selectRasterLayers,
   selectThematicLayers,
-  selectTileServicesWarmed,
-  setTileServiceWarmed,
-  selectActiveVectorSourceLoadCount,
-  selectRasterSourceLoading,
-  selectMapTileLoading,
-  setMapTileLoading,
 } from "@/redux/slices/mapSlice";
 import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
@@ -19,6 +13,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { isMapboxURL, transformMapboxUrl } from "maplibregl-mapbox-request-transformer";
 import React, { useCallback, useMemo, useRef, useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useIsFetching } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import BasemapToggle from "./BasemapToggle";
 import RasterLayers from "./Layers/RasterLayers/RasterLayers";
@@ -42,10 +37,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const persistedViewState = useSelector(selectViewState);
   const currentBasemapId = useSelector(selectCurrentBasemapId);
 
-  const activeVectorSourceLoadCount = useSelector(selectActiveVectorSourceLoadCount);
-  const rasterSourceLoading = useSelector(selectRasterSourceLoading);
-  const tileServicesWarmed = useSelector(selectTileServicesWarmed);
-  const mapTileLoading = useSelector(selectMapTileLoading);
   const vectorLayers = useSelector(selectVectorLayers);
   const rasterLayers = useSelector(selectRasterLayers);
   const thematicLayers = useSelector(selectThematicLayers);
@@ -54,22 +45,21 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const tracker = useMapUsageTracker(sessionId, currentBasemapId);
   const { data: publicConfig } = usePublicConfig();
   const [showTileActivity, setShowTileActivity] = useState(false);
-  const prevTileLoadingRef = useRef(false);
+
+  // Detect in-flight access-token and stats fetches — these happen BEFORE
+  // MapLibre even has a tile URL, so dataloading never fires during this phase.
+  const isTileAccessFetching = useIsFetching({
+    predicate: (query) => {
+      const key = query.queryKey[0] as string;
+      return key === "raster" || key === "vector-tile-source" || key === "tile-statistics";
+    },
+  }) > 0;
+
+  const spinnerVisible = showTileActivity || (isExpanded && hasTileLayers && isTileAccessFetching);
 
   const handleTileLoadingChange = useCallback((isLoading: boolean) => {
-    // Once tiles finish loading for the first time this session, mark the service
-    // as warm so the spinner doesn't fire again on normal pan/zoom tile fetches.
-    if (prevTileLoadingRef.current && !isLoading && !tileServicesWarmed.vector) {
-      dispatch(setTileServiceWarmed("vector"));
-    }
-    // Clear the intent flag whenever tiles settle — ensures the re-armed warmup
-    // monitor deactivates after a zoom-to-layer or eye-icon cold boot completes.
-    if (!isLoading) {
-      dispatch(setMapTileLoading(false));
-    }
-    prevTileLoadingRef.current = isLoading;
     setShowTileActivity(isLoading);
-  }, [dispatch, tileServicesWarmed.vector]);
+  }, []);
 
   useEffect(() => {
     if (isExpanded && hasTileLayers) return;
@@ -192,8 +182,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
       >
         <MapEffects isExpanded={isExpanded} />
         <TileServiceWarmupMonitor
-          isActive={isExpanded && hasTileLayers && (mapTileLoading || !tileServicesWarmed.vector)}
-          isSourceLoading={activeVectorSourceLoadCount > 0 || rasterSourceLoading}
+          isActive={isExpanded && hasTileLayers}
           onLoadingChange={handleTileLoadingChange}
         />
         <NavigationControl position="top-right" />
@@ -204,12 +193,9 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         <Popup popupInfo={popupInfo} onClose={handleClosePopup} />
       </ReactMap>
       <div className="absolute left-4 top-4 z-10 flex flex-col gap-2">
-        {(showTileActivity || mapTileLoading || activeVectorSourceLoadCount > 0 || rasterSourceLoading) && (
-          <div className="flex items-center gap-2 rounded-full bg-white/80 px-3 py-1 text-xs text-gray-600 shadow-sm border border-gray-200">
-            <Spinner size="sm" />
-            {(activeVectorSourceLoadCount > 0 || rasterSourceLoading) && !showTileActivity && (
-              <span>Loading layer…</span>
-            )}
+        {spinnerVisible && (
+          <div className="flex items-center rounded-full bg-white/80 px-2 py-1 shadow-sm border border-gray-200">
+            <Spinner size="sm" className="scale-75" />
           </div>
         )}
       </div>

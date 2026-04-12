@@ -95,13 +95,11 @@ body {
 
 /* Markdown Table Styling */
 .markdown-content table {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
-  margin: 0.6rem 0;
+  margin: 0;
   font-size: 0.92rem;
-  border: 1px solid #e5e7eb;
-  border-radius: 0.6rem;
-  overflow: hidden;
   background: #fff;
 }
 
