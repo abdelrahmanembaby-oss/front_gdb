@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
 import { Button, Popover, PopoverContent, PopoverTrigger, Spinner, addToast } from "@heroui/react";
 import { FaSlidersH, FaTimes } from "react-icons/fa";
 import api from "@/axios/Axios";
-import { updateThematicLayerConfig, setThematicLoading, selectThematicIsLoading } from "@/redux/slices/mapSlice";
+import { updateThematicLayerConfig } from "@/redux/slices/mapSlice";
 import type { MapConfig } from "@/types/map.types";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/utils/queryKeys";
@@ -53,7 +53,6 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const isBackgroundLoading = useSelector(selectThematicIsLoading(String(mapConfig.id)));
 
   const [colorScheme, setColorScheme] = useState(normalizeColorScheme(mapConfig.color_scheme));
   const [opacity, setOpacity] = useState<number>(mapConfig.opacity ?? 0.7);
@@ -61,45 +60,30 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
   useEffect(() => {
     setColorScheme(normalizeColorScheme(mapConfig.color_scheme));
     setOpacity(mapConfig.opacity ?? 0.7);
-  }, [
-    mapConfig.id,
-    mapConfig.color_scheme,
-    mapConfig.opacity,
-  ]);
+  }, [mapConfig.id, mapConfig.color_scheme, mapConfig.opacity]);
 
   const handleSave = async () => {
     setSaving(true);
-    const mapIdStr = String(mapConfig.id);
     try {
-      const payload: Record<string, any> = {
-        color_scheme: colorScheme,
-        opacity: opacity,
-      };
-
-      // Set global loading state for this map in Redux
-      dispatch(setThematicLoading({ mapId: mapIdStr, isLoading: true }));
-
-      await api.patch(
+      const { data } = await api.patch(
         `/visualizations/maps/config/${mapConfig.id}`,
-        payload,
+        { color_scheme: colorScheme, opacity },
         { params: { session_id: sessionId } }
       );
 
-      // We don't update the Redux config immediately anymore because we wait for the background task
-      // But we show a notification
-      addToast({
-        title: "Updating map style...",
-        description: "This may take a moment for large datasets. We'll notify you when it's ready.",
-        color: "primary",
-      });
+      const updatedMap = data?.maps?.[0];
+      if (updatedMap) {
+        dispatch(updateThematicLayerConfig({ mapId: String(mapConfig.id), mapConfig: updatedMap }));
+        queryClient.invalidateQueries({ queryKey: queryKeys.thematicMaps(sessionId!) });
+        onSaved?.(updatedMap);
+      }
 
+      addToast({ title: "Map style updated", color: "success" });
       setIsOpen(false);
     } catch (err) {
-      console.error("Failed to trigger thematic update:", err);
-      dispatch(setThematicLoading({ mapId: mapIdStr, isLoading: false }));
       addToast({
         title: "Update failed",
-        description: "Could not start the map style update. Please try again.",
+        description: "Could not update the map style. Please try again.",
         color: "danger",
       });
     } finally {
@@ -159,13 +143,13 @@ const ThematicStyleEditor: React.FC<ThematicStyleEditorProps> = ({
             <Button size="sm" variant="flat" onPress={() => setIsOpen(false)}>
               Cancel
             </Button>
-            <Button 
-              size="sm" 
-              color="primary" 
-              onPress={handleSave} 
-              isDisabled={saving || isBackgroundLoading}
+            <Button
+              size="sm"
+              color="primary"
+              onPress={handleSave}
+              isDisabled={saving}
             >
-              {(saving || isBackgroundLoading) ? <Spinner size="sm" color="white" /> : "Update Map"}
+              {saving ? <Spinner size="sm" color="white" /> : "Update Map"}
             </Button>
           </div>
         </div>

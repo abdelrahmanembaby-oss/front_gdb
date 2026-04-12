@@ -1,57 +1,12 @@
 import {
   createSelector,
   createSlice,
-  createAsyncThunk,
   type PayloadAction,
 } from "@reduxjs/toolkit";
 import type { MapLayer } from "../../types/map.types";
 import type { RootState } from "../store";
 import { LayerType } from "../../constants/layerTypes";
 import type { SessionFile } from "../../types/session.types";
-import { addToast } from "@heroui/react";
-import { queryKeys } from "../../utils/queryKeys";
-
-export const handleThematicUpdateTask = createAsyncThunk(
-  "map/handleThematicUpdateTask",
-  async (payload: { task: any; queryClient: any }, { dispatch, getState }) => {
-    const { task, queryClient } = payload;
-    const { status, name, result, session_id } = task;
-
-    if (name !== "update_thematic_style") return;
-
-    const mapId = task.details?.args?.map_id || result?.payload?.map_id;
-    if (!mapId) return;
-
-    if (status === "SUCCESS") {
-      addToast({
-        title: "Map style updated",
-        description: "The thematic layer has been refreshed with your changes.",
-        color: "success",
-      });
-
-      // Invalidate queries to fetch the fresh config
-      queryClient.invalidateQueries({ queryKey: queryKeys.thematicMaps(session_id) });
-
-      // If we have result maps, update Redux immediately too
-      const updatedMap = result?.payload?.map_config; // Ensure backend returns this if possible, or we rely on query invalidation
-      if (updatedMap) {
-        dispatch(updateThematicLayerConfig({ mapId, mapConfig: updatedMap }));
-      }
-    } else if (status === "FAILURE") {
-      addToast({
-        title: "Update failed",
-        description: result?.message || "Failed to update the map style.",
-        color: "danger",
-      });
-    }
-
-    // Always clear loading state on terminal status
-    if (["SUCCESS", "FAILURE", "CANCELLED"].includes(status)) {
-      dispatch(clearThematicLoading(mapId));
-    }
-  }
-);
-
 
 interface LayerProgress {
   [assetId: string]: {
@@ -95,11 +50,6 @@ interface MapSlice {
   isTableExpanded: boolean;
   activeTableAssetId: string | null;
   layerProgress: LayerProgress;
-  thematicLoading: {
-    [mapId: string]: {
-      isLoading: boolean;
-    };
-  };
   tileServicesWarmed: { vector: boolean; raster: boolean };
   vectorSourceLoading: Record<string, boolean>;
   rasterSourceLoading: boolean;
@@ -135,7 +85,6 @@ const initialState: MapSlice = {
   isTableExpanded: false,
   activeTableAssetId: null,
   layerProgress: {},
-  thematicLoading: {},
   tileServicesWarmed: { vector: false, raster: false },
   vectorSourceLoading: {},
   rasterSourceLoading: false,
@@ -306,19 +255,6 @@ const mapSlice = createSlice({
     removeLayerProgress: (state, action: PayloadAction<string>) => {
       delete state.layerProgress[action.payload];
     },
-    setThematicLoading: (
-      state,
-      action: PayloadAction<{
-        mapId: string;
-        isLoading: boolean;
-      }>
-    ) => {
-      const { mapId, isLoading } = action.payload;
-      state.thematicLoading[mapId] = { isLoading };
-    },
-    clearThematicLoading: (state, action: PayloadAction<string>) => {
-      delete state.thematicLoading[action.payload];
-    },
     setVectorSourceLoading: (
       state,
       action: PayloadAction<{ assetId: string; isLoading: boolean }>
@@ -455,21 +391,6 @@ const mapSlice = createSlice({
   },
 });
 
-const selectThematicLoadingState = (state: RootState) =>
-  state.map.thematicLoading || {};
-
-export const selectThematicIsLoading = (mapId: string) =>
-  createSelector([selectThematicLoadingState], (thematicLoading) => {
-    const state = thematicLoading?.[mapId];
-    return !!state?.isLoading;
-  });
-
-export const selectActiveThematicLoadCount = createSelector(
-  [selectThematicLoadingState],
-  (thematicLoading) =>
-    Object.values(thematicLoading).filter((v: any) => v?.isLoading).length
-);
-
 const selectVectorSourceLoadingState = (state: RootState) =>
   state.map.vectorSourceLoading || {};
 
@@ -497,8 +418,6 @@ export const {
   setLayerProgress,
   updateLayerProgress,
   removeLayerProgress,
-  setThematicLoading,
-  clearThematicLoading,
   setVectorSourceLoading,
   setRasterSourceLoading,
   setVectorLayerMetadata,

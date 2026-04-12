@@ -90,6 +90,7 @@ const Popup: React.FC<MapPopupProps> = ({ popupInfo, onClose }) => {
               session_id: sessionId,
               asset_id: assetId,
               fids: fids.join(","),
+              include_geometry: false,
             },
           });
           for (const feature of data?.features || []) {
