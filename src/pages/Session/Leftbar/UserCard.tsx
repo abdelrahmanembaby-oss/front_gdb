@@ -216,23 +216,11 @@ const UserCard = () => {
                       </div>
                       <div className="text-xs text-gray-500 mt-0.5">Review legal terms and policies</div>
                     </button>
-                    <button
-                      className="w-full text-left px-2 py-2 rounded-lg hover:bg-gray-50"
-                      onClick={() => {
-                        window.open("https://devdocs-21c57.firebaseapp.com/docs/oss/", "_blank");
-                        setIsDropdownOpen(false);
-                      }}
-                    >
-                      <div className="flex items-center gap-2 text-sm font-medium">
-                        <IoCodeSlashOutline className="text-purple-500" />
-                        OSS Acknowledgements
-                      </div>
-                      <div className="text-xs text-gray-500 mt-0.5">Open-source licenses and credits</div>
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
+                    </div>
+                    </>
+                    )}
+                    </div>
+
           </DropdownItem>
           <DropdownItem
             key="logout"

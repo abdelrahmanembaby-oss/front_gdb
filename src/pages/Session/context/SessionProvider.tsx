@@ -112,7 +112,10 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const onStreamComplete = useCallback((targetSessionId: string) => {
     touchSession(targetSessionId);
-    queryClient.invalidateQueries({ queryKey: queryKeys.agentMessages(targetSessionId) });
+    // agentMessages intentionally NOT invalidated here — local streaming state
+    // is already correct after finalizeStream. Invalidating triggers a server
+    // round-trip that replaces local messages with different object references,
+    // causing a visible jump. Messages sync from server on next cold load.
     queryClient.invalidateQueries({
       predicate: (query) => {
         const key = query.queryKey as Array<string>;

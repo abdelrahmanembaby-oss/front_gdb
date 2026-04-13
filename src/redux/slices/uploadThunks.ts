@@ -464,7 +464,6 @@ export const rehydrateUploadSession = createAsyncThunk(
         if (isCatalogResume) return false;
         return (
           a.status === "action_required" ||
-          a.status === "uploading" ||
           PROCESSING_LIKE_ASSET_STATUSES.has(a.status)
         );
       });
@@ -512,6 +511,17 @@ export const rehydrateUploadSession = createAsyncThunk(
           uploadPct: calculateOverallProgress(fileProgresses),
         }
       }));
+
+      // Immediately sync task state so preprocessing progress is correct on refresh
+      // (avoids the 15s safety-polling delay that would otherwise leave progress stuck at 70%)
+      try {
+        const tasksRes = await api.get("/tasks", {
+          params: { session_id: sessionId, is_toolcall: false },
+        });
+        dispatch(syncUploadTasks(sessionId, tasksRes.data) as any);
+      } catch {
+        // Non-fatal — safety polling will catch up at 15s interval
+      }
 
     } catch (err) {
       console.warn("[Upload] Failed to rehydrate session:", err);

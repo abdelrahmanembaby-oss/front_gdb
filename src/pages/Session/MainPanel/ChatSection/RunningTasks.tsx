@@ -222,13 +222,6 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
             }
           );
 
-          if (task.status === TaskStatus.CANCELLED) {
-            addToast({
-              title: "Task Canceled",
-              color: "success",
-              description: `Task ${task.task_id} has been successfully canceled.`,
-            });
-          }
           break;
         }
 
@@ -304,13 +297,16 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
       if (hasLiveSteps) return;
 
       const orderedSteps = [...cachedSteps].sort((a, b) => a.order - b.order);
+      // Redis stores every phase as "progress" — only the last one is actually running.
+      // Mirror the live advanceInlinePhase logic: all preceding "progress" steps are done.
+      const lastProgressIdx = orderedSteps.map((s) => s.status).lastIndexOf("progress");
       nextInlineSteps[task.task_id] = Object.fromEntries(
-        orderedSteps.map((step) => [
+        orderedSteps.map((step, idx) => [
           step.step_id,
           {
             step_id: step.step_id,
             step_name: step.step_name,
-            status: step.status,
+            status: step.status === "progress" && idx < lastProgressIdx ? "success" : step.status,
             message: step.message,
             percent: step.percent,
           },

@@ -26,6 +26,17 @@ const Signup: React.FC = () => {
   const [mode, setMode] = useState<LoginTab>('register');
   const [isLoading, setIsLoading] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
+  const [resendTimer, setResendTimer] = useState(0);
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    if (resendTimer > 0) {
+      interval = setInterval(() => {
+        setResendTimer((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(interval);
+  }, [resendTimer]);
   
   const [formData, setFormData] = useState({
     email: "",
@@ -70,6 +81,28 @@ const Signup: React.FC = () => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  const handleResendOtp = async () => {
+    if (resendTimer > 0 || isLoading) return;
+    setIsLoading(true);
+    try {
+      const trimmedEmail = formData.email.trim().toLowerCase();
+      await requestOtp(trimmedEmail, "register");
+      setResendTimer(60);
+      addToast({
+        title: "OTP Resent",
+        description: "A new verification code has been sent to your email.",
+        color: "success",
+      });
+    } catch (err: any) {
+      console.error(err);
+      const detail = err?.response?.data?.detail;
+      const errorMessage = typeof detail === 'string' ? detail : (detail?.message ?? "Failed to resend OTP");
+      addToast({ title: "Error", description: errorMessage, color: "danger" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const onSubmit = async (e: React.FormEvent) => {
     e?.preventDefault();
     setIsLoading(true);
@@ -108,6 +141,7 @@ const Signup: React.FC = () => {
         
         await requestOtp(trimmedEmail, "register");
         setOtpSent(true);
+        setResendTimer(60);
         addToast({
           title: "OTP Sent",
           description: "Please check your email for the verification code.",
@@ -424,13 +458,34 @@ const Signup: React.FC = () => {
                         className="w-full px-4 py-4 bg-slate-50 border-2 border-[#2C798C]/20 rounded-2xl text-center text-2xl font-bold tracking-widest focus:border-[#2C798C] outline-none transition-all"
                       />
                       <p className="text-xs text-center text-gray-500 mt-2">Sent to {formData.email}</p>
-                      <button 
-                        type="button"
-                        onClick={() => setOtpSent(false)}
-                        className="text-xs font-bold text-[#2C798C] hover:underline block mx-auto mt-4"
-                      >
-                        Change email or password
-                      </button>
+                      
+                      <div className="flex flex-col items-center gap-2 mt-4">
+                        <button 
+                          type="button"
+                          onClick={handleResendOtp}
+                          disabled={resendTimer > 0 || isLoading}
+                          className={`text-xs font-bold transition-all ${
+                            resendTimer > 0 
+                              ? "text-gray-400 cursor-not-allowed" 
+                              : "text-[#2C798C] hover:underline"
+                          }`}
+                        >
+                          {resendTimer > 0 
+                            ? `Resend code in ${resendTimer}s` 
+                            : "Resend code"}
+                        </button>
+                        
+                        <button 
+                          type="button"
+                          onClick={() => {
+                            setOtpSent(false);
+                            setResendTimer(0);
+                          }}
+                          className="text-xs font-bold text-gray-400 hover:text-gray-600 transition-all"
+                        >
+                          Change email or password
+                        </button>
+                      </div>
                     </div>
                   )}
 

@@ -1,5 +1,5 @@
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { selectLayerStyles, selectIsIsolated, selectSelectedFeatureFidsByAsset, selectActiveTableAssetId, selectFlashFeature } from "../../../../../../redux/slices/mapSlice";
 import { getColorForLayerId, SELECTION_COLOR } from "../../../../../../utils/colors";
@@ -186,6 +186,20 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
 
   const prevSelectedByLayerRef = useRef<Record<string, Set<string>>>({});
   const flashTimeoutsRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const [styleTick, setStyleTick] = useState(0);
+
+  useEffect(() => {
+    if (!map) return;
+    const onStyleLoad = () => {
+      // Basemap setStyle resets feature-state; force re-application from Redux selection.
+      prevSelectedByLayerRef.current = {};
+      setStyleTick((v) => v + 1);
+    };
+    map.on("style.load", onStyleLoad);
+    return () => {
+      map.off("style.load", onStyleLoad);
+    };
+  }, [map]);
 
   useEffect(() => {
     if (!map || !sourceId) return;
@@ -256,7 +270,7 @@ const VectorLayer: React.FC<VectorLayerProps> = ({
         delete prevSelectedByLayerRef.current[sourceLayer];
       });
     };
-  }, [map, sourceId, metadata, resolvedSourceLayer, selectedFidsForLayer]);
+  }, [map, sourceId, metadata, resolvedSourceLayer, selectedFidsForLayer, styleTick]);
 
   useEffect(() => {
     if (!map || !sourceId) return;

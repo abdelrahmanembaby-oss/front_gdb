@@ -9,13 +9,14 @@ import { guardPrompt } from "@/utils/promptGuard";
 import { usePublicConfig } from "../../../../hooks/usePublicConfig";
 import { useSSE } from "../../../../hooks/useSSE";
 import { useSessionTasks } from "../../../../hooks/useSessionTasks";
-import type { PaginatedToolResponse, TaskDetails } from "../../../../types/api.types";
+import type { TaskDetails } from "../../../../types/api.types";
 import { ACTIVE_TASK_STATUSES } from "../../../../constants/taskStatus";
 import { useSessionControls } from "../../context/SessionContext";
 import { useSuggestions } from "../../hooks/useSuggestions";
 import { BehindThePromptToggle } from "./components/BehindThePromptToggle";
 import { InputBarActions } from "./components/InputBarActions";
 import { SuggestionsPopups } from "./components/SuggestionsPopups";
+import { config } from "@/config/config";
 
 export interface SessionFile {
   name: string;
@@ -32,6 +33,14 @@ const InputBar = React.memo(() => {
     handleSendMessage: onSend,
     cancelStream,
   } = useSessionControls();
+
+  const isProduction = config.appEnv === "production";
+
+  useEffect(() => {
+    if (isProduction && showToolCalls) {
+      setShowToolCalls(false);
+    }
+  }, [isProduction, showToolCalls, setShowToolCalls]);
 
   const { data: publicConfig } = usePublicConfig();
   const maxChars = publicConfig?.max_input_chars || 16000;
@@ -81,53 +90,17 @@ const InputBar = React.memo(() => {
     enabled: isAuthenticated && !!sessionId,
   });
 
-  const { data: toolsData } = useQuery<PaginatedToolResponse>({
-    queryKey: ["tools", "all"],
-    queryFn: async () => {
-      const res = await api.get<PaginatedToolResponse>("/dev/tool", {
-        params: { type: "tool" },
-      });
-      return res.data;
-    },
-  });
-
-  const { data: workflowsData } = useQuery<PaginatedToolResponse>({
-    queryKey: ["workflow-tools", "all"],
-    queryFn: async () => {
-      const res = await api.get<PaginatedToolResponse>("/dev/tool", {
-        params: { type: "workflow" },
-      });
-      return res.data;
-    },
-  });
-
-  const tools = useMemo(() => toolsData?.items.map((t) => t.name) || [], [toolsData]);
-  const workflows = useMemo(
-    () => workflowsData?.items.map((w) => w.name) || [],
-    [workflowsData]
-  );
-
   const {
     fileSuggestions,
-    workflowSuggestions,
-    toolSuggestions,
     showFileSuggestions,
-    showWorkflowSuggestions,
-    showToolSuggestions,
     fileSelectedIndex,
-    workflowSelectedIndex,
-    toolSelectedIndex,
     setShowFileSuggestions,
-    setShowWorkflowSuggestions,
-    setShowToolSuggestions,
     handleInputChange,
     handleSuggestionSelect,
     handleKeyDown: handleSuggestionKeyDown,
     getFileIcon,
   } = useSuggestions({
     uploadedFiles,
-    workflows,
-    tools,
     text,
     setText,
     textareaRef,
@@ -223,9 +196,8 @@ const InputBar = React.memo(() => {
 
   return (
     <div
-      className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${
-        !isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
-      }`}
+      className={`w-full sticky bottom-0 z-20 bg-white border-t border-gray-200 ${!isAuthenticated ? "opacity-50 pointer-events-none select-none" : ""
+        }`}
     >
       <div className="w-full p-4 border-gray-300 bg-white relative">
         {isAuthenticated && storageFull && (
@@ -236,22 +208,20 @@ const InputBar = React.memo(() => {
 
         {isAuthenticated && !storageFull && guardResult.action !== "allow" && text.trim() && (
           <div
-            className={`mb-2 rounded-xl px-3 py-2 text-sm ${
-              guardResult.action === "block"
-                ? "border border-red-300 bg-red-50 text-red-900"
-                : "border border-yellow-300 bg-yellow-50 text-yellow-900"
-            }`}
+            className={`mb-2 rounded-xl px-3 py-2 text-sm ${guardResult.action === "block"
+              ? "border border-red-300 bg-red-50 text-red-900"
+              : "border border-yellow-300 bg-yellow-50 text-yellow-900"
+              }`}
           >
             {guardResult.message}
           </div>
         )}
 
         <div
-          className={`border border-gray-200 shadow-sm rounded-2xl p-2 flex ${
-            isMultiLine ? "flex-col gap-1" : "flex-row items-center gap-2"
-          }`}
+          className={`border border-gray-200 shadow-sm rounded-2xl p-2 flex ${isMultiLine ? "flex-col gap-1" : "flex-row items-center gap-2"
+            }`}
         >
-          {!isMultiLine && (
+          {!isMultiLine && !isProduction && (
             <BehindThePromptToggle
               showToolCalls={showToolCalls}
               setShowToolCalls={setShowToolCalls}
@@ -268,26 +238,26 @@ const InputBar = React.memo(() => {
               minRows={1}
               maxRows={10}
               maxLength={maxChars}
-              placeholder={`Enter your prompt ${
-                !!sessionId ? "(type 'file:', 'workflow:' or 'tool:' to search)" : ""
-              }`}
+              placeholder={`Enter your prompt ${!!sessionId ? "(type 'file:' to search)" : ""
+                }`}
               isDisabled={disableInputBar}
               className="w-full"
               classNames={{
                 input: "resize-none",
-                inputWrapper: `bg-transparent shadow-none border-none min-h-unit-8 ${
-                  isMultiLine ? "mb-1" : ""
-                }`,
+                inputWrapper: `bg-transparent shadow-none border-none min-h-unit-8 ${isMultiLine ? "mb-1" : ""
+                  }`,
               }}
             />
           </div>
 
           {isMultiLine ? (
             <div className="flex items-center justify-between px-1 pb-1">
-              <BehindThePromptToggle
-                showToolCalls={showToolCalls}
-                setShowToolCalls={setShowToolCalls}
-              />
+              {!isProduction && (
+                <BehindThePromptToggle
+                  showToolCalls={showToolCalls}
+                  setShowToolCalls={setShowToolCalls}
+                />
+              )}
 
               <InputBarActions
                 isStreaming={isStreaming}
@@ -320,25 +290,16 @@ const InputBar = React.memo(() => {
           showFileSuggestions={showFileSuggestions}
           fileSuggestions={fileSuggestions}
           fileSelectedIndex={fileSelectedIndex}
-          showWorkflowSuggestions={showWorkflowSuggestions}
-          workflowSuggestions={workflowSuggestions}
-          workflowSelectedIndex={workflowSelectedIndex}
-          showToolSuggestions={showToolSuggestions}
-          toolSuggestions={toolSuggestions}
-          toolSelectedIndex={toolSelectedIndex}
           handleSuggestionSelect={handleSuggestionSelect}
           setShowFileSuggestions={setShowFileSuggestions}
-          setShowWorkflowSuggestions={setShowWorkflowSuggestions}
-          setShowToolSuggestions={setShowToolSuggestions}
           getFileIcon={getFileIcon}
         />
 
         <div className="flex justify-between items-center mt-2 px-1">
           {text.length > 100 && (
             <span
-              className={`text-[10px] font-mono font-bold ${
-                text.length > maxChars - 1000 ? "text-red-500" : "text-gray-400"
-              }`}
+              className={`text-[10px] font-mono font-bold ${text.length > maxChars - 1000 ? "text-red-500" : "text-gray-400"
+                }`}
             >
               {text.length.toLocaleString()} / {maxChars.toLocaleString()} characters
             </span>

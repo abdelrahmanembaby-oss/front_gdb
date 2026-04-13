@@ -11,17 +11,18 @@ import {
   selectSelectedLayers,
   selectVectorLayersMetadata,
   setIsExpanded,
+  setMapTileLoading,
 } from "@/redux/slices/mapSlice";
 import type { RasterAccess } from "@/hooks/useRasterTileAccess";
 
 type ZoomTarget =
   | {
-      layerType: typeof LayerType.RASTER | typeof LayerType.VECTOR;
-      name: string;
-      assetId?: string;
-      metadata?: any;
-      bounds?: any;
-    }
+    layerType: typeof LayerType.RASTER | typeof LayerType.VECTOR;
+    name: string;
+    assetId?: string;
+    metadata?: any;
+    bounds?: any;
+  }
   | { layerType: typeof LayerType.THEMATIC; mapConfig: MapConfig };
 
 const buildZoomId = (prefix: string) => `${Date.now()}-${prefix}`;
@@ -75,62 +76,64 @@ export const useZoomToLayer = () => {
     },
     [dispatch, selectedLayers]
   );
-const zoomToLayer = useCallback(
-  (target: ZoomTarget) => {
-    ensureVisible(target);
+  const zoomToLayer = useCallback(
+    (target: ZoomTarget) => {
+      ensureVisible(target);
 
-    // Always clear first to ensure Redux registers a fresh change even if ID is same
-    dispatch(clearZoomRequest());
-    dispatch(setIsExpanded(true));
+      // Always clear first to ensure Redux registers a fresh change even if ID is same
+      dispatch(clearZoomRequest());
+      dispatch(setIsExpanded(true));
+      // Signal intent: tiles will be needed. The warmup monitor clears this once idle.
+      dispatch(setMapTileLoading(true));
 
-    if (target.layerType === LayerType.THEMATIC) {
+      if (target.layerType === LayerType.THEMATIC) {
+        dispatch(
+          requestZoomToLayer({
+            id: buildZoomId(target.mapConfig.id),
+            layerType: LayerType.THEMATIC,
+            assetId: target.mapConfig.asset_id,
+            name: target.mapConfig.name,
+            bounds: target.mapConfig.bounds_wgs84 || target.mapConfig.bounds,
+          })
+        );
+        return;
+      }
+
+      if (target.layerType === LayerType.VECTOR) {
+        const assetId = target.assetId || target.name;
+        const metadata = target.metadata || (assetId ? vectorLayersMetadata[assetId] : null);
+        const bounds = target.bounds || getBoundsFromMetadata(metadata);
+
+        dispatch(
+          requestZoomToLayer({
+            id: buildZoomId(assetId),
+            layerType: target.layerType,
+            assetId: target.assetId,
+            name: target.name,
+            bounds: bounds,
+          })
+        );
+        return;
+      }
+
+      // RASTER: pre-resolve bounds from React Query cache if the layer is already loaded.
+      const cachedAccess = target.assetId
+        ? queryClient.getQueryData<RasterAccess>(["raster", target.assetId, sessionId])
+        : null;
+
+      const bounds = getBoundsFromMetadata(target.metadata) || cachedAccess?.metadata?.bounds || cachedAccess?.metadata?.wgs84_bounds;
+
       dispatch(
         requestZoomToLayer({
-          id: buildZoomId(target.mapConfig.id),
-          layerType: LayerType.THEMATIC,
-          assetId: target.mapConfig.asset_id,
-          name: target.mapConfig.name,
-          bounds: target.mapConfig.bounds_wgs84 || target.mapConfig.bounds,
-        })
-      );
-      return;
-    }
-
-    if (target.layerType === LayerType.VECTOR) {
-      const assetId = target.assetId || target.name;
-      const metadata = target.metadata || (assetId ? vectorLayersMetadata[assetId] : null);
-      const bounds = target.bounds || getBoundsFromMetadata(metadata);
-
-      dispatch(
-        requestZoomToLayer({
-          id: buildZoomId(assetId),
+          id: buildZoomId(target.assetId || target.name),
           layerType: target.layerType,
           assetId: target.assetId,
           name: target.name,
           bounds: bounds,
         })
       );
-      return;
-    }
-
-    // RASTER: pre-resolve bounds from React Query cache if the layer is already loaded.
-    const cachedAccess = target.assetId
-      ? queryClient.getQueryData<RasterAccess>(["raster", target.assetId, sessionId])
-      : null;
-
-    const bounds = getBoundsFromMetadata(target.metadata) || cachedAccess?.metadata?.bounds || cachedAccess?.metadata?.wgs84_bounds;
-
-    dispatch(
-      requestZoomToLayer({
-        id: buildZoomId(target.assetId || target.name),
-        layerType: target.layerType,
-        assetId: target.assetId,
-        name: target.name,
-        bounds: bounds,
-      })
-    );
-  },
-  [dispatch, ensureVisible, queryClient, sessionId, vectorLayersMetadata]
-);
+    },
+    [dispatch, ensureVisible, queryClient, sessionId, vectorLayersMetadata]
+  );
   return { zoomToLayer };
 };
