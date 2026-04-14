@@ -11,6 +11,11 @@ import { NavigationControl, Map as ReactMap } from "@vis.gl/react-maplibre";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { isMapboxURL, transformMapboxUrl } from "maplibregl-mapbox-request-transformer";
+import { 
+  isMapboxResource, 
+  isKnownTileServer, 
+  getAuthHeaderForUrl 
+} from "@/utils/mapUrl";
 import React, { useCallback, useMemo, useRef, useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useIsFetching } from "@tanstack/react-query";
@@ -90,10 +95,11 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   }, [publicConfig?.raster_tile_server]);
 
   // Snapshot once on mount — initialViewState is only read by MapLibre on first render.
-  // useRef prevents recomputing on every moveEnd (persistedViewState changes frequently).
-  const initialViewState = useRef(
-    persistedViewState ?? { longitude: -98.5795, latitude: 39.8283, zoom: 3 }
-  ).current;
+  // useMemo with empty deps ensures we don't jump if persistedViewState updates later.
+  const initialViewState = useMemo(
+    () => persistedViewState ?? { longitude: -98.5795, latitude: 39.8283, zoom: 3 },
+    []
+  );
 
   const handleMoveEnd = useCallback((evt: any) => {
     // Only persist view state to Redux if the movement was triggered by an actual 
@@ -116,54 +122,30 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
     url: string,
     resourceType: maplibregl.ResourceType | undefined
   ) => {
-    // Recognize both mapbox:// protocol and mapbox.com domains
-    const isMapbox = isMapboxURL(url) ||
-      url.includes("api.mapbox.com") ||
-      url.includes("tiles.mapbox.com");
-
-    // 1. Mapbox Authentication & Usage Tracking
-    if (isMapbox) {
+    // 1. Mapbox Handling
+    if (isMapboxResource(url)) {
       if (resourceType === "Tile") {
         tracker.increment("MAPBOX_TILE");
       }
-
-      if (isMapboxURL(url)) {
-        return transformMapboxUrl(url, resourceType, config.mapboxApiKey);
-      }
-      return { url };
+      return isMapboxURL(url) 
+        ? transformMapboxUrl(url, resourceType, config.mapboxApiKey)
+        : { url };
     }
 
-    // 2. External Tile Server — per-domain keys prevent vector/raster token collision
-    const urlObj = new URL(url);
-    const host = urlObj.host;
-
-    if (
-      host === vectorHost ||
-      host === rasterHost ||
-      host === "localhost:8002" ||
-      host === "localhost:8000"
-    ) {
-      const isRasterTile = resourceType === "Tile" && url.toLowerCase().includes(".png");
-      if (resourceType === "Tile") {
-        const isRaster = host === rasterHost || isRasterTile;
-        tracker.increment(isRaster ? "RASTER_TILE" : "VECTOR_TILE");
-      }
-
-      const apiKey = sessionStorage.getItem(`ext_tile_key_${host}`);
-      if (apiKey) {
-        return { url: urlObj.toString(), headers: { "x-api-key": apiKey } };
-      }
+    // 2. Tile Usage Tracking (Non-Mapbox)
+    if (resourceType === "Tile") {
+      try {
+        const host = new URL(url).host;
+        if (isKnownTileServer(host, vectorHost, rasterHost)) {
+          const isRaster = host === rasterHost || url.toLowerCase().includes(".png");
+          tracker.increment(isRaster ? "RASTER_TILE" : "VECTOR_TILE");
+        }
+      } catch { /* skip tracking for invalid URLs */ }
     }
 
-    // 3. Internal API Authentication
-    if (url.includes(config.apiBaseUrl) || url.startsWith("/api/v1/")) {
-      const token = localStorage.getItem("access_token");
-      if (token) {
-        return { url, headers: { Authorization: `Bearer ${token}` } };
-      }
-    }
-
-    return { url };
+    // 3. Authentication Injection
+    const headers = getAuthHeaderForUrl(url);
+    return headers ? { url, headers } : { url };
   }, [tracker, vectorHost, rasterHost]);
 
   const handleMapError = useCallback((evt: any) => {

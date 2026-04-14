@@ -10,7 +10,6 @@ import {
   finishProcessing,
   selectProcessingTasks,
   startProcessing,
-  startResuming,
 } from "../../../../redux/slices/sessionSlice";
 import {
   ACTIVE_TASK_STATUSES,
@@ -91,13 +90,17 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
           : step;
     });
 
-    updatedTaskSteps[stepId] = {
-      step_id: stepId,
-      step_name: stepName,
-      status: "progress",
-      message,
-      percent,
-    };
+    const existingStep = currentSteps[stepId];
+    const isExistingTerminal = existingStep?.status === "success" || existingStep?.status === "failure";
+    if (!isExistingTerminal) {
+      updatedTaskSteps[stepId] = {
+        step_id: stepId,
+        step_name: stepName,
+        status: "progress",
+        message,
+        percent,
+      };
+    }
 
     const updated: StepMap = {
       ...prev,
@@ -109,6 +112,9 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
 
   const updateInlineStep = useCallback((taskId: string, stepId: string, stepName: string, status: TaskStep["status"], message: string, percent?: number | null) => {
     const prev = inlineStepsRef.current;
+    const existingStatus = prev[taskId]?.[stepId]?.status;
+    const isTerminal = existingStatus === "success" || existingStatus === "failure";
+    if (isTerminal && status !== "success" && status !== "failure") return;
     const updated: StepMap = {
       ...prev,
       [taskId]: {
@@ -126,15 +132,6 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
       delete fallbackTimersRef.current[taskId];
     }
   };
-
-  const finishResumingTasks = useCallback(() => {
-    Object.entries(processingTasksRef.current).forEach(([taskId, phase]) => {
-      if (phase === "resuming") {
-        clearFallback(taskId);
-        dispatch(finishProcessing(taskId));
-      }
-    });
-  }, [dispatch]);
 
   const handleSSEMessage = useCallback(
     (msg: any) => {
@@ -176,8 +173,9 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
           const task = data;
           if (!task.toolcall_id && !task.parent_id) return;
 
-          // Record arrival order for child tasks (PENDING = first time we see them)
-          if (task.parent_id && task.status === TaskStatus.PENDING) {
+          // Record arrival order for child tasks on first encounter, regardless of status.
+          // Filtering to PENDING only would miss the child if that event was dropped by SSE.
+          if (task.parent_id) {
             const prevOrder = orderMapRef.current;
             if (!prevOrder[task.parent_id]?.[task.task_id]) {
               const counter = (orderCounterRef.current[task.parent_id] ?? 0);
@@ -216,7 +214,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
                 updated[idx] = { ...updated[idx], ...task };
                 return updated;
               } else {
-                if (task.status === TaskStatus.PENDING) return [...old, task];
+                return [...old, task];
               }
               return old;
             }
@@ -239,12 +237,10 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
 
         case SSEEventType.AGENT_RESUME_STARTED: {
           clearFallback(data.task_id);
-          dispatch(startResuming(data.task_id));
-
-          // Fallback: if visible output never starts, clear the resume card eventually.
-          fallbackTimersRef.current[data.task_id] = setTimeout(() => {
-            dispatch(finishProcessing(data.task_id));
-          }, 15000);
+          // Handoff to the chat bubble immediately on resume start.
+          // Waiting for the first visible token/tool event creates an awkward
+          // overlap where both the task card and the thinking bubble linger.
+          dispatch(finishProcessing(data.task_id));
           break;
         }
 

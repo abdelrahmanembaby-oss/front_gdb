@@ -7,10 +7,10 @@ import type { TaskStep } from "../../../../types/chat.types";
 import { getTaskProgress } from "@/utils/taskUtils";
 
 const BOOT_STAGES = [
-  { message: "Getting things ready…", duration: 8000 },
+  { message: "Submitting task…", duration: 5000 },
   { message: "Setting up the environment…", duration: 15000 },
-  { message: "Preparing your data…", duration: 12000 },
-  { message: "Almost there, hang tight…", duration: Infinity },
+  { message: "Environment ready — starting execution…", duration: 10000 },
+  { message: "This may take a few minutes — running in the background.", duration: Infinity },
 ] as const;
 
 type TimelineItem =
@@ -114,7 +114,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
               Processing...
             </span>
           </div>
-          {displayProgress > 0 && !isResuming && !isTaskComplete && (
+          {!hasChildren && displayProgress > 0 && !isResuming && !isTaskComplete && (
             <div className="px-2 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold">
               {Math.round(displayProgress)}%
             </div>
@@ -191,12 +191,12 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
               <FaCircleNotch className="animate-spin text-slate-400 flex-shrink-0" size={14} />
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium text-slate-700">
-                  {isResuming ? "Generating response based on results" : "Task completed"}
+                  {isResuming ? "Generating response…" : "Analysis complete"}
                 </span>
                 <span className="text-xs text-slate-400">
                   {isResuming
-                    ? (streamConnected ? "Hang tight, almost there..." : "Connection lost. Reconnecting...")
-                    : "Preparing to resume the agent..."}
+                    ? (streamConnected ? "Preparing your results…" : "Connection lost. Reconnecting…")
+                    : "Preparing the response…"}
                 </span>
               </div>
             </div>

@@ -3,8 +3,8 @@ import { useVectorTileSource } from "@/hooks/useVectorTileSource";
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
 import { useQuery } from "@tanstack/react-query";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
-import { clearThematicLoading, setThematicLoading, selectSelectedFeatureFidsByAsset } from "@/redux/slices/mapSlice";
+import { useSelector } from "react-redux";
+import { selectSelectedFeatureFidsByAsset } from "@/redux/slices/mapSlice";
 import { useParams } from "react-router-dom";
 import type { MapLayer } from "@/types/map.types";
 import { SELECTION_COLOR } from "@/utils/colors";
@@ -34,7 +34,6 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   const appliedScopeRef = useRef<{ sourceId: string; sourceLayer: string } | null>(null);
   const [isApplying, setIsApplying] = useState(false);
   const [styleTick, setStyleTick] = useState(0);
-  const dispatch = useDispatch();
   const selectedFeatureFidsByAsset = useSelector(selectSelectedFeatureFidsByAsset);
 
   if (!mapConfig?.id) return null;
@@ -88,23 +87,6 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
     staleTime: 10 * 60 * 1000,
   });
 
-  // 2b. Push loading state to Redux for UI feedback
-  useEffect(() => {
-    if (!mapConfig?.id) return;
-    const mapId = String(mapConfig.id);
-    dispatch(setThematicLoading({
-      mapId,
-      isLoading: !!(loadingTiles || loadingData || isApplying),
-    }));
-  }, [dispatch, mapConfig?.id, loadingTiles, loadingData, isApplying]);
-
-  useEffect(() => {
-    if (!mapConfig?.id) return;
-    const mapId = String(mapConfig.id);
-    return () => {
-      dispatch(clearThematicLoading(mapId));
-    };
-  }, [dispatch, mapConfig?.id]);
 
   const coerceFeatureId = (fid: string) => {
     if (fid === "") return fid;

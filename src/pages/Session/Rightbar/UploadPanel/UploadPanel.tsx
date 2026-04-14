@@ -40,7 +40,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get("/files", {
-        params: { session_id: sessionId, include_action_required: true, include_processing: true },
+        params: { session_id: sessionId, include_action_required: true },
       });
       return res.data.files || [];
     },

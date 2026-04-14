@@ -464,7 +464,6 @@ export const rehydrateUploadSession = createAsyncThunk(
         if (isCatalogResume) return false;
         return (
           a.status === "action_required" ||
-          a.status === "uploading" ||
           PROCESSING_LIKE_ASSET_STATUSES.has(a.status)
         );
       });
