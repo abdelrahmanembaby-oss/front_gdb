@@ -91,13 +91,17 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
           : step;
     });
 
-    updatedTaskSteps[stepId] = {
-      step_id: stepId,
-      step_name: stepName,
-      status: "progress",
-      message,
-      percent,
-    };
+    const existingStep = currentSteps[stepId];
+    const isExistingTerminal = existingStep?.status === "success" || existingStep?.status === "failure";
+    if (!isExistingTerminal) {
+      updatedTaskSteps[stepId] = {
+        step_id: stepId,
+        step_name: stepName,
+        status: "progress",
+        message,
+        percent,
+      };
+    }
 
     const updated: StepMap = {
       ...prev,
@@ -109,6 +113,9 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
 
   const updateInlineStep = useCallback((taskId: string, stepId: string, stepName: string, status: TaskStep["status"], message: string, percent?: number | null) => {
     const prev = inlineStepsRef.current;
+    const existingStatus = prev[taskId]?.[stepId]?.status;
+    const isTerminal = existingStatus === "success" || existingStatus === "failure";
+    if (isTerminal && status !== "success" && status !== "failure") return;
     const updated: StepMap = {
       ...prev,
       [taskId]: {
@@ -176,8 +183,9 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
           const task = data;
           if (!task.toolcall_id && !task.parent_id) return;
 
-          // Record arrival order for child tasks (PENDING = first time we see them)
-          if (task.parent_id && task.status === TaskStatus.PENDING) {
+          // Record arrival order for child tasks on first encounter, regardless of status.
+          // Filtering to PENDING only would miss the child if that event was dropped by SSE.
+          if (task.parent_id) {
             const prevOrder = orderMapRef.current;
             if (!prevOrder[task.parent_id]?.[task.task_id]) {
               const counter = (orderCounterRef.current[task.parent_id] ?? 0);
