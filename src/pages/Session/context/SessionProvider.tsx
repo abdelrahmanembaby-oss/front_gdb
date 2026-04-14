@@ -110,12 +110,18 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const currentSession = sessions?.find(s => s.session_id === sessionId);
 
-  const onStreamComplete = useCallback((targetSessionId: string) => {
+  const onStreamComplete = useCallback((targetSessionId: string, isDirectStream = false) => {
     touchSession(targetSessionId);
-    // agentMessages intentionally NOT invalidated here — local streaming state
-    // is already correct after finalizeStream. Invalidating triggers a server
-    // round-trip that replaces local messages with different object references,
-    // causing a visible jump. Messages sync from server on next cold load.
+    
+    // If this completion event came from the global bus (another tab), 
+    // we must invalidate agentMessages so this tab fetches the final state.
+    // If it's a direct stream, we skip invalidation to prevent UI "jumps".
+    if (!isDirectStream) {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.agentMessages(targetSessionId),
+      });
+    }
+
     queryClient.invalidateQueries({
       predicate: (query) => {
         const key = query.queryKey as Array<string>;
