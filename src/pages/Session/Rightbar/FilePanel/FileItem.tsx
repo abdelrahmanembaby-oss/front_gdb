@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo } from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
-import { addLayer, removeLayer, selectLayerProgress, setIsExpanded, setMapTileLoading } from "@/redux/slices/mapSlice";
+import { addLayer, removeLayer, selectLayerProgress, setIsExpanded } from "@/redux/slices/mapSlice";
 import { type RootState } from "@/redux/store";
 import { LayerType } from "@/constants/layerTypes";
 import type { SessionFile } from "@/types/session.types";
@@ -94,9 +94,6 @@ const FileItemComponent: React.FC<FileItemProps> = ({
       }
       dispatch(addLayer({ name: file.display_name || file.name, assetId: file.asset_id, layerType }));
       dispatch(setIsExpanded(true));
-      // Tile server may still be cold — signal intent so the warmup monitor re-arms
-      // even if tileServicesWarmed.vector is already true from a previous layer.
-      dispatch(setMapTileLoading(true));
     }
   };
 

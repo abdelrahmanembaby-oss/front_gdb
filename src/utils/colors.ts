@@ -1,37 +1,34 @@
 export const mapColorPalette = [
-    "#1f77b4",
-    "#ff7f0e",
-    "#2ca02c",
-    "#d62728",
-    "#9467bd",
-    "#8c564b",
-    "#e377c2",
-    "#7f7f7f",
-    "#bcbd22",
-    "#17becf",
-    "#393b79",
-    "#637939",
-    "#8c6d31",
-    "#843c39",
-    "#7b4173",
-    "#3182bd",
-    "#e6550d",
-    "#31a354",
-    "#756bb1",
-    "#636363",
+    "#e6194b", // Red
+    "#4363d8", // Blue
+    "#f58231", // Orange
+    "#911eb4", // Purple
+    "#f032e6", // Magenta
+    "#000075", // Navy
+    "#800000", // Maroon
+    "#008080", // Dark Teal
+    "#fabebe", // Pink
+    "#e6beff", // Lavender
+    "#9a6324", // Brown
+    "#3cb44b", // Green (Moved down from index 1)
+    "#bcf60c", // Lime
+    "#fffac8", // Beige
+    "#aaffc3", // Mint
+    "#808000", // Olive
+    "#ffd8b1", // Apricot
+    "#a9a9a9", // Grey
+    "#ffffff", // White
 ];
 
-export const SELECTION_COLOR = "#1eb3a9";
+export const SELECTION_COLOR = "#00ffff"; // Electric Cyan
+export const FLASH_COLOR = "#ffff00";    // Bright Yellow
 
-const RESERVED_COLORS = new Set([SELECTION_COLOR.toLowerCase()]);
-
-const hashString = (value: string) => {
-    let hash = 0;
-    for (let i = 0; i < value.length; i += 1) {
-        hash = ((hash << 5) - hash + value.charCodeAt(i)) | 0;
-    }
-    return Math.abs(hash);
-};
+const RESERVED_COLORS = new Set([
+    SELECTION_COLOR.toLowerCase(),
+    FLASH_COLOR.toLowerCase(),
+    "#42d4f4", // Cyan variant
+    "#ffe119", // Yellow variant
+]);
 
 export const getColorForLayer = (index: number) => {
     const total = mapColorPalette.length;
@@ -42,8 +39,6 @@ export const getColorForLayer = (index: number) => {
     return mapColorPalette[index % total];
 };
 
-export const getColorForLayerId = (layerId?: string, fallbackIndex = 0) => {
-    if (!layerId) return getColorForLayer(fallbackIndex);
-    const baseIndex = hashString(layerId);
-    return getColorForLayer(baseIndex);
+export const getColorForLayerId = (layerId?: string, index = 0) => {
+    return getColorForLayer(index);
 };

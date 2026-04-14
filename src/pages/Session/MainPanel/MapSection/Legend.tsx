@@ -78,12 +78,14 @@ const Legend: React.FC = () => {
   };
 
   const vectorItems = selectedLayers
+    .map((l, originalIndex) => ({ ...l, originalIndex }))
     .filter((l) => l.layerType === LayerType.VECTOR && l.assetId)
     .map((l) => ({
       name: l.name,
       assetId: l.assetId!,
       assetName: l.name,
       displayName: l.name,
+      originalIndex: l.originalIndex,
     }));
 
   const rasterItems = selectedLayers
@@ -141,7 +143,7 @@ const Legend: React.FC = () => {
       >
         {/* Vector Layers */}
         {vectorItems.map((v) => {
-          const defaultColor = getColorForLayerId(v.assetId, 0);
+          const defaultColor = getColorForLayerId(v.assetId, v.originalIndex);
           const customStyle = layerStyles[v.assetId] || {};
           const firstMeta = (vectorLayersMetadata[v.assetId] || [])[0];
           const geometryType = firstMeta ? resolveGeometryType(firstMeta) : "";
