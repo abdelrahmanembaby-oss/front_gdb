@@ -20,6 +20,7 @@ import { useNavigate } from "react-router-dom";
 import api from "../../../axios/Axios";
 import { queryKeys } from "@/utils/queryKeys";
 import { useStorageStatus } from "@/hooks/useStorageStatus";
+import { config } from "@/config/config";
 import React, { useEffect, useRef } from "react";
 
 const UserCard = () => {
@@ -102,6 +103,8 @@ const UserCard = () => {
     ? `${user.first_name || ""} ${user.last_name || ""}`.trim()
     : "User";
 
+  const helpCenterBaseUrl = config.helpCenterBaseUrl;
+
   // --- Logout Handlers ---
   const handleLogoutClick = () => setIsLogoutModalOpen(true);
   const confirmLogout = () => {
@@ -180,7 +183,7 @@ const UserCard = () => {
                     <button
                       className="w-full text-left px-2 py-2 rounded-lg hover:bg-gray-50"
                       onClick={() => {
-                        window.open("https://devdocs-21c57.firebaseapp.com/support/", "_blank");
+                        window.open(`${helpCenterBaseUrl}/support/`, "_blank");
                         setIsDropdownOpen(false);
                       }}
                     >
@@ -193,7 +196,7 @@ const UserCard = () => {
                     <button
                       className="w-full text-left px-2 py-2 rounded-lg hover:bg-gray-50"
                       onClick={() => {
-                        window.open("https://devdocs-21c57.firebaseapp.com/docs/introduction/", "_blank");
+                        window.open(`${helpCenterBaseUrl}/docs/introduction/`, "_blank");
                         setIsDropdownOpen(false);
                       }}
                     >
@@ -206,7 +209,7 @@ const UserCard = () => {
                     <button
                       className="w-full text-left px-2 py-2 rounded-lg hover:bg-gray-50"
                       onClick={() => {
-                        window.open("https://devdocs-21c57.firebaseapp.com/docs/terms/", "_blank");
+                        window.open(`${helpCenterBaseUrl}/docs/terms/`, "_blank");
                         setIsDropdownOpen(false);
                       }}
                     >
