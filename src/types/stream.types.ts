@@ -115,7 +115,7 @@ export interface UseStreamingProps {
   ) => void;
   getSessionMessages: (sessionId: string) => Message[];
   getCurrentSessionId: () => string | undefined;
-  onComplete?: (sessionId: string, isDirectStream: boolean) => void;
+  onComplete?: (sessionId: string) => void;
 }
 
 /**

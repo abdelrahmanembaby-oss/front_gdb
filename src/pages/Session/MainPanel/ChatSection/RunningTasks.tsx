@@ -244,12 +244,6 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
           break;
         }
 
-        case SSEEventType.AGENT_VISIBLE_RESPONSE_STARTED: {
-          clearFallback(data.task_id);
-          dispatch(finishProcessing(data.task_id));
-          break;
-        }
-
         case "on_tool_start": {
           // An inline tool during a resume means the agent is now producing visible
           // activity. Clear both "resuming" and "task_complete" phase cards because
