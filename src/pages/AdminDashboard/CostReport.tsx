@@ -277,33 +277,36 @@ export default function UserHierarchyReport() {
       return res.data;
     },
   });
-
   const fetchAllPerformance = async () => {
-  let page = 1;
-  let totalPages = 1;
-  let allItems: PerformanceItem[] = [];
-
-  do {
-    const res = await api.post("/admin/reports/performance", {
+    const first = await api.post("/admin/reports/performance", {
       start_date: new Date(`${startDate}T00:00:00Z`).toISOString(),
       end_date: new Date(`${endDate}T23:59:59Z`).toISOString(),
-      page: page,
-      page_size: 100, 
+      page: 1,
+      page_size: 100,
     });
 
-    const data = res.data;
+    const total = first.data.total;
+    const pageSize = first.data.page_size;
+    const totalPages = Math.ceil(total / pageSize);
 
-    // merge items
-    allItems = [...allItems, ...(data.items || [])];
+    const remainingPagesRequests = Array.from(
+      { length: totalPages - 1 },
+      (_, i) =>
+        api.post("/admin/reports/performance", {
+          start_date: new Date(`${startDate}T00:00:00Z`).toISOString(),
+          end_date: new Date(`${endDate}T23:59:59Z`).toISOString(),
+          page: i + 2,
+          page_size: 100,
+        })
+    );
 
-    //  get total pages from backend
-    totalPages = data.pages || 1;
+    const responses = await Promise.all(remainingPagesRequests);
 
-    page++;
-  } while (page <= totalPages);
-
-  return allItems;
-};
+    return [
+      ...first.data.items,
+      ...responses.flatMap((r) => r.data.items),
+    ];
+  };
   /* ─── fetch performance ─── */
   const {
     data: performanceData = [],
