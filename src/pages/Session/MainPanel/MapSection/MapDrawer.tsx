@@ -57,8 +57,21 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
 
   const spinnerVisible = showTileActivity || (isExpanded && hasTileLayers && isTileAccessFetching);
 
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => { isMountedRef.current = false; };
+  }, []);
+
   const handleTileLoadingChange = useCallback((isLoading: boolean) => {
-    setShowTileActivity(isLoading);
+    // Wrap in requestAnimationFrame to defer state update until after current render cycle.
+    // This avoids "Cannot update a component while rendering a different component"
+    // warnings triggered by synchronous MapLibre events (dataloading) during render.
+    requestAnimationFrame(() => {
+      if (isMountedRef.current) {
+        setShowTileActivity(isLoading);
+      }
+    });
   }, []);
 
   useEffect(() => {

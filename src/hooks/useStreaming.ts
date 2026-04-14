@@ -557,8 +557,15 @@ export const useStreaming = ({
             // Clear isAnalyzing on the AI message that owns this tool call.
             // Do NOT set isStreaming=true here — the final response goes into
             // a fresh placeholder created below, not back into this message.
+            // Use currentMessageId as the primary key — the tool_calls scan is
+            // a fallback for edge cases where addToolCall returned early (e.g.
+            // SSE replay duplicate prevention) leaving tool_calls unpopulated.
+            // Without this, the message stays in tool_running phase with no
+            // tool_calls, rendering a stuck ThinkingIndicator above later bubbles.
+            const prevMessageId = state.currentMessageId;
             updateSessionMessages(targetSessionId, (prev) =>
               prev.map((msg) =>
+                (prevMessageId && msg.id === prevMessageId) ||
                 msg.tool_calls?.some((tc) => tc.id === toolCallId)
                   ? {
                       ...msg,
