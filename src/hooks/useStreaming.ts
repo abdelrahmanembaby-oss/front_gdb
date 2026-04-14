@@ -39,25 +39,33 @@ const phaseFlags = (phase: MessagePhase) => ({
 });
 
 /**
- * SSE wire-format chunk parser. 
- * Handles multi-line data blocks and fragments across packets.
+ * Consumes complete SSE frames from a buffer and returns the remainder.
+ * This preserves partial events across `reader.read()` chunk boundaries.
  */
-function parseSSEChunks(chunk: string, callback: (event: any) => void) {
-  const lines = chunk.split("\n");
-  let currentData = "";
+function consumeSSEBuffer(buffer: string, callback: (event: any) => void) {
+  const normalized = buffer.replace(/\r\n/g, "\n");
+  const frames = normalized.split("\n\n");
+  const remainder = frames.pop() ?? "";
 
-  for (const line of lines) {
-    if (line.startsWith("data: ")) {
-      currentData += line.slice(6);
-    } else if (line === "" && currentData) {
-      try {
-        callback(JSON.parse(currentData));
-      } catch (e) {
-        console.warn("Failed to parse SSE data block", e);
-      }
-      currentData = "";
+  for (const frame of frames) {
+    if (!frame.trim()) continue;
+
+    const data = frame
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trimStart())
+      .join("\n");
+
+    if (!data) continue;
+
+    try {
+      callback(JSON.parse(data));
+    } catch (e) {
+      console.warn("Failed to parse SSE data block", e);
     }
   }
+
+  return remainder;
 }
 
 export const useStreaming = ({
@@ -100,6 +108,28 @@ export const useStreaming = ({
               }
             : msg
         )
+      );
+    },
+    [updateSessionMessages]
+  );
+
+  const retireTransientPlaceholders = useCallback(
+    (sessionId: string, keepMessageId?: string | null) => {
+      updateSessionMessages(sessionId, (prev) =>
+        prev.map((msg) => {
+          const isTransientAi =
+            msg.type === "ai" &&
+            (msg.isStreaming || msg.isAnalyzing) &&
+            typeof msg.content === "string" &&
+            msg.content.length === 0;
+
+          if (!isTransientAi || msg.id === keepMessageId) return msg;
+
+          return {
+            ...msg,
+            ...phaseFlags("done"),
+          };
+        })
       );
     },
     [updateSessionMessages]
@@ -282,6 +312,18 @@ export const useStreaming = ({
 
       try {
         switch (event.event_type) {
+          case "TASK_STATE": {
+            const taskStatus = event.data?.status;
+            if (taskStatus === "PENDING" || taskStatus === "PROGRESS") {
+              retireTransientPlaceholders(targetSessionId);
+            }
+            return;
+          }
+
+          case "TASK_STEP":
+            retireTransientPlaceholders(targetSessionId);
+            return;
+
           case "AGENT_RESUME_STARTED":
             state.suppressReasoningPlaceholder = true;
             state.preResumeMessageCount = getSessionMessages(targetSessionId).length;
@@ -295,6 +337,7 @@ export const useStreaming = ({
 
           case "AGENT_VISIBLE_RESPONSE_STARTED":
             state.suppressReasoningPlaceholder = false;
+            retireTransientPlaceholders(targetSessionId, state.currentMessageId);
             return;
 
           case "end":
@@ -410,6 +453,7 @@ export const useStreaming = ({
             }
 
             const targetId = state.currentMessageId;
+            retireTransientPlaceholders(targetSessionId, targetId);
             if (event.data.name && targetId) {
               addToolCall(targetSessionId, targetId, {
                 id: event.data.id,
@@ -491,7 +535,12 @@ export const useStreaming = ({
             // movement while the LLM processes the tool result.
             state.currentMessageId = null;
             state.currentMessageHasTools = false;
-            ensureStreamingMessage(targetSessionId, { ...phaseFlags("thinking") }, event.data.created_at);
+            const nextMessageId = ensureStreamingMessage(
+              targetSessionId,
+              { ...phaseFlags("thinking") },
+              event.data.created_at
+            );
+            retireTransientPlaceholders(targetSessionId, nextMessageId);
             return;
           }
 
@@ -508,6 +557,7 @@ export const useStreaming = ({
               const lastAi = [...messages].reverse().find((m) => m.type === "ai");
               if (lastAi?.isStreaming) {
                 state.currentMessageId = lastAi.id;
+                retireTransientPlaceholders(targetSessionId, lastAi.id);
                 updateSessionMessages(targetSessionId, (prev) =>
                   prev.map((msg) =>
                     msg.id === lastAi.id
@@ -516,13 +566,15 @@ export const useStreaming = ({
                   )
                 );
               } else {
-                ensureStreamingMessage(
+                const nextMessageId = ensureStreamingMessage(
                   targetSessionId,
                   { content: chunk, ...phaseFlags("streaming") },
                   event.data.created_at
                 );
+                retireTransientPlaceholders(targetSessionId, nextMessageId);
               }
             } else if (targetId) {
+              retireTransientPlaceholders(targetSessionId, targetId);
               updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((msg) =>
                   msg.id === targetId
@@ -580,6 +632,7 @@ export const useStreaming = ({
       finalizeStream,
       getSessionMessages,
       getSessionState,
+      retireTransientPlaceholders,
       setSessionStreaming,
       updateSessionMessages,
     ]
@@ -645,17 +698,23 @@ export const useStreaming = ({
 
         const reader = response.body?.getReader();
         const decoder = new TextDecoder();
+        let sseBuffer = "";
 
         if (reader) {
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
 
-            const chunk = decoder.decode(value, { stream: true });
-            parseSSEChunks(chunk, (data) => {
+            sseBuffer += decoder.decode(value, { stream: true });
+            sseBuffer = consumeSSEBuffer(sseBuffer, (data) => {
               handleSSEMessage(data, true); // Mark as direct stream
             });
           }
+
+          sseBuffer += decoder.decode();
+          sseBuffer = consumeSSEBuffer(sseBuffer, (data) => {
+            handleSSEMessage(data, true);
+          });
         }
 
       } catch (error: any) {

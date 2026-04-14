@@ -10,7 +10,6 @@ import {
   finishProcessing,
   selectProcessingTasks,
   startProcessing,
-  startResuming,
 } from "../../../../redux/slices/sessionSlice";
 import {
   ACTIVE_TASK_STATUSES,
@@ -134,15 +133,6 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
     }
   };
 
-  const finishResumingTasks = useCallback(() => {
-    Object.entries(processingTasksRef.current).forEach(([taskId, phase]) => {
-      if (phase === "resuming") {
-        clearFallback(taskId);
-        dispatch(finishProcessing(taskId));
-      }
-    });
-  }, [dispatch]);
-
   const handleSSEMessage = useCallback(
     (msg: any) => {
       // 🚀 Global User SSE Filter
@@ -224,7 +214,7 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
                 updated[idx] = { ...updated[idx], ...task };
                 return updated;
               } else {
-                if (task.status === TaskStatus.PENDING) return [...old, task];
+                return [...old, task];
               }
               return old;
             }
@@ -247,12 +237,10 @@ const RunningTasks = React.memo<RunningTasksProps>(() => {
 
         case SSEEventType.AGENT_RESUME_STARTED: {
           clearFallback(data.task_id);
-          dispatch(startResuming(data.task_id));
-
-          // Fallback: if visible output never starts, clear the resume card eventually.
-          fallbackTimersRef.current[data.task_id] = setTimeout(() => {
-            dispatch(finishProcessing(data.task_id));
-          }, 15000);
+          // Handoff to the chat bubble immediately on resume start.
+          // Waiting for the first visible token/tool event creates an awkward
+          // overlap where both the task card and the thinking bubble linger.
+          dispatch(finishProcessing(data.task_id));
           break;
         }
 
