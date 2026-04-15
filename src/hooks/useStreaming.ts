@@ -13,25 +13,15 @@ import { genericStreamErrorMessage } from "../utils/data";
 import { useSSE } from "./useSSE";
 
 type SessionStreamingState = {
-  abortController: AbortController | null;
   currentMessageId: string | null;
   currentMessageHasTools: boolean;
   pendingToolCalls: Set<string>;
-  customResponseTimer: number | null;
-  pendingEnd: boolean;
-  preResumeMessageCount: number;
-  suppressReasoningPlaceholder: boolean;
 };
 
 const createSessionStreamingState = (): SessionStreamingState => ({
-  abortController: null,
   currentMessageId: null,
   currentMessageHasTools: false,
   pendingToolCalls: new Set<string>(),
-  customResponseTimer: null,
-  pendingEnd: false,
-  preResumeMessageCount: 0,
-  suppressReasoningPlaceholder: false,
 });
 
 const phaseFlags = (phase: MessagePhase) => ({
@@ -48,14 +38,8 @@ export const useStreaming = ({
 }: UseStreamingProps): UseStreamingReturn => {
   const [streamingBySession, setStreamingBySession] = useState<Record<string, boolean>>({});
   const streamingStateRef = useRef<Map<string, SessionStreamingState>>(new Map());
-  const { subscribe, isConnected } = useSSE();
+  const { subscribe } = useSSE();
   const selectedProvider = useSelector(selectSelectedProvider);
-  
-  // Track connection state in a ref to check from within async callbacks
-  const isConnectedRef = useRef(isConnected);
-  useEffect(() => {
-    isConnectedRef.current = isConnected;
-  }, [isConnected]);
 
   const getSessionState = useCallback((sessionId: string) => {
     let state = streamingStateRef.current.get(sessionId);
@@ -68,69 +52,10 @@ export const useStreaming = ({
 
   const setSessionStreaming = useCallback((sessionId: string, value: boolean) => {
     setStreamingBySession((prev) => {
-      if (!value && !prev[sessionId]) return prev;
       if (prev[sessionId] === value) return prev;
       return value ? { ...prev, [sessionId]: true } : { ...prev, [sessionId]: false };
     });
   }, []);
-
-  const clearCustomResponseTimer = useCallback(
-    (sessionId: string) => {
-      const state = getSessionState(sessionId);
-      if (state.customResponseTimer !== null) {
-        window.clearInterval(state.customResponseTimer);
-        state.customResponseTimer = null;
-      }
-    },
-    [getSessionState]
-  );
-
-  const recoverResumedResponse = useCallback(
-    async (sessionId: string, preResumeMessageCount: number) => {
-      try {
-        const res = await api.get<{ messages: Message[] }>("/agent/messages", {
-          params: { session_id: sessionId },
-        });
-        const fetchedMessages = res.data.messages || [];
-
-        if (fetchedMessages.length > preResumeMessageCount) {
-          updateSessionMessages(sessionId, (prev) =>
-            fetchedMessages.length >= prev.length ? fetchedMessages : prev
-          );
-          return true;
-        }
-      } catch (error) {
-        console.warn("Failed to recover resumed response from persisted messages", error);
-      }
-
-      const currentMessages = getSessionMessages(sessionId);
-      const hasVisibleAi = currentMessages.some(
-        (msg) =>
-          msg.type === "ai" &&
-          !msg.additional_kwargs?.is_task_update &&
-          !!msg.content
-      );
-
-      if (!hasVisibleAi) {
-        updateSessionMessages(sessionId, (prev) => [
-          ...prev,
-          {
-            id: crypto.randomUUID(),
-            type: "ai",
-            content: "The task finished, but the assistant did not produce a visible response.",
-            ...phaseFlags("error"),
-            additional_kwargs: {
-              created_at: new Date().toISOString(),
-              isError: true,
-            },
-          },
-        ]);
-      }
-
-      return false;
-    },
-    [getSessionMessages, updateSessionMessages]
-  );
 
   const markAllStreamingMessagesDone = useCallback(
     (sessionId: string, interrupted = false) => {
@@ -149,30 +74,35 @@ export const useStreaming = ({
     [updateSessionMessages]
   );
 
-  const finalizeStream = useCallback(
-    async (sessionId: string) => {
-      const state = getSessionState(sessionId);
+  const retireTransientPlaceholders = useCallback(
+    (sessionId: string, keepMessageId?: string | null) => {
+      updateSessionMessages(sessionId, (prev) =>
+        prev.map((msg) => {
+          const isTransientAi =
+            msg.type === "ai" &&
+            (msg.isStreaming || msg.isAnalyzing) &&
+            typeof msg.content === "string" &&
+            msg.content.length === 0;
 
-      // The `end` event from the aborted stream fires before the cancel-ack
-      // SSE stream begins. Suppress it once so the thinking placeholder we
-      // added in cancelStream stays visible until the first cancel-ack chunk.
+          if (!isTransientAi || msg.id === keepMessageId) return msg;
+          return { ...msg, ...phaseFlags("done") };
+        })
+      );
+    },
+    [updateSessionMessages]
+  );
+
+  const finalizeStream = useCallback(
+    (sessionId: string) => {
+      const state = getSessionState(sessionId);
       markAllStreamingMessagesDone(sessionId);
       setSessionStreaming(sessionId, false);
       state.currentMessageId = null;
       state.currentMessageHasTools = false;
       state.pendingToolCalls.clear();
-      state.pendingEnd = false;
-      state.preResumeMessageCount = 0;
-      clearCustomResponseTimer(sessionId);
       onComplete?.(sessionId);
     },
-    [
-      clearCustomResponseTimer,
-      getSessionState,
-      markAllStreamingMessagesDone,
-      onComplete,
-      setSessionStreaming,
-    ]
+    [getSessionState, markAllStreamingMessagesDone, onComplete, setSessionStreaming]
   );
 
   const isSessionStreaming = useCallback(
@@ -201,30 +131,24 @@ export const useStreaming = ({
       const sessionId = targetSessionId || getCurrentSessionId();
       if (!sessionId) return;
 
-      const state = getSessionState(sessionId);
-
-      if (state.abortController) {
+      if (isSessionStreaming(sessionId)) {
         api.post(`/agent/stream/abort`, null, {
           params: { session_id: sessionId },
         });
-        state.abortController.abort();
-        state.abortController = null;
       }
 
-      clearCustomResponseTimer(sessionId);
+      const state = getSessionState(sessionId);
       state.currentMessageId = null;
       state.currentMessageHasTools = false;
       state.pendingToolCalls.clear();
-      state.pendingEnd = false;
-      state.preResumeMessageCount = 0;
 
       markAllStreamingMessagesDone(sessionId, true);
       setSessionStreaming(sessionId, false);
     },
     [
-      clearCustomResponseTimer,
       getCurrentSessionId,
       getSessionState,
+      isSessionStreaming,
       markAllStreamingMessagesDone,
       setSessionStreaming,
     ]
@@ -234,15 +158,6 @@ export const useStreaming = ({
     (sessionId: string) => {
       const state = streamingStateRef.current.get(sessionId);
       if (!state) return;
-
-      if (state.abortController) {
-        state.abortController.abort();
-      }
-
-      if (state.customResponseTimer !== null) {
-        window.clearInterval(state.customResponseTimer);
-      }
-
       streamingStateRef.current.delete(sessionId);
       setStreamingBySession((prev) => {
         if (!(sessionId in prev)) return prev;
@@ -264,7 +179,6 @@ export const useStreaming = ({
       const state = getSessionState(sessionId);
       let targetId = state.currentMessageId;
 
-      // Use the tracked flag instead of reading from messages state
       if (targetId && forceNewIfHasTools && state.currentMessageHasTools) {
         targetId = null;
         state.currentMessageId = null;
@@ -331,11 +245,19 @@ export const useStreaming = ({
 
       try {
         switch (event.event_type) {
+          case "TASK_STATE": {
+            const taskStatus = event.data?.status;
+            if (taskStatus === "PENDING" || taskStatus === "PROGRESS") {
+              retireTransientPlaceholders(targetSessionId);
+            }
+            return;
+          }
+
+          case "TASK_STEP":
+            retireTransientPlaceholders(targetSessionId);
+            return;
+
           case "AGENT_RESUME_STARTED":
-            state.suppressReasoningPlaceholder = true;
-            state.preResumeMessageCount = getSessionMessages(targetSessionId).length;
-            // Show a thinking placeholder immediately so there's no static gap
-            // before the cancel-ack (or any resumed response) starts streaming.
             if (!state.currentMessageId) {
               ensureStreamingMessage(targetSessionId, { ...phaseFlags("thinking") });
               setSessionStreaming(targetSessionId, true);
@@ -343,21 +265,18 @@ export const useStreaming = ({
             return;
 
           case "AGENT_VISIBLE_RESPONSE_STARTED":
-            state.suppressReasoningPlaceholder = false;
+            retireTransientPlaceholders(targetSessionId, state.currentMessageId);
             return;
 
           case "end":
-            if (state.customResponseTimer !== null) {
-              state.pendingEnd = true;
-              return;
-            }
-            void finalizeStream(targetSessionId);
+            finalizeStream(targetSessionId);
             return;
 
-          case "on_error":
+          case "on_error": {
+            const targetId = state.currentMessageId;
             updateSessionMessages(targetSessionId, (prev) =>
               prev.map((msg) =>
-                msg.id === state.currentMessageId && msg.content === ""
+                msg.id === targetId && msg.content === ""
                   ? {
                       ...msg,
                       content: `${event.data.message}`,
@@ -374,16 +293,15 @@ export const useStreaming = ({
             state.currentMessageId = null;
             state.currentMessageHasTools = false;
             state.pendingToolCalls.clear();
-            state.pendingEnd = false;
-            clearCustomResponseTimer(targetSessionId);
             return;
+          }
 
-          case "on_custom_event":
+          case "on_custom_event": {
+            const targetId = state.currentMessageId;
             if (event.data.type === "subagent_start") {
-              // Mark the find_external_geodata tool call as having an active subagent
               updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((msg) =>
-                  msg.id === state.currentMessageId
+                  msg.id === targetId
                     ? {
                         ...msg,
                         tool_calls: (msg.tool_calls || []).map((tc) =>
@@ -407,7 +325,7 @@ export const useStreaming = ({
             if (event.data.type === "subagent_search") {
               updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((msg) =>
-                  msg.id === state.currentMessageId
+                  msg.id === targetId
                     ? {
                         ...msg,
                         tool_calls: (msg.tool_calls || []).map((tc) =>
@@ -444,12 +362,9 @@ export const useStreaming = ({
             }
 
             return;
+          }
 
-          case "on_tool_start":
-            if (state.suppressReasoningPlaceholder) {
-              state.suppressReasoningPlaceholder = false;
-            }
-
+          case "on_tool_start": {
             if (!state.currentMessageId) {
               ensureStreamingMessage(
                 targetSessionId,
@@ -458,16 +373,18 @@ export const useStreaming = ({
               );
             }
 
-            if (event.data.name && state.currentMessageId) {
-              addToolCall(targetSessionId, state.currentMessageId, {
+            const targetId = state.currentMessageId;
+            retireTransientPlaceholders(targetSessionId, targetId);
+            if (event.data.name && targetId) {
+              addToolCall(targetSessionId, targetId, {
                 id: event.data.id,
                 name: event.data.name,
                 args: event.data.input ?? {},
               });
-            } else if (state.currentMessageId) {
+            } else if (targetId) {
               updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((msg) =>
-                  msg.id === state.currentMessageId
+                  msg.id === targetId
                     ? {
                         ...msg,
                         ...phaseFlags("tool_running"),
@@ -483,13 +400,12 @@ export const useStreaming = ({
               );
             }
             return;
+          }
 
           case "on_tool_end": {
             const toolCallId = event.data.tool_call_id;
             state.pendingToolCalls.delete(toolCallId);
 
-            // Optimistically insert the tool result message so the user sees
-            // it immediately rather than waiting for the post-stream re-fetch.
             if (event.data?.output) {
               const toolMsg: Message = {
                 id: crypto.randomUUID(),
@@ -501,17 +417,13 @@ export const useStreaming = ({
                   created_at: event.data.created_at || new Date().toISOString(),
                 },
               };
-              updateSessionMessages(targetSessionId, (prev) => [
-                ...prev,
-                toolMsg,
-              ]);
+              updateSessionMessages(targetSessionId, (prev) => [...prev, toolMsg]);
             }
 
-            // Clear isAnalyzing on the AI message that owns this tool call.
-            // Do NOT set isStreaming=true here — the final response goes into
-            // a fresh placeholder created below, not back into this message.
+            const prevMessageId = state.currentMessageId;
             updateSessionMessages(targetSessionId, (prev) =>
               prev.map((msg) =>
+                (prevMessageId && msg.id === prevMessageId) ||
                 msg.tool_calls?.some((tc) => tc.id === toolCallId)
                   ? {
                       ...msg,
@@ -527,59 +439,30 @@ export const useStreaming = ({
               )
             );
 
-            // Reset and create a fresh thinking placeholder so the user sees
-            // movement while the LLM processes the tool result.
             state.currentMessageId = null;
             state.currentMessageHasTools = false;
-            ensureStreamingMessage(targetSessionId, { ...phaseFlags("thinking") }, event.data.created_at);
+            const nextMessageId = ensureStreamingMessage(
+              targetSessionId,
+              { ...phaseFlags("thinking") },
+              event.data.created_at
+            );
+            retireTransientPlaceholders(targetSessionId, nextMessageId);
             return;
           }
 
           case "on_chat_model_stream": {
             const chunkData = event.data?.chunk;
             const chunk = chunkData?.content || "";
-            const isCustomResponse = chunkData?.additional_kwargs?.is_custom_response;
 
-            // Small-talk: full message arrives in one shot — fake stream it word-by-word
-            if (isCustomResponse && chunk) {
-              clearCustomResponseTimer(targetSessionId);
-              const targetId = ensureStreamingMessage(
-                targetSessionId,
-                { content: "", ...phaseFlags("streaming"), additional_kwargs: chunkData?.additional_kwargs || {} },
-                event.data.created_at,
-                true
-              );
-              const words = chunk.split(" ");
-              let index = 0;
-              state.customResponseTimer = window.setInterval(() => {
-                if (index >= words.length) {
-                  clearCustomResponseTimer(targetSessionId);
-                  updateSessionMessages(targetSessionId, (prev) =>
-                    prev.map((m) => (m.id === targetId ? { ...m, ...phaseFlags("done") } : m))
-                  );
-                  state.currentMessageId = null;
-                  if (state.pendingEnd) void finalizeStream(targetSessionId);
-                  return;
-                }
-                const nextChunk = index === 0 ? words[index] : ` ${words[index]}`;
-                index += 1;
-                updateSessionMessages(targetSessionId, (prev) =>
-                  prev.map((m) =>
-                    m.id === targetId ? { ...m, content: m.content + nextChunk, ...phaseFlags("streaming") } : m
-                  )
-                );
-              }, 25);
-              return;
-            }
-
-            if (!state.currentMessageId && chunk) {
-              // Reconnect mid-stream: if the last AI message is still marked as
-              // streaming (tab switch caused SSE drop), re-attach to it instead
-              // of creating a duplicate orphan message.
+            const targetId = state.currentMessageId;
+            if (!targetId && chunk) {
+              // Reconnect mid-stream: re-attach to the last streaming AI message
+              // instead of creating a duplicate orphan.
               const messages = getSessionMessages(targetSessionId);
               const lastAi = [...messages].reverse().find((m) => m.type === "ai");
               if (lastAi?.isStreaming) {
                 state.currentMessageId = lastAi.id;
+                retireTransientPlaceholders(targetSessionId, lastAi.id);
                 updateSessionMessages(targetSessionId, (prev) =>
                   prev.map((msg) =>
                     msg.id === lastAi.id
@@ -588,16 +471,18 @@ export const useStreaming = ({
                   )
                 );
               } else {
-                ensureStreamingMessage(
+                const nextMessageId = ensureStreamingMessage(
                   targetSessionId,
                   { content: chunk, ...phaseFlags("streaming") },
                   event.data.created_at
                 );
+                retireTransientPlaceholders(targetSessionId, nextMessageId);
               }
-            } else if (state.currentMessageId) {
+            } else if (targetId) {
+              retireTransientPlaceholders(targetSessionId, targetId);
               updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((msg) =>
-                  msg.id === state.currentMessageId
+                  msg.id === targetId
                     ? { ...msg, content: msg.content + chunk, ...phaseFlags("streaming") }
                     : msg
                 )
@@ -609,21 +494,13 @@ export const useStreaming = ({
 
           case "on_analyst_meta": {
             const meta = event.data?.additional_kwargs || {};
-            const selectedModel =
-              event.data?.selected_model ??
-              meta.selected_model ??
-              null;
-            const routingCategory =
-              event.data?.routing_category ??
-              meta.routing_category ??
-              null;
-            const routingReasoning =
-              event.data?.routing_reasoning ??
-              meta.routing_reasoning ??
-              null;
+            const selectedModel = event.data?.selected_model ?? meta.selected_model ?? null;
+            const routingCategory = event.data?.routing_category ?? meta.routing_category ?? null;
+            const routingReasoning = event.data?.routing_reasoning ?? meta.routing_reasoning ?? null;
+            const targetId = state.currentMessageId;
             updateSessionMessages(targetSessionId, (prev) =>
               prev.map((msg) =>
-                msg.id === state.currentMessageId
+                msg.id === targetId
                   ? {
                       ...msg,
                       selected_model: selectedModel,
@@ -646,29 +523,17 @@ export const useStreaming = ({
     },
     [
       addToolCall,
-      clearCustomResponseTimer,
-      createBaseMessage,
       ensureStreamingMessage,
       finalizeStream,
       getSessionMessages,
       getSessionState,
+      retireTransientPlaceholders,
       setSessionStreaming,
       updateSessionMessages,
     ]
   );
 
   useEffect(() => subscribe(handleSSEMessage), [subscribe, handleSSEMessage]);
-
-  useEffect(() => {
-    return () => {
-      streamingStateRef.current.forEach((state, sessionId) => {
-        if (state.abortController) {
-          state.abortController.abort();
-        }
-        clearCustomResponseTimer(sessionId);
-      });
-    };
-  }, [clearCustomResponseTimer]);
 
   const streamResponse = useCallback(
     async (
@@ -679,86 +544,62 @@ export const useStreaming = ({
       const sessionId = targetSessionId || getCurrentSessionId();
       if (!sessionId) return;
 
-      // 🚀 SMART WAIT: Ensure SSE is connected before starting the backend
-      if (!isConnectedRef.current) {
-        addToast({
-          title: "Connecting to server...",
-          description: "One moment while we establish a secure connection.",
-          color: "warning",
-        });
-
-        // Loop and check the REF (updated via useEffect) to see if we've reconnected
-        let waitAttempts = 0;
-        while (!isConnectedRef.current && waitAttempts < 6) {
-          // Poll every 500ms (Total wait: 3 seconds)
-          await new Promise((resolve) => setTimeout(resolve, 500));
-          waitAttempts++;
-        }
-
-        // If after waiting we are still disconnected, show error and stop
-        if (!isConnectedRef.current) {
-          addToast({
-            title: "Connection Failed",
-            description: "Please check your internet and try again.",
-            color: "danger",
-          });
-          return;
-        }
-      }
-
       if (isSessionStreaming(sessionId)) {
         cancelStream(sessionId);
       }
 
       const state = getSessionState(sessionId);
-      state.preResumeMessageCount = 0;
-      state.abortController = new AbortController();
       state.pendingToolCalls.clear();
       setSessionStreaming(sessionId, true);
 
-      try {
-        if (existingPlaceholderId) {
-          state.currentMessageId = existingPlaceholderId;
-        } else {
-          const initialMsg = createBaseMessage({}, new Date().toISOString());
-          updateSessionMessages(sessionId, (prev) => [...prev, initialMsg]);
-          state.currentMessageId = initialMsg.id;
-        }
+      // Show a thinking placeholder immediately so there's no dead time
+      // before the first SSE event arrives.
+      if (existingPlaceholderId) {
+        state.currentMessageId = existingPlaceholderId;
+      } else {
+        const initialMsg = createBaseMessage({}, new Date().toISOString());
+        updateSessionMessages(sessionId, (prev) => [...prev, initialMsg]);
+        state.currentMessageId = initialMsg.id;
+      }
 
-        await api.post(
-          `/agent/stream`,
-          { 
-            query,
-            provider: selectedProvider || undefined,
-          },
+      // Fire-and-forget POST — the backend runs the agent as a background task
+      // and delivers all events via the SSE global bus.
+      try {
+        const token = localStorage.getItem("access_token");
+        const response = await fetch(
+          `${import.meta.env.VITE_API_BASE_URL}/agent/stream?session_id=${sessionId}`,
           {
-            params: { session_id: sessionId },
-            signal: state.abortController.signal,
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              query,
+              provider: selectedProvider || undefined,
+            }),
           }
         );
 
-      } catch (error: any) {
-        if (error.name === "CanceledError") {
-          console.log("Stream aborted");
-        } else {
-          console.error("Streaming error:", error);
-          updateSessionMessages(sessionId, (prev) => [
-            ...prev.map((msg) =>
-              msg.type === "ai" && (msg.isStreaming || msg.isAnalyzing)
-                ? { ...msg, ...phaseFlags("error") }
-                : msg
-            ),
-            createBaseMessage({
-              content: genericStreamErrorMessage,
-              ...phaseFlags("error"),
-              additional_kwargs: { isError: true },
-            }),
-          ]);
-          addToast({ title: "Streaming Error", color: "danger" });
-          setSessionStreaming(sessionId, false);
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
         }
-      } finally {
-        state.abortController = null;
+      } catch (error: any) {
+        console.error("Failed to start stream:", error);
+        updateSessionMessages(sessionId, (prev) => [
+          ...prev.map((msg) =>
+            msg.type === "ai" && (msg.isStreaming || msg.isAnalyzing)
+              ? { ...msg, ...phaseFlags("error") }
+              : msg
+          ),
+          createBaseMessage({
+            content: genericStreamErrorMessage,
+            ...phaseFlags("error"),
+            additional_kwargs: { isError: true },
+          }),
+        ]);
+        addToast({ title: "Streaming Error", color: "danger" });
+        setSessionStreaming(sessionId, false);
       }
     },
     [
@@ -766,7 +607,6 @@ export const useStreaming = ({
       createBaseMessage,
       getCurrentSessionId,
       getSessionState,
-      isConnected,
       isSessionStreaming,
       setSessionStreaming,
       selectedProvider,

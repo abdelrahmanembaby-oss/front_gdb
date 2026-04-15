@@ -157,7 +157,7 @@ const ProfilePage: React.FC = () => {
 
                 <Divider className="my-8 bg-gray-50" />
 
-                <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                {/* <div className="flex flex-col md:flex-row items-center justify-between gap-6">
                    <div className="flex items-center gap-4">
                       <div className="p-3 bg-blue-50 rounded-2xl text-blue-500">
                         <TbGift size={24} />
@@ -192,7 +192,7 @@ const ProfilePage: React.FC = () => {
                    >
                      Invite Friends
                    </Button>
-                </div>
+                </div> */}
               </CardBody>
             </Card>
           </motion.div>
@@ -265,7 +265,7 @@ const ProfilePage: React.FC = () => {
                     }}
                   />
                   
-                  <div className="flex items-center gap-6 pt-1">
+                  {/* <div className="flex items-center gap-6 pt-1">
                     <div className="flex items-center gap-2">
                       <div className="w-2.5 h-2.5 rounded-full bg-[#2C798C]" />
                       <span className="text-[11px] font-bold text-gray-500 uppercase">Permanent</span>
@@ -274,7 +274,7 @@ const ProfilePage: React.FC = () => {
                       <div className="w-2.5 h-2.5 rounded-full bg-orange-400" />
                       <span className="text-[11px] font-bold text-gray-500 uppercase">Temporary</span>
                     </div>
-                  </div>
+                  </div> */}
 
                   <p className="text-[10px] text-gray-400 font-medium italic pt-2">
                     * Storage changes may take a few minutes to reflect.

@@ -35,6 +35,7 @@ type ComponentNode = {
   server_vm?: number;
   database_vm?: number;
   redis_vm?: number;
+  artifact_registry?: number;
   vector_tile?: number;
   raster_tile?: number;
 // COST
@@ -79,6 +80,10 @@ export function applyBillingSummaryToUser(user: UserNode, summary: BillingSummar
   const infraTotal = summary.breakdown?.INFRA_TOTAL || 0;
   const vmCost = summary.breakdown?.INFRA_VM || 0;
   const dbCost = summary.breakdown?.INFRA_CLOUDSQL || 0;
+  const artifactRegistryCost =
+  summary.breakdown?.INFRA_ARTIFACT_REGISTRY ||
+  summary.breakdown?.INFRA_artifact_registry_repository ||
+  0;
   const cloudRunTotal =
   vectorCost +
   rasterCost +
@@ -169,12 +174,13 @@ user.components.cloud_run.cost += cloudRunTotal;
 
   user.components.infrastructure.redis_vm = (user.components.infrastructure.redis_vm || 0) + redisCost;
   const infraExtra = workerLight + workerHeavy + workerBeat;
-  user.components.infrastructure.cost += infraTotal + infraExtra;
+  user.components.infrastructure.cost = infraTotal 
   user.components.infrastructure.server_vm = (user.components.infrastructure.server_vm || 0) + vmCost;
   user.components.infrastructure.database_vm = (user.components.infrastructure.database_vm || 0) + dbCost;
 
   user.cost += mapboxCost + bucketCost + cloudRunTotal + infraTotal;
-
+  user.components.infrastructure.artifact_registry =
+  (user.components.infrastructure.artifact_registry || 0) + artifactRegistryCost;
   return {
     mapboxCost,
     bucketCost,
@@ -187,7 +193,7 @@ user.components.cloud_run.cost += cloudRunTotal;
     cloudRunAPI,
     cloudRunWeb,
     cloudRunFlower,
-
+    artifactRegistryCost,
     infraTotal,
     redisCost,
     workerLight,

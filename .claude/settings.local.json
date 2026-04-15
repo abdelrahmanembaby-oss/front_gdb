@@ -14,7 +14,8 @@
       "Bash(gh search:*)",
       "Bash(gh api:*)",
       "WebFetch(domain:github.com)",
-      "Bash(PGPASSWORD=admin psql -h localhost -U postgres -d griidai-dev -c \"SELECT storage_path, file_format FROM asset_files WHERE asset_id = '019cedd2-6a45-7b33-8b4c-5a08266135e5' AND purpose = 'primary' LIMIT 1;\")"
+      "Bash(PGPASSWORD=admin psql -h localhost -U postgres -d griidai-dev -c \"SELECT storage_path, file_format FROM asset_files WHERE asset_id = '019cedd2-6a45-7b33-8b4c-5a08266135e5' AND purpose = 'primary' LIMIT 1;\")",
+      "Bash(git show:*)"
     ]
   }
 }
