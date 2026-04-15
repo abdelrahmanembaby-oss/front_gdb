@@ -11,7 +11,6 @@ import {
   selectSelectedLayers,
   selectVectorLayersMetadata,
   setIsExpanded,
-  setMapTileLoading,
 } from "@/redux/slices/mapSlice";
 import type { RasterAccess } from "@/hooks/useRasterTileAccess";
 
@@ -83,8 +82,6 @@ export const useZoomToLayer = () => {
       // Always clear first to ensure Redux registers a fresh change even if ID is same
       dispatch(clearZoomRequest());
       dispatch(setIsExpanded(true));
-      // Signal intent: tiles will be needed. The warmup monitor clears this once idle.
-      dispatch(setMapTileLoading(true));
 
       if (target.layerType === LayerType.THEMATIC) {
         dispatch(

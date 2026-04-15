@@ -20,6 +20,7 @@ import { useSessionControls } from "../context/SessionContext";
 import FeedbackModal from "@/components/feedback/FeedbackModal";
 import { useNavigate } from "react-router-dom";
 import SupportModal from "@/components/support/SupportModal";
+import { config } from "@/config/config";
 
 const FilePanel = lazy(() => import("./FilePanel/FilePanel"));
 const UploadPanel = lazy(() => import("./UploadPanel/UploadPanel"));
@@ -120,7 +121,7 @@ const Rightbar: React.FC<RightbarProps> = () => {
             </motion.div>
           )}
 
-          {import.meta.env.DEV && isAuthenticated && sessionId && activePanel === "llm_select" && (
+          {config.appEnv !== "production" && isAuthenticated && sessionId && activePanel === "llm_select" && (
             <motion.div
               key="llm_select"
               variants={contentVariants}
@@ -172,7 +173,7 @@ const Rightbar: React.FC<RightbarProps> = () => {
           </button>
         </Tooltip>
 
-        {import.meta.env.DEV && isAuthenticated && sessionId && (
+        {config.appEnv === "development" && isAuthenticated && sessionId && (
           <Tooltip content="Model Selection" placement="left" closeDelay={50}>
             <button
               onClick={() => dispatch(setActivePanel("llm_select"))}
@@ -196,11 +197,11 @@ const Rightbar: React.FC<RightbarProps> = () => {
           </Tooltip>
         )}
         {isAuthenticated && sessionId && (
-          <Tooltip content="Refer & Earn Credits" placement="left" closeDelay={50}>
+          <Tooltip content="Coming Soon: Referrals" placement="left" closeDelay={50}>
             <button
-              onClick={() => navigate("/referrals")}
-              className={`${buttonBase} ${inactiveClass}`}
-              aria-label="Refer & Earn Credits"
+              disabled
+              className={`${buttonBase} ${inactiveClass} cursor-not-allowed opacity-50`}
+              aria-label="Referrals (Coming Soon)"
             >
               <TbGift size={16} />
             </button>

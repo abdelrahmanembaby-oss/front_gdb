@@ -38,8 +38,14 @@ export const SSEProvider: React.FC<{ children: React.ReactNode }> = ({
     const token = localStorage.getItem("access_token");
     if (!token) return;
 
-    // Prefer native browser SSE resume semantics via Last-Event-ID.
-    const es = new EventSource(`${API_BASE_URL}/sse?token=${token}`);
+    // Pass last_id on reconnect so the backend replays missed events from
+    // the Redis stream. Without this, a new EventSource instance starts at "$"
+    // (new events only) and any chunks sent while disconnected are lost.
+    const lastId = lastEventIdRef.current;
+    const sseUrl = lastId
+      ? `${API_BASE_URL}/sse?token=${token}&last_id=${encodeURIComponent(lastId)}`
+      : `${API_BASE_URL}/sse?token=${token}`;
+    const es = new EventSource(sseUrl);
     eventSourceRef.current = es;
 
     es.onopen = () => {

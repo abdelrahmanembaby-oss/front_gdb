@@ -65,11 +65,8 @@ export const useRasterLayerData = ({
     [rasterQueries]
   );
 
-  const isAnyLoading = rasterQueries.some((q) => q.isLoading);
-
   return {
     rasterQueries,
     rasterData,
-    isAnyLoading,
   };
 };
