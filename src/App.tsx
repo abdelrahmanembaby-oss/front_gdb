@@ -30,7 +30,7 @@ const GenerateTool = lazy(() => import("./pages/GenerateTool"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const Profile = lazy(() => import("./pages/Profile"));
-const Referrals = lazy(() => import("./pages/Referrals"));
+// const Referrals = lazy(() => import("./pages/Referrals"));
 const Signup = lazy(() => import("./pages/Signup"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -66,14 +66,14 @@ const App = () => {
               </ProtectedRoute>
             }
           />
-          <Route
+          {/* <Route
             path="/referrals"
             element={
               <ProtectedRoute>
                 <Referrals />
               </ProtectedRoute>
             }
-          />
+          /> */}
           <Route path="/session" element={<Navigate to="/" replace />} />
           <Route
             path="/session/:id"

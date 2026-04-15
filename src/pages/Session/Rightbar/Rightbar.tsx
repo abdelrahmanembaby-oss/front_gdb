@@ -173,7 +173,7 @@ const Rightbar: React.FC<RightbarProps> = () => {
           </button>
         </Tooltip>
 
-        {config.appEnv !== "production" && isAuthenticated && sessionId && (
+        {config.appEnv === "development" && isAuthenticated && sessionId && (
           <Tooltip content="Model Selection" placement="left" closeDelay={50}>
             <button
               onClick={() => dispatch(setActivePanel("llm_select"))}
@@ -197,11 +197,11 @@ const Rightbar: React.FC<RightbarProps> = () => {
           </Tooltip>
         )}
         {isAuthenticated && sessionId && (
-          <Tooltip content="Refer & Earn Credits" placement="left" closeDelay={50}>
+          <Tooltip content="Coming Soon: Referrals" placement="left" closeDelay={50}>
             <button
-              onClick={() => navigate("/referrals")}
-              className={`${buttonBase} ${inactiveClass}`}
-              aria-label="Refer & Earn Credits"
+              disabled
+              className={`${buttonBase} ${inactiveClass} cursor-not-allowed opacity-50`}
+              aria-label="Referrals (Coming Soon)"
             >
               <TbGift size={16} />
             </button>
