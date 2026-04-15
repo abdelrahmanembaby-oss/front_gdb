@@ -73,6 +73,7 @@ type ComponentNode = {
   server_vm?: number;
   database_vm?: number;
   redis_vm?: number;
+  artifact_registry?: number;
   vector_tile?: number;
   raster_tile?: number;
   raster_tile_gateway_cost?: number;
@@ -213,7 +214,8 @@ const EXPANDABLE = new Set([
 
 export default function UserHierarchyReport() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-
+  const [page, setPage] = useState(1);
+  const pageSize = 100;
   const toggle = (key: string) =>
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -277,6 +279,8 @@ export default function UserHierarchyReport() {
       return res.data;
     },
   });
+
+
   const fetchAllPerformance = async () => {
     const first = await api.post("/admin/reports/performance", {
       start_date: new Date(`${startDate}T00:00:00Z`).toISOString(),
@@ -307,6 +311,7 @@ export default function UserHierarchyReport() {
       ...responses.flatMap((r) => r.data.items),
     ];
   };
+
   /* ─── fetch performance ─── */
   const {
     data: performanceData = [],
@@ -317,7 +322,11 @@ export default function UserHierarchyReport() {
     queryFn: fetchAllPerformance,
     enabled: !isFetchDisabled,
   });
-
+  const paginatedData = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return performanceData.slice(start, start + pageSize);
+  }, [performanceData, page]);
+  const totalPages = Math.ceil(performanceData.length / pageSize);
   /* ─── fetch billing ─── */
   const { data: billingSummaries = [], isLoading: isBillingLoading } = useQuery(
     {
@@ -365,11 +374,12 @@ export default function UserHierarchyReport() {
             server_vm: 0,
             database_vm: 0,
             redis_vm: 0,
+            artifact_registry: 0,
           },
         },
       };
     });
-    performanceData.forEach((item: PerformanceItem) => {
+    paginatedData.forEach((item: PerformanceItem) => {
       const email = item.user.email;
       const name = item.user.full_name;
       const toolName = item.tool_name?.toLowerCase().replace(/\s+/g, "_");
@@ -432,7 +442,7 @@ export default function UserHierarchyReport() {
     });
 
     return company;
-  }, [performanceData, billingSummaries, baseUsers]);
+  }, [paginatedData, billingSummaries, baseUsers]);
 
   /* ─── Job table ─── */
   const JobTable = ({ jobs }: { jobs: PerformanceItem[] }) => (
@@ -1066,6 +1076,14 @@ export default function UserHierarchyReport() {
                                               label: "Redis",
                                               value: comp.redis_vm || 0,
                                             },
+                                            ...(comp.artifact_registry !== undefined && comp.artifact_registry > 0
+                                              ? [
+                                                {
+                                                  label: "Artifact Registry (Images)",
+                                                  value: comp.artifact_registry,
+                                                },
+                                              ]
+                                              : []),
                                             // Conditionally include Worker Pool (Light) only if it exists and has value
                                             ...(comp.worker_pool_light !== undefined && comp.worker_pool_light > 0
                                               ? [{
@@ -1114,7 +1132,27 @@ export default function UserHierarchyReport() {
                             </div>
                           );
                         })}
+                        <div className="flex justify-center gap-3 mt-4 pb-4">
+                          <Button
+                            size="sm"
+                            isDisabled={page === 1}
+                            onPress={() => setPage((p) => p - 1)}
+                          >
+                            Prev
+                          </Button>
 
+                          <span className="text-sm">
+                            Page {page} of {totalPages}
+                          </span>
+
+                          <Button
+                            size="sm"
+                            isDisabled={page === totalPages}
+                            onPress={() => setPage((p) => p + 1)}
+                          >
+                            Next
+                          </Button>
+                        </div>
                         {/* User subtotal footer */}
                         <div
                           className="flex items-center justify-between pr-5 py-2.5 border-t border-slate-200 bg-slate-50"
@@ -1127,6 +1165,7 @@ export default function UserHierarchyReport() {
                             ${user.cost.toFixed(4)}
                           </span>
                         </div>
+
                       </div>
                     )}
                   </div>
