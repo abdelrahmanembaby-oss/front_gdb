@@ -338,9 +338,9 @@ const UserCard = () => {
                     <span className="font-bold text-sm leading-tight text-gray-800 truncate">
                       {fullName}
                     </span>
-                    <span className="text-[#2C798C] text-[10px] font-bold uppercase tracking-tighter mt-0.5">
+                    {/* <span className="text-[#2C798C] text-[10px] font-bold uppercase tracking-tighter mt-0.5">
                       ${user?.current_credit_balance?.toFixed(2) || "0.00"} Credits
-                    </span>
+                    </span> */}
                   </motion.div>
                 )}
               </AnimatePresence>

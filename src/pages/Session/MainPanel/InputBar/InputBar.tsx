@@ -34,13 +34,13 @@ const InputBar = React.memo(() => {
     cancelStream,
   } = useSessionControls();
 
-  const isProduction = config.appEnv === "production";
+  const isDevelopment = config.appEnv === "development";
 
   useEffect(() => {
-    if (isProduction && showToolCalls) {
+    if (!isDevelopment && showToolCalls) {
       setShowToolCalls(false);
     }
-  }, [isProduction, showToolCalls, setShowToolCalls]);
+  }, [isDevelopment, showToolCalls, setShowToolCalls]);
 
   const { data: publicConfig } = usePublicConfig();
   const maxChars = publicConfig?.max_input_chars || 16000;
@@ -221,7 +221,7 @@ const InputBar = React.memo(() => {
           className={`border border-gray-200 shadow-sm rounded-2xl p-2 flex ${isMultiLine ? "flex-col gap-1" : "flex-row items-center gap-2"
             }`}
         >
-          {!isMultiLine && !isProduction && (
+          {!isMultiLine && isDevelopment && (
             <BehindThePromptToggle
               showToolCalls={showToolCalls}
               setShowToolCalls={setShowToolCalls}
@@ -252,7 +252,7 @@ const InputBar = React.memo(() => {
 
           {isMultiLine ? (
             <div className="flex items-center justify-between px-1 pb-1">
-              {!isProduction && (
+              {isDevelopment && (
                 <BehindThePromptToggle
                   showToolCalls={showToolCalls}
                   setShowToolCalls={setShowToolCalls}
@@ -305,7 +305,7 @@ const InputBar = React.memo(() => {
             </span>
           )}
           <p className="flex-1 text-center text-xs text-[#2C798C]">
-            GriidAi can make mistakes. Consider checking important information.
+            GriidAi may occasionally makes mistakes; Consider reviewing prompt responses and data carefully.
           </p>
         </div>
       </div>
