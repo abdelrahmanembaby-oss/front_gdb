@@ -494,6 +494,9 @@ export interface JobPerformanceReportItem {
     args: Record<string, any>;
   } | null;
 
+  task_message?: string | null;
+  task_result?: Record<string, any> | string | null;
+
   // Data Footprint (Legacy compat / derived)
   bytes_processed?: number | null;
   file_count?: number | null;

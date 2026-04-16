@@ -131,6 +131,8 @@ export default function DevPerformance() {
   
   const { isOpen: isInputModalOpen, onOpen: onInputModalOpen, onClose: onInputModalClose } = useDisclosure();
   const [viewingTaskInput, setViewingTaskInput] = useState<{name: string, args: any} | null>(null);
+  const { isOpen: isResultModalOpen, onOpen: onResultModalOpen, onClose: onResultModalClose } = useDisclosure();
+  const [viewingTaskResult, setViewingTaskResult] = useState<{ title: string; payload: string } | null>(null);
 
   // UI-only local state for search input responsiveness
   const [searchInput, setSearchInput] = useState(searchFromUrl);
@@ -473,6 +475,8 @@ export default function DevPerformance() {
               <TableColumn>User</TableColumn>
               <TableColumn>Hardware Tier</TableColumn>
               <TableColumn>Data Footprint</TableColumn>
+              <TableColumn>Task Message</TableColumn>
+              <TableColumn>Tool Result</TableColumn>
               <TableColumn>Duration</TableColumn>
               <TableColumn>Utilization</TableColumn>
               <TableColumn>Cost</TableColumn>
@@ -671,6 +675,60 @@ export default function DevPerformance() {
                         </div>
                       </div>
                     </div>
+                  </TableCell>
+                  <TableCell>
+                    {item.task_message ? (
+                      <Popover placement="top-start" showArrow offset={12}>
+                        <PopoverTrigger>
+                          <button className="text-left max-w-[320px] group">
+                            <span className="block text-xs font-medium text-slate-700 line-clamp-2 group-hover:text-slate-900 transition-colors">
+                              {item.task_message}
+                            </span>
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent className="p-0 border border-slate-200 shadow-2xl overflow-hidden w-[420px] bg-white rounded-xl">
+                          <div className="bg-slate-900 px-5 py-4 flex justify-between items-center w-full">
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center border border-indigo-500/30">
+                                <FaInfoCircle className="text-indigo-400" size={14} />
+                              </div>
+                              <div className="flex flex-col">
+                                <span className="text-white text-xs font-black uppercase tracking-widest leading-none">Task Message</span>
+                                <span className="text-slate-400 text-[10px] font-mono mt-1 opacity-70">EXEC_ID: {item.external_id?.slice(0, 8)}...</span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="p-4">
+                            <p className="text-sm text-slate-700 whitespace-pre-wrap break-words leading-relaxed">
+                              {item.task_message}
+                            </p>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    ) : (
+                      <span className="text-[10px] uppercase font-bold text-slate-300">None</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {item.task_result ? (
+                      <Button
+                        size="sm"
+                        variant="flat"
+                        color="secondary"
+                        className="h-8 px-3 bg-indigo-50 text-indigo-700 border border-indigo-100 font-semibold"
+                        onPress={() => {
+                          setViewingTaskResult({
+                            title: item.tool_name.replace(/_/g, " ").toUpperCase(),
+                            payload: JSON.stringify(item.task_result, null, 2),
+                          });
+                          onResultModalOpen();
+                        }}
+                      >
+                        View JSON
+                      </Button>
+                    ) : (
+                      <span className="text-[10px] uppercase font-bold text-slate-300">None</span>
+                    )}
                   </TableCell>
                   <TableCell>
                     <span className={`font-semibold ${item.depth > 0 ? 'text-slate-600 text-sm' : 'text-slate-800'}`}>
@@ -914,6 +972,63 @@ export default function DevPerformance() {
                             </div>
                           );
                         })}
+                      </div>
+                    </div>
+                  )}
+                </ModalBody>
+                <ModalFooter>
+                  <Button color="primary" variant="flat" onPress={onClose} className="font-bold">
+                    Done
+                  </Button>
+                </ModalFooter>
+              </>
+            )}
+          </ModalContent>
+        </Modal>
+
+        <Modal
+          isOpen={isResultModalOpen}
+          onClose={onResultModalClose}
+          size="4xl"
+          scrollBehavior="inside"
+          backdrop="blur"
+          classNames={{
+            base: "border border-slate-200 shadow-2xl rounded-2xl",
+            header: "border-b border-slate-100 bg-slate-50/50",
+            footer: "border-t border-slate-100 bg-slate-50/50"
+          }}
+        >
+          <ModalContent>
+            {(onClose) => (
+              <>
+                <ModalHeader className="flex flex-col gap-1">
+                  <div className="flex items-center gap-2 text-primary">
+                    <FaCode />
+                    <span className="text-lg font-black uppercase tracking-tight">Tool Result</span>
+                  </div>
+                  <p className="text-xs text-slate-500 font-normal">
+                    Full raw payload, including message, payload, artifacts, and any nested result data.
+                  </p>
+                </ModalHeader>
+                <ModalBody className="py-6">
+                  {viewingTaskResult && (
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-slate-100 rounded-lg">
+                          <FaFileAlt className="text-slate-600" />
+                        </div>
+                        <div className="flex flex-col">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Tool</span>
+                          <span className="text-lg font-black text-slate-800 font-mono">{viewingTaskResult.title}</span>
+                        </div>
+                      </div>
+
+                      <div className="bg-slate-900 rounded-xl p-2 overflow-hidden border border-slate-800">
+                        <CodeBlock
+                          code={viewingTaskResult.payload}
+                          language="json"
+                          className="rounded-xl text-[12px]"
+                        />
                       </div>
                     </div>
                   )}
