@@ -2,11 +2,11 @@ import { Button, Card, CardBody, Link } from "@heroui/react";
 import { useNavigate } from "react-router-dom";
 import { FaCode, FaCog, FaHome, FaChartLine, FaUserShield, FaServer, FaArchive, FaShieldAlt, FaMap, FaCommentDots, FaFileInvoiceDollar, FaUserCheck } from "react-icons/fa";
 import { useAuth } from "../../hooks/useAuth";
-
+import { config } from "@/config/config";
 export default function AdminDashboardHome() {
   const navigate = useNavigate();
   const { hasRole } = useAuth();
-
+  const appVersionLabel = `App: ${config.frontendCommitSha} || ${config.backendCommitSha}`;
   return (
     <div className="min-h-screen bg-slate-50 p-8">
       <div className="max-w-7xl mx-auto">
@@ -26,6 +26,9 @@ export default function AdminDashboardHome() {
               </h1>
               <p className="text-slate-600">
                 Manage codes and tools
+              </p>
+              <p className="mt-2 font-mono text-xs text-slate-400">
+                {appVersionLabel}
               </p>
             </div>
           </div>
