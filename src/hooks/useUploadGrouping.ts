@@ -1,42 +1,30 @@
 import { useState, useCallback, useEffect } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useDispatch } from "react-redux";
 import api from "../axios/Axios";
 import { startUpload } from "../redux/slices/uploadThunks";
-import type { RootState } from "../redux/store";
 import type { FormatConfig } from "../types/upload.types";
 
 interface PreflightGroup {
   name: string;
   stem: string;
   files: string[];
-  is_complete: bool;
+  is_complete: boolean;
   missing: string[];
-  has_primary: bool;
+  has_primary: boolean;
 }
 
 export const useUploadGrouping = (
   sessionId: string | undefined,
   selectedFormat: string,
   supportedFormats: Record<string, FormatConfig>,
-  existingFiles: any[],
   primaryExt: string,
-  requiredFiles: string[]
 ) => {
   const dispatch = useDispatch();
-  const uploadSessions = useSelector((state: RootState) => state.upload.sessions);
   
   const [files, setFiles] = useState<File[]>([]);
   const [preflightGroups, setPreflightGroups] = useState<PreflightGroup[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
-  
-  const [showRenameModal, setShowRenameModal] = useState(false);
-  const [renameMessages, setRenameMessages] = useState<string[]>([]);
-  const [pendingUpload, setPendingUpload] = useState<{
-    filesToUpload: File[];
-  } | null>(null);
 
-  // Derive simple lists for the UI from the preflight groups
-  const completeGroups = preflightGroups.filter(g => g.is_complete).map(g => g.stem);
   const incompleteGroups = preflightGroups.filter(g => !g.is_complete).map(g => g.stem);
   
   const failedDetails = preflightGroups.reduce((acc, g) => {
@@ -55,7 +43,6 @@ export const useUploadGrouping = (
     setFiles((prev) => prev.filter((f) => f.name !== fileName));
   }, []);
 
-  // 🚀 The BIG WIN: Ask the backend to analyze the files
   useEffect(() => {
     if (files.length === 0 || !selectedFormat) {
       setPreflightGroups([]);
@@ -112,25 +99,15 @@ export const useUploadGrouping = (
     }
   }, [files, preflightGroups, sessionId, primaryExt, selectedFormat, dispatch]);
 
-  const confirmRenameUpload = useCallback((onFilesUploaded: () => void, currentFormats: Record<string, FormatConfig>) => {
-    // Note: Manual renaming logic can be moved to preflight later if needed.
-    // For now, we've achieved the standard "Thin Client" goal.
-  }, []);
-
   return {
     files,
     setFiles,
-    completeGroups,
     incompleteGroups,
     failedDetails,
     missingExts,
     clearFiles,
     removeFile,
     startUploadProcess,
-    showRenameModal,
-    setShowRenameModal,
-    renameMessages,
-    confirmRenameUpload,
     isAnalyzing
   };
 };

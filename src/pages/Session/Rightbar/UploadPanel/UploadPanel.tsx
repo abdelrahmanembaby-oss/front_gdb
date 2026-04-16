@@ -1,8 +1,7 @@
-import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/utils/queryKeys";
 import React, { useEffect, useRef, useState } from "react";
-import { FiX, FiUploadCloud, FiAlertCircle } from "react-icons/fi";
+import { FiX, FiUploadCloud } from "react-icons/fi";
 import { useParams, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import api from "../../../../axios/Axios";
@@ -11,7 +10,6 @@ import { usePublicConfig } from "../../../../hooks/usePublicConfig";
 import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { useUploadGrouping } from "../../../../hooks/useUploadGrouping";
 import { cancelUpload, clearUploadSession, isSessionUploading, rehydrateUploadSession } from "../../../../redux/slices/uploadThunks";
-import type { SessionFile } from "../../../../types/session.types";
 import { type UploadPanelProps } from "../../../../types/upload.types";
 import { type RootState } from "../../../../redux/store";
 import { setActivePanel } from "../../../../redux/slices/sessionSlice";
@@ -35,18 +33,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     supportedFormatsQuery.data ||
     {};
 
-  const { data: existingFiles = [] } = useQuery<SessionFile[]>({
-    queryKey: queryKeys.catalogFiles(sessionId!),
-    queryFn: async () => {
-      if (!sessionId) return [];
-      const res = await api.get("/files", {
-        params: { session_id: sessionId, include_action_required: true },
-      });
-      return res.data.files || [];
-    },
-    enabled: isAuthenticated && !!sessionId,
-  });
-
   const { data: storageUsage } = useQuery({
     queryKey: queryKeys.storageUsage(),
     queryFn: async () => {
@@ -67,7 +53,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const [selectedFormat, setSelectedFormat] = useState<string>(uploadState?.selectedFormat ?? "");
   const [primaryExt, setPrimaryExt] = useState<string>(uploadState?.primaryExt ?? "");
-  const [requiredFiles, setRequiredFiles] = useState<string[]>([]);
 
   useEffect(() => {
     latestSessionIdRef.current = sessionId;
@@ -99,16 +84,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     }
   }, [uploadState?.selectedFormat, selectedFormat]);
 
-  useEffect(() => {
-    if (selectedFormat && supportedFormats[selectedFormat]) {
-      const cfg = supportedFormats[selectedFormat];
-      const required = cfg.alternatePrimaryExts?.length
-        ? cfg.required
-        : [cfg.primaryExt, ...cfg.required];
-      setRequiredFiles(required);
-    }
-  }, [selectedFormat, supportedFormats]);
-
   const {
     files,
     setFiles,
@@ -118,12 +93,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     clearFiles,
     removeFile,
     startUploadProcess,
-    showRenameModal,
-    setShowRenameModal,
-    renameMessages,
-    confirmRenameUpload,
     isAnalyzing,
-  } = useUploadGrouping(sessionId, selectedFormat, supportedFormats, existingFiles, primaryExt, requiredFiles);
+  } = useUploadGrouping(sessionId, selectedFormat, supportedFormats, primaryExt);
 
   const [uploadValidationError, setUploadValidationError] = useState<string | null>(null);
 
@@ -181,11 +152,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     const cfg = supportedFormats[format];
     if (cfg) {
       setPrimaryExt(cfg.primaryExt);
-      const required = cfg.alternatePrimaryExts?.length ? cfg.required : [cfg.primaryExt, ...cfg.required];
-      setRequiredFiles(required);
     } else {
       setPrimaryExt("");
-      setRequiredFiles([]);
     }
     clearFiles();
   };
@@ -301,43 +269,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
         )}
       </div>
 
-      <Modal size="md" isOpen={showRenameModal} onClose={() => setShowRenameModal(false)} scrollBehavior="inside">
-        <ModalContent className="w-full">
-          <ModalHeader className="pb-2">
-            <div className="flex items-center gap-2">
-              <FiAlertCircle className="text-amber-500" size={20} />
-              <h3 className="text-base font-semibold text-gray-800">Files will be renamed</h3>
-            </div>
-          </ModalHeader>
-          <ModalBody className="py-3">
-            <p className="text-sm text-gray-600 mb-3">
-              These files already exist in your session and will be uploaded with new names:
-            </p>
-            <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 max-h-48 overflow-y-auto">
-              <ul className="space-y-2">
-                {renameMessages.map((msg, idx) => (
-                  <li key={idx} className="text-sm text-gray-700 flex items-start gap-2">
-                    <span className="text-gray-400 mt-0.5">→</span>
-                    <span className="break-all">{msg}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </ModalBody>
-          <ModalFooter className="pt-2 gap-2">
-            <Button variant="light" onPress={() => setShowRenameModal(false)} className="text-gray-600">
-              Cancel
-            </Button>
-            <Button
-              color="primary"
-              onPress={() => confirmRenameUpload(onFilesUploaded, supportedFormats)}
-              className="bg-gray-900 hover:bg-gray-800"
-            >
-              Upload with new names
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
     </div>
   );
 };

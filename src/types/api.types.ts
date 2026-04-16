@@ -259,6 +259,10 @@ export type TaskDetails = {
   executor?: string | null;
   progress_message?: string | null;
   progress_percent?: number | null;
+  estimated_minutes?: number | null;
+  estimated_label?: string | null;
+  total_steps?: number | null;
+  completed_steps?: number | null;
   inline_steps?: Array<{
     step_id: string;
     step_name: string;
@@ -489,6 +493,9 @@ export interface JobPerformanceReportItem {
     name: string;
     args: Record<string, any>;
   } | null;
+
+  task_message?: string | null;
+  task_result?: Record<string, any> | string | null;
 
   // Data Footprint (Legacy compat / derived)
   bytes_processed?: number | null;
