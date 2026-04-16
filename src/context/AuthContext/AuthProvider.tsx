@@ -112,12 +112,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     persist(data.tokens, data.user);
   }, [persist]);
 
-  const loginWithGoogle = useCallback((ref?: string) => {
+  const loginWithGoogle = useCallback((ref?: string, invite?: string) => {
     const baseUrl = config.apiBaseUrl.replace(/\/$/, "");
     let url = `${baseUrl}/auth/google/login`;
     
     const params = new URLSearchParams();
     if (ref) params.append("ref", ref);
+    if (invite) params.append("invite", invite);
     
     if (params.toString()) {
       url += `?${params.toString()}`;
@@ -156,7 +157,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     first_name: string,
     last_name?: string,
     otp?: string,
-    referral_code?: string
+    referral_code?: string,
+    invite_code?: string
   ) => {
     const { data } = await api.post<{ user: User; tokens: TokenPair }>(
       "/auth/register",
@@ -167,6 +169,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         last_name: last_name || undefined,
         otp,
         referral_code: referral_code || undefined,
+        invite_code: invite_code || undefined,
       }
     );
 

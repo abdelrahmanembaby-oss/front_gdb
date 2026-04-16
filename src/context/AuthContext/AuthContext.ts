@@ -25,7 +25,7 @@ export type AuthContextShape = {
   isLoading: boolean;
   hasRole: (role: string | string[]) => boolean;
   login: (email: string, password: string) => Promise<void>;
-  loginWithGoogle: (ref?: string) => void;
+  loginWithGoogle: (ref?: string, invite?: string) => void;
   handleExternalAuth: (tokens: TokenPair) => Promise<void>;
   requestOtp: (email: string, purpose: "register") => Promise<void>;
   register: (
@@ -34,7 +34,8 @@ export type AuthContextShape = {
     first_name: string,
     last_name?: string,
     otp?: string,
-    referral_code?: string
+    referral_code?: string,
+    invite_code?: string
   ) => Promise<void>;
   logout: () => void;
 };

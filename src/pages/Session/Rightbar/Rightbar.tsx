@@ -11,6 +11,7 @@ import {
   FiUploadCloud,
   FiMessageSquare,
   FiHelpCircle,
+  FiVideo,
 } from "react-icons/fi";
 import { FaMagic } from "react-icons/fa";
 import { TbGift } from "react-icons/tb";
@@ -25,6 +26,7 @@ import { config } from "@/config/config";
 const FilePanel = lazy(() => import("./FilePanel/FilePanel"));
 const UploadPanel = lazy(() => import("./UploadPanel/UploadPanel"));
 const LLMSelectPanel = lazy(() => import("./LLMSelectPanel/LLMSelectPanel"));
+const VideoLibraryPanel = lazy(() => import("./VideoLibraryPanel/VideoLibraryPanel"));
 
 interface RightbarProps { }
 
@@ -138,6 +140,24 @@ const Rightbar: React.FC<RightbarProps> = () => {
               </Suspense>
             </motion.div>
           )}
+
+          {isAuthenticated && sessionId && activePanel === "video_library" && (
+            <motion.div
+              key="video_library"
+              variants={contentVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="absolute inset-0"
+              transition={{ duration: 0.15, ease: "easeOut" }}
+            >
+              <Suspense
+                fallback={<div className="w-full h-full bg-white animate-pulse" />}
+              >
+                <VideoLibraryPanel />
+              </Suspense>
+            </motion.div>
+          )}
         </AnimatePresence>
       </motion.div>
 
@@ -204,6 +224,18 @@ const Rightbar: React.FC<RightbarProps> = () => {
               aria-label="Referrals (Coming Soon)"
             >
               <TbGift size={16} />
+            </button>
+          </Tooltip>
+        )}
+
+        {isAuthenticated && sessionId && (
+          <Tooltip content="Video Library" placement="left" closeDelay={50}>
+            <button
+              onClick={() => dispatch(setActivePanel("video_library"))}
+              className={`${buttonBase} ${activePanel === "video_library" ? activeClass : inactiveClass}`}
+              aria-label="Video Library"
+            >
+              <FiVideo size={16} strokeWidth={activePanel === "video_library" ? 2.5 : 2} />
             </button>
           </Tooltip>
         )}

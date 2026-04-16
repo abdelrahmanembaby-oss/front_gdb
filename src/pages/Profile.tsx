@@ -155,7 +155,7 @@ const ProfilePage: React.FC = () => {
                   </div>
                 </div>
 
-                <Divider className="my-8 bg-gray-50" />
+                {/* <Divider className="my-8 bg-gray-50" /> */}
 
                 {/* <div className="flex flex-col md:flex-row items-center justify-between gap-6">
                    <div className="flex items-center gap-4">

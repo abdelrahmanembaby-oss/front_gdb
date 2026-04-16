@@ -4,7 +4,6 @@ import BrandLoading from "../../../../components/BrandLoading";
 import { TaskStatus } from "../../../../constants/taskStatus";
 import type { TaskDetails } from "../../../../types/api.types";
 import type { TaskStep } from "../../../../types/chat.types";
-import { getTaskProgress } from "@/utils/taskUtils";
 
 const BOOT_STAGES = [
   { message: "Submitting task…", duration: 5000 },
@@ -44,7 +43,6 @@ const renderStatusIcon = (status: string) => {
 
 const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, processingPhase, streamConnected = true, itemOrderMap }) => {
   const hasChildren = dbChildren.length > 0 || stepChildren.length > 0;
-  const parentProgress = getTaskProgress(parent);
   const isResuming = processingPhase === "resuming";
   const isTaskComplete = processingPhase === "task_complete";
 
@@ -91,14 +89,20 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
     })),
   ].sort((a, b) => a.order - b.order);
 
-  const activeStepPercent =
-    stepChildren.find((step) => step.status === "progress" && step.percent != null)?.percent ?? null;
-  const displayProgress =
-    parentProgress > 0
-      ? parentProgress
-      : activeStepPercent != null
-        ? Number(activeStepPercent)
-        : 0;
+  const completedSteps =
+    typeof parent.completed_steps === "number"
+      ? parent.completed_steps
+      : timeline.filter((item) => {
+          const status = item.kind === "step" ? item.data.status : item.data.status;
+          return status === "success" || status === TaskStatus.SUCCESS;
+        }).length;
+  const totalSteps =
+    typeof parent.total_steps === "number" && parent.total_steps > 0
+      ? parent.total_steps
+      : Math.max(timeline.length, completedSteps || 0);
+  const stepSummary =
+    totalSteps > 0 ? `${Math.min(completedSteps, totalSteps)}/${totalSteps} done` : null;
+  const estimateLabel = parent.estimated_label || null;
 
   return (
     <div className="flex items-start gap-2 justify-start animate-in fade-in slide-in-from-left-4 duration-500">
@@ -114,11 +118,18 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
               Processing...
             </span>
           </div>
-          {!hasChildren && displayProgress > 0 && !isResuming && !isTaskComplete && (
-            <div className="px-2 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold">
-              {Math.round(displayProgress)}%
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            {stepSummary && !isResuming && !isTaskComplete && (
+              <div className="px-2 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-bold">
+                {stepSummary}
+              </div>
+            )}
+            {estimateLabel && (
+              <div className="px-2 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-semibold">
+                {estimateLabel}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Body */}
@@ -163,17 +174,6 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
                           </span>
                           {isDone && (
                             <span className="text-[10px] font-bold text-green-600 bg-green-50 px-1.5 py-0.5 rounded uppercase">Done</span>
-                          )}
-                          {/* Show child task progress inline */}
-                          {item.kind === "task" && isRunning && item.data.progress_percent != null && (
-                            <span className="text-[10px] font-bold text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded">
-                              {Math.round(item.data.progress_percent)}%
-                            </span>
-                          )}
-                          {item.kind === "step" && isRunning && item.data.percent != null && (
-                            <span className="text-[10px] font-bold text-blue-500 bg-blue-50 px-1.5 py-0.5 rounded">
-                              {Math.round(item.data.percent)}%
-                            </span>
                           )}
                         </div>
                         <span className="text-xs text-slate-500">{sublabel}</span>
@@ -233,7 +233,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
                 // Active progress message (PROGRESS status with a message)
                 <div className="flex items-center gap-3 text-sm text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200">
                   <FaCircleNotch className="animate-spin flex-shrink-0 text-blue-400" />
-                  <span>{parent.progress_message || "Working on it…"}</span>
+                  <span>{parent.progress_message || estimateLabel || "Working on it…"}</span>
                 </div>
               )}
             </div>

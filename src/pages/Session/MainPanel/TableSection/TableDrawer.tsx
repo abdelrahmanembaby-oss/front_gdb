@@ -13,14 +13,25 @@ import {
 import api from "@/axios/Axios";
 import { TABLE_HIDDEN_COLUMNS } from "@/utils/data";
 import { useDispatch, useSelector } from "react-redux";
-import { setSelectedFeatureFidsForAsset, clearSelectedFeatureFids, selectActiveTableAssetId, selectSelectedFeatureFidsByAsset, setIsIsolated, selectJumpToFeature, setJumpToFeature, setFlashFeature, selectColumnVisibility, setSelectionMode, resetColumnVisibility } from "@/redux/slices/mapSlice";
+import {
+  setSelectedFeatureFidsForAsset,
+  clearSelectedFeatureFids,
+  selectActiveTableAssetId,
+  selectSelectedFeatureFidsByAsset,
+  selectActiveTableFile,
+  setIsIsolated,
+  selectJumpToFeature,
+  setJumpToFeature,
+  setFlashFeature,
+  selectColumnVisibility,
+  setSelectionMode,
+  resetColumnVisibility,
+} from "@/redux/slices/mapSlice";
 import ColumnChooser from "./ColumnChooser";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { LayerType } from "@/constants/layerTypes";
 import { FaTimes, FaSearchPlus, FaFilter } from "react-icons/fa";
 import AttributeSelectPanel, { type AttributeRuleInput } from "./AttributeSelectPanel";
-import type { SessionFile } from "@/types/session.types";
-import { queryKeys } from "@/utils/queryKeys";
 import { buildTableSchemaKey } from "@/utils/tableVisibility";
 interface TableDrawerProps {}
 
@@ -74,6 +85,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const dispatch = useDispatch();
   const activeTableAssetId = useSelector(selectActiveTableAssetId);
   const selectedFeatureFidsByAsset = useSelector(selectSelectedFeatureFidsByAsset);
+  const activeTableFile = useSelector(selectActiveTableFile);
   const jumpToFeature = useSelector(selectJumpToFeature);
   const columnVisibility = useSelector(selectColumnVisibility);
   const { zoomToLayer } = useZoomToLayer();
@@ -93,23 +105,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
   const prevAssetIdRef = useRef<string | undefined>(undefined);
   const tableScrollRef = useRef<HTMLDivElement>(null);
 
-  const { data: sessionFiles = [] } = useQuery<SessionFile[]>({
-    queryKey: queryKeys.catalogFiles(sessionId || ""),
-    queryFn: async () => {
-      if (!sessionId) return [];
-      const res = await api.get("/files", {
-        params: { session_id: sessionId, include_action_required: true },
-      });
-      return res.data.files || [];
-    },
-    enabled: !!sessionId,
-    staleTime: 30000,
-  });
-
-  const file = useMemo(
-    () => sessionFiles.find((item) => item.asset_id === activeTableAssetId) ?? null,
-    [sessionFiles, activeTableAssetId]
-  );
+  const file = activeTableFile;
 
   useEffect(() => {
     const prevAssetId = prevAssetIdRef.current;

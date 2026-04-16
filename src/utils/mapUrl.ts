@@ -25,8 +25,12 @@ export const isKnownTileServer = (host: string, vectorHost: string | null, raste
 
 /**
  * Returns the appropriate authentication header for a given URL.
+ * Accepts an optional pre-parsed 'host' to avoid redundant 'new URL()' calls.
  */
-export const getAuthHeaderForUrl = (url: string): { [key: string]: string } | null => {
+export const getAuthHeaderForUrl = (
+  url: string, 
+  host: string | null = null
+): { [key: string]: string } | null => {
   // 1. Internal API Authentication
   if (url.includes(config.apiBaseUrl) || url.includes("/api/v1/")) {
     const token = localStorage.getItem("access_token");
@@ -37,8 +41,8 @@ export const getAuthHeaderForUrl = (url: string): { [key: string]: string } | nu
   try {
     // Only parse URL if we suspect it's an external server (not Mapbox/Internal)
     if (!url.startsWith("mapbox://") && !url.includes("api.mapbox.com")) {
-      const host = new URL(url).host;
-      const apiKey = sessionStorage.getItem(`ext_tile_key_${host}`);
+      const currentHost = host || new URL(url).host;
+      const apiKey = sessionStorage.getItem(`ext_tile_key_${currentHost}`);
       if (apiKey) return { "x-api-key": apiKey };
     }
   } catch {
