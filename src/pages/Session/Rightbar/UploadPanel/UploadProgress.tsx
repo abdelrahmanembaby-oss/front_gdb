@@ -6,10 +6,16 @@ import { Button } from "@heroui/react";
 import { formatBytes } from "../../../../utils/uploadUtils";
 import { useBridgeProgress, type AssetGroup } from "../../../../hooks/useBridgeProgress";
 
+const getDisplayedBytes = (size: number, displayPct: number): number => {
+  if (size <= 0) return 0;
+  return Math.min(size, Math.round((size * displayPct) / 100));
+};
+
 const FileProgressItem: React.FC<{
   file: FileProgress;
   displayPct: number;
 }> = ({ file, displayPct }) => {
+  const displayLoaded = getDisplayedBytes(file.size, displayPct);
   const statusConfig = {
     pending: {
       icon: <FiClock className="text-gray-400" size={12} />,
@@ -70,10 +76,10 @@ const FileProgressItem: React.FC<{
         </span>
         <div className="flex items-center gap-2 ml-auto">
           <span className="text-gray-400 whitespace-nowrap text-[11px]">
-            {file.status === "uploading"
-              ? `${formatBytes(file.loaded)} / ${formatBytes(file.size)}`
-              : file.status === "skipped"
-                ? "Existing"
+            {file.status === "skipped"
+              ? "Existing"
+              : ["uploading", "processing"].includes(file.status)
+                ? `${formatBytes(displayLoaded)} / ${formatBytes(file.size)}`
                 : formatBytes(file.size)}
           </span>
           {isActive && (
@@ -106,6 +112,7 @@ const AssetProgressItem: React.FC<{
 }> = ({ asset, displayPctByFile, onCancel }) => {
   const [expanded, setExpanded] = React.useState(asset.files.length > 1);
   const { displayPct } = asset;
+  const displayLoaded = getDisplayedBytes(asset.size, displayPct);
   const failedOrStopped = asset.files.filter((f) => ["failed", "cancelled", "action_required"].includes(f.status)).length;
   const canExpand = asset.files.length > 1;
   const isTerminal = ["completed", "skipped", "cancelled", "action_required", "failed"].includes(asset.status);
@@ -143,9 +150,11 @@ const AssetProgressItem: React.FC<{
               </span>
               <div className="flex items-center gap-2">
                 <span className="tabular-nums">
-                  {asset.status === "uploading"
-                    ? `${formatBytes(asset.loaded)} / ${formatBytes(asset.size)}`
-                    : formatBytes(asset.size)}
+                  {asset.status === "skipped"
+                    ? "Existing"
+                    : ["uploading", "processing"].includes(asset.status)
+                      ? `${formatBytes(displayLoaded)} / ${formatBytes(asset.size)}`
+                      : formatBytes(asset.size)}
                 </span>
                 {canExpand && (
                   <button

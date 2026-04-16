@@ -555,7 +555,7 @@ export default function Onboarding() {
                             >
                               <FaCopy className="text-slate-400" />
                             </Button>
-                            {invite.status === 'pending' && (
+                            {invite.status === 'pending' ? (
                               <Button
                                 size="sm"
                                 variant="light"
@@ -570,6 +570,20 @@ export default function Onboarding() {
                               >
                                 <FaTrash className="text-red-400" />
                               </Button>
+                            ) : (
+                              <Tooltip content="Cannot delete used invites">
+                                <div>
+                                  <Button
+                                    size="sm"
+                                    variant="light"
+                                    isIconOnly
+                                    isDisabled
+                                    className="opacity-20 cursor-not-allowed"
+                                  >
+                                    <FaTrash className="text-gray-400" />
+                                  </Button>
+                                </div>
+                              </Tooltip>
                             )}
                           </div>
                         </td>

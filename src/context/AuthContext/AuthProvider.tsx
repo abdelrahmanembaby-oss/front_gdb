@@ -147,6 +147,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [persist]);
 
+  const exchangeGoogleTicket = useCallback(async (ticket: string) => {
+    const { data: tokenPair } = await api.get<TokenPair>("/auth/google/exchange", {
+      params: { ticket },
+    });
+    await handleExternalAuth(tokenPair);
+  }, [handleExternalAuth]);
+
   const requestOtp = useCallback(async (email: string, purpose: "register", invite_code?: string) => {
     await api.post("/auth/otp/request", { email, purpose, invite_code });
   }, []);
@@ -207,6 +214,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       login,
       loginWithGoogle,
       handleExternalAuth,
+      exchangeGoogleTicket,
       requestOtp,
       register,
       logout,
@@ -219,6 +227,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       login, 
       loginWithGoogle, 
       handleExternalAuth, 
+      exchangeGoogleTicket,
       requestOtp, 
       register, 
       logout

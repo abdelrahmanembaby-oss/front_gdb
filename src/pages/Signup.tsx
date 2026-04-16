@@ -52,7 +52,8 @@ const Signup: React.FC = () => {
   });
 
   const refCode = searchParams.get('ref') || formData.referralCode;
-  const inviteCode = searchParams.get('invite') || formData.inviteCode;
+  const inviteCode = searchParams.get('invite') || "";
+  const hasInviteLink = !!searchParams.get('invite');
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -77,6 +78,13 @@ const Signup: React.FC = () => {
     } else {
       nextParams.delete("tab");
     }
+
+    // Stickiness: Keep invite code across tabs
+    const currentInvite = searchParams.get('invite');
+    if (currentInvite) {
+      nextParams.set("invite", currentInvite);
+    }
+
     setSearchParams(nextParams, { replace: true });
   };
 
@@ -450,19 +458,23 @@ const Signup: React.FC = () => {
                               type="text"
                               name="inviteCode"
                               placeholder="GRIID-XXXXXX"
-                              value={inviteCode}
                               onChange={handleInputChange}
-                              required
-                              readOnly={!!searchParams.get('invite')}
-                              className={`w-full pl-11 pr-4 py-3.5 border rounded-xl outline-none transition-all ${
-                                !!searchParams.get('invite')
+                            required
+                            readOnly
+                            value={hasInviteLink ? inviteCode : "Invite link required"}
+                            className={`w-full pl-11 pr-4 py-3.5 border rounded-xl outline-none transition-all ${
+                                hasInviteLink
                                   ? 'bg-blue-50/50 border-[#2C798C]/30 text-[#2C798C] font-semibold cursor-not-allowed'
-                                  : 'bg-slate-50 border-slate-200 focus:ring-2 focus:ring-[#2C798C]/15 focus:border-[#2C798C]'
+                                  : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
                               }`}
                             />
                           </div>
-                          {!!searchParams.get('invite') && (
+                          {hasInviteLink ? (
                             <p className="text-[10px] text-[#2C798C] font-medium ml-1">Unique invite code automatically applied</p>
+                          ) : (
+                            <p className="text-[10px] text-slate-500 font-medium ml-1">
+                              Use the invitation link you received. This field is auto-filled and cannot be edited.
+                            </p>
                           )}
                         </div>
                       )}
@@ -530,9 +542,9 @@ const Signup: React.FC = () => {
 
                   <button
                     type="submit"
-                    disabled={isLoading || (mode === 'register' && !otpSent && !inviteCode)}
+                    disabled={isLoading || (mode === 'register' && !otpSent && !hasInviteLink)}
                     className={`w-full py-4 bg-[#2C798C] text-white rounded-xl font-bold text-lg shadow-lg shadow-[#2C798C]/20 hover:bg-[#256776] hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 ${
-                      (isLoading || (mode === 'register' && !otpSent && !inviteCode)) ? 'opacity-50 cursor-not-allowed' : ''
+                      (isLoading || (mode === 'register' && !otpSent && !hasInviteLink)) ? 'opacity-50 cursor-not-allowed' : ''
                     }`}
                   >
                     {isLoading ? (
@@ -555,10 +567,10 @@ const Signup: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          if (mode === 'register' && !inviteCode) {
+                          if (mode === 'register' && !hasInviteLink) {
                             addToast({
-                              title: "Invite Code Required",
-                              description: "Please enter your unique invite code to sign up.",
+                              title: "Invite Link Required",
+                              description: "Please open the invitation link you received to sign up.",
                               color: "warning"
                             });
                             return;
@@ -566,7 +578,7 @@ const Signup: React.FC = () => {
                           loginWithGoogle(mode === 'register' ? refCode : undefined, mode === 'register' ? inviteCode : undefined)
                         }}
                         className={`w-full flex items-center justify-center gap-3 px-4 py-3.5 border-2 rounded-xl font-semibold transition-all ${
-                          mode === 'register' && !inviteCode 
+                          mode === 'register' && !hasInviteLink 
                             ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed opacity-70' 
                             : 'border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300'
                         }`}
