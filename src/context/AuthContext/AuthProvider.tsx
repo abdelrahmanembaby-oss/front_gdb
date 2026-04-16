@@ -147,8 +147,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [persist]);
 
-  const requestOtp = useCallback(async (email: string, purpose: "register") => {
-    await api.post("/auth/otp/request", { email, purpose });
+  const requestOtp = useCallback(async (email: string, purpose: "register", invite_code?: string) => {
+    await api.post("/auth/otp/request", { email, purpose, invite_code });
   }, []);
 
   const register = useCallback(async (

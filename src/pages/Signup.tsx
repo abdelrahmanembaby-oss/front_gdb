@@ -90,7 +90,7 @@ const Signup: React.FC = () => {
     setIsLoading(true);
     try {
       const trimmedEmail = formData.email.trim().toLowerCase();
-      await requestOtp(trimmedEmail, "register");
+      await requestOtp(trimmedEmail, "register", inviteCode || undefined);
       setResendTimer(60);
       addToast({
         title: "OTP Resent",
@@ -148,7 +148,7 @@ const Signup: React.FC = () => {
           return;
         }
         
-        await requestOtp(trimmedEmail, "register");
+        await requestOtp(trimmedEmail, "register", inviteCode || undefined);
         setOtpSent(true);
         setResendTimer(60);
         addToast({
