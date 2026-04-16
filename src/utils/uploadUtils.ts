@@ -37,8 +37,12 @@ export const rawBasename = (name: string, compoundExts: string[] = []): string =
   const lower = name.toLowerCase();
   for (const ce of compoundExts) {
     if (lower.endsWith(ce)) {
-      // Strip compound ext (e.g. ".aux.xml"), then strip the remaining single ext
-      return name.slice(0, name.length - ce.length).replace(/\.[^.]+$/, "");
+      // 1. Strip compound ext (e.g. ".tiff.aux.xml" -> ".tiff")
+      const base = name.slice(0, name.length - ce.length);
+      
+      // 2. If what remains ends with a dot extension, strip that too
+      // (e.g. "file.tiff" -> "file")
+      return base.replace(/\.[^.]+$/, "");
     }
   }
   return name.replace(/\.[^.]+$/, "");

@@ -48,7 +48,8 @@ import {
   FaCalendarAlt,
   FaList,
   FaCode,
-  FaHome
+  FaHome,
+  FaCopy
 } from "react-icons/fa";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CodeBlock } from "../../components/CodeBlock";
@@ -350,13 +351,11 @@ export default function DevPerformance() {
 
         {/* Filters */}
         <Card className="border border-slate-200 shadow-sm">
-          <CardBody className="p-6">
-            <div className="flex flex-wrap items-end gap-4">
-              <div className="flex-1 min-w-[200px]">
+          <CardBody className="p-4">
+            <div className="flex items-center gap-4">
+              <div className="flex-1">
                 <Input
-                  label="Search Tasks"
-                  placeholder="ID or Name..."
-                  labelPlacement="outside"
+                  placeholder="Search by ID or Name..."
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   startContent={<FaSearch className="text-slate-400" />}
@@ -365,66 +364,84 @@ export default function DevPerformance() {
                     setSearchInput("");
                     updateParams({ q: null });
                   }}
-                  classNames={{label: "text-xs font-semibold uppercase text-slate-500"}}
+                  className="max-w-md"
                 />
               </div>
 
-              <div className="flex flex-col gap-1.5">
-                <span className="text-[10px] font-bold uppercase text-slate-500 tracking-tight">Quick Ranges</span>
-                <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg h-10 border border-slate-200">
-                  <Button size="sm" variant="flat" className="h-full min-w-0 px-2.5 text-[10px] font-black bg-white shadow-sm hover:bg-slate-50" onPress={() => setDatePreset("24h")}>24H</Button>
-                  <Button size="sm" variant="flat" className="h-full min-w-0 px-2.5 text-[10px] font-black bg-white shadow-sm hover:bg-slate-50" onPress={() => setDatePreset("7d")}>7D</Button>
-                  <Button size="sm" variant="flat" className="h-full min-w-0 px-2.5 text-[10px] font-black bg-white shadow-sm hover:bg-slate-50" onPress={() => setDatePreset("1m")}>1M</Button>
-                </div>
-              </div>
-
-              <Input type="date" label="Start Date" labelPlacement="outside" value={startFromUrl} onChange={(e) => updateParams({ start: e.target.value })} className="w-44" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} />
-              <Input type="date" label="End Date" labelPlacement="outside" value={endFromUrl} onChange={(e) => updateParams({ end: e.target.value })} className="w-44" classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} />
-              
-              <Select 
-                label="Hardware Tier" 
-                labelPlacement="outside" 
-                placeholder="All Tiers" 
-                selectedKeys={jobIdFromUrl ? [jobIdFromUrl] : []} 
-                className="w-48" 
-                classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} 
-                onSelectionChange={(keys) => {
-                  const selected = Array.from(keys)[0] as string;
-                  updateParams({ jobId: selected || null });
-                }}
-              >
-                {(jobs || []).map(j => <SelectItem key={String(j.id)} textValue={j.name}>{j.name} ({j.cpu} vCPU, {j.memory_mib/1024}GB)</SelectItem>)}
-              </Select>
-
-              <Select 
-                label="Task Status" 
-                labelPlacement="outside" 
-                placeholder="All Status" 
-                selectedKeys={[statusFromUrl]} 
-                className="w-40" 
-                classNames={{label: "text-xs font-semibold uppercase text-slate-500"}} 
-                onSelectionChange={(keys) => {
-                  const selected = Array.from(keys)[0] as string;
-                  updateParams({ status: selected || null });
-                }}
-              >
-                <SelectItem key="all">All</SelectItem>
-                <SelectItem key="SUCCESS">Success</SelectItem>
-                <SelectItem key="FAILURE">Failure</SelectItem>
-                <SelectItem key="CANCELLED">Cancelled</SelectItem>
-              </Select>
-              
               <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+                  <Button size="sm" variant="flat" className="h-8 min-w-0 px-3 text-[10px] font-black bg-white shadow-sm hover:bg-slate-50" onPress={() => setDatePreset("24h")}>24H</Button>
+                  <Button size="sm" variant="flat" className="h-8 min-w-0 px-3 text-[10px] font-black bg-white shadow-sm hover:bg-slate-50" onPress={() => setDatePreset("7d")}>7D</Button>
+                  <Button size="sm" variant="flat" className="h-8 min-w-0 px-3 text-[10px] font-black bg-white shadow-sm hover:bg-slate-50" onPress={() => setDatePreset("1m")}>1M</Button>
+                </div>
+
+                <Popover placement="bottom-end" showArrow>
+                  <PopoverTrigger>
+                    <Button 
+                      variant="flat" 
+                      startContent={<FaFilter size={12} />}
+                      className="bg-white border border-slate-200 text-slate-700 h-10 font-bold"
+                    >
+                      Advanced Filters
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="p-4 w-80">
+                    <div className="space-y-4">
+                      <p className="text-sm font-bold border-b border-slate-100 pb-2">Filter Options</p>
+                      
+                      <div className="grid grid-cols-2 gap-2">
+                        <Input type="date" label="Start Date" labelPlacement="outside" value={startFromUrl} onChange={(e) => updateParams({ start: e.target.value })} classNames={{label: "text-[10px] font-bold uppercase text-slate-500"}} />
+                        <Input type="date" label="End Date" labelPlacement="outside" value={endFromUrl} onChange={(e) => updateParams({ end: e.target.value })} classNames={{label: "text-[10px] font-bold uppercase text-slate-500"}} />
+                      </div>
+
+                      <Select 
+                        label="Hardware Tier" 
+                        labelPlacement="outside" 
+                        placeholder="All Tiers" 
+                        selectedKeys={jobIdFromUrl ? [jobIdFromUrl] : []} 
+                        classNames={{label: "text-[10px] font-bold uppercase text-slate-500"}} 
+                        onSelectionChange={(keys) => {
+                          const selected = Array.from(keys)[0] as string;
+                          updateParams({ jobId: selected || null });
+                        }}
+                      >
+                        {(jobs || []).map(j => (
+                          <SelectItem key={String(j.id)} textValue={j.name}>
+                            {j.name} ({j.cpu} vCPU, {j.memory_mib/1024}GB)
+                          </SelectItem>
+                        ))}
+                      </Select>
+
+                      <Select 
+                        label="Task Status" 
+                        labelPlacement="outside" 
+                        placeholder="All Status" 
+                        selectedKeys={[statusFromUrl]} 
+                        classNames={{label: "text-[10px] font-bold uppercase text-slate-500"}} 
+                        onSelectionChange={(keys) => {
+                          const selected = Array.from(keys)[0] as string;
+                          updateParams({ status: selected || null });
+                        }}
+                      >
+                        <SelectItem key="all">All</SelectItem>
+                        <SelectItem key="SUCCESS">Success</SelectItem>
+                        <SelectItem key="FAILURE">Failure</SelectItem>
+                        <SelectItem key="CANCELLED">Cancelled</SelectItem>
+                      </Select>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+
                 <Button 
                   isIconOnly 
                   variant="flat" 
                   onPress={() => refetch()} 
                   isLoading={isFetching}
                   className="bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 transition-all active:scale-95 h-10 w-10"
-                  title="Refresh Records"
                 >
                   <FaSync size={14} className={isFetching ? "animate-spin" : ""} />
                 </Button>
+
                 {(jobIdFromUrl || statusFromUrl !== "all" || searchFromUrl || searchParams.has("start") || searchParams.has("end")) && (
                   <Button 
                     isIconOnly
@@ -435,7 +452,6 @@ export default function DevPerformance() {
                       setSearchInput("");
                     }}
                     className="h-10 w-10"
-                    title="Clear Filters"
                   >
                     <FaTimes size={14} />
                   </Button>
@@ -469,135 +485,175 @@ export default function DevPerformance() {
 
         {/* Table */}
         <Card className="border border-slate-200 shadow-sm overflow-hidden">
-          <Table aria-label="Performance table" removeWrapper classNames={{ th: "bg-slate-800 text-white font-bold uppercase text-[11px]", td: "py-4 text-slate-700" }}>
-            <TableHeader>
-              <TableColumn>Execution Details</TableColumn>
-              <TableColumn>User</TableColumn>
-              <TableColumn>Hardware Tier</TableColumn>
-              <TableColumn>Data Footprint</TableColumn>
-              <TableColumn>Task Message</TableColumn>
-              <TableColumn>Tool Result</TableColumn>
-              <TableColumn>Duration</TableColumn>
-              <TableColumn>Utilization</TableColumn>
-              <TableColumn>Cost</TableColumn>
-              <TableColumn>Status</TableColumn>
-            </TableHeader>
-            <TableBody items={displayItems} emptyContent="No execution data found.">
-              {(item) => (
-                <TableRow key={`${item.task_id}-${item.depth}`} className={`border-b border-slate-100 last:border-0 ${item.depth > 0 ? 'bg-slate-50/50' : 'hover:bg-slate-50/30'}`}>
-                  <TableCell>
-                    <div className="flex items-start gap-3" style={{ paddingLeft: `${item.depth * 32}px` }}>
-                      {item.child_count > 0 ? (
-                        <Button isIconOnly size="sm" variant="light" aria-label={expandedTasks.has(item.task_id) ? "Collapse subtasks" : "Expand subtasks"} className="w-6 h-6 min-w-0" onPress={() => toggleTask(item.task_id)}>
-                          {expandedTasks.has(item.task_id) ? <FaChevronDown size={12} className="text-primary" /> : <FaChevronRight size={12} />}
-                        </Button>
-                      ) : (
-                        <div className="w-6 h-6 flex items-center justify-center">
-                          {item.depth > 0 && (
-                            item.escalated_from_id ? (
-                              <span className="text-warning-500 font-black text-lg">↳</span>
-                            ) : (
-                              <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />
-                            )
-                          )}
-                        </div>
-                      )}
-                      <div className="flex flex-col">
-                        <div className="flex items-center gap-2">
-                          <span className={`font-bold ${item.depth === 0 ? 'text-slate-900' : 'text-slate-600 text-sm'}`}>
-                            {item.tool_name.replace(/_/g, ' ').toUpperCase()}
-                          </span>
-                          {item.task_input && (
-                            <Button
-                              size="sm"
-                              variant="flat"
-                              color="primary"
-                              className="h-5 min-w-0 px-1.5 bg-blue-50 text-blue-600 border border-blue-100"
-                              onPress={() => {
-                                setViewingTaskInput(item.task_input || null);
-                                onInputModalOpen();
-                              }}
-                            >
-                              <div className="flex items-center gap-1">
-                                <FaList size={10} />
-                                <span className="text-[9px] font-black tracking-tighter">INPUTS</span>
-                              </div>
-                            </Button>
-                          )}
-                          {item.escalated_from_id && (
-                            <Chip size="sm" color="warning" variant="flat" className="h-4 text-[8px] font-black uppercase px-1">Auto-Escalated</Chip>
-                          )}
-                          <Tooltip 
-                            content={item.tool_description || "No tool description available."} 
-                            placement="top-start"
-                            className="max-w-[300px]"
-                          >
-                            <div className="cursor-help">
-                              <FaInfoCircle size={10} className="text-slate-400 hover:text-primary transition-colors" />
-                            </div>
-                          </Tooltip>
-                          {item.child_count > 0 && <Chip size="sm" variant="dot" color="primary" className="h-5 text-[9px]">{item.child_count} subtasks</Chip>}
-                        </div>
-                        {item.intent && (
-                          <span className="text-[10px] text-slate-500 italic mt-0.5 block max-w-[300px] whitespace-normal leading-normal" title={item.intent}>
-                            {item.intent}
-                          </span>
-                        )}
-                        <span className="text-[10px] text-slate-400 font-mono mt-1">ID: {item.task_id}</span>
-                        {item.trace_id && (
-                          <div className="flex items-center gap-1.5 mt-0.5 group">
-                            <span className="text-[9px] text-slate-300 font-mono tracking-tighter">TRACE: {item.trace_id.slice(0, 8)}...</span>
-                            <Button 
-                              isIconOnly 
-                              size="sm" 
-                              variant="light" 
-                              className="w-4 h-4 min-w-0 p-0 text-slate-300 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity"
-                              onPress={() => {
-                                navigator.clipboard.writeText(item.trace_id || "");
-                                addToast({ title: "Trace ID Copied", color: "success", size: "sm" });
-                              }}
-                              title="Copy Full Trace ID"
-                            >
-                              <FaHistory size={8} />
-                            </Button>
+          <div className="overflow-x-auto custom-scrollbar">
+            <Table
+              aria-label="Performance table"
+              removeWrapper
+              className="min-w-full"
+              classNames={{ th: "bg-slate-800 text-white font-bold uppercase text-[11px]", td: "py-4 text-slate-700" }}
+            >
+              <TableHeader>
+                <TableColumn width={450}>Task & Context</TableColumn>
+                <TableColumn width={180}>Resources & Cost</TableColumn>
+                <TableColumn width={220}>Performance & I/O</TableColumn>
+                <TableColumn width={120}>Duration</TableColumn>
+                <TableColumn width={100} align="center">Inspect</TableColumn>
+              </TableHeader>
+              <TableBody items={displayItems} emptyContent="No execution data found.">
+                {(item) => (
+                  <TableRow key={`${item.task_id}-${item.depth}`} className={`border-b border-slate-100 last:border-0 ${item.depth > 0 ? 'bg-slate-50/50' : 'hover:bg-slate-50/30'}`}>
+                    {/* COLUMN 1: TASK & CONTEXT */}
+                    <TableCell>
+                      <div className="flex items-start gap-3" style={{ paddingLeft: `${item.depth * 24}px` }}>
+                        {item.child_count > 0 ? (
+                          <Button isIconOnly size="sm" variant="light" className="w-6 h-6 min-w-0" onPress={() => toggleTask(item.task_id)}>
+                            {expandedTasks.has(item.task_id) ? <FaChevronDown size={12} className="text-primary" /> : <FaChevronRight size={12} />}
+                          </Button>
+                        ) : (
+                          <div className="w-6 h-6 flex items-center justify-center">
+                            {item.depth > 0 && (
+                              item.escalated_from_id ? (
+                                <span className="text-warning-500 font-black text-lg">↳</span>
+                              ) : (
+                                <div className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                              )
+                            )}
                           </div>
                         )}
-                        <span className="text-[10px] text-slate-500">{new Date(item.created_at).toLocaleString()}</span>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-xs font-bold text-slate-800">{item.user?.full_name || "Unknown User"}</span>
-                      <span className="text-[10px] text-slate-400 font-mono">UID: {item.user?.id || "N/A"}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <Chip size="sm" variant="flat" color={item.depth > 0 ? "default" : "secondary"} className="font-bold">{item.tier_name}</Chip>
-                      <span className="text-[10px] text-slate-500 mt-1">{formatAllocationLabel(item)}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-2 text-slate-700">
-                        <FaDatabase className="text-blue-500 w-3" />
-                        <span className="text-xs font-bold tracking-tight">{formatBytes(item.performance_metrics?.bytes_processed)}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <FaFileAlt className="text-slate-400 w-3" />
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] uppercase font-bold text-slate-500">{item.performance_metrics?.files_processed || 0} Files</span>
-                          {item.io_metrics && (
-                            <Popover placement="bottom-end" showArrow offset={15}>
+                        <div className="flex flex-col min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={`font-bold truncate ${item.depth === 0 ? 'text-slate-900' : 'text-slate-600 text-sm'}`}>
+                              {item.tool_name.replace(/_/g, ' ').toUpperCase()}
+                            </span>
+
+                            <Chip size="sm" color={item.status === "SUCCESS" ? "success" : "danger"} variant="flat" className="h-5 text-[9px] font-bold">
+                              {item.status}
+                            </Chip>
+
+                            <Popover placement="top">
                               <PopoverTrigger>
-                                <Button 
-                                  isIconOnly 
-                                  size="sm" 
-                                  variant="flat" 
-                                  className="w-5 h-5 min-w-0 p-0 bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900 transition-all active:scale-95"
-                                >
+                                <Button isIconOnly size="sm" variant="light" className="h-5 w-5 min-w-0 p-0 text-slate-400 hover:text-slate-600 transition-colors">
                                   <FaInfoCircle size={10} />
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="p-3 w-64">
+                                <div className="space-y-2">
+                                  <p className="text-xs font-bold text-slate-800 border-b pb-1">Tool Description</p>
+                                  <p className="text-[10px] text-slate-600 italic leading-normal">
+                                    {item.tool_description || "No description available for this tool."}
+                                  </p>
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+
+                            {item.escalated_from_id && (
+                              <Chip size="sm" color="warning" variant="flat" className="h-4 text-[8px] font-black uppercase px-1">Auto-Escalated</Chip>
+                            )}
+                            {item.child_count > 0 && <Chip size="sm" variant="dot" color="primary" className="h-5 text-[9px]">{item.child_count} subtasks</Chip>}
+                            </div>
+
+                            {item.intent && (
+                            <span className="text-[10px] text-slate-500 italic mt-0.5 truncate max-w-[350px]" title={item.intent}>
+                              {item.intent}
+                            </span>
+                            )}
+
+                            <div className="flex flex-col mt-1 gap-0.5">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-bold text-slate-600">{item.user?.full_name || "Unknown User"}</span>
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <div className="flex items-center gap-1 group/taskid">
+                                  <span className="text-[9px] text-slate-400 font-mono uppercase tracking-tighter">ID: {item.task_id.slice(0, 8)}...</span>
+                                  <Button 
+                                    isIconOnly 
+                                    size="sm" 
+                                    variant="light" 
+                                    className="w-3 h-3 min-w-0 p-0 text-slate-300 hover:text-primary opacity-0 group-hover/taskid:opacity-100 transition-opacity"
+                                    onPress={() => {
+                                      navigator.clipboard.writeText(item.task_id || "");
+                                      addToast({ title: "Task ID Copied", color: "success", size: "sm" });
+                                    }}
+                                  >
+                                    <FaCopy size={8} />
+                                  </Button>
+                                </div>
+                                <span className="text-[9px] text-slate-400 group/trace flex items-center gap-1">
+                                  <span className="font-mono uppercase tracking-tighter opacity-60">Trace: {item.trace_id?.slice(0, 8)}...</span>
+                                  {item.trace_id && (
+                                    <Button 
+                                      isIconOnly 
+                                      size="sm" 
+                                      variant="light" 
+                                      className="w-3 h-3 min-w-0 p-0 text-slate-300 hover:text-primary opacity-0 group-hover/trace:opacity-100 transition-opacity"
+                                      onPress={() => {
+                                        navigator.clipboard.writeText(item.trace_id || "");
+                                        addToast({ title: "Trace ID Copied", color: "success", size: "sm" });
+                                      }}
+                                    >
+                                      <FaCopy size={8} />
+                                    </Button>
+                                  )}
+                                </span>
+                                <span className="text-[9px] text-slate-400">•</span>
+                                <span className="text-[9px] text-slate-400">{new Date(item.created_at).toLocaleString()}</span>
+                              </div>
+                            </div>
+                            </div>
+
+                      </div>
+                    </TableCell>
+
+                    {/* COLUMN 2: RESOURCES & COST */}
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <div className="flex items-center gap-1.5">
+                          <FaServer size={10} className="text-slate-400" />
+                          <span className="text-xs font-bold text-slate-800">{item.tier_name}</span>
+                        </div>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-[10px] font-bold text-emerald-600">
+                            {(() => {
+                              const costValue = item.depth === 0 ? item.total_tree_cost : (item.estimated_cost ?? null);
+                              if (costValue == null || (costValue === 0 && !hasDedicatedAllocation(item))) return "$0.0000";
+                              return `$${costValue.toFixed(4)}`;
+                            })()}
+                          </span>
+                          <Tooltip content={formatAllocationLabel(item)}>
+                            <div className="text-[9px] text-slate-400 border border-slate-200 px-1 rounded cursor-help">Specs</div>
+                          </Tooltip>
+                        </div>
+                      </div>
+                    </TableCell>
+
+                    {/* COLUMN 3: PERFORMANCE & I/O */}
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <div className="flex flex-col gap-1.5 flex-1 min-w-[100px]">
+                          <Tooltip content={`CPU: ${toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu).toFixed(1)}% avg / Peak: ${toCpuAllocationPercent(item.performance_metrics?.cpu_max, item.allocated_cpu).toFixed(0)}%`}>
+                            <Progress 
+                              size="sm"
+                              value={Math.min(100, toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu))} 
+                              color={getUtilizationColor(toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu))}
+                              className="h-1"
+                            />
+                          </Tooltip>
+                          <Tooltip content={`RAM: ${toMemAllocationPercent(item.performance_metrics?.mem_avg_mib, item.allocated_mem_mib).toFixed(1)}% avg / Peak: ${toMemAllocationPercent(item.performance_metrics?.mem_max_mib, item.allocated_mem_mib).toFixed(0)}%`}>
+                            <Progress 
+                              size="sm"
+                              value={Math.min(100, toMemAllocationPercent(item.performance_metrics?.mem_avg_mib, item.allocated_mem_mib))} 
+                              color={getUtilizationColor(toMemAllocationPercent(item.performance_metrics?.mem_avg_mib, item.allocated_mem_mib))}
+                              className="h-1"
+                            />
+                          </Tooltip>
+                        </div>
+
+                        <div className="flex flex-col items-center">
+                          {item.io_metrics ? (
+                            <Popover placement="left" showArrow offset={15}>
+                              <PopoverTrigger>
+                                <Button isIconOnly size="sm" variant="flat" className="w-8 h-8 bg-blue-50 text-blue-500 border border-blue-100">
+                                  <FaDatabase size={12} />
                                 </Button>
                               </PopoverTrigger>
                               <PopoverContent className="p-0 border border-slate-200 shadow-2xl overflow-hidden w-[400px] bg-white rounded-xl">
@@ -606,10 +662,7 @@ export default function DevPerformance() {
                                     <div className="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center border border-blue-500/30">
                                       <FaDatabase className="text-blue-400" size={14} />
                                     </div>
-                                    <div className="flex flex-col">
-                                      <span className="text-white text-xs font-black uppercase tracking-widest leading-none">I/O Manifest</span>
-                                      <span className="text-slate-400 text-[10px] font-mono mt-1 opacity-70">EXEC_ID: {item.external_id?.slice(0, 8)}...</span>
-                                    </div>
+                                    <span className="text-white text-xs font-black uppercase tracking-widest leading-none">I/O Manifest</span>
                                   </div>
                                   <div className="text-right">
                                     <span className="block text-[9px] font-bold text-slate-500 uppercase tracking-tighter">Total Footprint</span>
@@ -617,293 +670,128 @@ export default function DevPerformance() {
                                   </div>
                                 </div>
 
-                                <div className="max-h-[450px] overflow-y-auto custom-scrollbar w-full">
+                                <div className="max-h-[400px] overflow-y-auto custom-scrollbar w-full">
                                   {item.io_metrics.inputs?.length > 0 && (
-                                    <div className="p-5 border-b border-slate-100 w-full">
-                                      <div className="flex items-center gap-2 mb-4 w-full">
-                                        <span className="px-2 py-0.5 rounded text-[9px] font-black bg-blue-100 text-blue-600 uppercase">Inputs</span>
+                                    <div className="p-4 border-b border-slate-100 w-full">
+                                      <div className="flex items-center gap-2 mb-3 w-full">
+                                        <span className="px-2 py-0.5 rounded text-[9px] font-black bg-blue-100 text-blue-600 uppercase">Inputs ({item.io_metrics.inputs.length})</span>
                                         <div className="h-px flex-1 bg-slate-100" />
                                       </div>
                                       <div className="space-y-1 w-full">
-                                        {item.io_metrics.inputs.map((f, i) => {
-                                          const displayName = f.display_name || f.name;
-                                          return (
-                                          <div key={i} className="flex justify-between items-start gap-6 py-2 px-3 rounded-lg hover:bg-slate-50 group transition-colors w-full">
-                                            <span className="text-[11px] text-slate-700 font-bold flex-1 min-w-0 break-all" title={displayName}>{displayName}</span>
-                                            <span className="text-[10px] font-mono font-bold text-slate-400 group-hover:text-slate-900 whitespace-nowrap mt-0.5">{formatBytes(f.size_bytes)}</span>
+                                        {item.io_metrics.inputs.map((f, i) => (
+                                          <div key={i} className="flex justify-between items-start gap-4 py-1.5 px-2 rounded-lg hover:bg-slate-50 group transition-colors w-full">
+                                            <span className="text-[11px] text-slate-700 font-bold flex-1 min-w-0 break-all">{f.display_name || f.name}</span>
+                                            <span className="text-[10px] font-mono font-bold text-slate-400 group-hover:text-slate-900 whitespace-nowrap">{formatBytes(f.size_bytes)}</span>
                                           </div>
-                                        )})}
+                                        ))}
                                       </div>
                                     </div>
                                   )}
                                   
                                   {item.io_metrics.outputs?.length > 0 && (
-                                    <div className="p-5 bg-slate-50/30 w-full">
-                                      <div className="flex items-center gap-2 mb-4 w-full">
-                                        <span className="px-2 py-0.5 rounded text-[9px] font-black bg-emerald-100 text-emerald-600 uppercase">Outputs</span>
+                                    <div className="p-4 bg-slate-50/30 w-full">
+                                      <div className="flex items-center gap-2 mb-3 w-full">
+                                        <span className="px-2 py-0.5 rounded text-[9px] font-black bg-emerald-100 text-emerald-600 uppercase">Outputs ({item.io_metrics.outputs.length})</span>
                                         <div className="h-px flex-1 bg-slate-100" />
                                       </div>
-                                      <div className="space-y-3 w-full">
-                                        {item.io_metrics.outputs.map((f, i) => {
-                                          const displayName = f.display_name || f.name;
-                                          return (
-                                          <div key={i} className="bg-white p-3 rounded-xl border border-slate-200/60 shadow-sm group hover:border-emerald-300 transition-all w-full">
-                                            <div className="flex justify-between items-start gap-4 w-full">
-                                              <span className="text-[11px] font-black text-slate-800 flex-1 min-w-0 break-all leading-tight" title={displayName}>{displayName}</span>
-                                              <div className="text-right whitespace-nowrap">
-                                                <span className="text-[10px] font-mono font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">{formatBytes(f.size_bytes)}</span>
-                                              </div>
+                                      <div className="space-y-2 w-full">
+                                        {item.io_metrics.outputs.map((f, i) => (
+                                          <div key={i} className="bg-white p-2.5 rounded-xl border border-slate-200/60 shadow-sm group hover:border-emerald-300 transition-all w-full">
+                                            <div className="flex justify-between items-start gap-3 w-full">
+                                              <span className="text-[11px] font-black text-slate-800 flex-1 min-w-0 break-all leading-tight">{f.display_name || f.name}</span>
+                                              <span className="text-[10px] font-mono font-black text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-full">{formatBytes(f.size_bytes)}</span>
                                             </div>
-                                            <div className="flex items-center gap-3 mt-2.5 w-full">
-                                            <div className="flex items-center gap-1.5">
-                                              <div className="w-1 h-1 rounded-full bg-slate-300" />
+                                            <div className="flex items-center gap-2 mt-2 w-full">
                                               <span className="text-[9px] font-black text-slate-400 uppercase">{f.file_format || 'data'}</span>
-                                            </div>
-                                            <div className="flex items-center gap-1.5">                                                <div className="w-1 h-1 rounded-full bg-slate-300" />
-                                                <span className="text-[9px] text-slate-400 italic font-medium">{f.purpose}</span>
-                                              </div>
+                                              <span className="text-[9px] text-slate-300">•</span>
+                                              <span className="text-[9px] text-slate-400 italic font-medium">{f.purpose}</span>
                                             </div>
                                           </div>
-                                        )})}
+                                        ))}
                                       </div>
                                     </div>
                                   )}
                                 </div>
                               </PopoverContent>
                             </Popover>
+                          ) : (
+                            <div className="w-8 h-8 flex items-center justify-center text-slate-200">
+                              <FaDatabase size={12} />
+                            </div>
                           )}
                         </div>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {item.task_message ? (
-                      <Popover placement="top-start" showArrow offset={12}>
-                        <PopoverTrigger>
-                          <button className="text-left max-w-[320px] group">
-                            <span className="block text-xs font-medium text-slate-700 line-clamp-2 group-hover:text-slate-900 transition-colors">
-                              {item.task_message}
-                            </span>
-                          </button>
-                        </PopoverTrigger>
-                        <PopoverContent className="p-0 border border-slate-200 shadow-2xl overflow-hidden w-[420px] bg-white rounded-xl">
-                          <div className="bg-slate-900 px-5 py-4 flex justify-between items-center w-full">
-                            <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center border border-indigo-500/30">
-                                <FaInfoCircle className="text-indigo-400" size={14} />
-                              </div>
-                              <div className="flex flex-col">
-                                <span className="text-white text-xs font-black uppercase tracking-widest leading-none">Task Message</span>
-                                <span className="text-slate-400 text-[10px] font-mono mt-1 opacity-70">EXEC_ID: {item.external_id?.slice(0, 8)}...</span>
-                              </div>
-                            </div>
-                          </div>
-                          <div className="p-4">
-                            <p className="text-sm text-slate-700 whitespace-pre-wrap break-words leading-relaxed">
-                              {item.task_message}
-                            </p>
-                          </div>
-                        </PopoverContent>
-                      </Popover>
-                    ) : (
-                      <span className="text-[10px] uppercase font-bold text-slate-300">None</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {item.task_result ? (
-                      <Button
-                        size="sm"
-                        variant="flat"
-                        color="secondary"
-                        className="h-8 px-3 bg-indigo-50 text-indigo-700 border border-indigo-100 font-semibold"
-                        onPress={() => {
-                          setViewingTaskResult({
-                            title: item.tool_name.replace(/_/g, " ").toUpperCase(),
-                            payload: JSON.stringify(item.task_result, null, 2),
-                          });
-                          onResultModalOpen();
-                        }}
-                      >
-                        View JSON
-                      </Button>
-                    ) : (
-                      <span className="text-[10px] uppercase font-bold text-slate-300">None</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <span className={`font-semibold ${item.depth > 0 ? 'text-slate-600 text-sm' : 'text-slate-800'}`}>
-                      {item.duration_seconds < 60 
-                        ? `${item.duration_seconds.toFixed(1)}s`
-                        : `${(item.duration_seconds / 60).toFixed(1)}m`
-                      }
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-3 font-mono min-w-[140px]">
-                      {/* Technical CPU */}
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-center gap-1">
-                            <span className="text-slate-400 font-bold text-[9px] uppercase tracking-tighter">CPU</span>
-                            <Tooltip
-                              content={
-                                <div className="max-w-[220px] text-[11px] leading-relaxed">
-                                  {hasDedicatedAllocation(item) ? (
-                                    <>
-                                      <div>CPU usage is shown as percent of allocated vCPU.</div>
-                                      <div className="mt-1">This task was allocated {item.allocated_cpu} vCPU.</div>
-                                      <div className="mt-1">Raw process CPU can exceed 100% when multiple cores are used.</div>
-                                    </>
-                                  ) : (
-                                    <div>This task ran on a shared executor, so dedicated CPU allocation is not available.</div>
-                                  )}
-                                </div>
-                              }
-                              placement="top"
-                            >
-                              <span className="text-slate-300 hover:text-slate-500 cursor-help">
-                                <FaInfoCircle size={10} />
-                              </span>
-                            </Tooltip>
-                          </div>
-                          <div className="text-right">
-                            <div className={`text-[11px] font-bold ${toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu) < 10 ? 'text-danger' : 'text-slate-700'}`}>
-                              {hasDedicatedAllocation(item)
-                                ? `${toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu).toFixed(1)}%`
-                                : "N/A"}
-                            </div>
-                          </div>
-                        </div>
-                        <Progress 
-                          size="sm"
-                          value={Math.min(100, toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu))} 
-                          color={getUtilizationColor(toCpuAllocationPercent(item.performance_metrics?.cpu_avg, item.allocated_cpu))}
-                          className="h-1"
-                        />
-                        <div className="text-[8px] text-slate-400 text-right uppercase font-bold tracking-tighter">
-                          Peak: {hasDedicatedAllocation(item)
-                            ? `${toCpuAllocationPercent(item.performance_metrics?.cpu_max, item.allocated_cpu).toFixed(0)}%`
-                            : "N/A"}
-                        </div>
-                      </div>
+                    </TableCell>
 
-                      {/* Technical RAM */}
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-start justify-between">
-                          <span className="text-slate-400 font-bold text-[9px] uppercase tracking-tighter">RAM</span>
-                          <div className="text-right">
-                            <div className={`text-[11px] font-bold ${toMemAllocationPercent(item.performance_metrics?.mem_avg_mib, item.allocated_mem_mib) < 10 ? 'text-danger' : 'text-slate-700'}`}>
-                              {hasDedicatedAllocation(item)
-                                ? `${toMemAllocationPercent(item.performance_metrics?.mem_avg_mib, item.allocated_mem_mib).toFixed(1)}%`
-                                : "N/A"}
-                            </div>
-                          </div>
-                        </div>
-                        <Progress 
-                          size="sm"
-                          value={Math.min(100, toMemAllocationPercent(item.performance_metrics?.mem_avg_mib, item.allocated_mem_mib))} 
-                          color={getUtilizationColor(toMemAllocationPercent(item.performance_metrics?.mem_avg_mib, item.allocated_mem_mib))}
-                          className="h-1"
-                        />
-                        <div className="text-[8px] text-slate-400 text-right uppercase font-bold tracking-tighter">
-                          Peak: {hasDedicatedAllocation(item)
-                            ? `${toMemAllocationPercent(item.performance_metrics?.mem_max_mib, item.allocated_mem_mib).toFixed(0)}%`
-                            : "N/A"}
-                        </div>
+                    {/* COLUMN 4: DURATION */}
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className={`font-bold ${item.depth > 0 ? 'text-slate-600 text-sm' : 'text-slate-800'}`}>
+                          {item.duration_seconds < 60 
+                            ? `${item.duration_seconds.toFixed(1)}s`
+                            : `${(item.duration_seconds / 60).toFixed(1)}m`
+                          }
+                        </span>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className={`font-bold ${item.depth === 0 ? 'text-emerald-600' : 'text-slate-600 text-sm'}`}>
-                        {(() => {
-                          const costValue = item.depth === 0 ? item.total_tree_cost : (item.estimated_cost ?? null);
-                          if (costValue == null) return "N/A";
-                          if (costValue === 0 && !hasDedicatedAllocation(item)) return "N/A";
-                          return `$${costValue.toFixed(4)}`;
-                        })()}
-                      </span>
-                      {item.depth === 0 && item.child_count > 0 && <span className="text-[9px] text-slate-400 uppercase font-semibold">Workflow Total</span>}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-2 min-w-[120px]">
-                        <Chip size="sm" color={item.status === "SUCCESS" ? "success" : "danger"} variant="solid" className="font-bold">{item.status}</Chip>
-                        {(item.failure_code || item.error_message || item.error_details) && (
-                          <Popover placement="left" showArrow={true}>
+                    </TableCell>
+
+                    {/* COLUMN 5: INSPECT */}
+                    <TableCell>
+                      <div className="flex items-center justify-center gap-2">
+                        <Button 
+                          isIconOnly 
+                          size="sm" 
+                          variant="flat"
+                          color="primary"
+                          onPress={() => {
+                            setViewingTaskInput(item.task_input || { name: item.tool_name, args: {} });
+                            onInputModalOpen();
+                          }}
+                        >
+                          <FaList size={12} />
+                        </Button>
+                        <Button 
+                          isIconOnly 
+                          size="sm" 
+                          variant="flat"
+                          color="secondary"
+                          isDisabled={!item.task_result}
+                          onPress={() => {
+                            setViewingTaskResult({
+                              title: item.tool_name.replace(/_/g, " ").toUpperCase(),
+                              payload: JSON.stringify(item.task_result, null, 2),
+                            });
+                            onResultModalOpen();
+                          }}
+                        >
+                          <FaCode size={12} />
+                        </Button>
+
+                        {(item.failure_code || item.error_message) && (
+                          <Popover placement="left" showArrow>
                             <PopoverTrigger>
-                              <Button isIconOnly size="sm" variant="light" color="danger" aria-label="Error info" className="w-6 h-6 rounded-full">
+                              <Button isIconOnly size="sm" variant="light" color="danger">
                                 <FaExclamationCircle size={14} />
                               </Button>
                             </PopoverTrigger>
-                            <PopoverContent>
-                              <div className="px-1 py-2 max-w-[420px] space-y-2">
-                                <div className="text-xs font-bold text-red-600">Failure Details</div>
-                                {item.failure_code && (
-                                  <div className="text-[10px] font-bold text-red-500 uppercase tracking-widest">
-                                    {item.failure_code}
-                                  </div>
-                                )}
-                                {item.error_message && (
-                                  <div className="text-[11px] text-slate-700 whitespace-pre-wrap">
-                                    {item.error_message}
-                                  </div>
-                                )}
-                                {item.error_details?.phase && (
-                                  <div className="text-[11px] text-slate-600">
-                                    <span className="font-semibold text-slate-800">Phase:</span> {item.error_details.phase}
-                                  </div>
-                                )}
-                                {item.error_details?.error_type && (
-                                  <div className="text-[11px] text-slate-600">
-                                    <span className="font-semibold text-slate-800">Type:</span> {item.error_details.error_type}
-                                  </div>
-                                )}
-                                {item.error_details?.oom_suspected && (
-                                  <div className="text-[11px] font-semibold text-amber-700">
-                                    OOM suspected
-                                  </div>
-                                )}
-                                {formatCommand(item.error_details?.subprocess_cmd) && (
-                                  <div className="space-y-1">
-                                    <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Command</div>
-                                    <div className="text-[11px] text-slate-700 whitespace-pre-wrap break-all font-mono">
-                                      {formatCommand(item.error_details?.subprocess_cmd)}
-                                    </div>
-                                  </div>
-                                )}
-                                {item.error_details?.stderr_tail && (
-                                  <div className="space-y-1">
-                                    <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">stderr</div>
-                                    <div className="text-[11px] text-slate-700 whitespace-pre-wrap break-all font-mono max-h-40 overflow-auto">
-                                      {item.error_details.stderr_tail}
-                                    </div>
-                                  </div>
-                                )}
-                                {item.error_details?.traceback && (
-                                  <div className="space-y-1">
-                                    <div className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Traceback</div>
-                                    <div className="text-[11px] text-slate-700 whitespace-pre-wrap break-all font-mono max-h-48 overflow-auto">
-                                      {item.error_details.traceback}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
+                            <PopoverContent className="p-3 w-80">
+                               <div className="space-y-2">
+                                 <p className="text-xs font-bold text-red-600 border-b border-red-50 pb-1 uppercase tracking-tight">Failure Details</p>
+                                 <p className="text-[10px] font-black text-red-500 uppercase">{item.failure_code}</p>
+                                 <p className="text-[11px] text-slate-700 max-h-40 overflow-auto whitespace-pre-wrap leading-tight">{item.error_message}</p>
+                               </div>
                             </PopoverContent>
                           </Popover>
                         )}
                       </div>
-                      {item.failure_code && (
-                        <span className="text-[9px] font-bold text-red-500 uppercase tracking-widest">{item.failure_code}</span>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+
           {isFetching && <div className="p-8 space-y-4"><Skeleton className="h-12 w-full rounded-lg" /><Skeleton className="h-12 w-full rounded-lg" /></div>}
+          </div>
         </Card>
 
         {/* Pagination */}

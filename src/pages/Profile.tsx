@@ -16,7 +16,7 @@ import { useNavigate } from "react-router-dom";
 import { 
   FaEnvelope, 
 } from "react-icons/fa";
-import { TbLogout, TbArrowLeft, TbDatabase, TbHistory, TbShieldCheck, TbUser, TbGift, TbInfoCircle } from "react-icons/tb";
+import { TbLogout, TbArrowLeft, TbDatabase, TbHistory, TbCube, TbUser, TbGift, TbInfoCircle, TbLayoutDashboard } from "react-icons/tb";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import api from "../axios/Axios";
@@ -203,11 +203,10 @@ const ProfilePage: React.FC = () => {
               <CardBody className="p-8 space-y-8">
                 <div className="flex items-center gap-3">
                    <div className="p-2.5 bg-[#2C798C]/5 rounded-xl text-[#2C798C]">
-                      <TbDatabase size={22} />
+                      <TbLayoutDashboard size={22} />
                     </div>
                     <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider">Account Stats</h3>
-                </div>
-                
+                </div>                
                 <div className="space-y-6">
                   <div className="flex justify-between items-center bg-gray-50/50 p-4 rounded-2xl border border-gray-50">
                     <div className="flex items-center gap-4">
@@ -222,7 +221,7 @@ const ProfilePage: React.FC = () => {
                   <div className="flex justify-between items-center bg-gray-50/50 p-4 rounded-2xl border border-gray-50">
                     <div className="flex items-center gap-4">
                       <div className="p-2 bg-white rounded-xl text-gray-400 border border-gray-100">
-                        <TbDatabase size={20} />
+                        <TbCube size={20} />
                       </div>
                       <span className="text-sm font-semibold text-gray-600">Total Assets</span>
                     </div>
@@ -239,12 +238,10 @@ const ProfilePage: React.FC = () => {
               <CardBody className="p-8 space-y-8">
                 <div className="flex items-center gap-3">
                    <div className="p-2.5 bg-[#2C798C]/5 rounded-xl text-[#2C798C]">
-                      <TbShieldCheck size={22} />
+                      <TbDatabase size={22} />
                     </div>
                     <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider">Storage Usage</h3>
-                </div>
-                
-                <div className="space-y-6">
+                </div>                <div className="space-y-6">
                   <div className="flex justify-between items-end">
                     <div className="flex flex-col gap-1.5">
                       <span className="text-xs font-bold text-gray-400 uppercase tracking-tighter">Utilization</span>
