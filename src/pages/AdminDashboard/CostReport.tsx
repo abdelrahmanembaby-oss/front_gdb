@@ -204,6 +204,9 @@ const COMPONENT_ORDER = [
   "infrastructure",
 ];
 
+// These components are always shown (even with $0 / no data)
+const ALWAYS_SHOW = new Set(["upload", "processing"]);
+
 const EXPANDABLE = new Set([
   "upload",
   "processing",
@@ -350,9 +353,6 @@ export default function UserHierarchyReport() {
   const isReportLoading = isLoading || isUsersLoading || isBillingLoading;
 
   /* ─── build hierarchy ─── */
-  // ✅ FIX: Uses full `performanceData` (all pages) — NOT a paginated slice.
-  // This ensures costs are aggregated across the entire date range, not just
-  // whatever page happens to be visible in the UI.
   const hierarchy = useMemo(() => {
     const company = { totalCost: 0, users: {} as Record<string, UserNode> };
 
@@ -443,7 +443,7 @@ export default function UserHierarchyReport() {
     });
 
     return company;
-  }, [performanceData, billingSummaries, baseUsers]); // ✅ dep: full performanceData
+  }, [performanceData, billingSummaries, baseUsers]);
 
   /* ─── Job table ─── */
   const JobTable = ({ jobs }: { jobs: PerformanceItem[] }) => (
@@ -689,7 +689,16 @@ export default function UserHierarchyReport() {
               {users.map((user, uIdx) => {
                 const userKey = user.email;
                 const isUserOpen = expanded.has(userKey);
+
+                // Components to show:
+                // - ALWAYS_SHOW components are always included (upload, processing)
+                // - Other components only shown when cost > 0
                 const activeComps = COMPONENT_ORDER.filter(
+                  (k) => ALWAYS_SHOW.has(k) || user.components[k]?.cost > 0,
+                );
+
+                // Count of components with actual data (for the chip label)
+                const activeCompsWithData = COMPONENT_ORDER.filter(
                   (k) => user.components[k]?.cost > 0,
                 );
 
@@ -736,7 +745,7 @@ export default function UserHierarchyReport() {
                               content: "text-slate-500 text-xs font-medium",
                             }}
                           >
-                            {activeComps.length} services
+                            {activeCompsWithData.length} services
                           </Chip>
                         )}
                       </div>
@@ -755,10 +764,14 @@ export default function UserHierarchyReport() {
                           const isExpandable = EXPANDABLE.has(compKey);
                           const isCompOpen = expanded.has(compId);
 
-                          // Session pagination for this component
+                          const hasNoData = comp.cost === 0 && ALWAYS_SHOW.has(compKey);
+
+                          // All sessions for this component
                           const allSessions = comp.sessions
                             ? Object.values(comp.sessions)
                             : [];
+
+                          // Per-component pagination
                           const currentSessionPage = getSessionPage(compId);
                           const totalSessionPages = Math.ceil(
                             allSessions.length / SESSIONS_PAGE_SIZE,
@@ -780,18 +793,20 @@ export default function UserHierarchyReport() {
                                 className={`flex items-center justify-between pr-5 py-3 border-l-2 transition-colors ${
                                   meta.borderColor
                                 } ${
-                                  isExpandable
+                                  isExpandable && !hasNoData
                                     ? `cursor-pointer ${meta.rowBg}`
+                                    : hasNoData
+                                    ? "opacity-50 cursor-default"
                                     : ""
                                 } ${isCompOpen ? "bg-white" : ""}`}
                                 style={{ paddingLeft: "3.5rem" }}
                                 onClick={() =>
-                                  isExpandable && toggle(compId)
+                                  isExpandable && !hasNoData && toggle(compId)
                                 }
                               >
                                 <div className="flex items-center gap-3">
                                   <span className="text-slate-400 w-3 shrink-0">
-                                    {isExpandable ? (
+                                    {isExpandable && !hasNoData ? (
                                       isCompOpen ? (
                                         <FaChevronDown size={9} />
                                       ) : (
@@ -809,6 +824,13 @@ export default function UserHierarchyReport() {
                                   <span className="text-sm font-medium text-slate-700">
                                     {meta.label}
                                   </span>
+
+                                  {/* No data badge for always-shown components */}
+                                  {hasNoData && (
+                                    <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-400 font-medium">
+                                      No data
+                                    </span>
+                                  )}
 
                                   {compKey === "mapbox" &&
                                     (comp.tile_count || 0) > 0 && (
@@ -844,231 +866,255 @@ export default function UserHierarchyReport() {
                                     compKey === "processing" ||
                                     compKey === "bucket") && (
                                     <>
-                                      {paginatedSessions.map(
-                                        (session: Session) => {
-                                          const sessionKey = `${compId}-${session.id}`;
-                                          const isSessionOpen =
-                                            expanded.has(sessionKey);
-
-                                          return (
-                                            <div
-                                              key={session.id}
-                                              className="border-t border-slate-100 first:border-t-0"
-                                            >
-                                              {/* Session row */}
-                                              <div
-                                                className="flex items-center justify-between pr-5 py-2.5 cursor-pointer hover:bg-slate-50 transition-colors"
-                                                style={{
-                                                  paddingLeft: "6rem",
-                                                }}
-                                                onClick={() =>
-                                                  toggle(sessionKey)
-                                                }
-                                              >
-                                                <div className="flex items-center gap-2.5">
-                                                  <span className="text-slate-400 w-3 shrink-0">
-                                                    {isSessionOpen ? (
-                                                      <FaChevronDown
-                                                        size={8}
-                                                      />
-                                                    ) : (
-                                                      <FaChevronRight
-                                                        size={8}
-                                                      />
-                                                    )}
-                                                  </span>
-                                                  <div className="flex flex-col">
-                                                    <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide leading-tight">
-                                                      Session
-                                                    </span>
-                                                    <span className="font-mono text-xs text-slate-400 leading-tight max-w-xs truncate">
-                                                      {session.id}
-                                                    </span>
-                                                  </div>
-                                                  {session.jobs.length > 0 && (
-                                                    <Chip
-                                                      size="sm"
-                                                      variant="flat"
-                                                      classNames={{
-                                                        base: "bg-slate-100 border-0",
-                                                        content:
-                                                          "text-slate-500 text-xs",
-                                                      }}
-                                                    >
-                                                      {session.jobs.length}{" "}
-                                                      {session.jobs.length === 1
-                                                        ? "job"
-                                                        : "jobs"}
-                                                    </Chip>
-                                                  )}
-                                                  {session.file_count && (
-                                                    <Chip
-                                                      size="sm"
-                                                      variant="flat"
-                                                      classNames={{
-                                                        base: "bg-rose-100 border-0",
-                                                        content:
-                                                          "text-rose-600 text-xs",
-                                                      }}
-                                                    >
-                                                      {session.file_count} files
-                                                    </Chip>
-                                                  )}
-                                                </div>
-                                                <span className="text-sm font-bold text-slate-700">
-                                                  ${session.cost.toFixed(4)}
-                                                </span>
-                                              </div>
-
-                                              {/* ── L4: Jobs table ── */}
-                                              {isSessionOpen &&
-                                                session.jobs.length > 0 && (
-                                                  <div
-                                                    className="px-5 pb-3 pt-1"
-                                                    style={{
-                                                      paddingLeft: "6.5rem",
-                                                    }}
-                                                  >
-                                                    <JobTable
-                                                      jobs={session.jobs}
-                                                    />
-                                                    {session.file_details &&
-                                                      session.file_details
-                                                        .length > 0 && (
-                                                        <div
-                                                          style={{
-                                                            paddingLeft:
-                                                              "6.5rem",
-                                                          }}
-                                                          className="pb-4"
-                                                        >
-                                                          <Table
-                                                            aria-label="Storage files"
-                                                            removeWrapper
-                                                            classNames={{
-                                                              base: "rounded-xl border border-rose-200 overflow-hidden mt-3",
-                                                              th: "bg-rose-50 text-rose-500 text-xs font-semibold uppercase tracking-wider py-2 px-4",
-                                                              td: "py-2 px-4 text-sm",
-                                                            }}
-                                                          >
-                                                            <TableHeader>
-                                                              <TableColumn>
-                                                                File
-                                                              </TableColumn>
-                                                              <TableColumn>
-                                                                Size
-                                                              </TableColumn>
-                                                              <TableColumn>
-                                                                Created
-                                                              </TableColumn>
-                                                              <TableColumn>
-                                                                Deleted
-                                                              </TableColumn>
-                                                              <TableColumn>
-                                                                Cost
-                                                              </TableColumn>
-                                                            </TableHeader>
-                                                            <TableBody>
-                                                              {session.file_details.map(
-                                                                (file) => (
-                                                                  <TableRow
-                                                                    key={
-                                                                      file.file_id
-                                                                    }
-                                                                  >
-                                                                    <TableCell className="font-mono text-xs">
-                                                                      {file.file_id.slice(
-                                                                        0,
-                                                                        8,
-                                                                      )}
-                                                                      ...
-                                                                    </TableCell>
-                                                                    <TableCell>
-                                                                      {(
-                                                                        file.size_bytes /
-                                                                        1024 **
-                                                                          3
-                                                                      ).toFixed(
-                                                                        2,
-                                                                      )}{" "}
-                                                                      GB
-                                                                    </TableCell>
-                                                                    <TableCell>
-                                                                      {new Date(
-                                                                        file.created_at,
-                                                                      ).toLocaleDateString()}
-                                                                    </TableCell>
-                                                                    <TableCell>
-                                                                      {file.deleted_at
-                                                                        ? new Date(
-                                                                            file.deleted_at,
-                                                                          ).toLocaleDateString()
-                                                                        : "Active"}
-                                                                    </TableCell>
-                                                                    <TableCell className="font-bold">
-                                                                      $
-                                                                      {file.cost.toFixed(
-                                                                        4,
-                                                                      )}
-                                                                    </TableCell>
-                                                                  </TableRow>
-                                                                ),
-                                                              )}
-                                                            </TableBody>
-                                                          </Table>
-                                                        </div>
-                                                      )}
-                                                  </div>
-                                                )}
-                                            </div>
-                                          );
-                                        },
-                                      )}
-
-                                      {/* Session pagination controls */}
-                                      {totalSessionPages > 1 && (
+                                      {allSessions.length === 0 ? (
+                                        /* Empty state inside expanded component */
                                         <div
-                                          className="flex items-center justify-center gap-3 py-3 border-t border-slate-100"
+                                          className="flex flex-col items-center justify-center py-8 gap-2"
                                           style={{ paddingLeft: "6rem" }}
                                         >
-                                          <Button
-                                            size="sm"
-                                            variant="flat"
-                                            isDisabled={
-                                              currentSessionPage === 1
-                                            }
-                                            onPress={() =>
-                                              setSessionPage(
-                                                compId,
-                                                currentSessionPage - 1,
-                                              )
-                                            }
-                                            className="bg-slate-100 text-slate-600 h-7 px-3 text-xs"
+                                          <svg
+                                            className="w-8 h-8 text-slate-200"
+                                            fill="none"
+                                            viewBox="0 0 24 24"
+                                            stroke="currentColor"
                                           >
-                                            Prev
-                                          </Button>
-                                          <span className="text-xs text-slate-400">
-                                            Page {currentSessionPage} of{" "}
-                                            {totalSessionPages}
-                                          </span>
-                                          <Button
-                                            size="sm"
-                                            variant="flat"
-                                            isDisabled={
-                                              currentSessionPage ===
-                                              totalSessionPages
-                                            }
-                                            onPress={() =>
-                                              setSessionPage(
-                                                compId,
-                                                currentSessionPage + 1,
-                                              )
-                                            }
-                                            className="bg-slate-100 text-slate-600 h-7 px-3 text-xs"
-                                          >
-                                            Next
-                                          </Button>
+                                            <path
+                                              strokeLinecap="round"
+                                              strokeLinejoin="round"
+                                              strokeWidth={1.5}
+                                              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                                            />
+                                          </svg>
+                                          <p className="text-xs text-slate-400">
+                                            No sessions in this period
+                                          </p>
                                         </div>
+                                      ) : (
+                                        <>
+                                          {paginatedSessions.map(
+                                            (session: Session) => {
+                                              const sessionKey = `${compId}-${session.id}`;
+                                              const isSessionOpen =
+                                                expanded.has(sessionKey);
+
+                                              return (
+                                                <div
+                                                  key={session.id}
+                                                  className="border-t border-slate-100 first:border-t-0"
+                                                >
+                                                  {/* Session row */}
+                                                  <div
+                                                    className="flex items-center justify-between pr-5 py-2.5 cursor-pointer hover:bg-slate-50 transition-colors"
+                                                    style={{
+                                                      paddingLeft: "6rem",
+                                                    }}
+                                                    onClick={() =>
+                                                      toggle(sessionKey)
+                                                    }
+                                                  >
+                                                    <div className="flex items-center gap-2.5">
+                                                      <span className="text-slate-400 w-3 shrink-0">
+                                                        {isSessionOpen ? (
+                                                          <FaChevronDown
+                                                            size={8}
+                                                          />
+                                                        ) : (
+                                                          <FaChevronRight
+                                                            size={8}
+                                                          />
+                                                        )}
+                                                      </span>
+                                                      <div className="flex flex-col">
+                                                        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide leading-tight">
+                                                          Session
+                                                        </span>
+                                                        <span className="font-mono text-xs text-slate-400 leading-tight max-w-xs truncate">
+                                                          {session.id}
+                                                        </span>
+                                                      </div>
+                                                      {session.jobs.length > 0 && (
+                                                        <Chip
+                                                          size="sm"
+                                                          variant="flat"
+                                                          classNames={{
+                                                            base: "bg-slate-100 border-0",
+                                                            content:
+                                                              "text-slate-500 text-xs",
+                                                          }}
+                                                        >
+                                                          {session.jobs.length}{" "}
+                                                          {session.jobs.length === 1
+                                                            ? "job"
+                                                            : "jobs"}
+                                                        </Chip>
+                                                      )}
+                                                      {session.file_count && (
+                                                        <Chip
+                                                          size="sm"
+                                                          variant="flat"
+                                                          classNames={{
+                                                            base: "bg-rose-100 border-0",
+                                                            content:
+                                                              "text-rose-600 text-xs",
+                                                          }}
+                                                        >
+                                                          {session.file_count} files
+                                                        </Chip>
+                                                      )}
+                                                    </div>
+                                                    <span className="text-sm font-bold text-slate-700">
+                                                      ${session.cost.toFixed(4)}
+                                                    </span>
+                                                  </div>
+
+                                                  {/* ── L4: Jobs table ── */}
+                                                  {isSessionOpen &&
+                                                    session.jobs.length > 0 && (
+                                                      <div
+                                                        className="px-5 pb-3 pt-1"
+                                                        style={{
+                                                          paddingLeft: "6.5rem",
+                                                        }}
+                                                      >
+                                                        <JobTable
+                                                          jobs={session.jobs}
+                                                        />
+                                                        {session.file_details &&
+                                                          session.file_details
+                                                            .length > 0 && (
+                                                            <div
+                                                              style={{
+                                                                paddingLeft:
+                                                                  "6.5rem",
+                                                              }}
+                                                              className="pb-4"
+                                                            >
+                                                              <Table
+                                                                aria-label="Storage files"
+                                                                removeWrapper
+                                                                classNames={{
+                                                                  base: "rounded-xl border border-rose-200 overflow-hidden mt-3",
+                                                                  th: "bg-rose-50 text-rose-500 text-xs font-semibold uppercase tracking-wider py-2 px-4",
+                                                                  td: "py-2 px-4 text-sm",
+                                                                }}
+                                                              >
+                                                                <TableHeader>
+                                                                  <TableColumn>
+                                                                    File
+                                                                  </TableColumn>
+                                                                  <TableColumn>
+                                                                    Size
+                                                                  </TableColumn>
+                                                                  <TableColumn>
+                                                                    Created
+                                                                  </TableColumn>
+                                                                  <TableColumn>
+                                                                    Deleted
+                                                                  </TableColumn>
+                                                                  <TableColumn>
+                                                                    Cost
+                                                                  </TableColumn>
+                                                                </TableHeader>
+                                                                <TableBody>
+                                                                  {session.file_details.map(
+                                                                    (file) => (
+                                                                      <TableRow
+                                                                        key={
+                                                                          file.file_id
+                                                                        }
+                                                                      >
+                                                                        <TableCell className="font-mono text-xs">
+                                                                          {file.file_id.slice(
+                                                                            0,
+                                                                            8,
+                                                                          )}
+                                                                          ...
+                                                                        </TableCell>
+                                                                        <TableCell>
+                                                                          {(
+                                                                            file.size_bytes /
+                                                                            1024 **
+                                                                              3
+                                                                          ).toFixed(
+                                                                            2,
+                                                                          )}{" "}
+                                                                          GB
+                                                                        </TableCell>
+                                                                        <TableCell>
+                                                                          {new Date(
+                                                                            file.created_at,
+                                                                          ).toLocaleDateString()}
+                                                                        </TableCell>
+                                                                        <TableCell>
+                                                                          {file.deleted_at
+                                                                            ? new Date(
+                                                                                file.deleted_at,
+                                                                              ).toLocaleDateString()
+                                                                            : "Active"}
+                                                                        </TableCell>
+                                                                        <TableCell className="font-bold">
+                                                                          $
+                                                                          {file.cost.toFixed(
+                                                                            4,
+                                                                          )}
+                                                                        </TableCell>
+                                                                      </TableRow>
+                                                                    ),
+                                                                  )}
+                                                                </TableBody>
+                                                              </Table>
+                                                            </div>
+                                                          )}
+                                                      </div>
+                                                    )}
+                                                </div>
+                                              );
+                                            },
+                                          )}
+
+                                          {/* ── Session pagination: rendered directly below this component's sessions ── */}
+                                          {totalSessionPages > 1 && (
+                                            <div className="flex items-center justify-center gap-3 py-3 border-t border-slate-100 bg-slate-50/60">
+                                              <Button
+                                                size="sm"
+                                                variant="flat"
+                                                isDisabled={
+                                                  currentSessionPage === 1
+                                                }
+                                                onPress={() =>
+                                                  setSessionPage(
+                                                    compId,
+                                                    currentSessionPage - 1,
+                                                  )
+                                                }
+                                                className="bg-slate-100 text-slate-600 h-7 px-3 text-xs"
+                                              >
+                                                Prev
+                                              </Button>
+                                              <span className="text-xs text-slate-400">
+                                                Page {currentSessionPage} of{" "}
+                                                {totalSessionPages}
+                                              </span>
+                                              <Button
+                                                size="sm"
+                                                variant="flat"
+                                                isDisabled={
+                                                  currentSessionPage ===
+                                                  totalSessionPages
+                                                }
+                                                onPress={() =>
+                                                  setSessionPage(
+                                                    compId,
+                                                    currentSessionPage + 1,
+                                                  )
+                                                }
+                                                className="bg-slate-100 text-slate-600 h-7 px-3 text-xs"
+                                              >
+                                                Next
+                                              </Button>
+                                            </div>
+                                          )}
+                                        </>
                                       )}
                                     </>
                                   )}
