@@ -14,6 +14,7 @@ const AdminDashboardUsage = lazy(() => import("./pages/AdminDashboard/Usage"));
 const AdminDashboardPerformance = lazy(() => import("./pages/AdminDashboard/Performance"));
 const AdminDashboardThirdPartyGovernanceHub = lazy(() => import("./pages/AdminDashboard/ThirdPartyGovernanceHub"));
 const AdminDashboardSettings = lazy(() => import("./pages/AdminDashboard/Settings"));
+const DevUsageHierarchy = lazy(() => import("./pages/AdminDashboard/DevUsageHierarchy"));
 const AdminDashboardUserUsage = lazy(
   () => import("./pages/AdminDashboard/UserUsageReport")
 );
@@ -29,6 +30,7 @@ const AdminDashboardPrompts = lazy(
 const AdminDashboardCostReport = lazy(
   () => import("./pages/AdminDashboard/CostReport")
 );
+
 const GenerateTool = lazy(() => import("./pages/GenerateTool"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
@@ -141,6 +143,14 @@ const App = () => {
             element={
               <ProtectedRoute allowedRoles={["admin", "super_admin", "developer"]}>
                 <AdminDashboardCostReport />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admindashboard/usage-hierarchy"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
+                <DevUsageHierarchy />
               </ProtectedRoute>
             }
           />
