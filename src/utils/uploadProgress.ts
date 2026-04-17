@@ -1,45 +1,49 @@
 import type { FileProgress } from "../types/upload.types";
 
-export const UPLOAD_WEIGHT = 0.7;
-export const PROCESSING_WEIGHT = 0.3;
-
 /**
- * Calculate loaded bytes for a file based on raw progress.
- * Logic: 0-70% during byte transfer, 70-100% during task processing.
- */
-export const calculateLoaded = (file: FileProgress, rawProgress: number, isProcessing: boolean): number => {
-  if (!file.isWeighted) {
-    return isProcessing ? file.size : Math.round((rawProgress / 100) * file.size);
-  }
-
-  if (isProcessing) {
-    const visualPct = (UPLOAD_WEIGHT * 100) + (PROCESSING_WEIGHT * rawProgress);
-    return Math.round((visualPct / 100) * file.size);
-  }
-  
-  return Math.round((rawProgress / 100) * UPLOAD_WEIGHT * file.size);
-};
-
-/**
- * Calculate overall session percentage based on individual file states.
+ * Calculate overall session percentage from raw file bytes.
+ * - pending/uploading: raw loaded bytes count
+ * - processing: full size counts (GCS upload is done)
+ * - terminal (completed/failed/etc): full size counts
  */
 export const calculateOverallProgress = (files: FileProgress[]): number => {
   if (files.length === 0) return 0;
-
+  const totalSize = files.reduce((sum, f) => sum + f.size, 0);
+  if (totalSize === 0) return 0;
   const totalLoaded = files.reduce((sum, f) => {
-    // 🚀 Terminal statuses always count as 100% done
-    if (["completed", "failed", "action_required", "skipped", "cancelled"].includes(f.status)) {
+    if (["completed", "failed", "action_required", "skipped", "cancelled", "processing"].includes(f.status)) {
       return sum + f.size;
     }
-    return sum + f.loaded;
+    return sum + f.loaded; // raw GCS bytes
   }, 0);
-  
-  const totalSize = files.reduce((sum, f) => sum + f.size, 0);
-  return totalSize > 0 ? Math.round((totalLoaded / totalSize) * 100) : 0;
+  return Math.round((totalLoaded / totalSize) * 100);
 };
 
 /**
- * Calculate background task progress per asset group.
+ * Compute display percentage (0–100) for a single file.
+ *
+ * Phase mapping:
+ *   pending    →  0%
+ *   uploading  →  raw bytes / size × 70   (0 → 70%)
+ *   processing →  70 + task × 30          (70 → 100%)
+ *   terminal   →  100%
+ *
+ * @param taskProgress  0–100 from TASK_STATE, null if not yet started (stays at 70%)
+ */
+export const getFileDisplayPct = (
+  file: FileProgress,
+  taskProgress: number | null,
+): number => {
+  const { status, loaded, size } = file;
+  if (size <= 0) return 0;
+  if (["completed", "skipped", "failed", "cancelled", "action_required"].includes(status)) return 100;
+  if (status === "uploading") return Math.round((loaded / size) * 70);
+  if (status === "processing") return 70 + Math.round((taskProgress ?? 0) * 0.3);
+  return 0; // pending
+};
+
+/**
+ * Calculate background task progress per asset group (used for processingPct in Redux).
  */
 export const calculateProcessingProgressPerAsset = (
   files: FileProgress[],
@@ -61,21 +65,16 @@ export const calculateProcessingProgressPerAsset = (
   });
 
   const perAssetProgress = assetIds.map(assetId => {
-    const preprocessIds = byAsset[assetId];
-
-    // Check if Redux already says it's done
     const assetFile = files.find(f => f.assetId === assetId);
     if (assetFile && ["completed", "failed", "action_required", "skipped", "cancelled"].includes(assetFile.status)) {
       return 100;
     }
-
+    const preprocessIds = byAsset[assetId];
     if (preprocessIds.length > 0) {
       const anyTerminal = preprocessIds.some(id => ["SUCCESS", "FAILURE", "CANCELLED"].includes(taskStatuses[id]));
       if (anyTerminal) return 100;
-      const best = Math.max(...preprocessIds.map(id => taskProgresses[id] || 0), 0);
-      return Math.round(best);
+      return Math.max(...preprocessIds.map(id => taskProgresses[id] || 0), 0);
     }
-
     return 0;
   });
 
@@ -84,31 +83,25 @@ export const calculateProcessingProgressPerAsset = (
 };
 
 /**
- * Unified logic to determine the overall UI phase based on individual file states.
- * This is the SINGLE SOURCE OF TRUTH for phase transitions.
+ * Unified logic to determine the overall UI phase from individual file states.
  */
 export const resolveSessionPhase = (
   fileProgresses: FileProgress[],
-  currentPhase: string
+  currentPhase: string,
 ): any => {
   if (fileProgresses.length === 0) return currentPhase;
 
-  // A session is terminal only when ALL files have reached a final state.
-  // 'processing' is NOT a terminal state; it is an in-flight state.
   const allTerminal = fileProgresses.every((f) =>
     ["completed", "failed", "action_required", "skipped", "cancelled"].includes(f.status)
   );
 
   if (!allTerminal) {
-    // If any file is still uploading, stay in 'uploading'
     if (fileProgresses.some(f => f.status === "uploading" || f.status === "pending")) {
       return "uploading";
     }
-    // Otherwise, if files are moving to tasks, stay in 'processing'
     return "processing";
   }
 
-  // Once everything is truly terminal, determine the final phase
   const anyAction = fileProgresses.some((f) => f.status === "action_required");
   const anyFailed = fileProgresses.some((f) => f.status === "failed");
   const anyReady = fileProgresses.some((f) => f.status === "completed" || f.status === "skipped");

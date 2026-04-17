@@ -8,10 +8,10 @@ import {
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
   FiFolder,
-  FiPaperclip,
-  FiTool,
+  FiUploadCloud,
   FiMessageSquare,
   FiHelpCircle,
+  FiVideo,
 } from "react-icons/fi";
 import { FaMagic } from "react-icons/fa";
 import { TbGift } from "react-icons/tb";
@@ -21,13 +21,14 @@ import { useSessionControls } from "../context/SessionContext";
 import FeedbackModal from "@/components/feedback/FeedbackModal";
 import { useNavigate } from "react-router-dom";
 import SupportModal from "@/components/support/SupportModal";
+import { config } from "@/config/config";
 
 const FilePanel = lazy(() => import("./FilePanel/FilePanel"));
-const LLMSelectPanel = lazy(() => import("./LLMSelectPanel/LLMSelectPanel"));
-const ToolsPanel = lazy(() => import("./ToolsPanel/ToolsPanel"));
 const UploadPanel = lazy(() => import("./UploadPanel/UploadPanel"));
+const LLMSelectPanel = lazy(() => import("./LLMSelectPanel/LLMSelectPanel"));
+const VideoLibraryPanel = lazy(() => import("./VideoLibraryPanel/VideoLibraryPanel"));
 
-interface RightbarProps {}
+interface RightbarProps { }
 
 const Rightbar: React.FC<RightbarProps> = () => {
   const { isStreaming, isLoading, sessionId } = useSessionControls();
@@ -47,7 +48,7 @@ const Rightbar: React.FC<RightbarProps> = () => {
   }, [isAuthenticated, dispatch]);
 
   const disableUploadButton =
-    isLoading || isStreaming || !isAuthenticated || !sessionId;
+    isLoading || !isAuthenticated || !sessionId;
 
   const buttonBase =
     "cursor-pointer group flex items-center justify-center w-10 h-10 rounded-2xl transition-all duration-200 shadow-sm border border-transparent";
@@ -122,25 +123,7 @@ const Rightbar: React.FC<RightbarProps> = () => {
             </motion.div>
           )}
 
-          {isAuthenticated && sessionId && activePanel === "library" && (
-            <motion.div
-              key="library"
-              variants={contentVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              className="absolute inset-0"
-              transition={{ duration: 0.15, ease: "easeOut" }}
-            >
-              <Suspense
-                fallback={<div className="w-full h-full bg-white animate-pulse" />}
-              >
-                <ToolsPanel />
-              </Suspense>
-            </motion.div>
-          )}
-
-          {isAuthenticated && sessionId && activePanel === "llm_select" && (
+          {config.appEnv !== "production" && isAuthenticated && sessionId && activePanel === "llm_select" && (
             <motion.div
               key="llm_select"
               variants={contentVariants}
@@ -154,6 +137,24 @@ const Rightbar: React.FC<RightbarProps> = () => {
                 fallback={<div className="w-full h-full bg-white animate-pulse" />}
               >
                 <LLMSelectPanel />
+              </Suspense>
+            </motion.div>
+          )}
+
+          {isAuthenticated && sessionId && activePanel === "video_library" && (
+            <motion.div
+              key="video_library"
+              variants={contentVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="absolute inset-0"
+              transition={{ duration: 0.15, ease: "easeOut" }}
+            >
+              <Suspense
+                fallback={<div className="w-full h-full bg-white animate-pulse" />}
+              >
+                <VideoLibraryPanel />
               </Suspense>
             </motion.div>
           )}
@@ -179,42 +180,27 @@ const Rightbar: React.FC<RightbarProps> = () => {
               if (disableUploadButton) return;
               dispatch(setActivePanel("upload"));
             }}
-            className={`${buttonBase} ${
-              disableUploadButton
+            className={`${buttonBase} ${disableUploadButton
                 ? "bg-gray-100 text-gray-300 shadow-none cursor-not-allowed"
                 : activePanel === "upload"
                   ? activeClass
                   : inactiveClass
-            }`}
+              }`}
             aria-label="Upload Files"
             disabled={disableUploadButton}
           >
-            <FiPaperclip size={16} strokeWidth={activePanel === "upload" ? 2.5 : 2} />
+            <FiUploadCloud size={16} strokeWidth={activePanel === "upload" ? 2.5 : 2} />
           </button>
         </Tooltip>
 
-        {isAuthenticated && sessionId && (
-          <Tooltip content="Tools Library" placement="left" closeDelay={50}>
-            <button
-              onClick={() => dispatch(setActivePanel("library"))}
-              className={`${buttonBase} ${activePanel === "library" ? activeClass : inactiveClass
-                }`}
-              aria-label="Tools Library"
-            >
-              <FiTool size={16} strokeWidth={activePanel === "library" ? 2.5 : 2} />
-            </button>
-          </Tooltip>
-        )}
-
-        {isAuthenticated && sessionId && (
+        {config.appEnv === "development" && isAuthenticated && sessionId && (
           <Tooltip content="Model Selection" placement="left" closeDelay={50}>
             <button
               onClick={() => dispatch(setActivePanel("llm_select"))}
-              className={`${buttonBase} ${activePanel === "llm_select" ? activeClass : inactiveClass
-                }`}
+              className={`${buttonBase} ${activePanel === "llm_select" ? activeClass : inactiveClass}`}
               aria-label="Model Selection"
             >
-              <FaMagic size={16} strokeWidth={activePanel === "llm_select" ? 2.5 : 2} />
+              <FaMagic size={16} />
             </button>
           </Tooltip>
         )}
@@ -229,15 +215,27 @@ const Rightbar: React.FC<RightbarProps> = () => {
               <FiMessageSquare size={16} strokeWidth={2} />
             </button>
           </Tooltip>
-        )}  
+        )}
         {isAuthenticated && sessionId && (
-          <Tooltip content="Refer & Earn Credits" placement="left" closeDelay={50}>
+          <Tooltip content="Coming Soon: Referrals" placement="left" closeDelay={50}>
             <button
-              onClick={() => navigate("/referrals")}
-              className={`${buttonBase} ${inactiveClass}`}
-              aria-label="Refer & Earn Credits"
+              disabled
+              className={`${buttonBase} ${inactiveClass} cursor-not-allowed opacity-50`}
+              aria-label="Referrals (Coming Soon)"
             >
               <TbGift size={16} />
+            </button>
+          </Tooltip>
+        )}
+
+        {isAuthenticated && sessionId && (
+          <Tooltip content="Video Library" placement="left" closeDelay={50}>
+            <button
+              onClick={() => dispatch(setActivePanel("video_library"))}
+              className={`${buttonBase} ${activePanel === "video_library" ? activeClass : inactiveClass}`}
+              aria-label="Video Library"
+            >
+              <FiVideo size={16} strokeWidth={activePanel === "video_library" ? 2.5 : 2} />
             </button>
           </Tooltip>
         )}

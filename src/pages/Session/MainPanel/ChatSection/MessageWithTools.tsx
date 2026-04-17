@@ -43,12 +43,10 @@ const MessageWithTools = React.memo(({
   const [expandedToolCalls, setExpandedToolCalls] = useState<Set<string>>(
     new Set()
   );
-  const [reasoningOpen, setReasoningOpen] = useState(false);
   const [routingOpen, setRoutingOpen] = useState(false);
 
   const cleanContent = typeof msg.content === "string" ? msg.content : "";
-  const reasoning = msg.reasoning || null;
-  const phase = msg.phase || (msg.isAnalyzing ? "tool_running" : msg.reasoning && !cleanContent ? "reasoning" : msg.isStreaming ? "streaming" : "done");
+  const phase = msg.phase || (msg.isAnalyzing ? "tool_running" : msg.isStreaming ? "streaming" : "done");
   const hasVisibleToolCalls = showToolCalls && !!msg.tool_calls?.length;
   const routingCategory =
     msg.routing_category || msg.additional_kwargs?.routing_category || null;
@@ -284,7 +282,7 @@ const MessageWithTools = React.memo(({
   };
 
   const renderAssistantMeta = () => {
-    if (!reasoning && !routingReasoning && !selectedModel) return null;
+    if (!routingReasoning && !selectedModel) return null;
 
     return (
       <div className="flex flex-wrap justify-end gap-1 mb-1">
@@ -327,52 +325,12 @@ const MessageWithTools = React.memo(({
             )}
           </Popover>
         )}
-        {reasoning && (
-          <>
-            <button
-              type="button"
-              className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#2C798C]/10 text-[#2C798C] hover:bg-[#2C798C]/20 transition-colors"
-              aria-label="Show reasoning"
-              onClick={() => setReasoningOpen(true)}
-            >
-              <LuBrainCircuit size={12} />
-              <span className="text-[10px] font-semibold tracking-wide">Reasoning</span>
-            </button>
-            <Modal
-              isOpen={reasoningOpen}
-              onOpenChange={setReasoningOpen}
-              size="lg"
-              scrollBehavior="inside"
-              backdrop="blur"
-            >
-              <ModalContent>
-                <ModalHeader className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                  Agent Reasoning
-                </ModalHeader>
-                <ModalBody className="pb-4">
-                  <p className="text-xs text-gray-700 whitespace-pre-wrap break-words leading-relaxed">
-                    {reasoning}
-                  </p>
-                </ModalBody>
-              </ModalContent>
-            </Modal>
-          </>
-        )}
       </div>
     );
   };
 
   const renderAiMessage = () => {
     const content = cleanContent;
-
-    if (phase === "reasoning" && !msg.content && !hasVisibleToolCalls) {
-      return (
-        <div className="space-y-3">
-          {renderAssistantMeta()}
-          <StreamingBubblePlaceholder />
-        </div>
-      );
-    }
 
     if (
       phase === "thinking" &&
@@ -472,7 +430,7 @@ const MessageWithTools = React.memo(({
   }
 
 
-  if (!msg.content && !(phase === "thinking" || phase === "tool_running" || phase === "streaming" || hasVisibleToolCalls || msg.reasoning)) {
+  if (!msg.content && !(phase === "thinking" || phase === "tool_running" || phase === "streaming" || hasVisibleToolCalls)) {
     return null;
   }
 

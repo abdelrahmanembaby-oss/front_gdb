@@ -18,11 +18,11 @@ import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import { ConfirmationModal } from "../../../../components/ConfirmationModal";
 import { useAuth } from "../../../../hooks/useAuth";
-import { selectActiveTableFile, selectSelectedLayers } from "../../../../redux/slices/mapSlice";
+import { selectActiveTableAssetId, selectSelectedLayers } from "../../../../redux/slices/mapSlice";
 import { setActivePanel } from "../../../../redux/slices/sessionSlice";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
-import { classifyFile, filterToPrimaryFiles, getBasename, getStem } from "../../../../utils/files";
+import { classifyFile, filterToPrimaryFiles, getBasename } from "../../../../utils/files";
 import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { LayerType } from "../../../../constants/layerTypes";
 import { FileSection } from "./FileSection";
@@ -37,7 +37,7 @@ import { openTable } from "../../../../redux/slices/mapSlice";
 const FilePanel = () => {
   const { id: sessionId } = useParams<{ id: string }>();
   const selectedLayers = useSelector(selectSelectedLayers);
-  const activeTableFile = useSelector(selectActiveTableFile);
+  const activeTableAssetId = useSelector(selectActiveTableAssetId);
 
   const dispatch = useDispatch();
   const { isAuthenticated } = useAuth();
@@ -66,7 +66,7 @@ const FilePanel = () => {
   const { handleDelete: deleteFile, handleRename, handleRenameMap, handleAssignCrs } = useFileOperations(
     sessionId,
     selectedLayers,
-    activeTableFile
+    activeTableAssetId
   );
 
   const {
@@ -78,7 +78,7 @@ const FilePanel = () => {
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get("/files", {
-        params: { session_id: sessionId, include_action_required: true, include_processing: true },
+        params: { session_id: sessionId, include_action_required: true },
       });
       return res.data.files || [];
     },
@@ -141,7 +141,11 @@ const FilePanel = () => {
     const primaryOnly = filterToPrimaryFiles(kindFiles, supportedFormats);
     
     const fFiles = query 
-      ? primaryOnly.filter(f => f.name.toLowerCase().includes(query) || getBasename(f.name).toLowerCase().includes(query))
+      ? primaryOnly.filter(f =>
+          f.name.toLowerCase().includes(query) ||
+          (f.display_name || "").toLowerCase().includes(query) ||
+          getBasename(f.name).toLowerCase().includes(query)
+        )
       : primaryOnly;
 
     const fMaps = query
@@ -182,7 +186,7 @@ const FilePanel = () => {
 
   const openRenameModal = (file: SessionFile) => {
     renameModal.open(file);
-    setRenameValue(getStem(file.name) || file.name);
+    setRenameValue(file.display_name || file.name);
   };
 
   const openRenameMapModal = (map: MapConfig) => {
@@ -227,6 +231,12 @@ const FilePanel = () => {
     dispatch(openTable(file));
   };
 
+  const handleViewTableForMap = (map: MapConfig) => {
+    const sourceFile = allFiles.find((file) => file.asset_id === map.asset_id);
+    if (!sourceFile) return;
+    dispatch(openTable(sourceFile));
+  };
+
   const handleViewMetadata = (file: SessionFile) => {
     setSelectedMetadataFile(file);
     setIsMetadataPanelOpen(true);
@@ -238,6 +248,7 @@ const FilePanel = () => {
 
   const contextValue = useMemo(() => ({
     onViewTable: handleViewTable,
+    onViewTableForMap: handleViewTableForMap,
     onViewMetadata: handleViewMetadata,
     onDownload: downloadModal.open,
     onRename: openRenameModal,
@@ -246,6 +257,7 @@ const FilePanel = () => {
     onAssignCrs: assignCrsModal.open
   }), [
     handleViewTable,
+    handleViewTableForMap,
     handleViewMetadata,
     downloadModal.open,
     openRenameModal,

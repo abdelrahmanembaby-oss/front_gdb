@@ -17,7 +17,7 @@ import { queryKeys } from "@/utils/queryKeys";
 export const useFileOperations = (
   sessionId: string | undefined,
   selectedLayers: MapLayer[],
-  activeTableFile: SessionFile | null
+  activeTableAssetId: string | null
 ) => {
   const queryClient = useQueryClient();
   const dispatch = useDispatch();
@@ -40,7 +40,7 @@ export const useFileOperations = (
         dispatch(setSelectedLayers(newSelectedLayers));
         dispatch(setIsExpanded(!!newSelectedLayers.length));
       }
-      if (activeTableFile?.asset_id === file.asset_id) {
+      if (activeTableAssetId === file.asset_id) {
         dispatch(closeTableForAsset(file.asset_id));
       }
 

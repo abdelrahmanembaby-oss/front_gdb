@@ -19,8 +19,8 @@ import { selectIsExpanded, selectIsTableExpanded } from "@/redux/slices/mapSlice
 import type { SessionInfo } from "../../../types/session.types";
 
 export default function MainPanel() {
-  const { 
-    sessionId, 
+  const {
+    sessionId,
   } = useSessionControls();
 
   useInitialTaskSync(sessionId);
@@ -28,7 +28,7 @@ export default function MainPanel() {
   const queryClient = useQueryClient();
   const { isAuthenticated } = useAuth();
   const { streamStatus, streamError, reconnect } = useSSE();
-  
+
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const {
@@ -36,6 +36,7 @@ export default function MainPanel() {
     handleTableMouseDown,
     toggleMap,
     shouldRenderMap,
+    shouldRenderTable,
   } = useDrawerLayout(containerRef);
 
   const isMapExpanded = useSelector(selectIsExpanded);
@@ -64,7 +65,7 @@ export default function MainPanel() {
   }, [isAuthenticated, navigate, createSession]);
 
   return (
-    <div 
+    <div
       ref={containerRef}
       className="flex flex-col flex-1 overflow-hidden transition-all duration-300 relative bg-white"
     >
@@ -78,7 +79,7 @@ export default function MainPanel() {
               isCreatingSession={createSession.isPending}
             />
           </div>
-          
+
           {/* Input Bar is inside the main flex stack */}
           {sessionId && (
             <InputBar key={sessionId} />
@@ -98,9 +99,10 @@ export default function MainPanel() {
               handleMouseDown={handleMapMouseDown}
               toggleMap={toggleMap}
             />
-            
+
             <TableSection
               isTableExpanded={isTableExpanded}
+              shouldRenderTable={shouldRenderTable}
               handleMouseDown={handleTableMouseDown}
             />
           </>

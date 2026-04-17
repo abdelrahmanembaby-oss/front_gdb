@@ -12,19 +12,42 @@ import { useParams } from "react-router-dom";
 import maplibregl from "maplibre-gl";
 import { LayerType } from "@/constants/layerTypes";
 
-/** Normalises raw bounds (string "w,s,e,n" or number[4]) → MapLibre format, or null. */
+/** Normalises raw bounds → MapLibre LngLatBoundsLike, or null.
+ *  Accepts:
+ *   - flat [w, s, e, n]  (vector/raster metadata format)
+ *   - nested [[w,s],[e,n]]  (MapConfig.bounds format)
+ *   - comma string "w,s,e,n"
+ */
 const parseBounds = (raw: any): maplibregl.LngLatBoundsLike | null => {
-  if (!raw) {
-    return null;
+  if (!raw) return null;
+
+  // Nested [[w,s],[e,n]] — already MapLibre format, just clamp latitudes
+  if (
+    Array.isArray(raw) &&
+    raw.length === 2 &&
+    Array.isArray(raw[0]) &&
+    Array.isArray(raw[1]) &&
+    raw[0].length === 2 &&
+    raw[1].length === 2
+  ) {
+    const [[w, s], [e, n]] = raw as [[number, number], [number, number]];
+    if ([w, s, e, n].every(Number.isFinite)) {
+      const minLat = Math.max(s, -90);
+      const maxLat = Math.min(n, 90);
+      if (minLat > maxLat) return null;
+      return [[w, minLat], [e, maxLat]];
+    }
   }
+
+  // Flat [w, s, e, n] or comma-separated string
   const arr = typeof raw === "string" ? raw.split(",").map(Number) : raw;
   if (Array.isArray(arr) && arr.length === 4 && arr.every(Number.isFinite)) {
-    // Clamp latitudes to [-90, 90] — global rasters can have half-pixel overshoot
     const minLat = Math.max(arr[1], -90);
     const maxLat = Math.min(arr[3], 90);
     if (minLat > maxLat) return null;
     return [[arr[0], minLat], [arr[2], maxLat]];
   }
+
   return null;
 };
 export const useMapZoom = () => {
@@ -66,7 +89,30 @@ export const useMapZoom = () => {
 
     // ─── THEMATIC ───────────────────────────────────────────────────────────
     if (zoomRequest.layerType === LayerType.THEMATIC) {
-      const bounds = parseBounds(zoomRequest.bounds);
+      const rb = parseBounds(zoomRequest.bounds);
+      if (rb) {
+        fitBounds(rb);
+        return;
+      }
+
+      const assetId = zoomRequest.assetId || zoomRequest.name;
+      if (!assetId) {
+        finish();
+        return;
+      }
+
+      const meta = vectorLayersMetadata[assetId];
+      if (!meta) return;
+
+      const m0 = meta[0];
+      const boundsArr =
+        m0?.bounds_wgs84 ||
+        m0?.wgs84_bounds ||
+        m0?.bounds ||
+        m0?.bbox ||
+        m0?.layers?.[0]?.bounds_wgs84 ||
+        m0?.layers?.[0]?.bounds;
+      const bounds = parseBounds(boundsArr);
       if (bounds) fitBounds(bounds);
       else finish();
       return;

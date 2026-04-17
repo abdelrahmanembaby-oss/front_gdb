@@ -1,17 +1,5 @@
 import type { FormatConfig } from "../types/upload.types";
 
-/**
- * Mirror of the backend sanitize_filename + normalize_filename logic.
- * Applied to incoming filenames BEFORE collision checking so that
- * "my file.tiff" is compared as "my_file.tif" (matching what the server stored).
- */
-export const sanitizeFilename = (name: string): string => {
-  // Replace spaces and non-alphanumeric chars (except dot, hyphen, underscore) with underscores
-  const clean = name.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "");
-  // Normalize .tiff → .tif
-  return clean.replace(/\.tiff$/i, ".tif");
-};
-
 export const formatBytes = (bytes: number, decimals: number = 2): string => {
   if (bytes === 0) return "0 Bytes";
   const k = 1024;
@@ -49,8 +37,12 @@ export const rawBasename = (name: string, compoundExts: string[] = []): string =
   const lower = name.toLowerCase();
   for (const ce of compoundExts) {
     if (lower.endsWith(ce)) {
-      // Strip compound ext (e.g. ".aux.xml"), then strip the remaining single ext
-      return name.slice(0, name.length - ce.length).replace(/\.[^.]+$/, "");
+      // 1. Strip compound ext (e.g. ".tiff.aux.xml" -> ".tiff")
+      const base = name.slice(0, name.length - ce.length);
+      
+      // 2. If what remains ends with a dot extension, strip that too
+      // (e.g. "file.tiff" -> "file")
+      return base.replace(/\.[^.]+$/, "");
     }
   }
   return name.replace(/\.[^.]+$/, "");

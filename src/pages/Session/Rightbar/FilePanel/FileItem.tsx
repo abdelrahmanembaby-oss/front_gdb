@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import { addLayer, removeLayer, selectLayerProgress, setIsExpanded } from "@/redux/slices/mapSlice";
@@ -9,9 +9,11 @@ import type { MapLayer } from "@/types/map.types";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import { useParams } from "react-router-dom";
 import api from "@/axios/Axios";
-import { addToast, Tooltip } from "@heroui/react";
+import { 
+  Tooltip
+} from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { classifyFile, getStem } from "@/utils/files";
+import { classifyFile } from "@/utils/files";
 import { queryKeys } from "@/utils/queryKeys";
 import { FileItemActions } from "./FileItemActions";
 import { AssetStatusBadge } from "./AssetStatusBadge";
@@ -27,6 +29,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   supportedFormats,
   isSelected,
 }) => {
+  const [isCopied, setIsCopied] = useState(false);
   const processingLikeStatuses = new Set(["processing", "pending_ingest", "scouting"]);
   const classification = useMemo(() => classifyFile(file.name, {
     kind: file.kind,
@@ -42,7 +45,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   const queryClient = useQueryClient();
   const { zoomToLayer } = useZoomToLayer();
   const { id: sessionId } = useParams<{ id: string }>();
-  const pendingAction = useSelector((state: RootState) => 
+  const pendingAction = useSelector((state: RootState) =>
     sessionId ? state.catalogUi.sessions[sessionId]?.pendingActions?.[file.asset_id] : null
   );
   const isAssigningCrs = pendingAction === "assign_crs";
@@ -71,9 +74,8 @@ const FileItemComponent: React.FC<FileItemProps> = ({
       if (!taskId || !sessionId) return;
       try {
         await api.post(`/tasks/${taskId}/stop`, {}, { params: { session_id: sessionId } });
-        addToast({ title: `Cancelled task`, color: "default" });
       } catch (err) {
-        addToast({ title: `Failed to cancel task`, color: "danger" });
+        console.error("Failed to cancel task", err);
       }
     },
     [layerProgress, sessionId]
@@ -84,7 +86,7 @@ const FileItemComponent: React.FC<FileItemProps> = ({
       if (layerProgress[file.asset_id]?.isProcessing) {
         await cancelTask(file.asset_id);
       }
-      dispatch(removeLayer({ name: file.name, assetId: file.asset_id, layerType }));
+      dispatch(removeLayer({ name: file.display_name || file.name, assetId: file.asset_id, layerType }));
     } else {
       if (layerType === LayerType.RASTER) {
         const queryKey = queryKeys.raster(file.asset_id, sessionId!);
@@ -93,17 +95,26 @@ const FileItemComponent: React.FC<FileItemProps> = ({
           await queryClient.invalidateQueries({ queryKey });
         }
       }
-      dispatch(addLayer({ name: file.name, assetId: file.asset_id, layerType }));
+      dispatch(addLayer({ name: file.display_name || file.name, assetId: file.asset_id, layerType }));
       dispatch(setIsExpanded(true));
     }
   };
 
   const handleZoomToLayer = () => {
     if (!isMapFile) return;
-    zoomToLayer({ layerType, assetId: file.asset_id, name: file.name, metadata: file.metadata });
+    zoomToLayer({ layerType, assetId: file.asset_id, name: file.display_name || file.name, metadata: file.metadata });
   };
 
-  const isLogical = !!file.is_logical;
+  const handleCopyName = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const nameToCopy = file.display_name || file.name;
+    navigator.clipboard.writeText(nameToCopy).then(() => {
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 1500);
+    });
+  };
+
   const isActionRequired = file.status === "action_required";
   const isProcessing = processingLikeStatuses.has(file.status || "");
   const isMappable = file.can_map === true;
@@ -116,22 +127,21 @@ const FileItemComponent: React.FC<FileItemProps> = ({
   };
 
   return (
-    <li 
-      className={`p-1.5 rounded-md relative border ${
-        isActionRequired
+    <li
+      className={`p-1.5 rounded-md relative border ${isActionRequired
           ? "bg-rose-50 border-rose-200"
           : isProcessing
             ? "bg-blue-50 border-blue-200"
-          : "bg-gray-50 border-transparent"
-      }`}
+            : "bg-gray-50 border-transparent"
+        }`}
     >
       <div className="flex justify-between items-center">
         <div className="flex items-center space-x-1.5 min-w-0">
           <div className="w-1" />
 
           {showEyeIcon && (
-            <Tooltip 
-              content={getMapDisabledReason()} 
+            <Tooltip
+              content={getMapDisabledReason()}
               isDisabled={isMappable}
               size="sm"
               delay={500}
@@ -139,32 +149,35 @@ const FileItemComponent: React.FC<FileItemProps> = ({
               <button
                 onClick={() => isMappable && toggleSelection(file)}
                 disabled={!isMappable}
-                className={`flex-shrink-0 transition-all ${
-                  isMappable 
-                    ? "cursor-pointer text-gray-500 hover:text-blue-600" 
+                className={`flex-shrink-0 transition-all ${isMappable
+                    ? "cursor-pointer text-gray-500 hover:text-blue-600"
                     : "cursor-not-allowed text-gray-300 opacity-40 grayscale"
-                }`}
+                  }`}
               >
                 {isSelected ? <FaEye size={13} /> : <FaEyeSlash size={13} />}
               </button>
             </Tooltip>
           )}
 
-          {!showEyeIcon && isLogical && (
-            <div className="w-[13px] h-[13px]" /> // Placeholder to maintain alignment
-          )}
-
           <div className="flex-shrink-0 ml-0.5">{getFileTypeIcon()}</div>
 
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1 min-w-0">
-              <span className="text-xs font-medium text-gray-800 truncate" title={file.name}>
-                {getStem(file.name)} {isLogical && file.kind === 'raster' && "🔗"}
-              </span>
+              <div
+                className="relative cursor-default min-w-0 overflow-hidden"
+                onContextMenu={handleCopyName}
+              >
+                <span
+                  className={`text-xs font-medium truncate block transition-colors ${isCopied ? "text-green-600" : "text-gray-800"}`}
+                  title={isCopied ? "Copied!" : "Right-click to copy name"}
+                >
+                  {isCopied ? "Copied!" : (file.display_name || file.name)}
+                </span>
+              </div>
               <AssetStatusBadge file={file} />
             </div>
             <div className="flex items-center text-[10px] text-gray-500 gap-1">
-              <span>{isLogical ? "Virtual" : file.size}</span>
+              <span>{file.size}</span>
               <span className="w-0.5 h-0.5 rounded-full bg-gray-400" />
               <span>{getTypeText()}</span>
             </div>

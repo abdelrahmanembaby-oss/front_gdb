@@ -6,7 +6,6 @@ import {
   selectIsExpanded,
   selectRasterLayers,
 } from "@/redux/slices/mapSlice";
-import { getBasename } from "@/utils/files";
 import { addToast } from "@heroui/react";
 import React from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -30,7 +29,7 @@ const RasterLayers = React.memo(() => {
           return;
         } else {
           addToast({
-            title: `Failed to prepare ${getBasename(layer.name)}`,
+            title: `Failed to prepare ${layer.name}`,
             color: "danger",
           });
         }
@@ -44,7 +43,6 @@ const RasterLayers = React.memo(() => {
       {rasterData.map((raster) => (
         <RasterLayer
           key={raster.assetId}
-          name={raster.assetId} // Keep unique ID as key
           assetId={raster.assetId}
           token={raster.token}
           tileBaseUrl={raster.tileBaseUrl}

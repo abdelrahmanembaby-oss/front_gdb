@@ -1,5 +1,4 @@
 import type { FileProgress } from "../types/upload.types";
-import { UPLOAD_WEIGHT } from "./uploadProgress";
 
 export const PROCESSING_LIKE_ASSET_STATUSES = new Set(["pending_ingest", "scouting", "processing"]);
 
@@ -37,8 +36,7 @@ export const normalizeAssetUploadStatus = (
 
 export const deriveRehydratedLoaded = (status: string | undefined, size: number): number => {
   const normalizedStatus = normalizeAssetUploadStatus(status);
-  if (["completed", "failed", "action_required"].includes(normalizedStatus)) return size;
-  if (normalizedStatus === "processing") return Math.round(size * UPLOAD_WEIGHT);
+  if (["completed", "failed", "action_required", "processing"].includes(normalizedStatus)) return size;
   return 0;
 };
 

@@ -5,7 +5,6 @@ import {
   DropdownItem,
   DropdownMenu,
   DropdownTrigger,
-  Spinner,
 } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/utils/queryKeys";
@@ -17,6 +16,7 @@ import {
   FaEyeSlash,
   FaMap,
   FaPen,
+  FaTable,
   FaTrash,
 } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
@@ -24,16 +24,23 @@ import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
 import {
   addLayer,
-  clearThematicLoading,
   removeLayer,
   selectSelectedLayers,
-  selectThematicIsLoading,
   setIsExpanded,
 } from "../../../../redux/slices/mapSlice";
 import { useZoomToLayer } from "@/hooks/useZoomToLayer";
 import type { MapConfig } from "../../../../types/map.types";
 import { LayerType } from "@/constants/layerTypes";
 import { useFilePanelContext } from "./FilePanelContext";
+
+const buildJoinDataQueryKey = (mapConfig: MapConfig) => [
+  "join-data",
+  mapConfig.asset_id,
+  mapConfig.column,
+  (mapConfig.map_type || mapConfig.legend?.type || "binned").toLowerCase(),
+  (mapConfig.normalize_mode || mapConfig.legend?.normalize_mode || "none").toLowerCase(),
+  mapConfig.normalize_by || mapConfig.legend?.normalize_by || null,
+] as const;
 
 interface MapConfigItemProps {
   mapConfig: MapConfig;
@@ -44,7 +51,7 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
   const selectedLayers = useSelector(selectSelectedLayers);
   const dispatch = useDispatch();
   const { zoomToLayer } = useZoomToLayer();
-  const { onRenameMap } = useFilePanelContext();
+  const { onRenameMap, onViewTableForMap } = useFilePanelContext();
   const queryClient = useQueryClient();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
@@ -52,9 +59,6 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
   const isSelected = selectedLayers.some(
     (l) => l.layerType === LayerType.THEMATIC && l.mapConfig?.id === mapConfig.id
   );
-
-  const mapId = String(mapConfig.id);
-  const isLoading = useSelector(selectThematicIsLoading(mapId));
 
   const handleToggle = async () => {
     const mapLayer = {
@@ -66,10 +70,9 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
     if (isSelected) {
       if (sessionId) {
         queryClient.cancelQueries({
-          queryKey: ["join-data", mapConfig.asset_id, mapConfig.column, mapId],
+          queryKey: buildJoinDataQueryKey(mapConfig),
         });
       }
-      dispatch(clearThematicLoading(mapId));
       dispatch(removeLayer(mapLayer));
     } else {
       const queryKey = ["thematic-tile", sessionId, mapConfig.id];
@@ -150,12 +153,9 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
                 >
                   {mapConfig.name}
                 </span>
-                {isLoading && <Spinner size="sm" className="shrink-0" />}
               </div>
               <div className="flex items-center text-[10px] text-gray-500 gap-1">
-                <span className="truncate">
-                  {isLoading ? "Setting up..." : "Thematic Map"}
-                </span>
+                <span className="truncate">Thematic Map</span>
               </div>
             </div>
           </div>
@@ -168,6 +168,14 @@ export const MapConfigItem: React.FC<MapConfigItemProps> = ({ mapConfig }) => {
                 </button>
               </DropdownTrigger>
               <DropdownMenu aria-label="Map actions">
+                <DropdownItem
+                  key={`${mapConfig.id}-view-table`}
+                  startContent={<FaTable size={13} />}
+                  onPress={() => onViewTableForMap(mapConfig)}
+                >
+                  View Table
+                </DropdownItem>
+
                 <DropdownItem
                   key={`${mapConfig.id}-zoom-layer`}
                   startContent={<FaCrosshairs size={13} />}

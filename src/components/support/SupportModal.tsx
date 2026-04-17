@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   Button,
   Input,
@@ -71,16 +71,6 @@ export default function SupportModal({ isOpen, onClose }: Props) {
     setFiles((prev) => prev.filter((_, index) => index !== indexToRemove));
   };
 
-  const selectedCategoryLabel = useMemo(
-    () => CATEGORY_OPTIONS.find((item) => item.key === category)?.label ?? "",
-    [category]
-  );
-
-  const selectedPriorityLabel = useMemo(
-    () => PRIORITY_OPTIONS.find((item) => item.key === priority)?.label ?? "",
-    [priority]
-  );
-
   const handleSubmit = async () => {
     if (!category || !subject.trim() || !message.trim()) {
       addToast({
@@ -130,51 +120,30 @@ export default function SupportModal({ isOpen, onClose }: Props) {
     <Modal
       isOpen={isOpen}
       onClose={handleClose}
-      size="3xl"
+      size="lg"
       hideCloseButton={false}
       scrollBehavior="inside"
-      classNames={{
-        base: "rounded-2xl",
-        header: "px-8 pt-8 pb-2",
-        body: "px-8 py-2",
-        footer: "px-8 pb-8 pt-4",
-        closeButton: "right-4 top-4",
-      }}
     >
-      <ModalContent>
+      <ModalContent className="p-2">
         <>
-          <ModalHeader className="flex flex-col gap-2">
-            <h2 className="text-3xl font-semibold text-foreground">
+          <ModalHeader className="flex flex-col gap-1">
+            <h2 className="text-xl font-semibold text-foreground">
               Support Request Form
             </h2>
-            <p className="text-sm leading-6 text-default-500 font-normal max-w-3xl">
+            <p className="text-xs text-default-500 font-normal">
               Fill in the required details below. Your support request will be
               submitted directly to the GriidAi support team.
             </p>
           </ModalHeader>
 
-          <ModalBody className="gap-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <ModalBody className="gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Select
                 label="Request Category *"
-                labelPlacement="outside"
                 placeholder="Select category"
                 selectedKeys={category ? [category] : []}
                 onSelectionChange={(keys) =>
                   setCategory((Array.from(keys)[0] as string) || "")
-                }
-                classNames={{
-                  trigger: "min-h-14 rounded-2xl",
-                  label:
-                    "text-xs font-semibold uppercase tracking-[0.18em] text-default-600",
-                  value: "text-base",
-                }}
-                renderValue={() =>
-                  selectedCategoryLabel ? (
-                    <span>{selectedCategoryLabel}</span>
-                  ) : (
-                    <span className="text-default-400">Select category</span>
-                  )
                 }
               >
                 {CATEGORY_OPTIONS.map((option) => (
@@ -183,25 +152,11 @@ export default function SupportModal({ isOpen, onClose }: Props) {
               </Select>
 
               <Select
-                label="Priority Level"
-                labelPlacement="outside"
+                label="Priority Level (Optional)"
                 placeholder="Select priority"
                 selectedKeys={priority ? [priority] : []}
                 onSelectionChange={(keys) =>
                   setPriority((Array.from(keys)[0] as string) || "")
-                }
-                classNames={{
-                  trigger: "min-h-14 rounded-2xl",
-                  label:
-                    "text-xs font-semibold uppercase tracking-[0.18em] text-default-600",
-                  value: "text-base",
-                }}
-                renderValue={() =>
-                  selectedPriorityLabel ? (
-                    <span>{selectedPriorityLabel}</span>
-                  ) : (
-                    <span className="text-default-400">Select priority</span>
-                  )
                 }
               >
                 {PRIORITY_OPTIONS.map((option) => (
@@ -212,41 +167,27 @@ export default function SupportModal({ isOpen, onClose }: Props) {
 
             <Input
               label="Subject *"
-              labelPlacement="outside"
               placeholder="Quick summary of the issue"
               value={subject}
               onValueChange={setSubject}
-              classNames={{
-                inputWrapper: "min-h-14 rounded-2xl",
-                label:
-                  "text-xs font-semibold uppercase tracking-[0.18em] text-default-600",
-                input: "text-base",
-              }}
             />
 
             <Textarea
               label="Message *"
-              labelPlacement="outside"
               placeholder="Describe the issue in detail..."
-              minRows={6}
+              minRows={4}
               value={message}
               onValueChange={setMessage}
-              classNames={{
-                inputWrapper: "rounded-2xl",
-                label:
-                  "text-xs font-semibold uppercase tracking-[0.18em] text-default-600",
-                input: "text-base",
-              }}
             />
 
-            <div className="flex flex-col gap-3">
-              <span className="text-xs font-semibold uppercase tracking-[0.18em] text-default-600">
-                Attachments
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium text-default-700">
+                Attachments (Optional)
               </span>
 
-              <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-default-200 bg-default-50 px-4 py-3 transition hover:bg-default-100">
-                <FiPaperclip className="text-default-500" size={18} />
-                <span className="text-base text-default-700">
+              <label className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-default-200 bg-default-50 px-3 py-2 transition hover:bg-default-100">
+                <FiPaperclip className="text-default-500" size={16} />
+                <span className="text-sm text-default-600">
                   Choose attachments
                 </span>
                 <input
@@ -280,10 +221,9 @@ export default function SupportModal({ isOpen, onClose }: Props) {
             </div>
           </ModalBody>
 
-          <ModalFooter className="justify-end gap-3">
+          <ModalFooter className="justify-end gap-2">
             <Button
               variant="flat"
-              className="min-w-28 rounded-2xl px-6"
               onPress={handleClose}
               isDisabled={loading}
             >
@@ -292,7 +232,7 @@ export default function SupportModal({ isOpen, onClose }: Props) {
 
             <Button
               color="primary"
-              className="min-w-32 rounded-2xl px-6"
+              className="bg-[#2C798C] text-white"
               isLoading={loading}
               onPress={handleSubmit}
             >

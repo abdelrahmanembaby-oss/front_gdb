@@ -112,7 +112,9 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const onStreamComplete = useCallback((targetSessionId: string) => {
     touchSession(targetSessionId);
-    queryClient.invalidateQueries({ queryKey: queryKeys.agentMessages(targetSessionId) });
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.agentMessages(targetSessionId),
+    });
     queryClient.invalidateQueries({
       predicate: (query) => {
         const key = query.queryKey as Array<string>;
@@ -129,12 +131,6 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     (targetSessionId: string) => messagesBySessionRef.current[targetSessionId] || [],
     []
   );
-  const getSessionName = useCallback(
-    (targetSessionId: string) =>
-      sessions?.find((s) => s.session_id === targetSessionId)?.name,
-    [sessions]
-  );
-
   const {
     streamResponse,
     isStreaming,
@@ -145,7 +141,6 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     updateSessionMessages,
     getSessionMessages,
     getCurrentSessionId,
-    getSessionName,
     onComplete: onStreamComplete,
   });
 
@@ -208,7 +203,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (currentSessionIdRef.current !== sessionId) {
       currentSessionIdRef.current = sessionId;
       if (sessionId) touchSession(sessionId);
-      dispatch(setIsExpanded(false));
+      // dispatch(setIsExpanded(false)); // Removed: Don't force-close the map on session switch
       dispatch(clearLayers());
     }
     evictInactiveSessions();
@@ -225,6 +220,20 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
         if (existingMessages && existingMessages.length > initialMessages.length) {
           return prev;
+        }
+
+        // Don't replace if the most recent local AI message isn't in the server
+        // response yet — this means the server hasn't committed it (race condition
+        // between DB write and React Query refetch). Keeping local state prevents
+        // the streamed response from disappearing until the next natural refetch.
+        if (existingMessages?.length) {
+          const lastMsg = existingMessages[existingMessages.length - 1];
+          if (
+            lastMsg.type === "ai" &&
+            !initialMessages.some((m) => m.id === lastMsg.id)
+          ) {
+            return prev;
+          }
         }
 
         return { ...prev, [sessionId]: initialMessages };

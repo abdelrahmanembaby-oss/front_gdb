@@ -1,8 +1,7 @@
-import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/utils/queryKeys";
 import React, { useEffect, useRef, useState } from "react";
-import { FiX, FiPaperclip, FiAlertCircle } from "react-icons/fi";
+import { FiX, FiUploadCloud } from "react-icons/fi";
 import { useParams, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import api from "../../../../axios/Axios";
@@ -11,7 +10,6 @@ import { usePublicConfig } from "../../../../hooks/usePublicConfig";
 import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { useUploadGrouping } from "../../../../hooks/useUploadGrouping";
 import { cancelUpload, clearUploadSession, isSessionUploading, rehydrateUploadSession } from "../../../../redux/slices/uploadThunks";
-import type { SessionFile } from "../../../../types/session.types";
 import { type UploadPanelProps } from "../../../../types/upload.types";
 import { type RootState } from "../../../../redux/store";
 import { setActivePanel } from "../../../../redux/slices/sessionSlice";
@@ -29,21 +27,11 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const latestPhaseRef = useRef<string>("idle");
 
   const supportedFormatsQuery = useSupportedFormats();
-  const supportedFormats = supportedFormatsQuery.data || {};
-
   const { data: publicConfig } = usePublicConfig();
-
-  const { data: existingFiles = [] } = useQuery<SessionFile[]>({
-    queryKey: queryKeys.catalogFiles(sessionId!),
-    queryFn: async () => {
-      if (!sessionId) return [];
-      const res = await api.get("/files", {
-        params: { session_id: sessionId, include_action_required: true, include_processing: true },
-      });
-      return res.data.files || [];
-    },
-    enabled: isAuthenticated && !!sessionId,
-  });
+  const supportedFormats =
+    publicConfig?.supported_formats ||
+    supportedFormatsQuery.data ||
+    {};
 
   const { data: storageUsage } = useQuery({
     queryKey: queryKeys.storageUsage(),
@@ -65,7 +53,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
 
   const [selectedFormat, setSelectedFormat] = useState<string>(uploadState?.selectedFormat ?? "");
   const [primaryExt, setPrimaryExt] = useState<string>(uploadState?.primaryExt ?? "");
-  const [requiredFiles, setRequiredFiles] = useState<string[]>([]);
 
   useEffect(() => {
     latestSessionIdRef.current = sessionId;
@@ -97,31 +84,18 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     }
   }, [uploadState?.selectedFormat, selectedFormat]);
 
-  useEffect(() => {
-    if (selectedFormat && supportedFormats[selectedFormat]) {
-      const cfg = supportedFormats[selectedFormat];
-      const required = cfg.alternatePrimaryExts?.length
-        ? cfg.required
-        : [cfg.primaryExt, ...cfg.required];
-      setRequiredFiles(required);
-    }
-  }, [selectedFormat, supportedFormats]);
-
   const {
     files,
     setFiles,
+    preflightGroups,
     incompleteGroups,
     failedDetails,
-    completedGroupNames,
     missingExts,
     clearFiles,
+    removeFile,
     startUploadProcess,
-    showRenameModal,
-    setShowRenameModal,
-    renameMessages,
-    confirmRenameUpload,
     isAnalyzing,
-  } = useUploadGrouping(sessionId, selectedFormat, supportedFormats, existingFiles, primaryExt, requiredFiles);
+  } = useUploadGrouping(sessionId, selectedFormat, supportedFormats, primaryExt);
 
   const [uploadValidationError, setUploadValidationError] = useState<string | null>(null);
 
@@ -179,29 +153,34 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     const cfg = supportedFormats[format];
     if (cfg) {
       setPrimaryExt(cfg.primaryExt);
-      const required = cfg.alternatePrimaryExts?.length ? cfg.required : [cfg.primaryExt, ...cfg.required];
-      setRequiredFiles(required);
     } else {
       setPrimaryExt("");
-      setRequiredFiles([]);
     }
     clearFiles();
   };
 
   const handleUpload = () => {
+    console.log("[UploadPanel] handleUpload clicked", {
+      selectedFormat,
+      fileCount: files.length,
+      groupCount: preflightGroups.length,
+    });
     setUploadValidationError(null);
-    const result = startUploadProcess(onFilesUploaded, supportedFormats);
+    const result = startUploadProcess(onFilesUploaded, supportedFormats, preflightGroups);
+    console.log("[UploadPanel] startUploadProcess result", result);
     if (result === "validation_failed") {
-      setUploadValidationError("Selected file(s) don't match the required format. Check the file type and try again.");
+      setUploadValidationError("Some file sets are incomplete. Add the missing files and try again.");
     }
   };
 
   const getUploadButtonConfig = () => {
     const isActuallyUploading = sessionId ? isSessionUploading(sessionId) : false;
+    const hasMissingFiles = incompleteGroups.length > 0 || missingExts.length > 0;
     if (phase === "uploading" && isActuallyUploading) return { label: "Uploading...", disabled: true };
     if (phase === "processing") return { label: "Finishing Upload...", disabled: true };
     if (phase === "action_required") return { label: "Needs CRS", disabled: true };
     if (isAnalyzing) return { label: "Analyzing...", disabled: true };
+    if (hasMissingFiles && phase === "idle") return { label: "Add missing files", disabled: true };
     if (isFileSizeExceeded && phase === "idle") return { label: "File Too Large", disabled: true };
     if (isPreflightQuotaExceeded && phase === "idle") return { label: "Quota Exceeded", disabled: true };
     if (files.length === 0 && phase === "idle") return { label: "Upload", disabled: true };
@@ -213,7 +192,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
     <div className="w-80 h-full bg-white shadow-sm flex flex-col font-sans">
       <div className="flex justify-between items-center py-4 px-5 bg-white border-b border-gray-100">
         <div className="flex items-center gap-2">
-          <FiPaperclip className="text-gray-600" size={18} />
+          <FiUploadCloud className="text-gray-600" size={18} />
           <h2 className="font-semibold text-gray-800 text-base">Upload Datasets</h2>
         </div>
         <button
@@ -251,7 +230,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             missingExts={missingExts}
             incompleteGroups={incompleteGroups}
             failedDetails={failedDetails}
-            completedGroupNames={completedGroupNames}
             isPreflightQuotaExceeded={isPreflightQuotaExceeded}
             isFileSizeExceeded={isFileSizeExceeded}
             maxFileSizeBytes={maxFileSizeBytes}
@@ -261,7 +239,19 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             buttonConfig={buttonConfig}
             isAnalyzing={isAnalyzing}
             onFormatChange={handleFormatSelect}
-            onFilesChange={(f) => { setUploadValidationError(null); setFiles(f); }}
+            onFilesChange={(newFiles) => {
+              setUploadValidationError(null);
+              setFiles((prev) => {
+                const combined = [...prev];
+                newFiles.forEach((nf) => {
+                  if (!combined.some((f) => f.name === nf.name)) {
+                    combined.push(nf);
+                  }
+                });
+                return combined;
+              });
+            }}
+            onRemoveFile={removeFile}
             onUpload={handleUpload}
           />
         )}
@@ -272,6 +262,9 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             uploadPct={uploadPct}
             processingPct={processingPct}
             fileProgresses={fileProgresses}
+            taskProgresses={uploadState?.taskProgresses}
+            taskStatuses={uploadState?.taskStatuses}
+            taskMeta={uploadState?.taskMeta}
             isResuming={isResuming}
             fileCount={files.length}
             buttonLabel={buttonConfig.label}
@@ -283,43 +276,6 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
         )}
       </div>
 
-      <Modal size="md" isOpen={showRenameModal} onClose={() => setShowRenameModal(false)} scrollBehavior="inside">
-        <ModalContent className="w-full">
-          <ModalHeader className="pb-2">
-            <div className="flex items-center gap-2">
-              <FiAlertCircle className="text-amber-500" size={20} />
-              <h3 className="text-base font-semibold text-gray-800">Files will be renamed</h3>
-            </div>
-          </ModalHeader>
-          <ModalBody className="py-3">
-            <p className="text-sm text-gray-600 mb-3">
-              These files already exist in your session and will be uploaded with new names:
-            </p>
-            <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 max-h-48 overflow-y-auto">
-              <ul className="space-y-2">
-                {renameMessages.map((msg, idx) => (
-                  <li key={idx} className="text-sm text-gray-700 flex items-start gap-2">
-                    <span className="text-gray-400 mt-0.5">→</span>
-                    <span className="break-all">{msg}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </ModalBody>
-          <ModalFooter className="pt-2 gap-2">
-            <Button variant="light" onPress={() => setShowRenameModal(false)} className="text-gray-600">
-              Cancel
-            </Button>
-            <Button
-              color="primary"
-              onPress={() => confirmRenameUpload(onFilesUploaded, supportedFormats)}
-              className="bg-gray-900 hover:bg-gray-800"
-            >
-              Upload with new names
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
     </div>
   );
 };

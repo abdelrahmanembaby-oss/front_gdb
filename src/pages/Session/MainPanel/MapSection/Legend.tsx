@@ -4,8 +4,7 @@ import {
   selectSelectedLayers,
   selectVectorLayersMetadata,
 } from "@/redux/slices/mapSlice";
-import { getColorForLayer } from "@/utils/colors";
-import { getBasename } from "@/utils/files";
+import { getColorForLayerId } from "@/utils/colors";
 import { resolveGeometryType } from "@/utils/mapUtils";
 import { useState } from "react";
 import { FaChevronDown, FaChevronUp } from "react-icons/fa";
@@ -28,6 +27,28 @@ const Legend: React.FC = () => {
     if (!Array.isArray(color) || color.length < 3) return null;
     const [r, g, b, a = 255] = color;
     return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, a / 255))})`;
+  };
+
+  const applyOpacity = (color: string, opacity: number) => {
+    if (!color) return "transparent";
+    const hex = color.trim();
+    if (hex.startsWith("#")) {
+      const raw = hex.slice(1);
+      const expanded = raw.length === 3
+        ? raw.split("").map(c => c + c).join("")
+        : raw.length === 4
+        ? raw.split("").map(c => c + c).join("")
+        : raw;
+      if (expanded.length === 6 || expanded.length === 8) {
+        const r = parseInt(expanded.slice(0, 2), 16);
+        const g = parseInt(expanded.slice(2, 4), 16);
+        const b = parseInt(expanded.slice(4, 6), 16);
+        const aFromHex = expanded.length === 8 ? parseInt(expanded.slice(6, 8), 16) / 255 : 1;
+        const a = Math.max(0, Math.min(1, opacity * aFromHex));
+        return `rgba(${r}, ${g}, ${b}, ${a})`;
+      }
+    }
+    return color;
   };
 
   const buildRasterLegendItems = (colormap: any) => {
@@ -57,12 +78,14 @@ const Legend: React.FC = () => {
   };
 
   const vectorItems = selectedLayers
+    .map((l, originalIndex) => ({ ...l, originalIndex }))
     .filter((l) => l.layerType === LayerType.VECTOR && l.assetId)
     .map((l) => ({
       name: l.name,
       assetId: l.assetId!,
-      assetName: getBasename(l.name),
-      displayName: getBasename(l.name),
+      assetName: l.name,
+      displayName: l.name,
+      originalIndex: l.originalIndex,
     }));
 
   const rasterItems = selectedLayers
@@ -77,7 +100,7 @@ const Legend: React.FC = () => {
   const rasterLegendItems = rasterData.map((r) => ({
     name: r.name,
     assetId: r.assetId,
-    assetName: getBasename(r.name),
+    assetName: r.name,
     metadata: r.metadata,
   }));
 
@@ -86,7 +109,7 @@ const Legend: React.FC = () => {
     .map((l) => ({
       name: l.name,
       assetId: l.assetId || l.mapConfig?.id,
-      assetName: l.mapConfig?.name || getBasename(l.name),
+      assetName: l.mapConfig?.name || l.name,
       mapConfig: l.mapConfig
     }));
 
@@ -120,10 +143,7 @@ const Legend: React.FC = () => {
       >
         {/* Vector Layers */}
         {vectorItems.map((v) => {
-          const colorIndex = selectedLayers.findIndex(
-            (l) => l.assetId === v.assetId
-          );
-          const defaultColor = getColorForLayer(colorIndex);
+          const defaultColor = getColorForLayerId(v.assetId, v.originalIndex);
           const customStyle = layerStyles[v.assetId] || {};
           const firstMeta = (vectorLayersMetadata[v.assetId] || [])[0];
           const geometryType = firstMeta ? resolveGeometryType(firstMeta) : "";
@@ -135,13 +155,45 @@ const Legend: React.FC = () => {
             : isLineOnly
             ? (customStyle.strokeColor || baseColor)
             : baseColor;
+          const showFill = customStyle.showFill !== undefined ? customStyle.showFill : true;
+          const showStroke = customStyle.showStroke !== undefined ? customStyle.showStroke : true;
+          const showMarkers = customStyle.showMarkers !== undefined ? customStyle.showMarkers : true;
+          const fillOpacity = customStyle.fillOpacity !== undefined ? customStyle.fillOpacity : 0.4;
+          const markerOpacity = customStyle.markerOpacity !== undefined ? customStyle.markerOpacity : 1;
+          const strokeWidth = customStyle.strokeWidth !== undefined ? customStyle.strokeWidth : 1;
+          const strokeColor = customStyle.strokeColor || baseColor;
+          const borderWidth = showStroke ? Math.max(1, Math.min(2, Math.round(strokeWidth))) : 0;
+          const borderStyle = borderWidth > 0 ? `${borderWidth}px solid ${strokeColor}` : "none";
+          const previewFill = showFill ? applyOpacity(fillColor, fillOpacity) : "transparent";
+          const previewMarker = showMarkers ? applyOpacity(customStyle.markerColor || baseColor, markerOpacity) : "transparent";
 
           return (
             <div key={`vector-${v.assetId}`} className="mb-1.5 flex items-center justify-between gap-1.5 group">
               <div className="flex items-center gap-1.5 min-w-0">
                 <div
-                  className="w-3 h-3 inline-block flex-shrink-0 rounded-sm shadow-sm border border-gray-200"
-                  style={{ backgroundColor: fillColor }}
+                  className={`inline-block flex-shrink-0 shadow-sm ${isPoint ? "rounded-full" : "rounded-sm"}`}
+                  style={
+                    isLineOnly
+                      ? {
+                          width: 14,
+                          height: 2,
+                          backgroundColor: showStroke ? strokeColor : "transparent",
+                          borderRadius: 2,
+                        }
+                      : isPoint
+                      ? {
+                          width: 10,
+                          height: 10,
+                          backgroundColor: previewMarker,
+                          border: borderStyle,
+                        }
+                      : {
+                          width: 12,
+                          height: 12,
+                          backgroundColor: previewFill,
+                          border: borderStyle,
+                        }
+                  }
                 />
                 <div
                   className="font-medium text-[11px] truncate"
@@ -163,12 +215,6 @@ const Legend: React.FC = () => {
 
         {/* Raster Layers */}
         {rasterLegendItems.map((r) => {
-          const visuals = r.metadata?.visuals ?? null;
-          const legendItems = buildRasterLegendItems(visuals?.colormap);
-          const legendKey = `raster-${r.assetId}`;
-          const isExpanded = expandedLegends[legendKey] === true;
-          const visibleItems = isExpanded ? legendItems : legendItems.slice(0, 6);
-          const canToggleLegend = legendItems.length > 6;
           return (
             <div key={`raster-${r.assetId}`} className="mb-2">
               <div className="flex items-center gap-1.5">
@@ -184,33 +230,6 @@ const Legend: React.FC = () => {
                   {r.assetName}
                 </div>
               </div>
-              {legendItems.length > 0 && (
-                <div className="mt-1 ml-4">
-                  {visibleItems.map((item) => (
-                    <div key={item.key} className="flex items-center mb-1 gap-1.5">
-                      <span
-                        className="w-3 h-3 inline-block"
-                        style={{ backgroundColor: item.color }}
-                      />
-                      <span className="text-xs truncate">{item.label}</span>
-                    </div>
-                  ))}
-                  {canToggleLegend && (
-                    <button
-                      type="button"
-                      className="text-[10px] text-blue-600 hover:text-blue-700 font-semibold mt-1"
-                      onClick={() =>
-                        setExpandedLegends((prev) => ({
-                          ...prev,
-                          [legendKey]: !prev[legendKey],
-                        }))
-                      }
-                    >
-                      {isExpanded ? "Collapse" : `Show all (${legendItems.length})`}
-                    </button>
-                  )}
-                </div>
-              )}
             </div>
           );
         })}

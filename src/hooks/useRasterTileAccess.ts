@@ -9,6 +9,7 @@ export interface RasterAccess {
   token: string;
   tileBaseUrl: string;
   metadata?: any;
+  renderContract?: any;
 }
 
 export const useRasterTileAccess = (sessionId?: string) => {
@@ -35,7 +36,11 @@ export const useRasterTileAccess = (sessionId?: string) => {
           assetId: assetId,
           token: res.data.token as string,
           tileBaseUrl: res.data.url as string,
-          metadata: res.data.metadata,
+          metadata: {
+            ...(res.data.metadata || {}),
+            render_contract: res.data.render_contract || res.data.metadata?.render_contract || null,
+          },
+          renderContract: res.data.render_contract || res.data.metadata?.render_contract || null,
         };
         queryClient.setQueryData(queryKeys.raster(assetId, sessionId!), access);
         return access;

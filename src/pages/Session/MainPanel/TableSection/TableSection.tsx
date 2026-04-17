@@ -2,7 +2,7 @@ import React from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toggleTable } from "@/redux/slices/mapSlice";
 import { FiX } from "react-icons/fi";
-import { Button } from "@heroui/react";
+import { Button, Skeleton } from "@heroui/react";
 
 import { selectActivePanel } from "@/redux/slices/sessionSlice";
 
@@ -10,11 +10,13 @@ const TableDrawer = React.lazy(() => import("./TableDrawer"));
 
 interface TableSectionProps {
   isTableExpanded: boolean;
+  shouldRenderTable: boolean;
   handleMouseDown: (e: React.MouseEvent) => void;
 }
 
 export const TableSection: React.FC<TableSectionProps> = ({
   isTableExpanded,
+  shouldRenderTable,
   handleMouseDown,
 }) => {
   const dispatch = useDispatch();
@@ -32,7 +34,8 @@ export const TableSection: React.FC<TableSectionProps> = ({
           height: isTableExpanded ? `var(--table-panel-height, 40%)` : "0%",
           transition: `var(--drawer-transition, height 0.2s ease-in-out, right 0.2s ease-in-out)`,
           overflow: "hidden",
-          visibility: isTableExpanded ? "visible" : "hidden",
+          // Stay visible for the full close animation before hiding
+          visibility: isTableExpanded || shouldRenderTable ? "visible" : "hidden",
         }}
       >
         {isTableExpanded && (
@@ -47,14 +50,23 @@ export const TableSection: React.FC<TableSectionProps> = ({
           </div>
         )}
 
-        {isTableExpanded && (
+        {shouldRenderTable && (
           <React.Suspense
-            fallback={<div className="w-full h-full bg-gray-100 animate-pulse" />}
+            fallback={
+              <div className="h-full w-full bg-white flex flex-col overflow-hidden">
+                <div className="flex-shrink-0 h-9 flex items-center bg-slate-50 border-b border-slate-200 px-4" />
+                <div className="flex-1 flex flex-col p-6 space-y-4">
+                  <Skeleton className="h-6 w-1/3 rounded-md bg-slate-100" />
+                  <Skeleton className="h-4 w-full rounded-md bg-slate-100" />
+                  <Skeleton className="h-4 w-5/6 rounded-md bg-slate-100" />
+                </div>
+              </div>
+            }
           >
             <TableDrawer />
           </React.Suspense>
         )}
-        
+
         {/* Close Button overlaying the drawer content */}
         {isTableExpanded && (
           <Button

@@ -77,7 +77,7 @@ export interface DevUser {
   last_name?: string | null;
   is_active: boolean;
   created_at?: string | null;
-  last_login_at?: string | null;
+  last_active_at?: string | null;
   roles: string[];
 }
 
@@ -248,6 +248,7 @@ export interface LLMUsageSessionPromptsResponse {
 export type TaskDetails = {
   task_id: string; // UUIDv7
   name: string;
+  display_name?: string | null;
   description: string;
   status: string;
   failure_code?: string | null;
@@ -259,6 +260,16 @@ export type TaskDetails = {
   executor?: string | null;
   progress_message?: string | null;
   progress_percent?: number | null;
+  total_steps?: number | null;
+  completed_steps?: number | null;
+  inline_steps?: Array<{
+    step_id: string;
+    step_name: string;
+    status: "pending" | "progress" | "success" | "failure";
+    message: string;
+    percent?: number | null;
+    order: number;
+  }>;
   toolcall_id?: string;
   parent_id?: string | null;
   tool_type?: 'tool' | 'workflow';
@@ -481,6 +492,9 @@ export interface JobPerformanceReportItem {
     name: string;
     args: Record<string, any>;
   } | null;
+
+  task_message?: string | null;
+  task_result?: Record<string, any> | string | null;
 
   // Data Footprint (Legacy compat / derived)
   bytes_processed?: number | null;

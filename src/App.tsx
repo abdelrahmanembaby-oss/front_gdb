@@ -21,6 +21,9 @@ const AdminDashboardUserUsage = lazy(
 const AdminDashboardUserManagement = lazy(
   () => import("./pages/AdminDashboard/UserManagement")
 );
+const AdminDashboardOnboarding = lazy(
+  () => import("./pages/AdminDashboard/Onboarding")
+);
 const AdminDashboardPrompts = lazy(
   () => import("./pages/AdminDashboard/Prompts")
 );
@@ -32,7 +35,7 @@ const GenerateTool = lazy(() => import("./pages/GenerateTool"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const AuthCallback = lazy(() => import("./pages/AuthCallback"));
 const Profile = lazy(() => import("./pages/Profile"));
-const Referrals = lazy(() => import("./pages/Referrals"));
+// const Referrals = lazy(() => import("./pages/Referrals"));
 const Signup = lazy(() => import("./pages/Signup"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -68,14 +71,14 @@ const App = () => {
               </ProtectedRoute>
             }
           />
-          <Route
+          {/* <Route
             path="/referrals"
             element={
               <ProtectedRoute>
                 <Referrals />
               </ProtectedRoute>
             }
-          />
+          /> */}
           <Route path="/session" element={<Navigate to="/" replace />} />
           <Route
             path="/session/:id"
@@ -188,6 +191,14 @@ const App = () => {
             element={
               <ProtectedRoute allowedRoles={["super_admin"]}>
                 <AdminDashboardUserManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admindashboard/onboarding"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
+                <AdminDashboardOnboarding />
               </ProtectedRoute>
             }
           />

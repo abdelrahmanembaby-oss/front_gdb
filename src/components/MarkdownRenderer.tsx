@@ -45,6 +45,15 @@ export function MarkdownRenderer({ children }: MarkdownRendererProps) {
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeRaw]}
         components={{
+          table({ node, children, ...props }: any) {
+            return (
+              <div className="overflow-x-auto w-full my-2 rounded-[0.6rem] border border-[#e5e7eb]">
+                <table className="border-collapse text-[0.92rem] bg-white" {...props}>
+                  {children}
+                </table>
+              </div>
+            );
+          },
           a({ node, children, ...props }: any) {
             return (
               <a 

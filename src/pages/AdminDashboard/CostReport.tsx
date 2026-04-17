@@ -15,7 +15,7 @@ import {
 
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FaChevronRight, FaChevronDown } from "react-icons/fa";
+import { FaChevronRight, FaChevronDown, FaHome, FaArrowLeft } from "react-icons/fa";
 import {
   HiOutlineCloudUpload,
   HiOutlineCog,
@@ -522,13 +522,35 @@ export default function UserHierarchyReport() {
       <div className="max-w-5xl mx-auto space-y-5">
         {/* ── Page header ── */}
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              Job Cost Report
-            </h1>
-            <p className="text-sm text-slate-400 mt-0.5">
-              Breakdown by user, service, and session
-            </p>
+          <div className="flex items-start gap-4">
+            <div className="flex items-center gap-2">
+              <Button
+                startContent={<FaHome />}
+                onPress={() => navigate("/")}
+                variant="flat"
+                size="sm"
+                className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+              >
+                Home
+              </Button>
+              <Button
+                startContent={<FaArrowLeft />}
+                onPress={() => navigate("/admindashboard")}
+                variant="flat"
+                size="sm"
+                className="bg-white shadow-sm border border-slate-200 hover:border-slate-300 transition-all"
+              >
+                Back to Dashboard
+              </Button>
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+                Job Cost Report
+              </h1>
+              <p className="text-sm text-slate-400 mt-0.5">
+                Breakdown by user, service, and session
+              </p>
+            </div>
           </div>
           {!isLoading && users.length > 0 && (
             <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-sm">
