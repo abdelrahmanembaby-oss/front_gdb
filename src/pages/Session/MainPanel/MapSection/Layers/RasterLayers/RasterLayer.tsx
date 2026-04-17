@@ -1,10 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Layer, Source, useMap } from "@vis.gl/react-maplibre";
 import { useEffect, useMemo, useRef, type FC } from "react";
-import { useParams } from "react-router-dom";
 
 interface RasterLayerProps {
-  name: string;
   assetId: string;
   token: string;
   tileBaseUrl: string;
@@ -12,24 +10,13 @@ interface RasterLayerProps {
   metadata?: any;
 }
 
-const isRGBImage = (colorinterp: string[]): boolean =>
-  colorinterp.length >= 3 &&
-  colorinterp[0] === "red" &&
-  colorinterp[1] === "green" &&
-  colorinterp[2] === "blue";
-
-const isPaletteImage = (colorinterp: string[]): boolean =>
-  colorinterp.some(ci => ci.toLowerCase() === "palette");
-
 const RasterLayer: FC<RasterLayerProps> = ({
-  name,
   assetId,
   token,
   tileBaseUrl,
   fitOnLoad = false,
   metadata,
 }) => {
-  const { id: sessionId } = useParams<{ id: string }>();
   const safeId = useMemo(() => assetId.replace(/[^a-zA-Z0-9_-]/g, "_"), [assetId]);
   const baseUrl = useMemo(() => tileBaseUrl.replace(/\/$/, ""), [tileBaseUrl]);
   // tileBaseUrl ends with /tiles/WebMercatorQuad — strip it to get the TiTiler asset root for /statistics
@@ -37,13 +24,13 @@ const RasterLayer: FC<RasterLayerProps> = ({
 
   const { current: map } = useMap();
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const renderContract = metadata?.render_contract ?? null;
 
   // Transform consolidated backend metadata → cogInfo shape
   const cogInfo = useMemo(() => {
     if (!metadata) return null;
 
     const rasterFacts = metadata.raster_facts ?? {};
-    const bands = metadata.bands ?? [];
 
     // We favor the unified fields provided by the backend's consolidation
     return {
@@ -51,46 +38,17 @@ const RasterLayer: FC<RasterLayerProps> = ({
       count: rasterFacts.bands_count as number,
       dtype: rasterFacts.dtype || "uint8",
       nodata_value: rasterFacts.nodata ?? null,
-      colorinterp: bands.map((b: any) =>
-        (b.colorInterpretation ?? "").toLowerCase()
-      ),
     };
   }, [metadata]);
 
   const bounds = cogInfo?.bbox ?? null;
-  const isSingleBand = cogInfo?.count === 1;
-  const isRGB = cogInfo ? isRGBImage(cogInfo.colorinterp) : false;
-  const isPalette = cogInfo ? isPaletteImage(cogInfo.colorinterp) : false;
-
-  const visuals = metadata?.visuals ?? null;
-  const defColormap = visuals?.colormap ?? null;
-  const isDiscreteColormap = useMemo(() => {
-    if (!defColormap) return false;
-    if (typeof defColormap === "string") return false;
-    return true;
-  }, [defColormap]);
-
-  // Fetch stats for ALL non-discrete, non-palette rasters that need rescale.
-  // This covers: plain COGs and unified backend-rendered views.
-  const narrowUint8Range = useMemo(() => {
-    if (!isSingleBand || cogInfo?.dtype !== "uint8") return false;
-    const band = metadata?.bands?.find((b: any) => b.band === 1 || b.index === 1);
-    if (!band) return false;
-    
-    // Trust flattened band stats provided by standardized backend
-    const min = band.min;
-    const max = band.max;
-    if (min == null || max == null) return false;
-    return (max - min) < 20;
-  }, [isSingleBand, cogInfo, metadata]);
-
-  const needsRescale = !isDiscreteColormap && !isPalette && (
-    cogInfo?.dtype !== "uint8" || narrowUint8Range
-  );
+  const renderType = (renderContract?.render_type || "").toLowerCase();
+  const needsRescale = renderContract?.needs_statistics === true;
+  const shouldUseStats = renderType === "continuous" && needsRescale;
 
   const { data: exprStats, isError: statsError } = useQuery({
     queryKey: ["tile-statistics", statsBaseUrl, assetId, metadata?.titiler_params],
-    enabled: needsRescale && !!statsBaseUrl && !!token,
+    enabled: shouldUseStats && !!statsBaseUrl && !!token,
     staleTime: Infinity,
     retry: 1,
     queryFn: async () => {
@@ -141,14 +99,17 @@ const RasterLayer: FC<RasterLayerProps> = ({
   const tileUrl = useMemo(() => {
     if (!cogInfo || !baseUrl || !token) return null;
 
-    if (needsRescale && !singleBandRescale && !statsError) {
+    if (shouldUseStats && !singleBandRescale && !statsError) {
       return null;
     }
 
     const parts: string[] = [];
     if (metadata?.titiler_params) parts.push(metadata.titiler_params);
-    if (!isDiscreteColormap && !isPalette) {
-      const isMultiBand = (cogInfo?.count ?? 0) > 1 || (bandStatsList?.length ?? 0) > 1;
+    if (shouldUseStats) {
+      // isMultiBand is based on how many bands the stats response covered (i.e. how
+      // many bands are actually being rendered), not the total band count of the file.
+      // A 2-band file with bidx=[1] returns 1 band of stats → single-band rescale.
+      const isMultiBand = (bandStatsList?.length ?? 0) > 1;
       if (isMultiBand && rgbRescaleList?.length) {
         rgbRescaleList.forEach(r => parts.push(`rescale=${encodeURIComponent(r)}`));
       } else if (singleBandRescale) {
@@ -161,7 +122,7 @@ const RasterLayer: FC<RasterLayerProps> = ({
     const finalQuery = queryString ? `${queryString}&${apiKeyParam}` : apiKeyParam;
 
     return `${baseUrl}/{z}/{x}/{y}.png${finalQuery ? `?${finalQuery}` : ""}`;
-  }, [cogInfo, baseUrl, token, metadata, needsRescale, singleBandRescale, rgbRescaleList, isDiscreteColormap, isPalette, bandStatsList, statsError]);
+  }, [cogInfo, baseUrl, token, metadata, shouldUseStats, singleBandRescale, rgbRescaleList, bandStatsList, statsError]);
 
   // Fit map on load
   useEffect(() => {

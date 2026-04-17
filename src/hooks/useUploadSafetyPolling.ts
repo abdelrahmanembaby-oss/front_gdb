@@ -1,11 +1,10 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useLocation, matchPath } from "react-router-dom";
 import api from "../axios/Axios";
 import { useDispatch } from "react-redux";
 import { clearUploadSession, syncUploadTasks, handleUploadSSEEvent } from "../redux/slices/uploadThunks";
 import { SSEEventType } from "../constants/sseEvents";
-import { queryKeys } from "../utils/queryKeys";
 import type { TaskDetails, UploadAssetStateResponse } from "../types/api.types";
 import type { UploadSessionState } from "../types/upload.types";
 
@@ -15,7 +14,6 @@ import type { UploadSessionState } from "../types/upload.types";
  */
 export const useUploadSafetyPolling = (sessionId: string | undefined, uploadState: UploadSessionState) => {
   const { pathname } = useLocation();
-  const queryClient = useQueryClient();
   const dispatch = useDispatch();
   
   // Extract session ID from path manually since hook is used outside <Routes>
@@ -95,8 +93,6 @@ export const useUploadSafetyPolling = (sessionId: string | undefined, uploadStat
           data: asset,
         }) as any);
       });
-      // Invalidate the file catalog cache so UI reflects fresh server state
-      queryClient.invalidateQueries({ queryKey: queryKeys.catalogFiles(sessionId) });
     }
-  }, [data, sessionId, isEnabled, queryClient, dispatch]);
+  }, [data, sessionId, isEnabled, dispatch]);
 };

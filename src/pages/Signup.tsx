@@ -16,7 +16,9 @@ import { ForgotPasswordForm } from '../components/login/ForgotPasswordForm';
 import { PasswordInput } from '../components/login/PasswordInput';
 import type { LoginTab } from '../components/login/types';
 
-const PASSWORD_POLICY = "Minimum 8 characters, at least one letter and one number";
+const PASSWORD_POLICY = "Min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special.";
+const isStrongPassword = (value: string) =>
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(value);
 
 const Signup: React.FC = () => {
   const { isAuthenticated, register, login, requestOtp, loginWithGoogle } = useAuth();
@@ -46,9 +48,12 @@ const Signup: React.FC = () => {
     lastName: "",
     otp: "",
     referralCode: "",
+    inviteCode: "",
   });
 
   const refCode = searchParams.get('ref') || formData.referralCode;
+  const inviteCode = searchParams.get('invite') || "";
+  const hasInviteLink = !!searchParams.get('invite');
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -73,6 +78,13 @@ const Signup: React.FC = () => {
     } else {
       nextParams.delete("tab");
     }
+
+    // Stickiness: Keep invite code across tabs
+    const currentInvite = searchParams.get('invite');
+    if (currentInvite) {
+      nextParams.set("invite", currentInvite);
+    }
+
     setSearchParams(nextParams, { replace: true });
   };
 
@@ -86,7 +98,7 @@ const Signup: React.FC = () => {
     setIsLoading(true);
     try {
       const trimmedEmail = formData.email.trim().toLowerCase();
-      await requestOtp(trimmedEmail, "register");
+      await requestOtp(trimmedEmail, "register", inviteCode || undefined);
       setResendTimer(60);
       addToast({
         title: "OTP Resent",
@@ -138,8 +150,13 @@ const Signup: React.FC = () => {
           addToast({ title: "Error", description: "Passwords do not match", color: "danger" });
           return;
         }
+
+        if (!isStrongPassword(formData.password)) {
+          addToast({ title: "Weak Password", description: PASSWORD_POLICY, color: "warning" });
+          return;
+        }
         
-        await requestOtp(trimmedEmail, "register");
+        await requestOtp(trimmedEmail, "register", inviteCode || undefined);
         setOtpSent(true);
         setResendTimer(60);
         addToast({
@@ -155,6 +172,7 @@ const Signup: React.FC = () => {
           formData.lastName || undefined,
           formData.otp,
           refCode || undefined,
+          inviteCode || undefined,
         );
         
         addToast({
@@ -162,6 +180,7 @@ const Signup: React.FC = () => {
           description: "Your account has been created successfully.",
           color: "success",
         });
+        sessionStorage.setItem("griidai_just_signed_up", "true");
         setFormData(prev => ({ ...prev, email: "" }));
       }
     } catch (err: any) {
@@ -329,7 +348,7 @@ const Signup: React.FC = () => {
 
               {/* Referrals Mode */}
               {/* Referral Badge */}
-              {refCode && mode === 'register' && (
+              {/* refCode && mode === 'register' && (
                 <div className="mb-8 p-4 bg-green-50 border border-green-100 rounded-2xl flex items-center gap-4 animate-in fade-in slide-in-from-top-4 duration-500">
                   <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
                     <TbGift className="text-green-600 text-xl" />
@@ -339,7 +358,7 @@ const Signup: React.FC = () => {
                     <p className="text-green-600 text-xs mt-0.5">Code: <span className="font-mono font-bold uppercase">{refCode}</span></p>
                   </div>
                 </div>
-              )}
+              ) */}
 
               {(mode === 'login' || mode === 'register') && (
                 <form onSubmit={onSubmit} className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -361,7 +380,7 @@ const Signup: React.FC = () => {
                         </div>
                       </div>
                       <div className="space-y-1.5">
-                        <label className="text-sm font-semibold text-gray-700 ml-1">Last Name</label>
+                        <label className="text-sm font-semibold text-gray-700 ml-1">Last Name (Optional)</label>
                         <input
                           type="text"
                           name="lastName"
@@ -430,6 +449,38 @@ const Signup: React.FC = () => {
 
                       {mode === 'register' && (
                         <div className="space-y-1.5">
+                          <label className="text-sm font-semibold text-[#2C798C] ml-1 flex items-center gap-1">
+                            Invite Code <span className="text-red-500">*</span>
+                          </label>
+                          <div className="relative group">
+                            <TbGift className={`absolute left-4 top-1/2 -translate-y-1/2 ${inviteCode ? 'text-[#2C798C]' : 'text-gray-400'}`} />
+                            <input
+                              type="text"
+                              name="inviteCode"
+                              placeholder="GRIID-XXXXXX"
+                              onChange={handleInputChange}
+                            required
+                            readOnly
+                            value={hasInviteLink ? inviteCode : "Invite link required"}
+                            className={`w-full pl-11 pr-4 py-3.5 border rounded-xl outline-none transition-all ${
+                                hasInviteLink
+                                  ? 'bg-blue-50/50 border-[#2C798C]/30 text-[#2C798C] font-semibold cursor-not-allowed'
+                                  : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                              }`}
+                            />
+                          </div>
+                          {hasInviteLink ? (
+                            <p className="text-[10px] text-[#2C798C] font-medium ml-1">Unique invite code automatically applied</p>
+                          ) : (
+                            <p className="text-[10px] text-slate-500 font-medium ml-1">
+                              Use the invitation link you received. This field is auto-filled and cannot be edited.
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {/* mode === 'register' && (
+                        <div className="space-y-1.5 opacity-50 pointer-events-none">
                           <label className="text-sm font-semibold text-gray-700 ml-1">Referral Code (Optional)</label>
                           <input
                             type="text"
@@ -437,10 +488,10 @@ const Signup: React.FC = () => {
                             placeholder="GRIID-XXXXXX"
                             value={formData.referralCode}
                             onChange={handleInputChange}
-                            className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#2C798C]/15 focus:border-[#2C798C] outline-none transition-all"
+                            className="w-full px-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl outline-none transition-all"
                           />
                         </div>
-                      )}
+                      ) */}
                     </>
                   )}
 
@@ -491,8 +542,10 @@ const Signup: React.FC = () => {
 
                   <button
                     type="submit"
-                    disabled={isLoading}
-                    className="w-full py-4 bg-[#2C798C] text-white rounded-xl font-bold text-lg shadow-lg shadow-[#2C798C]/20 hover:bg-[#256776] hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 disabled:opacity-70"
+                    disabled={isLoading || (mode === 'register' && !otpSent && !hasInviteLink)}
+                    className={`w-full py-4 bg-[#2C798C] text-white rounded-xl font-bold text-lg shadow-lg shadow-[#2C798C]/20 hover:bg-[#256776] hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 ${
+                      (isLoading || (mode === 'register' && !otpSent && !hasInviteLink)) ? 'opacity-50 cursor-not-allowed' : ''
+                    }`}
                   >
                     {isLoading ? (
                       <div className="w-6 h-6 border-3 border-white/30 border-t-white rounded-full animate-spin"></div>
@@ -513,8 +566,22 @@ const Signup: React.FC = () => {
                     <div className="mt-6">
                       <button
                         type="button"
-                        onClick={() => loginWithGoogle(mode === 'register' ? refCode : undefined)}
-                        className="w-full flex items-center justify-center gap-3 px-4 py-3.5 border-2 border-slate-200 rounded-xl font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-all"
+                        onClick={() => {
+                          if (mode === 'register' && !hasInviteLink) {
+                            addToast({
+                              title: "Invite Link Required",
+                              description: "Please open the invitation link you received to sign up.",
+                              color: "warning"
+                            });
+                            return;
+                          }
+                          loginWithGoogle(mode === 'register' ? refCode : undefined, mode === 'register' ? inviteCode : undefined)
+                        }}
+                        className={`w-full flex items-center justify-center gap-3 px-4 py-3.5 border-2 rounded-xl font-semibold transition-all ${
+                          mode === 'register' && !hasInviteLink 
+                            ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed opacity-70' 
+                            : 'border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300'
+                        }`}
                       >
                         <FcGoogle className="text-2xl" />
                         {mode === 'register' ? 'Sign up with Google' : 'Sign in with Google'}

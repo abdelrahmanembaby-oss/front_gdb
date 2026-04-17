@@ -43,7 +43,6 @@ const RasterLayers = React.memo(() => {
       {rasterData.map((raster) => (
         <RasterLayer
           key={raster.assetId}
-          name={raster.assetId} // Keep unique ID as key
           assetId={raster.assetId}
           token={raster.token}
           tileBaseUrl={raster.tileBaseUrl}

@@ -152,7 +152,7 @@ export default function SupportModal({ isOpen, onClose }: Props) {
               </Select>
 
               <Select
-                label="Priority Level"
+                label="Priority Level (Optional)"
                 placeholder="Select priority"
                 selectedKeys={priority ? [priority] : []}
                 onSelectionChange={(keys) =>
@@ -182,7 +182,7 @@ export default function SupportModal({ isOpen, onClose }: Props) {
 
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-default-700">
-                Attachments
+                Attachments (Optional)
               </span>
 
               <label className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-default-200 bg-default-50 px-3 py-2 transition hover:bg-default-100">

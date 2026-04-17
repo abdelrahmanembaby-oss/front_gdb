@@ -20,6 +20,9 @@ const AdminDashboardUserUsage = lazy(
 const AdminDashboardUserManagement = lazy(
   () => import("./pages/AdminDashboard/UserManagement")
 );
+const AdminDashboardOnboarding = lazy(
+  () => import("./pages/AdminDashboard/Onboarding")
+);
 const AdminDashboardPrompts = lazy(
   () => import("./pages/AdminDashboard/Prompts")
 );
@@ -178,6 +181,14 @@ const App = () => {
             element={
               <ProtectedRoute allowedRoles={["super_admin"]}>
                 <AdminDashboardUserManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admindashboard/onboarding"
+            element={
+              <ProtectedRoute allowedRoles={["admin", "super_admin"]}>
+                <AdminDashboardOnboarding />
               </ProtectedRoute>
             }
           />

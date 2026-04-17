@@ -203,7 +203,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (currentSessionIdRef.current !== sessionId) {
       currentSessionIdRef.current = sessionId;
       if (sessionId) touchSession(sessionId);
-      dispatch(setIsExpanded(false));
+      // dispatch(setIsExpanded(false)); // Removed: Don't force-close the map on session switch
       dispatch(clearLayers());
     }
     evictInactiveSessions();

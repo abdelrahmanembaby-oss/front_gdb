@@ -7,7 +7,7 @@ export const useDrawerLayout = (containerRef: React.RefObject<HTMLDivElement | n
   const isMapExpanded = useSelector(selectIsExpanded);
   const isTableExpanded = useSelector(selectIsTableExpanded);
 
-  // Keep the map mounted once opened so MapLibre state survives drawer toggles.
+  // Keep the map mounted once opened so MapLibre state survives drawer toggles AND session switches.
   const [hasMapBeenOpened, setHasMapBeenOpened] = useState(isMapExpanded);
 
   // Keep the table mounted for the duration of its close animation (200ms)
@@ -20,7 +20,7 @@ export const useDrawerLayout = (containerRef: React.RefObject<HTMLDivElement | n
 
   useEffect(() => {
     expansionStateRef.current = { isMapExpanded, isTableExpanded };
-    if (isMapExpanded) setHasMapBeenOpened(true);
+    if (isMapExpanded && !hasMapBeenOpened) setHasMapBeenOpened(true);
 
     if (isTableExpanded) {
       // Opening — show immediately, cancel any pending hide

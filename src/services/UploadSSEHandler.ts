@@ -74,7 +74,7 @@ export const handleUploadSSEEvent = (sessionId: string, event: { event_type: str
 export const syncUploadTasks = (sessionId: string, tasks: any[]) =>
   (dispatch: any, getState: () => RootState) => {
     const state = getState().upload.sessions[sessionId];
-    if (!state || state.localPhase !== "processing") return;
+    if (!state || !["processing", "action_required", "uploading"].includes(state.localPhase)) return;
 
     const fileProgresses = state.fileProgresses || [];
     const activeAssetIds = new Set(fileProgresses.map(fp => fp.assetId).filter(Boolean) as string[]);
@@ -191,7 +191,7 @@ const updateFileProgressFromTask = (sessionId: string, task: any) =>
 
     const normalized = normalizeTask(task);
     if (!normalized.isProcessingTask) return;
-    if (!["uploading", "processing"].includes(state.localPhase)) return;
+    if (!["uploading", "processing", "action_required"].includes(state.localPhase)) return;
     const { taskId, assetId } = normalized;
     if (!assetId) return;
 

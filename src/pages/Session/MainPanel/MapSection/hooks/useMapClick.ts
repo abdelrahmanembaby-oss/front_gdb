@@ -111,11 +111,51 @@ export const useMapClick = () => {
             }
             return p;
           };
+          const renderContract = (metadata?.render_contract ?? access.renderContract ?? null) as any;
+          const renderType = (renderContract?.render_type || "").toLowerCase();
+          const shouldUseStats = renderType === "continuous" && renderContract?.needs_statistics === true;
+
+          const rescaleParams: string[] = [];
+          if (shouldUseStats) {
+            try {
+              const statsParams = buildParams();
+              const statsRes = await fetch(`${baseUrl}/statistics?${statsParams.toString()}`);
+              if (statsRes.ok) {
+                const exprStats = await statsRes.json();
+                const entries = Object.values(exprStats || {}) as any[];
+                if (entries.length) {
+                  const bandStats = entries.map((s: any) => ({
+                    p2: s.percentile_2 ?? s.min,
+                    p98: s.percentile_98 ?? s.max,
+                  }));
+                  const isMultiBand = (metadata?.bands?.length ?? 0) > 1 || bandStats.length > 1;
+                  if (isMultiBand && bandStats.length >= 3) {
+                    const rescaleList = bandStats.slice(0, 3).map(({ p2, p98 }) =>
+                      p2 != null && p98 != null ? `${p2},${p98}` : null
+                    );
+                    if (rescaleList.every(Boolean)) {
+                      rescaleParams.push(...(rescaleList as string[]));
+                    }
+                  } else {
+                    const first = bandStats[0];
+                    if (first?.p2 != null && first?.p98 != null) {
+                      rescaleParams.push(`${first.p2},${first.p98}`);
+                    }
+                  }
+                }
+              }
+            } catch {
+              rescaleParams.length = 0;
+            }
+          }
+
           const pointPath = `${lng},${lat}`;
           const buildUrl = () => {
-            const url = `${baseUrl}/point/${encodeURIComponent(
-              pointPath
-            )}?${buildParams().toString()}`;
+            const params = buildParams();
+            for (const value of rescaleParams) {
+              params.append("rescale", value);
+            }
+            const url = `${baseUrl}/point/${encodeURIComponent(pointPath)}?${params.toString()}`;
             return url;
           };
           try {
