@@ -59,6 +59,7 @@ interface StorageFileDetail {
   deleted_at?: string | null;
   cost: number;
 }
+
 type Session = {
   id: string;
   cost: number;
@@ -202,6 +203,7 @@ const COMPONENT_ORDER = [
   "bucket",
   "infrastructure",
 ];
+
 const EXPANDABLE = new Set([
   "upload",
   "processing",
@@ -211,17 +213,25 @@ const EXPANDABLE = new Set([
   "bucket",
 ]);
 
+// Number of sessions to show per page inside each component
+const SESSIONS_PAGE_SIZE = 10;
 
 export default function UserHierarchyReport() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [page, setPage] = useState(1);
-  const pageSize = 100;
+
+  // Per-component session pagination: key = `${userEmail}-${compKey}`, value = page number
+  const [sessionPages, setSessionPages] = useState<Record<string, number>>({});
+
   const toggle = (key: string) =>
     setExpanded((prev) => {
       const next = new Set(prev);
       next.has(key) ? next.delete(key) : next.add(key);
       return next;
     });
+
+  const getSessionPage = (key: string) => sessionPages[key] ?? 1;
+  const setSessionPage = (key: string, page: number) =>
+    setSessionPages((prev) => ({ ...prev, [key]: page }));
 
   // Calculate tomorrow's date for max date constraint
   const getTomorrowDate = () => {
@@ -242,32 +252,24 @@ export default function UserHierarchyReport() {
 
   const [dateError, setDateError] = useState<string>("");
 
-  // Maximum date allowed (tomorrow)
   const maxDate = getTomorrowDate();
 
-  // Handle start date change with validation
   const handleStartDateChange = (value: string) => {
     setStartDate(value);
     setDateError("");
-
-    // Check if start date is after end date
     if (value > endDate) {
       setDateError("Start date cannot be after end date");
     }
   };
 
-  // Handle end date change with validation
   const handleEndDateChange = (value: string) => {
     setEndDate(value);
     setDateError("");
-
-    // Check if end date is before start date
     if (value < startDate) {
       setDateError("End date cannot be before start date");
     }
   };
 
-  // Check if fetch button should be disabled
   const isFetchDisabled = useMemo(() => {
     return startDate > endDate || !!dateError;
   }, [startDate, endDate, dateError]);
@@ -279,7 +281,6 @@ export default function UserHierarchyReport() {
       return res.data;
     },
   });
-
 
   const fetchAllPerformance = async () => {
     const first = await api.post("/admin/reports/performance", {
@@ -312,7 +313,7 @@ export default function UserHierarchyReport() {
     ];
   };
 
-  /* ─── fetch performance ─── */
+  /* ─── fetch performance (ALL pages at once) ─── */
   const {
     data: performanceData = [],
     isLoading,
@@ -322,11 +323,7 @@ export default function UserHierarchyReport() {
     queryFn: fetchAllPerformance,
     enabled: !isFetchDisabled,
   });
-  const paginatedData = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return performanceData.slice(start, start + pageSize);
-  }, [performanceData, page]);
-  const totalPages = Math.ceil(performanceData.length / pageSize);
+
   /* ─── fetch billing ─── */
   const { data: billingSummaries = [], isLoading: isBillingLoading } = useQuery(
     {
@@ -350,13 +347,16 @@ export default function UserHierarchyReport() {
     },
   );
 
-  const isReportLoading =
-    isLoading || isUsersLoading || isBillingLoading;
-  /* ─── build hierarchy ─── */
-  const hierarchy = useMemo(() => {
-    const company = { totalCost: 0, users: {} as Record<string, UserNode> }
+  const isReportLoading = isLoading || isUsersLoading || isBillingLoading;
 
-    //  STEP 1: Create ALL users first
+  /* ─── build hierarchy ─── */
+  // ✅ FIX: Uses full `performanceData` (all pages) — NOT a paginated slice.
+  // This ensures costs are aggregated across the entire date range, not just
+  // whatever page happens to be visible in the UI.
+  const hierarchy = useMemo(() => {
+    const company = { totalCost: 0, users: {} as Record<string, UserNode> };
+
+    // STEP 1: Create ALL users first
     baseUsers.forEach((user: any) => {
       company.users[user.email] = {
         id: user.id,
@@ -379,13 +379,13 @@ export default function UserHierarchyReport() {
         },
       };
     });
-    paginatedData.forEach((item: PerformanceItem) => {
+
+    // STEP 2: Aggregate costs from ALL performance items across ALL pages
+    performanceData.forEach((item: PerformanceItem) => {
       const email = item.user.email;
       const name = item.user.full_name;
       const toolName = item.tool_name?.toLowerCase().replace(/\s+/g, "_");
-
-      const component =
-        toolName === "preprocess_asset" ? "upload" : "processing";
+      const component = toolName === "preprocess_asset" ? "upload" : "processing";
 
       if (!company.users[email]) {
         company.users[email] = {
@@ -428,6 +428,7 @@ export default function UserHierarchyReport() {
       session.jobs.push(item);
     });
 
+    // STEP 3: Apply billing summaries (mapbox, bucket, cloud_run, infra)
     billingSummaries.forEach((summary: any) => {
       const user = Object.values(company.users).find(
         (u) => u.id === summary.user_id,
@@ -442,7 +443,7 @@ export default function UserHierarchyReport() {
     });
 
     return company;
-  }, [paginatedData, billingSummaries, baseUsers]);
+  }, [performanceData, billingSummaries, baseUsers]); // ✅ dep: full performanceData
 
   /* ─── Job table ─── */
   const JobTable = ({ jobs }: { jobs: PerformanceItem[] }) => (
@@ -502,7 +503,9 @@ export default function UserHierarchyReport() {
             </TableCell>
             <TableCell>
               <span className="font-bold text-slate-800">
-                {job.estimated_cost === 0 && !hasDedicatedAllocation(job) ? "N/A" : `$${job.estimated_cost?.toFixed(4)}`}
+                {job.estimated_cost === 0 && !hasDedicatedAllocation(job)
+                  ? "N/A"
+                  : `$${job.estimated_cost?.toFixed(4)}`}
               </span>
             </TableCell>
           </TableRow>
@@ -553,7 +556,11 @@ export default function UserHierarchyReport() {
                 onChange={(e) => handleStartDateChange(e.target.value)}
                 classNames={{
                   label: "text-xs font-medium text-slate-500 mb-0.5",
-                  inputWrapper: `bg-slate-50 border ${dateError && startDate > endDate ? "border-red-300" : "border-slate-200"} shadow-none h-9 hover:border-slate-400 focus-within:border-slate-700`,
+                  inputWrapper: `bg-slate-50 border ${
+                    dateError && startDate > endDate
+                      ? "border-red-300"
+                      : "border-slate-200"
+                  } shadow-none h-9 hover:border-slate-400 focus-within:border-slate-700`,
                   input: "text-sm text-slate-800",
                 }}
               />
@@ -568,7 +575,11 @@ export default function UserHierarchyReport() {
                 onChange={(e) => handleEndDateChange(e.target.value)}
                 classNames={{
                   label: "text-xs font-medium text-slate-500 mb-0.5",
-                  inputWrapper: `bg-slate-50 border ${dateError && endDate < startDate ? "border-red-300" : "border-slate-200"} shadow-none h-9 hover:border-slate-400 focus-within:border-slate-700`,
+                  inputWrapper: `bg-slate-50 border ${
+                    dateError && endDate < startDate
+                      ? "border-red-300"
+                      : "border-slate-200"
+                  } shadow-none h-9 hover:border-slate-400 focus-within:border-slate-700`,
                   input: "text-sm text-slate-800",
                 }}
               />
@@ -577,7 +588,11 @@ export default function UserHierarchyReport() {
                 onPress={() => refetch()}
                 isDisabled={isFetchDisabled}
                 startContent={<HiOutlineRefresh className="w-3.5 h-3.5" />}
-                className={`${isFetchDisabled ? "bg-slate-300 text-slate-500 cursor-not-allowed" : "bg-slate-800 text-white"} font-medium h-9 px-4 rounded-lg self-end`}
+                className={`${
+                  isFetchDisabled
+                    ? "bg-slate-300 text-slate-500 cursor-not-allowed"
+                    : "bg-slate-800 text-white"
+                } font-medium h-9 px-4 rounded-lg self-end`}
               >
                 Fetch
               </Button>
@@ -690,7 +705,6 @@ export default function UserHierarchyReport() {
                       onClick={() => toggle(userKey)}
                     >
                       <div className="flex items-center gap-3">
-                        {/* Tree line + chevron */}
                         <span className="text-slate-400 group-hover:text-slate-600 transition-colors w-3 shrink-0">
                           {isUserOpen ? (
                             <FaChevronDown size={10} />
@@ -698,9 +712,10 @@ export default function UserHierarchyReport() {
                             <FaChevronRight size={10} />
                           )}
                         </span>
-                        {/* Avatar */}
                         <div
-                          className={`w-8 h-8 rounded-full bg-gradient-to-br ${avatarGradient(user.email)} flex items-center justify-center text-white text-xs font-bold shrink-0`}
+                          className={`w-8 h-8 rounded-full bg-gradient-to-br ${avatarGradient(
+                            user.email,
+                          )} flex items-center justify-center text-white text-xs font-bold shrink-0`}
                         >
                           {initials(user.name)}
                         </div>
@@ -712,7 +727,6 @@ export default function UserHierarchyReport() {
                             {user.email}
                           </div>
                         </div>
-                        {/* Component count badge */}
                         {!isUserOpen && (
                           <Chip
                             size="sm"
@@ -741,6 +755,19 @@ export default function UserHierarchyReport() {
                           const isExpandable = EXPANDABLE.has(compKey);
                           const isCompOpen = expanded.has(compId);
 
+                          // Session pagination for this component
+                          const allSessions = comp.sessions
+                            ? Object.values(comp.sessions)
+                            : [];
+                          const currentSessionPage = getSessionPage(compId);
+                          const totalSessionPages = Math.ceil(
+                            allSessions.length / SESSIONS_PAGE_SIZE,
+                          );
+                          const paginatedSessions = allSessions.slice(
+                            (currentSessionPage - 1) * SESSIONS_PAGE_SIZE,
+                            currentSessionPage * SESSIONS_PAGE_SIZE,
+                          );
+
                           return (
                             <div
                               key={compKey}
@@ -750,9 +777,17 @@ export default function UserHierarchyReport() {
                             >
                               {/* Component row */}
                               <div
-                                className={`flex items-center justify-between pr-5 py-3 border-l-2 transition-colors ${meta.borderColor} ${isExpandable ? `cursor-pointer ${meta.rowBg}` : ""} ${isCompOpen ? "bg-white" : ""}`}
+                                className={`flex items-center justify-between pr-5 py-3 border-l-2 transition-colors ${
+                                  meta.borderColor
+                                } ${
+                                  isExpandable
+                                    ? `cursor-pointer ${meta.rowBg}`
+                                    : ""
+                                } ${isCompOpen ? "bg-white" : ""}`}
                                 style={{ paddingLeft: "3.5rem" }}
-                                onClick={() => isExpandable && toggle(compId)}
+                                onClick={() =>
+                                  isExpandable && toggle(compId)
+                                }
                               >
                                 <div className="flex items-center gap-3">
                                   <span className="text-slate-400 w-3 shrink-0">
@@ -775,7 +810,6 @@ export default function UserHierarchyReport() {
                                     {meta.label}
                                   </span>
 
-                                  {/* Mapbox tile count inline badge */}
                                   {compKey === "mapbox" &&
                                     (comp.tile_count || 0) > 0 && (
                                       <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-700 font-medium">
@@ -786,18 +820,14 @@ export default function UserHierarchyReport() {
                                       </span>
                                     )}
 
-                                  {/* Session count for upload/processing/bucket */}
                                   {(compKey === "upload" ||
                                     compKey === "processing" ||
                                     compKey === "bucket") &&
-                                    comp.sessions &&
-                                    Object.keys(comp.sessions).length > 0 && (
+                                    allSessions.length > 0 && (
                                       <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium">
-                                        {Object.keys(comp.sessions).length}{" "}
+                                        {allSessions.length}{" "}
                                         session
-                                        {Object.keys(comp.sessions).length !== 1
-                                          ? "s"
-                                          : ""}
+                                        {allSessions.length !== 1 ? "s" : ""}
                                       </span>
                                     )}
                                 </div>
@@ -809,149 +839,246 @@ export default function UserHierarchyReport() {
                               {/* ── L3: Expanded content ── */}
                               {isCompOpen && (
                                 <div className="bg-white border-t border-slate-100">
-                                  {/* Upload / Processing / Bucket → sessions */}
+                                  {/* Upload / Processing / Bucket → sessions (paginated) */}
                                   {(compKey === "upload" ||
                                     compKey === "processing" ||
-                                    compKey === "bucket") &&
-                                    comp.sessions &&
-                                    Object.values(comp.sessions).map(
-                                      (session: Session) => {
-                                        const sessionKey = `${compId}-${session.id}`;
-                                        const isSessionOpen =
-                                          expanded.has(sessionKey);
+                                    compKey === "bucket") && (
+                                    <>
+                                      {paginatedSessions.map(
+                                        (session: Session) => {
+                                          const sessionKey = `${compId}-${session.id}`;
+                                          const isSessionOpen =
+                                            expanded.has(sessionKey);
 
-                                        return (
-                                          <div
-                                            key={session.id}
-                                            className={`border-t border-slate-100 first:border-t-0`}
-                                          >
-                                            {/* Session row */}
+                                          return (
                                             <div
-                                              className="flex items-center justify-between pr-5 py-2.5 cursor-pointer hover:bg-slate-50 transition-colors"
-                                              style={{ paddingLeft: "6rem" }}
-                                              onClick={() => toggle(sessionKey)}
+                                              key={session.id}
+                                              className="border-t border-slate-100 first:border-t-0"
                                             >
-                                              <div className="flex items-center gap-2.5">
-                                                <span className="text-slate-400 w-3 shrink-0">
-                                                  {isSessionOpen ? (
-                                                    <FaChevronDown size={8} />
-                                                  ) : (
-                                                    <FaChevronRight size={8} />
+                                              {/* Session row */}
+                                              <div
+                                                className="flex items-center justify-between pr-5 py-2.5 cursor-pointer hover:bg-slate-50 transition-colors"
+                                                style={{
+                                                  paddingLeft: "6rem",
+                                                }}
+                                                onClick={() =>
+                                                  toggle(sessionKey)
+                                                }
+                                              >
+                                                <div className="flex items-center gap-2.5">
+                                                  <span className="text-slate-400 w-3 shrink-0">
+                                                    {isSessionOpen ? (
+                                                      <FaChevronDown
+                                                        size={8}
+                                                      />
+                                                    ) : (
+                                                      <FaChevronRight
+                                                        size={8}
+                                                      />
+                                                    )}
+                                                  </span>
+                                                  <div className="flex flex-col">
+                                                    <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide leading-tight">
+                                                      Session
+                                                    </span>
+                                                    <span className="font-mono text-xs text-slate-400 leading-tight max-w-xs truncate">
+                                                      {session.id}
+                                                    </span>
+                                                  </div>
+                                                  {session.jobs.length > 0 && (
+                                                    <Chip
+                                                      size="sm"
+                                                      variant="flat"
+                                                      classNames={{
+                                                        base: "bg-slate-100 border-0",
+                                                        content:
+                                                          "text-slate-500 text-xs",
+                                                      }}
+                                                    >
+                                                      {session.jobs.length}{" "}
+                                                      {session.jobs.length === 1
+                                                        ? "job"
+                                                        : "jobs"}
+                                                    </Chip>
                                                   )}
+                                                  {session.file_count && (
+                                                    <Chip
+                                                      size="sm"
+                                                      variant="flat"
+                                                      classNames={{
+                                                        base: "bg-rose-100 border-0",
+                                                        content:
+                                                          "text-rose-600 text-xs",
+                                                      }}
+                                                    >
+                                                      {session.file_count} files
+                                                    </Chip>
+                                                  )}
+                                                </div>
+                                                <span className="text-sm font-bold text-slate-700">
+                                                  ${session.cost.toFixed(4)}
                                                 </span>
-                                                <div className="flex flex-col">
-                                                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide leading-tight">
-                                                    Session
-                                                  </span>
-                                                  <span className="font-mono text-xs text-slate-400 leading-tight max-w-xs truncate">
-                                                    {session.id}
-                                                  </span>
-                                                </div>
-                                                {session.jobs.length > 0 && (
-                                                  <Chip
-                                                    size="sm"
-                                                    variant="flat"
-                                                    classNames={{
-                                                      base: "bg-slate-100 border-0",
-                                                      content:
-                                                        "text-slate-500 text-xs",
-                                                    }}
-                                                  >
-                                                    {session.jobs.length}{" "}
-                                                    {session.jobs.length === 1
-                                                      ? "job"
-                                                      : "jobs"}
-                                                  </Chip>
-                                                )}
-                                                {session.file_count && (
-                                                  <Chip
-                                                    size="sm"
-                                                    variant="flat"
-                                                    classNames={{
-                                                      base: "bg-rose-100 border-0",
-                                                      content:
-                                                        "text-rose-600 text-xs",
-                                                    }}
-                                                  >
-                                                    {session.file_count} files
-                                                  </Chip>
-                                                )}
                                               </div>
-                                              <span className="text-sm font-bold text-slate-700">
-                                                ${session.cost.toFixed(4)}
-                                              </span>
+
+                                              {/* ── L4: Jobs table ── */}
+                                              {isSessionOpen &&
+                                                session.jobs.length > 0 && (
+                                                  <div
+                                                    className="px-5 pb-3 pt-1"
+                                                    style={{
+                                                      paddingLeft: "6.5rem",
+                                                    }}
+                                                  >
+                                                    <JobTable
+                                                      jobs={session.jobs}
+                                                    />
+                                                    {session.file_details &&
+                                                      session.file_details
+                                                        .length > 0 && (
+                                                        <div
+                                                          style={{
+                                                            paddingLeft:
+                                                              "6.5rem",
+                                                          }}
+                                                          className="pb-4"
+                                                        >
+                                                          <Table
+                                                            aria-label="Storage files"
+                                                            removeWrapper
+                                                            classNames={{
+                                                              base: "rounded-xl border border-rose-200 overflow-hidden mt-3",
+                                                              th: "bg-rose-50 text-rose-500 text-xs font-semibold uppercase tracking-wider py-2 px-4",
+                                                              td: "py-2 px-4 text-sm",
+                                                            }}
+                                                          >
+                                                            <TableHeader>
+                                                              <TableColumn>
+                                                                File
+                                                              </TableColumn>
+                                                              <TableColumn>
+                                                                Size
+                                                              </TableColumn>
+                                                              <TableColumn>
+                                                                Created
+                                                              </TableColumn>
+                                                              <TableColumn>
+                                                                Deleted
+                                                              </TableColumn>
+                                                              <TableColumn>
+                                                                Cost
+                                                              </TableColumn>
+                                                            </TableHeader>
+                                                            <TableBody>
+                                                              {session.file_details.map(
+                                                                (file) => (
+                                                                  <TableRow
+                                                                    key={
+                                                                      file.file_id
+                                                                    }
+                                                                  >
+                                                                    <TableCell className="font-mono text-xs">
+                                                                      {file.file_id.slice(
+                                                                        0,
+                                                                        8,
+                                                                      )}
+                                                                      ...
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                      {(
+                                                                        file.size_bytes /
+                                                                        1024 **
+                                                                          3
+                                                                      ).toFixed(
+                                                                        2,
+                                                                      )}{" "}
+                                                                      GB
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                      {new Date(
+                                                                        file.created_at,
+                                                                      ).toLocaleDateString()}
+                                                                    </TableCell>
+                                                                    <TableCell>
+                                                                      {file.deleted_at
+                                                                        ? new Date(
+                                                                            file.deleted_at,
+                                                                          ).toLocaleDateString()
+                                                                        : "Active"}
+                                                                    </TableCell>
+                                                                    <TableCell className="font-bold">
+                                                                      $
+                                                                      {file.cost.toFixed(
+                                                                        4,
+                                                                      )}
+                                                                    </TableCell>
+                                                                  </TableRow>
+                                                                ),
+                                                              )}
+                                                            </TableBody>
+                                                          </Table>
+                                                        </div>
+                                                      )}
+                                                  </div>
+                                                )}
                                             </div>
+                                          );
+                                        },
+                                      )}
 
-                                            {/* ── L4: Jobs table ── */}
-                                            {isSessionOpen &&
-                                              session.jobs.length > 0 && (
-                                                <div
-                                                  className="px-5 pb-3 pt-1"
-                                                  style={{
-                                                    paddingLeft: "6.5rem",
-                                                  }}
-                                                >
-                                                  <JobTable
-                                                    jobs={session.jobs}
-                                                  />
-                                                  {isSessionOpen && session.file_details && session.file_details.length > 0 && (
-                                                    <div style={{ paddingLeft: "6.5rem" }} className="pb-4">
-                                                      <Table
-                                                        aria-label="Storage files"
-                                                        removeWrapper
-                                                        classNames={{
-                                                          base: "rounded-xl border border-rose-200 overflow-hidden mt-3",
-                                                          th: "bg-rose-50 text-rose-500 text-xs font-semibold uppercase tracking-wider py-2 px-4",
-                                                          td: "py-2 px-4 text-sm",
-                                                        }}
-                                                      >
-                                                        <TableHeader>
-                                                          <TableColumn>File</TableColumn>
-                                                          <TableColumn>Size</TableColumn>
-                                                          <TableColumn>Created</TableColumn>
-                                                          <TableColumn>Deleted</TableColumn>
-                                                          <TableColumn>Cost</TableColumn>
-                                                        </TableHeader>
-                                                        <TableBody>
-                                                          {session.file_details.map((file) => (
-                                                            <TableRow key={file.file_id}>
-                                                              <TableCell className="font-mono text-xs">
-                                                                {file.file_id.slice(0, 8)}...
-                                                              </TableCell>
-                                                              <TableCell>
-                                                                {(file.size_bytes / (1024 ** 3)).toFixed(2)} GB
-                                                              </TableCell>
-                                                              <TableCell>
-                                                                {new Date(file.created_at).toLocaleDateString()}
-                                                              </TableCell>
-                                                              <TableCell>
-                                                                {file.deleted_at
-                                                                  ? new Date(file.deleted_at).toLocaleDateString()
-                                                                  : "Active"}
-                                                              </TableCell>
-                                                              <TableCell className="font-bold">
-                                                                ${file.cost.toFixed(4)}
-                                                              </TableCell>
-                                                            </TableRow>
-                                                          ))}
-                                                        </TableBody>
-                                                      </Table>
-                                                    </div>
-                                                  )}
-                                                </div>
-                                              )}
-                                          </div>
-                                        );
-                                      },
-                                    )}
+                                      {/* Session pagination controls */}
+                                      {totalSessionPages > 1 && (
+                                        <div
+                                          className="flex items-center justify-center gap-3 py-3 border-t border-slate-100"
+                                          style={{ paddingLeft: "6rem" }}
+                                        >
+                                          <Button
+                                            size="sm"
+                                            variant="flat"
+                                            isDisabled={
+                                              currentSessionPage === 1
+                                            }
+                                            onPress={() =>
+                                              setSessionPage(
+                                                compId,
+                                                currentSessionPage - 1,
+                                              )
+                                            }
+                                            className="bg-slate-100 text-slate-600 h-7 px-3 text-xs"
+                                          >
+                                            Prev
+                                          </Button>
+                                          <span className="text-xs text-slate-400">
+                                            Page {currentSessionPage} of{" "}
+                                            {totalSessionPages}
+                                          </span>
+                                          <Button
+                                            size="sm"
+                                            variant="flat"
+                                            isDisabled={
+                                              currentSessionPage ===
+                                              totalSessionPages
+                                            }
+                                            onPress={() =>
+                                              setSessionPage(
+                                                compId,
+                                                currentSessionPage + 1,
+                                              )
+                                            }
+                                            className="bg-slate-100 text-slate-600 h-7 px-3 text-xs"
+                                          >
+                                            Next
+                                          </Button>
+                                        </div>
+                                      )}
+                                    </>
+                                  )}
 
-                                  {/* Mapbox → tile breakdown table */}
+                                  {/* Cloud Run → breakdown table */}
                                   {compKey === "cloud_run" && (
                                     <div
                                       className="px-5 py-3"
                                       style={{ paddingLeft: "6.5rem" }}
                                     >
-                                      {/* Tile count banner */}
                                       {(comp.tile_count || 0) > 0 && (
                                         <div className="flex items-center gap-3 px-4 py-3 mb-3 rounded-xl bg-emerald-50 border border-emerald-100">
                                           <HiOutlineMap className="w-5 h-5 text-emerald-500 shrink-0" />
@@ -972,7 +1099,7 @@ export default function UserHierarchyReport() {
                                         </div>
                                       )}
                                       <Table
-                                        aria-label="Mapbox breakdown"
+                                        aria-label="Cloud Run breakdown"
                                         removeWrapper
                                         classNames={{
                                           base: "rounded-xl border border-slate-200 overflow-hidden",
@@ -989,21 +1116,26 @@ export default function UserHierarchyReport() {
                                           {[
                                             {
                                               label: "Vector origin",
-                                              value: comp.vector_tile_cost || 0,
+                                              value:
+                                                comp.vector_tile_cost || 0,
                                             },
                                             {
                                               label: "Vector gateway",
-                                              value: comp.vector_tile_gateway_cost || 0,
+                                              value:
+                                                comp.vector_tile_gateway_cost ||
+                                                0,
                                             },
                                             {
                                               label: "Raster origin",
-                                              value: comp.raster_tile_cost || 0,
+                                              value:
+                                                comp.raster_tile_cost || 0,
                                             },
                                             {
                                               label: "Raster gateway",
-                                              value: comp.raster_tile_gateway_cost || 0,
+                                              value:
+                                                comp.raster_tile_gateway_cost ||
+                                                0,
                                             },
-
                                             {
                                               label: "API",
                                               value: comp.api || 0,
@@ -1037,7 +1169,7 @@ export default function UserHierarchyReport() {
                                         </span>
                                       </div>
                                     </div>
-                                  )},
+                                  )}
 
                                   {/* Infrastructure → VM breakdown table */}
                                   {compKey === "infrastructure" && (
@@ -1061,12 +1193,14 @@ export default function UserHierarchyReport() {
                                         </TableHeader>
                                         <TableBody>
                                           {[
-                                            // Conditionally include Server VM only if it exists and has value
-                                            ...(comp.server_vm !== undefined && comp.server_vm > 0
-                                              ? [{
-                                                label: "Server VM",
-                                                value: comp.server_vm,
-                                              }]
+                                            ...(comp.server_vm !== undefined &&
+                                            comp.server_vm > 0
+                                              ? [
+                                                  {
+                                                    label: "Server VM",
+                                                    value: comp.server_vm,
+                                                  },
+                                                ]
                                               : []),
                                             {
                                               label: "SQL Database",
@@ -1076,34 +1210,51 @@ export default function UserHierarchyReport() {
                                               label: "Redis",
                                               value: comp.redis_vm || 0,
                                             },
-                                            ...(comp.artifact_registry !== undefined && comp.artifact_registry > 0
+                                            ...(comp.artifact_registry !==
+                                              undefined &&
+                                            comp.artifact_registry > 0
                                               ? [
-                                                {
-                                                  label: "Artifact Registry (Images)",
-                                                  value: comp.artifact_registry,
-                                                },
-                                              ]
+                                                  {
+                                                    label:
+                                                      "Artifact Registry (Images)",
+                                                    value:
+                                                      comp.artifact_registry,
+                                                  },
+                                                ]
                                               : []),
-                                            // Conditionally include Worker Pool (Light) only if it exists and has value
-                                            ...(comp.worker_pool_light !== undefined && comp.worker_pool_light > 0
-                                              ? [{
-                                                label: "Worker Pool (Light)",
-                                                value: comp.worker_pool_light,
-                                              }]
+                                            ...(comp.worker_pool_light !==
+                                              undefined &&
+                                            comp.worker_pool_light > 0
+                                              ? [
+                                                  {
+                                                    label:
+                                                      "Worker Pool (Light)",
+                                                    value:
+                                                      comp.worker_pool_light,
+                                                  },
+                                                ]
                                               : []),
-                                            // Conditionally include Worker Pool (Heavy) only if it exists and has value
-                                            ...(comp.worker_pool_heavy !== undefined && comp.worker_pool_heavy > 0
-                                              ? [{
-                                                label: "Worker Pool (Heavy)",
-                                                value: comp.worker_pool_heavy,
-                                              }]
+                                            ...(comp.worker_pool_heavy !==
+                                              undefined &&
+                                            comp.worker_pool_heavy > 0
+                                              ? [
+                                                  {
+                                                    label:
+                                                      "Worker Pool (Heavy)",
+                                                    value:
+                                                      comp.worker_pool_heavy,
+                                                  },
+                                                ]
                                               : []),
-                                            // Conditionally include Worker Pool (Beat) only if it exists and has value
-                                            ...(comp.worker_pool_beat !== undefined && comp.worker_pool_beat > 0
-                                              ? [{
-                                                label: "Worker Pool (Beat)",
-                                                value: comp.worker_pool_beat,
-                                              }]
+                                            ...(comp.worker_pool_beat !==
+                                              undefined &&
+                                            comp.worker_pool_beat > 0
+                                              ? [
+                                                  {
+                                                    label: "Worker Pool (Beat)",
+                                                    value: comp.worker_pool_beat,
+                                                  },
+                                                ]
                                               : []),
                                           ].map((row) => (
                                             <TableRow key={row.label}>
@@ -1132,27 +1283,7 @@ export default function UserHierarchyReport() {
                             </div>
                           );
                         })}
-                        <div className="flex justify-center gap-3 mt-4 pb-4">
-                          <Button
-                            size="sm"
-                            isDisabled={page === 1}
-                            onPress={() => setPage((p) => p - 1)}
-                          >
-                            Prev
-                          </Button>
 
-                          <span className="text-sm">
-                            Page {page} of {totalPages}
-                          </span>
-
-                          <Button
-                            size="sm"
-                            isDisabled={page === totalPages}
-                            onPress={() => setPage((p) => p + 1)}
-                          >
-                            Next
-                          </Button>
-                        </div>
                         {/* User subtotal footer */}
                         <div
                           className="flex items-center justify-between pr-5 py-2.5 border-t border-slate-200 bg-slate-50"
@@ -1165,7 +1296,6 @@ export default function UserHierarchyReport() {
                             ${user.cost.toFixed(4)}
                           </span>
                         </div>
-
                       </div>
                     )}
                   </div>

@@ -199,6 +199,35 @@ export default function AdminDashboardHome() {
               </Button>
             </CardBody>
           </Card>
+          <Card
+            className="shadow-md hover:shadow-lg transition-all duration-300 cursor-pointer border border-slate-200 bg-white"
+            onClick={() => navigate("/admindashboard/usage-hierarchy")}
+          >
+            <CardBody className="p-8 text-center flex flex-col items-center">
+              <div className="mb-4">
+                <div className="bg-teal-100 p-4 rounded-2xl">
+                  <FaMap size={40} className="text-teal-600" />
+                </div>
+              </div>
+
+              <h2 className="text-xl font-bold text-slate-800 mb-2">
+                Report 1
+              </h2>
+
+              <p className="text-slate-500 text-sm mb-6 flex-1">
+               User → Session → Model → Prompts
+              </p>
+
+              <Button
+                color="secondary"
+                size="sm"
+                className="w-full font-bold text-white"
+                onPress={() => navigate("/admindashboard/usage-hierarchy")}
+              >
+                Genrate report
+              </Button>
+            </CardBody>
+          </Card>
 
           {/* Report 2 Card */}
           <Card
@@ -215,7 +244,7 @@ export default function AdminDashboardHome() {
                 Report 2
               </h2>
               <p className="text-slate-500 text-sm mb-6 flex-1">
-                View tasks grouped by user
+                View tasks usages by user
               </p>
               <Button
                 color="secondary"
