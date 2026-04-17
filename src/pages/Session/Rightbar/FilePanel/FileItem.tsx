@@ -163,12 +163,12 @@ const FileItemComponent: React.FC<FileItemProps> = ({
 
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1 min-w-0">
-              <div 
-                className="relative cursor-default"
+              <div
+                className="relative cursor-default min-w-0 overflow-hidden"
                 onContextMenu={handleCopyName}
               >
-                <span 
-                  className={`text-xs font-medium truncate transition-colors ${isCopied ? "text-green-600" : "text-gray-800"}`} 
+                <span
+                  className={`text-xs font-medium truncate block transition-colors ${isCopied ? "text-green-600" : "text-gray-800"}`}
                   title={isCopied ? "Copied!" : "Right-click to copy name"}
                 >
                   {isCopied ? "Copied!" : (file.display_name || file.name)}
