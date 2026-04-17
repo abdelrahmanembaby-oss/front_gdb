@@ -116,13 +116,18 @@ const uploadSingleFile = async (
   file: File,
   instr: UploadInstruction,
 ) => {
+  console.log(`[uploadSingleFile] Starting upload for ${file.name}`, instr);
   const state = getState().upload.sessions[sessionId];
   const fp = state?.fileProgresses.find(f => f.filename === file.name);
-  if (!fp) return;
+  if (!fp) {
+    console.error(`[uploadSingleFile] Could not find progress state for ${file.name}`);
+    return;
+  }
 
   const isPrimary = fp.isPrimary || false;
 
   if (instr.already_completed) {
+    console.log(`[uploadSingleFile] ${file.name} already completed`);
     setFileProgress(dispatch, sessionId, file.name, { status: "completed", loaded: fp.size }, getState);
     return;
   }
@@ -142,58 +147,65 @@ const uploadSingleFile = async (
     },
   });
 
-  await engine.run();
+  try {
+    await engine.run();
+    console.log(`[uploadSingleFile] Engine finished for ${file.name}`);
 
-  const res = await api.post<UploadCompleteResponse>(
-    `/uploads/${instr.upload_id}/complete`,
-    {},
-    { signal: fileController.signal },
-  );
+    const res = await api.post<UploadCompleteResponse>(
+      `/uploads/${instr.upload_id}/complete`,
+      {},
+      { signal: fileController.signal },
+    );
+    console.log(`[uploadSingleFile] Complete call finished for ${file.name}`, res.data);
 
-  // RACE CONDITION GUARD
-  const currentStatus = getState().upload.sessions[sessionId]?.fileProgresses.find(f => f.filename === file.name)?.status;
-  if (["failed", "action_required", "completed", "skipped", "cancelled"].includes(currentStatus || "")) {
-    // Already terminal from SSE
-  } else if (res.data.asset_status === "failed") {
-    setFileProgress(dispatch, sessionId, file.name, {
-      status: "failed",
-      error: resolveUploadFileError({
+    // RACE CONDITION GUARD
+    const currentStatus = getState().upload.sessions[sessionId]?.fileProgresses.find(f => f.filename === file.name)?.status;
+    if (["failed", "action_required", "completed", "skipped", "cancelled"].includes(currentStatus || "")) {
+      // Already terminal from SSE
+    } else if (res.data.asset_status === "failed") {
+      setFileProgress(dispatch, sessionId, file.name, {
+        status: "failed",
+        error: resolveUploadFileError({
+          metadata: {
+            error_message: res.data.failure_message,
+            validation_error: res.data.failure_code,
+          },
+          fallback: "Validation failed",
+        }),
+        loaded: fp.size,
+      }, getState);
+    } else if (res.data.asset_status === "action_required") {
+      const errorMessage = resolveUploadFileError({
+        blockingIssues: res.data.blocking_issues,
         metadata: {
           error_message: res.data.failure_message,
           validation_error: res.data.failure_code,
         },
-        fallback: "Validation failed",
-      }),
-      loaded: fp.size,
-    }, getState);
-  } else if (res.data.asset_status === "action_required") {
-    const errorMessage = resolveUploadFileError({
-      blockingIssues: res.data.blocking_issues,
-      metadata: {
-        error_message: res.data.failure_message,
-        validation_error: res.data.failure_code,
-      },
-      fallback: "User action required",
-    });
-    setFileProgress(dispatch, sessionId, file.name, {
-      status: "action_required",
-      error: errorMessage,
-      loaded: fp.size,
-    }, getState);
-  } else {
-    const assetReady = res.data.asset_status === "ready";
-    if (isPrimary && !assetReady) {
-      // Upload done — set loaded to full size (raw bytes). Display % comes from task progress.
+        fallback: "User action required",
+      });
       setFileProgress(dispatch, sessionId, file.name, {
-        status: "processing",
+        status: "action_required",
+        error: errorMessage,
         loaded: fp.size,
       }, getState);
     } else {
-      setFileProgress(dispatch, sessionId, file.name, { status: "completed", loaded: fp.size }, getState);
+      const assetReady = res.data.asset_status === "ready";
+      if (isPrimary && !assetReady) {
+        // Upload done — set loaded to full size (raw bytes). Display % comes from task progress.
+        setFileProgress(dispatch, sessionId, file.name, {
+          status: "processing",
+          loaded: fp.size,
+        }, getState);
+      } else {
+        setFileProgress(dispatch, sessionId, file.name, { status: "completed", loaded: fp.size }, getState);
+      }
     }
+  } catch (err) {
+    console.error(`[uploadSingleFile] Error uploading ${file.name}`, err);
+    throw err;
+  } finally {
+    controllers.get(sessionId)?.delete(file.name);
   }
-
-  controllers.get(sessionId)?.delete(file.name);
 };
 
 const resolveUploadPhase = (dispatch: any, getState: () => RootState, sessionId: string, onFilesUploaded: () => void) => {
@@ -205,6 +217,8 @@ const resolveUploadPhase = (dispatch: any, getState: () => RootState, sessionId:
   const allDone = fps.length > 0 && fps.every(f =>
     ["completed", "cancelled", "failed", "action_required", "processing"].includes(f.status)
   );
+
+  console.log(`[resolveUploadPhase] allDone=${allDone}`, fps.map(f => `${f.filename}:${f.status}`));
 
   if (!allDone) return;
 
@@ -235,9 +249,19 @@ export const startUpload = createAsyncThunk(
     { dispatch, getState }
   ) => {
     const { sessionId, files, primaryExt, selectedFormat, supportedFormats, preflightGroups, onFilesUploaded } = payload;
+    console.log("[startUpload] Payload received", {
+      sessionId,
+      fileCount: files.length,
+      groupCount: preflightGroups?.length,
+      selectedFormat
+    });
+
     const state = (getState() as RootState).upload.sessions[sessionId];
 
-    if (inFlight.has(sessionId)) return;
+    if (inFlight.has(sessionId)) {
+      console.warn("[startUpload] Session already in flight, ignoring");
+      return;
+    }
 
     // Initialize/reset session state (uses initSession to create if not exists)
     dispatch(initSession({
@@ -268,6 +292,8 @@ export const startUpload = createAsyncThunk(
         const primaryExts = [cfg?.primaryExt, ...(cfg?.alternatePrimaryExts || [])].map(e => e?.toLowerCase());
         const compoundExts = cfg?.compound || [];
 
+        console.log("[startUpload] Starting runUpload with config", { primaryExts, compoundExts });
+
         // 🚀 Use authoritative preflightGroups from backend instead of re-calculating locally
         const allInstructions: Array<{
           file: File;
@@ -277,11 +303,19 @@ export const startUpload = createAsyncThunk(
         }> = [];
 
         for (const group of preflightGroups) {
-          if (!group.is_complete) continue;
+          if (!group.is_complete) {
+            console.warn(`[startUpload] Skipping incomplete group ${group.stem}`);
+            continue;
+          }
 
           // Find the actual File objects that belong to this backend-defined group
           const groupFiles = files.filter(f => group.files.includes(f.name));
-          if (groupFiles.length === 0) continue;
+          if (groupFiles.length === 0) {
+            console.warn(`[startUpload] No File objects found for group ${group.stem}`);
+            continue;
+          }
+
+          console.log(`[startUpload] Initializing asset for group ${group.stem}`, groupFiles.map(f => f.name));
 
           const assetName = group.name || group.stem;
           const filesMeta = groupFiles.map(f => ({
@@ -295,6 +329,8 @@ export const startUpload = createAsyncThunk(
           );
 
           const newAssetId = initRes.data.asset_id;
+          console.log(`[startUpload] Asset initialized: ${newAssetId} for group ${group.stem}`);
+
           const currentAssetIds = (getState() as RootState).upload.sessions[sessionId]?.assetIds ?? [];
           if (!currentAssetIds.includes(newAssetId)) {
             dispatch(setSessionState({ sessionId, patch: { assetIds: [...currentAssetIds, newAssetId] } }));
@@ -326,11 +362,14 @@ export const startUpload = createAsyncThunk(
             file_format: (instr.file_format as any) || "raw",
           }),
         );
+        console.log("[startUpload] Setting initial progress state", initialProgresses.length);
         dispatch(setSessionState({ sessionId, patch: { fileProgresses: initialProgresses, localPhase: "uploading" } }));
 
         const fileToInstructionMap = new Map(allInstructions.map(({ file, instruction }) => [file.name, instruction]));
         const fileConcurrency = Math.min(files.length, MAX_PARALLEL_FILES);
         const pool = [...files];
+
+        console.log(`[startUpload] Starting ${fileConcurrency} concurrent upload workers for ${pool.length} files`);
 
         const workers = Array.from({ length: fileConcurrency }, async () => {
           while (pool.length > 0) {
@@ -354,9 +393,11 @@ export const startUpload = createAsyncThunk(
         });
 
         await Promise.all(workers);
+        console.log("[startUpload] All workers finished");
         resolveUploadPhase(dispatch, getState as any, sessionId, onFilesUploaded);
 
       } catch (err: any) {
+        console.error("[startUpload] runUpload caught error", err);
         const detail = err?.response?.data?.detail;
         const errorCode = typeof detail === "object" ? detail.code : null;
         const errorMessage = typeof detail === "object" ? detail.message : (typeof detail === "string" ? detail : "Upload failed");

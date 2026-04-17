@@ -260,8 +260,6 @@ export type TaskDetails = {
   executor?: string | null;
   progress_message?: string | null;
   progress_percent?: number | null;
-  estimated_minutes?: number | null;
-  estimated_label?: string | null;
   total_steps?: number | null;
   completed_steps?: number | null;
   inline_steps?: Array<{
