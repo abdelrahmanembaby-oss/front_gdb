@@ -56,6 +56,7 @@ export const useUploadGrouping = (
           filenames: files.map(f => f.name),
           ingestion_type: selectedFormat
         });
+        console.log("[useUploadGrouping] Preflight result:", data.groups);
         setPreflightGroups(data.groups);
       } catch (err) {
         console.error("Preflight analysis failed", err);
@@ -76,7 +77,14 @@ export const useUploadGrouping = (
     const sourceFiles = filesOverride ?? files;
     const groups = preflightGroupsOverride ?? preflightGroups;
 
+    console.log("[useUploadGrouping] startUploadProcess called", {
+      fileCount: sourceFiles.length,
+      groupCount: groups.length,
+      sessionId
+    });
+
     if (groups.length === 0 || groups.some(g => !g.is_complete)) {
+      console.warn("[useUploadGrouping] Validation failed: groups empty or incomplete", groups);
       return "validation_failed";
     }
 
@@ -85,9 +93,15 @@ export const useUploadGrouping = (
       return groups.some(g => g.is_complete && g.files.includes(f.name));
     });
 
-    if (filesToUpload.length === 0) return "validation_failed";
+    console.log("[useUploadGrouping] filesToUpload filtered:", filesToUpload.map(f => f.name));
+
+    if (filesToUpload.length === 0) {
+      console.warn("[useUploadGrouping] Validation failed: no files to upload after filtering");
+      return "validation_failed";
+    }
 
     if (sessionId) {
+      console.log("[useUploadGrouping] Dispatching startUpload thunk");
       dispatch(startUpload({
         sessionId,
         files: filesToUpload,
@@ -97,6 +111,8 @@ export const useUploadGrouping = (
         preflightGroups: groups,
         onFilesUploaded
       }) as any);
+    } else {
+      console.warn("[useUploadGrouping] No sessionId provided, cannot start upload");
     }
   }, [files, preflightGroups, sessionId, primaryExt, selectedFormat, dispatch]);
 

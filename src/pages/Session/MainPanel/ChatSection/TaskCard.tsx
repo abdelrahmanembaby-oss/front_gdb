@@ -59,10 +59,6 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
     })),
   ].sort((a, b) => a.order - b.order);
 
-  const estimateLabel = parent.estimated_label && parent.estimated_label !== "Processing..." 
-    ? parent.estimated_label 
-    : null;
-
   return (
     <div className="flex items-start gap-2 justify-start animate-in fade-in slide-in-from-left-4 duration-500">
       <div className="w-6 h-6 flex-shrink-0 mt-1">
@@ -78,11 +74,6 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
             </span>
           </div>
           <div className="flex items-center gap-2">
-            {estimateLabel && (
-              <div className="px-2 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-semibold">
-                {estimateLabel}
-              </div>
-            )}
           </div>
         </div>
 
@@ -120,6 +111,12 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
                           <span className={`text-sm font-medium ${isRunning ? "text-blue-600" : "text-slate-700"}`}>
                             {label}
                           </span>
+                          {isRunning && (() => {
+                            const pct = item.kind === "step" ? item.data.percent : item.data.progress_percent;
+                            return pct != null ? (
+                              <span className="text-[10px] font-semibold text-blue-400">{Math.round(pct)}%</span>
+                            ) : null;
+                          })()}
                           {isDone && (
                             <span className="text-[10px] font-bold text-green-600 bg-green-50 px-1.5 py-0.5 rounded uppercase">Done</span>
                           )}
@@ -155,7 +152,7 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
             <div className="space-y-3">
               <div className="flex items-center gap-3 text-sm text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200">
                 <FaCircleNotch className="animate-spin flex-shrink-0 text-blue-400" />
-                <span>{parent.progress_message || estimateLabel || taskLabel}</span>
+                <span>{parent.progress_message || taskLabel}</span>
               </div>
             </div>
           )}
