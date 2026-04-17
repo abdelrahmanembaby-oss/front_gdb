@@ -106,7 +106,10 @@ const RasterLayer: FC<RasterLayerProps> = ({
     const parts: string[] = [];
     if (metadata?.titiler_params) parts.push(metadata.titiler_params);
     if (shouldUseStats) {
-      const isMultiBand = (cogInfo?.count ?? 0) > 1 || (bandStatsList?.length ?? 0) > 1;
+      // isMultiBand is based on how many bands the stats response covered (i.e. how
+      // many bands are actually being rendered), not the total band count of the file.
+      // A 2-band file with bidx=[1] returns 1 band of stats → single-band rescale.
+      const isMultiBand = (bandStatsList?.length ?? 0) > 1;
       if (isMultiBand && rgbRescaleList?.length) {
         rgbRescaleList.forEach(r => parts.push(`rescale=${encodeURIComponent(r)}`));
       } else if (singleBandRescale) {

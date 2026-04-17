@@ -70,19 +70,19 @@ export const useUploadGrouping = (
   const startUploadProcess = useCallback((
     onFilesUploaded: () => void,
     currentFormats: Record<string, FormatConfig>,
+    preflightGroupsOverride?: PreflightGroup[],
     filesOverride?: File[],
   ): "validation_failed" | void => {
     const sourceFiles = filesOverride ?? files;
+    const groups = preflightGroupsOverride ?? preflightGroups;
 
-    if (preflightGroups.length === 0 || preflightGroups.some(g => !g.is_complete)) {
+    if (groups.length === 0 || groups.some(g => !g.is_complete)) {
       return "validation_failed";
     }
 
     // Only upload files that belong to complete groups
     const filesToUpload = sourceFiles.filter(f => {
-      // In a real app, we'd match the file to its stem from the preflight response
-      // For now, we'll keep it simple: if the backend said it's valid, we send it.
-      return preflightGroups.some(g => g.is_complete && g.files.includes(f.name));
+      return groups.some(g => g.is_complete && g.files.includes(f.name));
     });
 
     if (filesToUpload.length === 0) return "validation_failed";
@@ -94,6 +94,7 @@ export const useUploadGrouping = (
         primaryExt,
         selectedFormat,
         supportedFormats: currentFormats,
+        preflightGroups: groups,
         onFilesUploaded
       }) as any);
     }
@@ -102,6 +103,7 @@ export const useUploadGrouping = (
   return {
     files,
     setFiles,
+    preflightGroups,
     incompleteGroups,
     failedDetails,
     missingExts,

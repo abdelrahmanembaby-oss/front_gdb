@@ -248,6 +248,7 @@ export interface LLMUsageSessionPromptsResponse {
 export type TaskDetails = {
   task_id: string; // UUIDv7
   name: string;
+  display_name?: string | null;
   description: string;
   status: string;
   failure_code?: string | null;

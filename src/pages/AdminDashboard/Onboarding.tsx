@@ -537,6 +537,9 @@ export default function Onboarding() {
                               <div className="text-sm font-medium text-slate-800">
                                 {invite.used_by.first_name} {invite.used_by.last_name}
                               </div>
+                              <div className="text-[11px] text-slate-500 mb-1">
+                                {invite.used_by.email}
+                              </div>
                               <div className="text-[10px] text-slate-400">
                                 {invite.used_at ? new Date(invite.used_at).toLocaleString() : ""}
                               </div>

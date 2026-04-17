@@ -6,7 +6,7 @@ import {
   type FormatConfig,
   type UploadPhase
 } from "../../types/upload.types";
-import { rawBasename, extOf } from "../../utils/uploadUtils";
+import { extOf } from "../../utils/uploadUtils";
 import { ResumableUploadEngine } from "../../services/ResumableUploadEngine";
 import { calculateOverallProgress } from "../../utils/uploadProgress";
 import {
@@ -51,15 +51,6 @@ interface UploadInstruction {
 // GCS uploads go directly to GCS (not through our server), and GCS supports HTTP/2
 // multiplexing, so we're not bound by the browser's per-domain TCP connection limit.
 const MAX_PARALLEL_FILES = 6;
-
-const isGroupedUploadFormat = (cfg?: FormatConfig): boolean => {
-  if (!cfg) return false;
-  return (
-    cfg.required.length > 0 ||
-    (cfg.optional?.length || 0) > 0 ||
-    (cfg.compound?.length || 0) > 0
-  );
-};
 
 // --- Helper: Throttled State Updates ---
 const throttledSetFileProgress = (
@@ -238,11 +229,12 @@ export const startUpload = createAsyncThunk(
       primaryExt: string;
       selectedFormat: string;
       supportedFormats: Record<string, FormatConfig>;
+      preflightGroups: any[]; // Authoritative grouping from backend
       onFilesUploaded: () => void;
     },
     { dispatch, getState }
   ) => {
-    const { sessionId, files, primaryExt, selectedFormat, supportedFormats, onFilesUploaded } = payload;
+    const { sessionId, files, primaryExt, selectedFormat, supportedFormats, preflightGroups, onFilesUploaded } = payload;
     const state = (getState() as RootState).upload.sessions[sessionId];
 
     if (inFlight.has(sessionId)) return;
@@ -276,17 +268,7 @@ export const startUpload = createAsyncThunk(
         const primaryExts = [cfg?.primaryExt, ...(cfg?.alternatePrimaryExts || [])].map(e => e?.toLowerCase());
         const compoundExts = cfg?.compound || [];
 
-        const shouldGroupByBasename = isGroupedUploadFormat(cfg);
-        const groupsByBasename = new Map<string, { files: File[]; filenameOverrides: Map<File, string> }>();
-        for (const file of files) {
-          const basename = rawBasename(file.name, compoundExts);
-          const key = shouldGroupByBasename ? basename : file.name;
-          if (!groupsByBasename.has(key)) {
-            groupsByBasename.set(key, { files: [], filenameOverrides: new Map() });
-          }
-          groupsByBasename.get(key)!.files.push(file);
-        }
-
+        // 🚀 Use authoritative preflightGroups from backend instead of re-calculating locally
         const allInstructions: Array<{
           file: File;
           instruction: UploadInstruction;
@@ -294,11 +276,16 @@ export const startUpload = createAsyncThunk(
           isPrimary: boolean;
         }> = [];
 
-        for (const [, group] of groupsByBasename) {
-          const { files: groupFiles, filenameOverrides } = group;
-          const assetName = rawBasename(groupFiles[0].name, compoundExts);
+        for (const group of preflightGroups) {
+          if (!group.is_complete) continue;
+
+          // Find the actual File objects that belong to this backend-defined group
+          const groupFiles = files.filter(f => group.files.includes(f.name));
+          if (groupFiles.length === 0) continue;
+
+          const assetName = group.name || group.stem;
           const filesMeta = groupFiles.map(f => ({
-            filename: filenameOverrides.get(f) ?? f.name,
+            filename: f.name,
             size_bytes: f.size,
           }));
 
