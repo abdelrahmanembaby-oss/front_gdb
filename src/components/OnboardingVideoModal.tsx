@@ -16,7 +16,7 @@ interface OnboardingVideoModalProps {
   title?: string;
 }
 
-const DEFAULT_VIDEO_URL = "https://www.youtube.com/embed/aqz-KE-bpKQ"; // Sample demo video
+const DEFAULT_VIDEO_URL = "https://www.youtube.com/embed/oqEjFsKi3vI"; // Sample demo video
 
 const OnboardingVideoModal: React.FC<OnboardingVideoModalProps> = ({
   isOpen,
@@ -95,13 +95,7 @@ const OnboardingVideoModal: React.FC<OnboardingVideoModalProps> = ({
                 />
               </div>
             </ModalBody>
-            <ModalFooter className="justify-between items-center">
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-zinc-800 border border-slate-200 dark:border-slate-700 shadow-sm">
-                  <div className="w-2 h-2 rounded-full bg-[#2C798C] animate-pulse" />
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Platform Overview</span>
-                </div>
-              </div>
+            <ModalFooter className="justify-end items-center">
               <div className="flex gap-3">
                 <Button
                   variant="light"

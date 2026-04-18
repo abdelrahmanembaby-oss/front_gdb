@@ -61,8 +61,9 @@ const throttledSetFileProgress = (
   getState: () => RootState
 ) => {
   const now = Date.now();
-  if (now - (lastProgressSync[sessionId] || 0) < 500) return;
-  lastProgressSync[sessionId] = now;
+  const throttleKey = `${sessionId}:${filename}`;
+  if (now - (lastProgressSync[throttleKey] || 0) < 500) return;
+  lastProgressSync[throttleKey] = now;
 
   const state = getState().upload.sessions[sessionId];
   if (!state) return;
@@ -116,7 +117,6 @@ const uploadSingleFile = async (
   file: File,
   instr: UploadInstruction,
 ) => {
-  console.log(`[uploadSingleFile] Starting upload for ${file.name}`, instr);
   const state = getState().upload.sessions[sessionId];
   const fp = state?.fileProgresses.find(f => f.filename === file.name);
   if (!fp) {
@@ -127,7 +127,6 @@ const uploadSingleFile = async (
   const isPrimary = fp.isPrimary || false;
 
   if (instr.already_completed) {
-    console.log(`[uploadSingleFile] ${file.name} already completed`);
     setFileProgress(dispatch, sessionId, file.name, { status: "completed", loaded: fp.size }, getState);
     return;
   }
@@ -149,14 +148,12 @@ const uploadSingleFile = async (
 
   try {
     await engine.run();
-    console.log(`[uploadSingleFile] Engine finished for ${file.name}`);
 
     const res = await api.post<UploadCompleteResponse>(
       `/uploads/${instr.upload_id}/complete`,
       {},
       { signal: fileController.signal },
     );
-    console.log(`[uploadSingleFile] Complete call finished for ${file.name}`, res.data);
 
     // RACE CONDITION GUARD
     const currentStatus = getState().upload.sessions[sessionId]?.fileProgresses.find(f => f.filename === file.name)?.status;
@@ -218,8 +215,6 @@ const resolveUploadPhase = (dispatch: any, getState: () => RootState, sessionId:
     ["completed", "cancelled", "failed", "action_required", "processing"].includes(f.status)
   );
 
-  console.log(`[resolveUploadPhase] allDone=${allDone}`, fps.map(f => `${f.filename}:${f.status}`));
-
   if (!allDone) return;
 
   if (cancelledCount === fps.length) {
@@ -249,12 +244,6 @@ export const startUpload = createAsyncThunk(
     { dispatch, getState }
   ) => {
     const { sessionId, files, primaryExt, selectedFormat, supportedFormats, preflightGroups, onFilesUploaded } = payload;
-    console.log("[startUpload] Payload received", {
-      sessionId,
-      fileCount: files.length,
-      groupCount: preflightGroups?.length,
-      selectedFormat
-    });
 
     const state = (getState() as RootState).upload.sessions[sessionId];
 
@@ -284,15 +273,13 @@ export const startUpload = createAsyncThunk(
         duration: null,
       }
     }));
-    delete lastProgressSync[sessionId];
+    Object.keys(lastProgressSync).forEach(k => { if (k.startsWith(`${sessionId}:`)) delete lastProgressSync[k]; });
 
     const runUpload = async () => {
       try {
         const cfg = supportedFormats[selectedFormat];
         const primaryExts = [cfg?.primaryExt, ...(cfg?.alternatePrimaryExts || [])].map(e => e?.toLowerCase());
         const compoundExts = cfg?.compound || [];
-
-        console.log("[startUpload] Starting runUpload with config", { primaryExts, compoundExts });
 
         // 🚀 Use authoritative preflightGroups from backend instead of re-calculating locally
         const allInstructions: Array<{
@@ -315,8 +302,6 @@ export const startUpload = createAsyncThunk(
             continue;
           }
 
-          console.log(`[startUpload] Initializing asset for group ${group.stem}`, groupFiles.map(f => f.name));
-
           const assetName = group.name || group.stem;
           const filesMeta = groupFiles.map(f => ({
             filename: f.name,
@@ -329,7 +314,6 @@ export const startUpload = createAsyncThunk(
           );
 
           const newAssetId = initRes.data.asset_id;
-          console.log(`[startUpload] Asset initialized: ${newAssetId} for group ${group.stem}`);
 
           const currentAssetIds = (getState() as RootState).upload.sessions[sessionId]?.assetIds ?? [];
           if (!currentAssetIds.includes(newAssetId)) {
@@ -362,14 +346,11 @@ export const startUpload = createAsyncThunk(
             file_format: (instr.file_format as any) || "raw",
           }),
         );
-        console.log("[startUpload] Setting initial progress state", initialProgresses.length);
         dispatch(setSessionState({ sessionId, patch: { fileProgresses: initialProgresses, localPhase: "uploading" } }));
 
         const fileToInstructionMap = new Map(allInstructions.map(({ file, instruction }) => [file.name, instruction]));
         const fileConcurrency = Math.min(files.length, MAX_PARALLEL_FILES);
         const pool = [...files];
-
-        console.log(`[startUpload] Starting ${fileConcurrency} concurrent upload workers for ${pool.length} files`);
 
         const workers = Array.from({ length: fileConcurrency }, async () => {
           while (pool.length > 0) {
@@ -393,7 +374,6 @@ export const startUpload = createAsyncThunk(
         });
 
         await Promise.all(workers);
-        console.log("[startUpload] All workers finished");
         resolveUploadPhase(dispatch, getState as any, sessionId, onFilesUploaded);
 
       } catch (err: any) {
@@ -464,7 +444,7 @@ export const clearUploadSession = createAsyncThunk(
     if (isActive) dispatch(cancelUpload({ sessionId }));
     inFlight.delete(sessionId);
     controllers.delete(sessionId);
-    delete lastProgressSync[sessionId];
+    Object.keys(lastProgressSync).forEach(k => { if (k.startsWith(`${sessionId}:`)) delete lastProgressSync[k]; });
     dispatch(clearSession(sessionId));
   }
 );

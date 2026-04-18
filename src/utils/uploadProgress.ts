@@ -35,10 +35,10 @@ export const getFileDisplayPct = (
   taskProgress: number | null,
 ): number => {
   const { status, loaded, size } = file;
-  if (size <= 0) return 0;
   if (["completed", "skipped", "failed", "cancelled", "action_required"].includes(status)) return 100;
-  if (status === "uploading") return Math.round((loaded / size) * 70);
   if (status === "processing") return 70 + Math.round((taskProgress ?? 0) * 0.3);
+  if (size <= 0) return 0;
+  if (status === "uploading") return Math.round((loaded / size) * 70);
   return 0; // pending
 };
 

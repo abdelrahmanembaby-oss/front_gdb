@@ -5,7 +5,8 @@ import {
   IoMailOutline, 
   IoPersonOutline, 
   IoArrowForward,
-  IoArrowBackOutline
+  IoArrowBackOutline,
+  IoMapOutline
 } from "react-icons/io5";
 import { FcGoogle } from "react-icons/fc";
 import { TbGift } from "react-icons/tb";
@@ -246,9 +247,9 @@ const Signup: React.FC = () => {
 
           <div className="grid gap-4">
             {[
-              { icon: IoCheckmarkCircle, title: 'Production GIS Workflows', desc: 'Move from upload to scouting, preprocessing, tiling, and analysis in one place.' },
+              { icon: IoCheckmarkCircle, title: 'Production GIS Workflows', desc: 'Move from upload to scouting, preprocessing, and analysis in one place.' },
               { icon: IoSparkles, title: 'AI-Native Spatial Operations', desc: 'Use prompts for geospatial processing without losing control over the data pipeline.' },
-              // { icon: TbGift, title: 'Referral Rewards', desc: 'Invite your network and unlock credits as they start using the platform.' },
+              { icon: IoMapOutline, title: 'High-Performance Exploration', desc: 'Experience lag-free visualization of massive datasets with our optimized spatial engine.' },
             ].map((benefit) => (
               <div key={benefit.title} className="flex items-start gap-4 p-5 bg-white rounded-2xl border border-slate-200 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
                 <div className="w-12 h-12 bg-[#2C798C]/8 rounded-xl flex items-center justify-center flex-shrink-0">

@@ -533,14 +533,16 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
               Reset Columns
             </Button>
           )}
-          <Button
-            size="sm"
-            variant="flat"
-            className="h-6 text-[10px] px-2"
-            onPress={() => setShowAttributeSelect(v => !v)}
-          >
-            Select by Attribute
-          </Button>
+          {columns.length > 0 && (
+            <Button
+              size="sm"
+              variant="flat"
+              className="h-6 text-[10px] px-2"
+              onPress={() => setShowAttributeSelect(v => !v)}
+            >
+              Select by Attribute
+            </Button>
+          )}
           {attributeFilterRules.length > 0 && (
             <>
               {isVector && attributeSelectionState.status !== "idle" && attributeStatusText && (
@@ -667,7 +669,7 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
             >
               {isVector && (
                 <div
-                  className="sticky left-0 z-20 bg-slate-100/95 border-r border-slate-200 flex items-center justify-center flex-shrink-0"
+                  className="sticky left-0 z-20 bg-slate-100 border-r border-slate-200 flex items-center justify-center flex-shrink-0"
                   style={{ width: CHECKBOX_WIDTH }}
                 />
               )}
@@ -686,7 +688,11 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
             </div>
 
             {/* Data rows */}
-            {visibleColumns.length === 0 ? (
+            {columns.length === 0 ? (
+              <div className="p-10 text-center text-slate-400 italic h-full flex items-center justify-center border-b border-slate-100">
+                This layer does not have any columns.
+              </div>
+            ) : visibleColumns.length === 0 ? (
               <div className="p-10 text-center text-slate-400 italic h-full flex items-center justify-center border-b border-slate-100">
                 All columns are hidden. Use Columns to show fields.
               </div>
@@ -703,7 +709,10 @@ const TableDrawer: React.FC<TableDrawerProps> = React.memo(() => {
                   {isVector && (
                     <div
                       className="sticky left-0 z-10 border-r border-slate-100 flex items-center justify-center flex-shrink-0"
-                      style={{ width: CHECKBOX_WIDTH, background: isSelected ? "#dbeafe" : rowIndex % 2 === 0 ? "#ffffff" : "#f1f5f980" }}
+                      style={{ 
+                        width: CHECKBOX_WIDTH, 
+                        backgroundColor: isSelected ? "#dbeafe" : rowIndex % 2 === 0 ? "#ffffff" : "#f1f5f9" 
+                      }}
                       onClick={e => { e.stopPropagation(); handleRowToggle(rowFid); }}
                     >
                       <input

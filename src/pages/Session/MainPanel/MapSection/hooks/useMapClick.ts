@@ -75,12 +75,6 @@ export const useMapClick = () => {
           if (bbox) {
             const [minLng, minLat, maxLng, maxLat] = bbox;
             if (lng < minLng || lng > maxLng || lat < minLat || lat > maxLat) {
-              console.log("Skipping raster point fetch (out of bounds)", {
-                layer: layer.name,
-                lng,
-                lat,
-                bbox,
-              });
               return { name: layer.name, bands: [], hit: false };
             }
           }
@@ -171,30 +165,16 @@ export const useMapClick = () => {
               }
             }
             if (!res.ok) {
-              console.debug("Raster point not in bounds", {
-                layer: layer.name,
-                status: res.status,
-              });
               return { name: layer.name, bands: [], hit: false };
             }
             const payload = await res.json();
             const bands = extractBandValues(payload);
-            console.debug("Raster point payload", {
-              layer: layer.name,
-              status: res.status,
-              payload,
-              parsedBands: bands,
-            });
             return {
               name: layer.name,
               bands,
               hit: bands.length > 0,
             };
           } catch (err) {
-            console.debug("Raster point fetch failed", {
-              layer: layer.name,
-              error: err,
-            });
             return { name: layer.name, bands: [], hit: false };
           }
         })

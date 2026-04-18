@@ -124,7 +124,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       url += `?${params.toString()}`;
     }
     
-    console.log("[Auth] Redirecting to Google Login:", url);
     window.location.href = url;
   }, []);
 
