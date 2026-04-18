@@ -253,10 +253,6 @@ export const useStreaming = ({
             return;
           }
 
-          case "TASK_STEP":
-            retireTransientPlaceholders(targetSessionId);
-            return;
-
           case "AGENT_RESUME_STARTED":
             if (!state.currentMessageId) {
               ensureStreamingMessage(targetSessionId, { ...phaseFlags("thinking") });

@@ -46,7 +46,6 @@ const App = () => {
     const ref = params.get("ref");
     if (ref) {
       localStorage.setItem("griidai_pending_ref", ref);
-      console.log("Referral code captured:", ref);
     }
   }, []);
 

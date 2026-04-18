@@ -21,40 +21,32 @@ interface Video {
   thumbnail: string;
 }
 
-const DEFAULT_SAMPLE_YOUTUBE_ID = "aqz-KE-bpKQ";
+const DEFAULT_SAMPLE_YOUTUBE_ID = "oqEjFsKi3vI";
 
 const DUMMY_VIDEOS: Video[] = [
   {
     id: "1",
-    title: "Introduction to GriidAI",
-    description: "Learn the basics of how to navigate and use GriidAI for your geospatial data analysis.",
-    duration: "3:45",
-    youtubeId: DEFAULT_SAMPLE_YOUTUBE_ID,
-    thumbnail: "https://images.unsplash.com/photo-1586717791821-3f44a563dc4c?w=400&auto=format&fit=crop&q=60",
+    title: "GriidAi Demo",
+    description: "A quick overview of the GriidAi platform and its capabilities.",
+    duration: "0:19",
+    youtubeId: "oqEjFsKi3vI",
+    thumbnail: "https://img.youtube.com/vi/oqEjFsKi3vI/hq2.jpg",
   },
   {
     id: "2",
-    title: "Uploading Vector Data",
-    description: "A step-by-step guide on uploading Shapefiles, GeoJSON, and other vector formats.",
-    duration: "5:12",
-    youtubeId: DEFAULT_SAMPLE_YOUTUBE_ID,
-    thumbnail: "https://images.unsplash.com/photo-1526628953301-3e589a6a8b74?w=400&auto=format&fit=crop&q=60",
+    title: "Spatial Insights at Scale",
+    description: "From raw data to spatial insight, without the manual bottleneck.",
+    duration: "1:15",
+    youtubeId: "0gjTXhTI1PQ",
+    thumbnail: "https://img.youtube.com/vi/0gjTXhTI1PQ/hq2.jpg",
   },
   {
     id: "3",
-    title: "Analyzing Raster Imagery",
-    description: "Discover how to visualize and process large-scale raster datasets efficiently.",
-    duration: "4:20",
-    youtubeId: DEFAULT_SAMPLE_YOUTUBE_ID,
-    thumbnail: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=400&auto=format&fit=crop&q=60",
-  },
-  {
-    id: "4",
-    title: "Creating Thematic Maps",
-    description: "Learn how to use the visualization tools to create beautiful choropleth and binned maps.",
-    duration: "6:30",
-    youtubeId: DEFAULT_SAMPLE_YOUTUBE_ID,
-    thumbnail: "https://images.unsplash.com/photo-1524661135-423995f22d0b?w=400&auto=format&fit=crop&q=60",
+    title: "Freeze Impact Analysis",
+    description: "Detailed walkthrough of performing freeze impact analysis using GriidAi.",
+    duration: "2:45",
+    youtubeId: "4MtxLrV1Ci0",
+    thumbnail: "https://img.youtube.com/vi/4MtxLrV1Ci0/hq2.jpg",
   }
 ];
 

@@ -160,14 +160,8 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   };
 
   const handleUpload = () => {
-    console.log("[UploadPanel] handleUpload clicked", {
-      selectedFormat,
-      fileCount: files.length,
-      groupCount: preflightGroups.length,
-    });
     setUploadValidationError(null);
     const result = startUploadProcess(onFilesUploaded, supportedFormats, preflightGroups);
-    console.log("[UploadPanel] startUploadProcess result", result);
     if (result === "validation_failed") {
       setUploadValidationError("Some file sets are incomplete. Add the missing files and try again.");
     }

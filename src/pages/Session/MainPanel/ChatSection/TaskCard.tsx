@@ -1,63 +1,32 @@
 import React from "react";
-import { FaCheckCircle, FaCircleNotch, FaExclamationCircle, FaRegCircle } from "react-icons/fa";
+import { FaCircleNotch, FaClock } from "react-icons/fa";
 import BrandLoading from "../../../../components/BrandLoading";
 import { TaskStatus } from "../../../../constants/taskStatus";
 import type { TaskDetails } from "../../../../types/api.types";
-import type { TaskStep } from "../../../../types/chat.types";
-
-type TimelineItem =
-  | { kind: "step"; key: string; order: number; data: TaskStep }
-  | { kind: "task"; key: string; order: number; data: TaskDetails };
 
 interface TaskCardProps {
   parent: TaskDetails;
-  dbChildren: TaskDetails[];
-  stepChildren: TaskStep[];
   processingPhase?: "active" | "task_complete" | "resuming";
   streamConnected?: boolean;
-  itemOrderMap: Record<string, number>; // step_id | task_id → arrival order
 }
 
-const renderStatusIcon = (status: string) => {
-  switch (status) {
-    case TaskStatus.SUCCESS:
-    case "success":
-      return <FaCheckCircle className="text-green-500" size={14} />;
-    case TaskStatus.FAILURE:
-    case "failure":
-      return <FaExclamationCircle className="text-red-500" size={14} />;
-    case TaskStatus.PROGRESS:
-    case "progress":
-      return <FaCircleNotch className="text-blue-500 animate-spin" size={14} />;
-    default:
-      return <FaRegCircle className="text-slate-300" size={14} />;
-  }
-};
-
-const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, processingPhase, streamConnected = true, itemOrderMap }) => {
-  const hasChildren = dbChildren.length > 0 || stepChildren.length > 0;
+const TaskCard: React.FC<TaskCardProps> = ({ parent, processingPhase, streamConnected = true }) => {
   const isResuming = processingPhase === "resuming";
   const isTaskComplete = processingPhase === "task_complete";
-  
-  // Hardcoded generic labels
+
   const isAiTask = ["run_python", "custom_ai_script"].includes(parent.name.toLowerCase());
   const taskLabel = isAiTask ? "Analyzing data..." : "Executing task...";
+  const isBatchJob = parent.executor === "batch";
 
-  // Merge steps and child tasks into a single timeline sorted by arrival order
-  const timeline: TimelineItem[] = [
-    ...stepChildren.map((s) => ({
-      kind: "step" as const,
-      key: s.step_id,
-      order: itemOrderMap[s.step_id] ?? 9999,
-      data: s,
-    })),
-    ...dbChildren.map((t) => ({
-      kind: "task" as const,
-      key: t.task_id,
-      order: itemOrderMap[t.task_id] ?? 9999,
-      data: t,
-    })),
-  ].sort((a, b) => a.order - b.order);
+  // Phase-mapped display percent:
+  // PENDING=5%, PROGRESS(no real percent)=15%, real percent maps 0-100 → 15-90%, task_complete/resuming=100%
+  const displayPercent = (isTaskComplete || isResuming)
+    ? 100
+    : parent.progress_percent != null
+      ? 15 + (parent.progress_percent / 100) * 75
+      : parent.status === TaskStatus.PROGRESS
+        ? 15
+        : 5;
 
   return (
     <div className="flex items-start gap-2 justify-start animate-in fade-in slide-in-from-left-4 duration-500">
@@ -68,69 +37,17 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
       <div className="w-full max-w-2xl border border-slate-200 rounded-2xl shadow-sm bg-white overflow-hidden rounded-bl-none">
         {/* Header */}
         <div className="px-4 py-3 bg-slate-50/50 border-b border-slate-100 flex justify-between items-center">
-          <div className="flex flex-col">
-            <span className="font-semibold text-slate-800">
-              {taskLabel}
+          <span className="font-semibold text-slate-800">{taskLabel}</span>
+          {!isTaskComplete && !isResuming && (
+            <span className="text-xs font-medium text-blue-500 tabular-nums">
+              {Math.round(displayPercent)}%
             </span>
-          </div>
-          <div className="flex items-center gap-2">
-          </div>
+          )}
         </div>
 
         {/* Body */}
         <div className="p-4 space-y-4">
-          {/* Steps Timeline */}
-          {hasChildren && (
-            <div className="relative pl-2 pt-2">
-              <div className="absolute left-[15px] top-4 bottom-4 w-[2px] bg-slate-100" />
-              <div className="space-y-5">
-                {timeline.map((item, idx) => {
-                  const isRunning =
-                    item.kind === "step"
-                      ? item.data.status === "progress"
-                      : item.data.status === TaskStatus.PROGRESS;
-                  const isDone =
-                    item.kind === "step"
-                      ? item.data.status === "success"
-                      : item.data.status === TaskStatus.SUCCESS;
-                  const label = item.kind === "step" ? item.data.step_name : item.data.display_name || item.data.name;
-                  const sublabel = item.kind === "step" ? item.data.message : item.data.progress_message;
-                  const status = item.data.status;
-
-                  return (
-                    <div
-                      key={item.key}
-                      className="relative flex items-start gap-4 animate-in fade-in slide-in-from-left-2 duration-300"
-                      style={{ animationDelay: isRunning ? "0ms" : `${Math.min(idx, 4) * 60}ms`, animationFillMode: "both" }}
-                    >
-                      <div className="relative z-10 bg-white p-0.5 rounded-full mt-1">
-                        {renderStatusIcon(status)}
-                      </div>
-                      <div className="flex flex-col gap-0.5 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className={`text-sm font-medium ${isRunning ? "text-blue-600" : "text-slate-700"}`}>
-                            {label}
-                          </span>
-                          {isRunning && (() => {
-                            const pct = item.kind === "step" ? item.data.percent : item.data.progress_percent;
-                            return pct != null ? (
-                              <span className="text-[10px] font-semibold text-blue-400">{Math.round(pct)}%</span>
-                            ) : null;
-                          })()}
-                          {isDone && (
-                            <span className="text-[10px] font-bold text-green-600 bg-green-50 px-1.5 py-0.5 rounded uppercase">Done</span>
-                          )}
-                        </div>
-                        {sublabel && <span className="text-xs text-slate-500">{sublabel}</span>}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Summarizing state — appended to the bottom during resumption */}
+          {/* Resuming / analysis-complete state */}
           {(isTaskComplete || isResuming) && (
             <div className="flex items-center gap-3 py-1 animate-in fade-in slide-in-from-bottom-2 duration-500">
               <FaCircleNotch className="animate-spin text-slate-400 flex-shrink-0" size={14} />
@@ -147,20 +64,19 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, dbChildren, stepChildren, p
             </div>
           )}
 
-          {/* Status bar: pre-steps fallback for tools and workflows (only shown if not finishing) */}
-          {!hasChildren && !isTaskComplete && !isResuming && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-3 text-sm text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200">
-                <FaCircleNotch className="animate-spin flex-shrink-0 text-blue-400" />
-                <span>{parent.progress_message || taskLabel}</span>
-              </div>
+          {/* Status bar — shown while actively executing */}
+          {!isTaskComplete && !isResuming && (
+            <div className="flex items-center gap-3 text-sm text-slate-500 bg-slate-50 p-3 rounded-xl border border-dashed border-slate-200">
+              <FaCircleNotch className="animate-spin flex-shrink-0 text-blue-400" />
+              <span>Working on it…</span>
             </div>
           )}
 
-          {hasChildren && parent.progress_message && parent.status === TaskStatus.PROGRESS && !isTaskComplete && !isResuming && (
-            <div className="flex items-center gap-2 text-xs text-slate-400 pt-1 pl-1">
-              <FaCircleNotch className="animate-spin flex-shrink-0" size={10} />
-              <span>{parent.progress_message}</span>
+          {/* Batch job notice — heavy compute, long wait expected */}
+          {isBatchJob && !isTaskComplete && !isResuming && (
+            <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              <FaClock className="flex-shrink-0" size={12} />
+              <span>This may take several minutes. Feel free to wait or check back later.</span>
             </div>
           )}
         </div>
