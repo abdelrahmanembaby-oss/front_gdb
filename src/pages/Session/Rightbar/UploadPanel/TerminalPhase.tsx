@@ -7,8 +7,7 @@ import {
   FiAlertCircle,
   FiHardDrive
 } from "react-icons/fi";
-import { formatMs, formatBytes } from "../../../../utils/uploadUtils";
-import { deriveDatasetLabel } from "../../../../utils/uploadUtils";
+import { formatMs, formatBytes, deriveDatasetLabel } from "../../../../utils/uploadUtils";
 import type { FileProgress, UploadPhase } from "../../../../types/upload.types";
 
 interface TerminalPhaseProps {
