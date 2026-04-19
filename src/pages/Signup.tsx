@@ -13,6 +13,7 @@ import { TbGift } from "react-icons/tb";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { addToast } from "@heroui/react";
 import { useAuth } from '../hooks/useAuth';
+import apiClient from "../axios/Axios";
 import { ForgotPasswordForm } from '../components/login/ForgotPasswordForm';
 import { PasswordInput } from '../components/login/PasswordInput';
 import type { LoginTab } from '../components/login/types';
@@ -70,17 +71,9 @@ const Signup: React.FC = () => {
 
       setIsCheckingInvite(true);
       try {
-        const ax = require('../axios/Axios').default;
-        const response = await ax.post("/auth/invite/validate", { code: inviteCode });
+        const response = await apiClient.post("/auth/invite/validate", { code: inviteCode });
         setIsInviteValid(response.data.valid);
         
-        if (!response.data.valid) {
-          addToast({
-            title: "Invalid Invite",
-            description: "The invitation link you're using is invalid or has already been used.",
-            color: "danger"
-          });
-        }
       } catch (err) {
         console.error("Invite validation failed:", err);
         setIsInviteValid(false);
@@ -161,8 +154,8 @@ const Signup: React.FC = () => {
       const trimmedEmail = formData.email.trim().toLowerCase();
 
       // --- FORGOT PASSWORD ---
-      if (mode === "forgot") {
-        await api.post("/auth/forgot-password", { email: trimmedEmail });
+        if (mode === "forgot") {
+        await apiClient.post("/auth/forgot-password", { email: trimmedEmail });
         addToast({
           title: "Check your email",
           description: "We've sent you a password reset link.",
@@ -253,14 +246,6 @@ const Signup: React.FC = () => {
     if (mode === "forgot") return "Enter your email to recover your account";
     if (mode === "login") return "Sign in to access your projects";
     return "Get started with GriidAi in minutes";
-  };
-
-  // Helper to proxy the API call since we don't want to import everything
-  const api = {
-    post: (url: string, data: any) => {
-        const ax = require('../axios/Axios').default;
-        return ax.post(url, data);
-    }
   };
 
   return (
@@ -513,7 +498,9 @@ const Signup: React.FC = () => {
                               }`}
                             />
                           </div>
-                          {isInviteValid === false ? (
+                          {isCheckingInvite ? (
+                            <p className="text-[10px] text-slate-500 font-medium ml-1">Checking invitation link...</p>
+                          ) : isInviteValid === false ? (
                             <p className="text-[10px] text-red-500 font-medium ml-1">This invitation link is invalid or expired.</p>
                           ) : isInviteValid === true ? (
                             <p className="text-[10px] text-green-600 font-medium ml-1">Invitation verified</p>
