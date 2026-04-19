@@ -191,7 +191,7 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
     const failedReps = repFiles.filter(f => f.status === "failed");
 
     const summaryMessage = isQuota
-      ? `You are using ${formatBytes(errorDetails?.used_bytes || usedBytes)} of your ${errorDetails?.limit_bytes ? formatBytes(errorDetails.limit_bytes) : `${maxStorageGb} GB`} limit. Please delete some files to continue.`
+      ? `You are using ${formatBytes(errorDetails?.used_bytes || usedBytes)} of your ${errorDetails?.limit_bytes ? formatBytes(errorDetails.limit_bytes) : (maxStorageGb + " GB")} limit. Please delete some files to continue.`
       : failedReps.length === 1
         ? (failedReps[0].error || "Processing failed. Please try again or contact support.")
         : failedReps.length > 1
