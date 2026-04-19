@@ -4,6 +4,7 @@ import { FiChevronDown, FiChevronUp, FiCheck, FiX, FiLoader, FiClock, FiLayers, 
 import { MdDoneAll } from "react-icons/md";
 import { Button } from "@heroui/react";
 import { useBridgeProgress, type AssetGroup } from "../../../../hooks/useBridgeProgress";
+import { formatBytes } from "../../../../utils/uploadUtils";
 
 const FileProgressItem: React.FC<{
   file: FileProgress;

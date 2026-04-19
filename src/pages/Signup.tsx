@@ -501,7 +501,10 @@ const Signup: React.FC = () => {
                           {isCheckingInvite ? (
                             <p className="text-[10px] text-slate-500 font-medium ml-1">Checking invitation link...</p>
                           ) : isInviteValid === false ? (
-                            <p className="text-[10px] text-red-500 font-medium ml-1">This invitation link is invalid or expired.</p>
+                            <p className="text-[10px] text-red-500 font-medium ml-1">
+                              This invitation code has already been used or expired.{" "}
+                              <a href="https://griidai.com/" target="_blank" rel="noopener noreferrer" className="underline hover:text-red-700">Request access</a>
+                            </p>
                           ) : isInviteValid === true ? (
                             <p className="text-[10px] text-green-600 font-medium ml-1">Invitation verified</p>
                           ) : hasInviteLink ? (

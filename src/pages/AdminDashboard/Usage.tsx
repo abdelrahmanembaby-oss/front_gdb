@@ -14,7 +14,7 @@ import {
 } from "@heroui/react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import React, { useMemo, useState } from "react";
-import { FaArrowLeft, FaFilter } from "react-icons/fa";
+import { FaArrowLeft, FaFilter, FaHome } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import api from "../../axios/Axios";
 import type {
