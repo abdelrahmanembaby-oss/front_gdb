@@ -191,7 +191,7 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
     const failedReps = repFiles.filter(f => f.status === "failed");
 
     const summaryMessage = isQuota
-      ? `You are using ${formatBytes(errorDetails?.used_bytes || usedBytes)} of your ${maxStorageGb}GB limit. Please delete some files to continue.`
+      ? `You are using ${formatBytes(errorDetails?.used_bytes || usedBytes)} of your ${errorDetails?.limit_bytes ? formatBytes(errorDetails.limit_bytes) : `${maxStorageGb} GB`} limit. Please delete some files to continue.`
       : failedReps.length === 1
         ? (failedReps[0].error || "Processing failed. Please try again or contact support.")
         : failedReps.length > 1
@@ -236,16 +236,6 @@ export const TerminalPhase: React.FC<TerminalPhaseProps> = ({
           >
             {isQuota ? "Dismiss" : "Adjust & Try Again"}
           </Button>
-          {isQuota && (
-            <Button
-              size="sm"
-              variant="bordered"
-              onPress={onManageAssets}
-              className="flex-1 border-amber-200 text-amber-700 h-8"
-            >
-              Manage Assets
-            </Button>
-          )}
         </div>
       </div>
     );
