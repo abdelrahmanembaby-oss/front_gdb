@@ -20,8 +20,8 @@ export const mapColorPalette = [
     "#ffffff", // White
 ];
 
-export const SELECTION_COLOR = "#00ffff"; // Electric Cyan
-export const FLASH_COLOR = "#ffff00";    // Bright Yellow
+export const SELECTION_COLOR = "#ffe119"; // Yellow
+export const FLASH_COLOR = "#f97316";    // Orange
 
 const RESERVED_COLORS = new Set([
     SELECTION_COLOR.toLowerCase(),

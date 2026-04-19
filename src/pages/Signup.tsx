@@ -13,6 +13,7 @@ import { TbGift } from "react-icons/tb";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { addToast } from "@heroui/react";
 import { useAuth } from '../hooks/useAuth';
+import apiClient from "../axios/Axios";
 import { ForgotPasswordForm } from '../components/login/ForgotPasswordForm';
 import { PasswordInput } from '../components/login/PasswordInput';
 import type { LoginTab } from '../components/login/types';
@@ -52,9 +53,38 @@ const Signup: React.FC = () => {
     inviteCode: "",
   });
 
+  const [isInviteValid, setIsInviteValid] = useState<boolean | null>(null);
+  const [isCheckingInvite, setIsCheckingInvite] = useState(false);
+
   const refCode = searchParams.get('ref') || formData.referralCode;
   const inviteCode = searchParams.get('invite') || "";
   const hasInviteLink = !!searchParams.get('invite');
+
+  // Validate invite code on mount or when it changes
+  useEffect(() => {
+    const validateInvite = async () => {
+      // Only validate if we are in register mode and have an invite code
+      if (mode !== 'register' || !inviteCode) {
+        setIsInviteValid(null);
+        return;
+      }
+
+      setIsCheckingInvite(true);
+      try {
+        const response = await apiClient.post("/auth/invite/validate", { code: inviteCode });
+        setIsInviteValid(response.data.valid);
+        
+      } catch (err) {
+        console.error("Invite validation failed:", err);
+        setIsInviteValid(false);
+        // We treat errors as invalid to be safe
+      } finally {
+        setIsCheckingInvite(false);
+      }
+    };
+
+    validateInvite();
+  }, [inviteCode, mode]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -124,8 +154,8 @@ const Signup: React.FC = () => {
       const trimmedEmail = formData.email.trim().toLowerCase();
 
       // --- FORGOT PASSWORD ---
-      if (mode === "forgot") {
-        await api.post("/auth/forgot-password", { email: trimmedEmail });
+        if (mode === "forgot") {
+        await apiClient.post("/auth/forgot-password", { email: trimmedEmail });
         addToast({
           title: "Check your email",
           description: "We've sent you a password reset link.",
@@ -216,14 +246,6 @@ const Signup: React.FC = () => {
     if (mode === "forgot") return "Enter your email to recover your account";
     if (mode === "login") return "Sign in to access your projects";
     return "Get started with GriidAi in minutes";
-  };
-
-  // Helper to proxy the API call since we don't want to import everything
-  const api = {
-    post: (url: string, data: any) => {
-        const ax = require('../axios/Axios').default;
-        return ax.post(url, data);
-    }
   };
 
   return (
@@ -452,9 +474,11 @@ const Signup: React.FC = () => {
                         <div className="space-y-1.5">
                           <label className="text-sm font-semibold text-[#2C798C] ml-1 flex items-center gap-1">
                             Invite Code <span className="text-red-500">*</span>
+                            {isCheckingInvite && <div className="w-3 h-3 border-2 border-[#2C798C]/30 border-t-[#2C798C] rounded-full animate-spin ml-2"></div>}
+                            {isInviteValid === true && <IoCheckmarkCircle className="text-green-500 ml-1" />}
                           </label>
                           <div className="relative group">
-                            <TbGift className={`absolute left-4 top-1/2 -translate-y-1/2 ${inviteCode ? 'text-[#2C798C]' : 'text-gray-400'}`} />
+                            <TbGift className={`absolute left-4 top-1/2 -translate-y-1/2 ${isInviteValid === true ? 'text-green-500' : isInviteValid === false ? 'text-red-500' : inviteCode ? 'text-[#2C798C]' : 'text-gray-400'}`} />
                             <input
                               type="text"
                               name="inviteCode"
@@ -464,13 +488,23 @@ const Signup: React.FC = () => {
                             readOnly
                             value={hasInviteLink ? inviteCode : "Invite link required"}
                             className={`w-full pl-11 pr-4 py-3.5 border rounded-xl outline-none transition-all ${
-                                hasInviteLink
-                                  ? 'bg-blue-50/50 border-[#2C798C]/30 text-[#2C798C] font-semibold cursor-not-allowed'
-                                  : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                                isInviteValid === true 
+                                  ? 'bg-green-50/30 border-green-200 text-green-700' 
+                                  : isInviteValid === false 
+                                    ? 'bg-red-50/30 border-red-200 text-red-700'
+                                    : hasInviteLink
+                                      ? 'bg-blue-50/50 border-[#2C798C]/30 text-[#2C798C] font-semibold cursor-not-allowed'
+                                      : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
                               }`}
                             />
                           </div>
-                          {hasInviteLink ? (
+                          {isCheckingInvite ? (
+                            <p className="text-[10px] text-slate-500 font-medium ml-1">Checking invitation link...</p>
+                          ) : isInviteValid === false ? (
+                            <p className="text-[10px] text-red-500 font-medium ml-1">This invitation link is invalid or expired.</p>
+                          ) : isInviteValid === true ? (
+                            <p className="text-[10px] text-green-600 font-medium ml-1">Invitation verified</p>
+                          ) : hasInviteLink ? (
                             <p className="text-[10px] text-[#2C798C] font-medium ml-1">Unique invite code automatically applied</p>
                           ) : (
                             <p className="text-[10px] text-slate-500 font-medium ml-1">
@@ -543,12 +577,12 @@ const Signup: React.FC = () => {
 
                   <button
                     type="submit"
-                    disabled={isLoading || (mode === 'register' && !otpSent && !hasInviteLink)}
+                    disabled={isLoading || isCheckingInvite || (mode === 'register' && (isInviteValid === false || !hasInviteLink))}
                     className={`w-full py-4 bg-[#2C798C] text-white rounded-xl font-bold text-lg shadow-lg shadow-[#2C798C]/20 hover:bg-[#256776] hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 ${
-                      (isLoading || (mode === 'register' && !otpSent && !hasInviteLink)) ? 'opacity-50 cursor-not-allowed' : ''
+                      (isLoading || isCheckingInvite || (mode === 'register' && (isInviteValid === false || !hasInviteLink))) ? 'opacity-50 cursor-not-allowed' : ''
                     }`}
                   >
-                    {isLoading ? (
+                    {isLoading || isCheckingInvite ? (
                       <div className="w-6 h-6 border-3 border-white/30 border-t-white rounded-full animate-spin"></div>
                     ) : (
                       <>
@@ -568,18 +602,19 @@ const Signup: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => {
-                          if (mode === 'register' && !hasInviteLink) {
+                          if (mode === 'register' && (!hasInviteLink || isInviteValid === false)) {
                             addToast({
                               title: "Invite Link Required",
-                              description: "Please open the invitation link you received to sign up.",
+                              description: isInviteValid === false ? "The invitation link you're using is invalid." : "Please open the invitation link you received to sign up.",
                               color: "warning"
                             });
                             return;
                           }
                           loginWithGoogle(mode === 'register' ? refCode : undefined, mode === 'register' ? inviteCode : undefined)
                         }}
+                        disabled={isCheckingInvite || (mode === 'register' && isInviteValid === false)}
                         className={`w-full flex items-center justify-center gap-3 px-4 py-3.5 border-2 rounded-xl font-semibold transition-all ${
-                          mode === 'register' && !hasInviteLink 
+                          (isCheckingInvite || (mode === 'register' && (!hasInviteLink || isInviteValid === false)))
                             ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed opacity-70' 
                             : 'border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300'
                         }`}

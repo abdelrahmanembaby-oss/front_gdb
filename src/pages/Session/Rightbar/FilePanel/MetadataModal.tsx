@@ -14,13 +14,24 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
 
   const meta = file?.metadata || {};
   const rasterFacts = meta.raster_facts ?? {};
-  
-  // 1. Authoritative Bounds Resolution
-  const bounds = Array.isArray(meta.bounds_wgs84) && meta.bounds_wgs84.length === 4 
-    ? meta.bounds_wgs84 
+
+  // Bounds
+  const boundsWgs84 = Array.isArray(meta.bounds_wgs84) && meta.bounds_wgs84.length === 4
+    ? meta.bounds_wgs84
     : (Array.isArray(rasterFacts.bounds_wgs84) && rasterFacts.bounds_wgs84.length === 4 ? rasterFacts.bounds_wgs84 : null);
-  
-  // 2. Authoritative Schema Resolution (Ordered List)
+  const boundsNative = Array.isArray(meta.bounds) && meta.bounds.length === 4 ? meta.bounds : null;
+
+  // CRS
+  const crsCode: string | null = meta.crs ?? null;
+  const crsName: string | null = meta.crs_name ?? null;
+  const crsType: "geographic" | "projected" | null = meta.crs_type ?? null;
+  const crsUnit = crsType === "projected" ? "m" : crsType === "geographic" ? "°" : null;
+
+  // 3D geometry
+  const geometryTypes: string[] = Array.isArray(meta.geometry_types) ? meta.geometry_types : [];
+  const has3D = geometryTypes.some((t: string) => t.includes(" Z") || t.endsWith("Z"));
+
+  // Schema Resolution (Ordered List)
   const fields = (() => {
     const s = meta.schema;
     if (Array.isArray(s)) {
@@ -63,12 +74,13 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
   };
   
   const ignoredKeys = [
-    "bounds", "bounds_wgs84", "raster_facts", "visuals", 
+    "bounds", "bounds_wgs84", "raster_facts", "visuals",
     "schema", "bands", "file_facts", "raw_metadata", "fields",
     "join_field", "geom_col", "geometry_type", "geometry_types",
     "layer_name", "asset_role", "root_asset_id",
     "parent_asset_id", "container_asset_id", "feature_count",
-    "sample_row", "geometry_bbox", "bbox", "dtypes", "src_geom_col"
+    "sample_row", "geometry_bbox", "bbox", "dtypes", "src_geom_col",
+    "crs", "crs_name", "crs_type",
   ];
 
   const generalInfo = Object.entries({
@@ -76,14 +88,12 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
     asset_role: file?.asset_role,
   }).filter(([key, value]) => !ignoredKeys.includes(key) && value !== null && value !== undefined);
 
-  // Core Physical Properties
   if (meta.feature_count !== undefined) {
     generalInfo.unshift(["feature count", meta.feature_count.toLocaleString()]);
   }
-  
-  // Standardized Geometry Types Display
-  if (meta.geometry_types && Array.isArray(meta.geometry_types) && meta.geometry_types.length > 0) {
-    generalInfo.push(["geometry types", meta.geometry_types.join(", ")]);
+  if (geometryTypes.length > 0) {
+    const label = has3D ? geometryTypes.join(", ") : geometryTypes.join(", ");
+    generalInfo.push(["geometry types", label]);
   }
   
   const displayName = file?.display_name || file?.name || null;
@@ -116,7 +126,7 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
 
           {/* Scrollable Content */}
           <div className="flex-1 overflow-y-auto p-5 space-y-6 custom-scrollbar">
-            
+
             {/* Section: General Info */}
             <section>
               <h4 className="text-[10px] font-bold text-blue-600 uppercase tracking-widest mb-3 flex items-center gap-2">
@@ -135,7 +145,12 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
                     {generalInfo.map(([key, value]) => (
                       <div key={key} className="flex justify-between items-start gap-4">
                         <span className="text-[11px] font-semibold text-slate-500 capitalize shrink-0">{key.replace(/_/g, ' ')}</span>
-                        <span className="text-[11px] font-mono text-slate-800 break-all text-right">{String(value)}</span>
+                        <span className="text-[11px] font-mono text-slate-800 break-all text-right flex items-center gap-1.5 justify-end flex-wrap">
+                          {String(value)}
+                          {key === "geometry types" && has3D && (
+                            <span className="text-[9px] font-bold bg-indigo-100 text-indigo-600 px-1.5 py-0.5 rounded-full">3D</span>
+                          )}
+                        </span>
                       </div>
                     ))}
                   </>
@@ -144,6 +159,92 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
                 )}
               </div>
             </section>
+
+            {/* Section: CRS */}
+            {crsCode && (
+              <section>
+                <h4 className="text-[10px] font-bold text-sky-600 uppercase tracking-widest mb-3 flex items-center gap-2">
+                  <span className="w-1 h-1 rounded-full bg-sky-600" />
+                  CRS
+                </h4>
+                <div className="space-y-2 bg-slate-50/50 p-3 rounded-xl border border-slate-100">
+                  <div className="flex justify-between items-start gap-4">
+                    <span className="text-[11px] font-semibold text-slate-500 shrink-0">Code</span>
+                    <span className="text-[11px] font-mono text-slate-800 break-all text-right">{crsCode}</span>
+                  </div>
+                  {crsName && crsName !== crsCode && (
+                    <div className="flex justify-between items-start gap-4">
+                      <span className="text-[11px] font-semibold text-slate-500 shrink-0">Name</span>
+                      <span className="text-[11px] font-mono text-slate-800 break-all text-right">{crsName}</span>
+                    </div>
+                  )}
+                  {crsType && (
+                    <div className="flex justify-between items-start gap-4">
+                      <span className="text-[11px] font-semibold text-slate-500 shrink-0">Type</span>
+                      <span className="text-[11px] font-mono text-slate-800 capitalize">{crsType}</span>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* Section: Extent */}
+            {(boundsWgs84 || boundsNative) && (
+              <section>
+                <h4 className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest mb-3 flex items-center gap-2">
+                  <span className="w-1 h-1 rounded-full bg-emerald-600" />
+                  Extent
+                </h4>
+                <div className="space-y-2">
+                  {boundsWgs84 && (
+                    <>
+                      <p className="text-[9px] text-slate-400 uppercase font-bold px-1">WGS84 (°)</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="bg-slate-50/50 p-2 rounded-lg border border-slate-100">
+                          <span className="text-[9px] text-slate-400 uppercase font-bold block mb-1">W</span>
+                          <span className="text-[10px] font-mono text-slate-800">{boundsWgs84[0].toFixed(4)}°</span>
+                        </div>
+                        <div className="bg-slate-50/50 p-2 rounded-lg border border-slate-100">
+                          <span className="text-[9px] text-slate-400 uppercase font-bold block mb-1">E</span>
+                          <span className="text-[10px] font-mono text-slate-800">{boundsWgs84[2].toFixed(4)}°</span>
+                        </div>
+                        <div className="bg-slate-50/50 p-2 rounded-lg border border-slate-100">
+                          <span className="text-[9px] text-slate-400 uppercase font-bold block mb-1">S</span>
+                          <span className="text-[10px] font-mono text-slate-800">{boundsWgs84[1].toFixed(4)}°</span>
+                        </div>
+                        <div className="bg-slate-50/50 p-2 rounded-lg border border-slate-100">
+                          <span className="text-[9px] text-slate-400 uppercase font-bold block mb-1">N</span>
+                          <span className="text-[10px] font-mono text-slate-800">{boundsWgs84[3].toFixed(4)}°</span>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                  {boundsNative && crsCode && crsCode !== "EPSG:4326" && (
+                    <>
+                      <p className="text-[9px] text-slate-400 uppercase font-bold px-1 mt-2">Native ({crsCode}{crsUnit ? `, ${crsUnit}` : ""})</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="bg-slate-50/50 p-2 rounded-lg border border-slate-100">
+                          <span className="text-[9px] text-slate-400 uppercase font-bold block mb-1">Xmin</span>
+                          <span className="text-[10px] font-mono text-slate-800">{boundsNative[0].toFixed(1)}</span>
+                        </div>
+                        <div className="bg-slate-50/50 p-2 rounded-lg border border-slate-100">
+                          <span className="text-[9px] text-slate-400 uppercase font-bold block mb-1">Xmax</span>
+                          <span className="text-[10px] font-mono text-slate-800">{boundsNative[2].toFixed(1)}</span>
+                        </div>
+                        <div className="bg-slate-50/50 p-2 rounded-lg border border-slate-100">
+                          <span className="text-[9px] text-slate-400 uppercase font-bold block mb-1">Ymin</span>
+                          <span className="text-[10px] font-mono text-slate-800">{boundsNative[1].toFixed(1)}</span>
+                        </div>
+                        <div className="bg-slate-50/50 p-2 rounded-lg border border-slate-100">
+                          <span className="text-[9px] text-slate-400 uppercase font-bold block mb-1">Ymax</span>
+                          <span className="text-[10px] font-mono text-slate-800">{boundsNative[3].toFixed(1)}</span>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </section>
+            )}
 
             {/* Section: Raster Facts */}
             {rasterFactsEntries.length > 0 && (
@@ -166,38 +267,6 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
                       </span>
                     </div>
                   ))}
-                </div>
-              </section>
-            )}
-
-            {/* Section: Schema */}
-            {fields.length > 0 && (
-              <section>
-                <h4 className="text-[10px] font-bold text-purple-600 uppercase tracking-widest mb-3 flex items-center gap-2">
-                  <span className="w-1 h-1 rounded-full bg-purple-600" />
-                  Schema ({fields.length})
-                </h4>
-                <div className="border border-slate-100 rounded-xl overflow-hidden bg-white">
-                  <table className="w-full text-left text-[11px]">
-                    <thead className="bg-slate-50 border-b border-slate-100">
-                      <tr>
-                        <th className="px-3 py-2 font-bold text-slate-500">Field</th>
-                        <th className="px-3 py-2 font-bold text-slate-500">Data Type</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-50">
-                      {fields.map((f, i) => (
-                        <tr key={i} className="hover:bg-slate-50/50 transition-colors">
-                          <td className="px-3 py-2 text-slate-700 font-mono">{typeof f === 'string' ? f : f.name}</td>
-                          <td className="px-3 py-2">
-                            <span className="text-[9px] font-bold text-slate-400 uppercase">
-                              {getFriendlySchemaTypeLabel(typeof f === "string" ? "unknown" : f.type)}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
                 </div>
               </section>
             )}
@@ -235,26 +304,35 @@ const MetadataPanel: React.FC<MetadataPanelProps> = ({ file, isOpen, onClose }) 
                 </div>
               </section>
             )}
-            {/* Section: Extent */}
-            {bounds && (
+
+            {/* Section: Schema */}
+            {fields.length > 0 && (
               <section>
-                <h4 className="text-[10px] font-bold text-emerald-600 uppercase tracking-widest mb-3 flex items-center gap-2">
-                  <span className="w-1 h-1 rounded-full bg-emerald-600" />
-                  Extent (WGS84)
+                <h4 className="text-[10px] font-bold text-purple-600 uppercase tracking-widest mb-3 flex items-center gap-2">
+                  <span className="w-1 h-1 rounded-full bg-purple-600" />
+                  Schema ({fields.length})
                 </h4>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="bg-slate-50/50 p-2 rounded-lg border border-slate-100">
-                    <span className="text-[9px] text-slate-400 uppercase font-bold block mb-1">Lon</span>
-                    <span className="text-[10px] font-mono text-slate-800">
-                      {bounds[0].toFixed(4)}, {bounds[2].toFixed(4)}
-                    </span>
-                  </div>
-                  <div className="bg-slate-50/50 p-2 rounded-lg border border-slate-100">
-                    <span className="text-[9px] text-slate-400 uppercase font-bold block mb-1">Lat</span>
-                    <span className="text-[10px] font-mono text-slate-800">
-                      {bounds[1].toFixed(4)}, {bounds[3].toFixed(4)}
-                    </span>
-                  </div>
+                <div className="border border-slate-100 rounded-xl overflow-hidden bg-white">
+                  <table className="w-full text-left text-[11px]">
+                    <thead className="bg-slate-50 border-b border-slate-100">
+                      <tr>
+                        <th className="px-3 py-2 font-bold text-slate-500">Field</th>
+                        <th className="px-3 py-2 font-bold text-slate-500">Data Type</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-50">
+                      {fields.map((f, i) => (
+                        <tr key={i} className="hover:bg-slate-50/50 transition-colors">
+                          <td className="px-3 py-2 text-slate-700 font-mono">{typeof f === 'string' ? f : f.name}</td>
+                          <td className="px-3 py-2">
+                            <span className="text-[9px] font-bold text-slate-400 uppercase">
+                              {getFriendlySchemaTypeLabel(typeof f === "string" ? "unknown" : f.type)}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </section>
             )}

@@ -115,6 +115,25 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
   const remainingBytes = storageUsage?.remaining_bytes ?? Math.max(quotaLimit - usedBytes, 0);
   const isPreflightQuotaExceeded = quotaLimit > 0 && totalSelectedSize > remainingBytes;
 
+  const selectedFormatConfig = selectedFormat ? supportedFormats[selectedFormat] : null;
+  const selectedFormatKind = selectedFormatConfig?.kind?.toLowerCase() ?? "";
+  const uploadTimeWarningThresholdBytes =
+    selectedFormatKind === "raster"
+      ? 1 * 1024 * 1024 * 1024
+      : selectedFormatKind === "vector"
+        ? 500 * 1024 * 1024
+        : null;
+  const oversizedUploadFiles = uploadTimeWarningThresholdBytes
+    ? files.filter((f) => f.size > uploadTimeWarningThresholdBytes)
+    : [];
+  const uploadTimeWarning =
+    uploadTimeWarningThresholdBytes && oversizedUploadFiles.length > 0
+      ? {
+          kind: selectedFormatKind,
+          count: oversizedUploadFiles.length,
+        }
+      : null;
+
   // Check individual file size limits
   const maxFileSizeBytes = (publicConfig?.max_file_upload_size || 5) * 1024 * 1024 * 1024;
   const oversizedFiles = files.filter(f => f.size > maxFileSizeBytes);
@@ -217,21 +236,21 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
         )}
 
         {phase === "idle" && (
-          <IdlePhase
-            selectedFormat={selectedFormat}
-            supportedFormats={supportedFormats}
-            files={files}
-            missingExts={missingExts}
+        <IdlePhase
+          selectedFormat={selectedFormat}
+          supportedFormats={supportedFormats}
+          files={files}
+          missingExts={missingExts}
             incompleteGroups={incompleteGroups}
             failedDetails={failedDetails}
-            isPreflightQuotaExceeded={isPreflightQuotaExceeded}
-            isFileSizeExceeded={isFileSizeExceeded}
-            maxFileSizeBytes={maxFileSizeBytes}
-            totalSelectedSize={totalSelectedSize}
-            remainingBytes={remainingBytes}
-            uploadValidationError={uploadValidationError}
-            buttonConfig={buttonConfig}
-            isAnalyzing={isAnalyzing}
+          isPreflightQuotaExceeded={isPreflightQuotaExceeded}
+          isFileSizeExceeded={isFileSizeExceeded}
+          maxFileSizeBytes={maxFileSizeBytes}
+          totalSelectedSize={totalSelectedSize}
+          remainingBytes={remainingBytes}
+          uploadValidationError={uploadValidationError}
+          buttonConfig={buttonConfig}
+          isAnalyzing={isAnalyzing}
             onFormatChange={handleFormatSelect}
             onFilesChange={(newFiles) => {
               setUploadValidationError(null);
@@ -256,6 +275,7 @@ const UploadPanel: React.FC<UploadPanelProps> = ({ onClose }) => {
             uploadPct={uploadPct}
             processingPct={processingPct}
             fileProgresses={fileProgresses}
+            uploadTimeWarning={uploadTimeWarning}
             taskProgresses={uploadState?.taskProgresses}
             taskStatuses={uploadState?.taskStatuses}
             taskMeta={uploadState?.taskMeta}

@@ -31,7 +31,7 @@ const VideoLibraryPanel = lazy(() => import("./VideoLibraryPanel/VideoLibraryPan
 interface RightbarProps { }
 
 const Rightbar: React.FC<RightbarProps> = () => {
-  const { isStreaming, isLoading, sessionId } = useSessionControls();
+  const { isStreaming, sessionId } = useSessionControls();
   const { isAuthenticated } = useAuth();
 
   const activePanel = useSelector(selectActivePanel);
@@ -48,7 +48,7 @@ const Rightbar: React.FC<RightbarProps> = () => {
   }, [isAuthenticated, dispatch]);
 
   const disableUploadButton =
-    isLoading || !isAuthenticated || !sessionId;
+    !isAuthenticated || !sessionId;
 
   const buttonBase =
     "cursor-pointer group flex items-center justify-center w-10 h-10 rounded-2xl transition-all duration-200 shadow-sm border border-transparent";
