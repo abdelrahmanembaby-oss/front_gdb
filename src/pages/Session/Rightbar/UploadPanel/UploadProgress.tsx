@@ -3,14 +3,12 @@ import type { FileProgress, UploadPhase } from "../../../../types/upload.types";
 import { FiChevronDown, FiChevronUp, FiCheck, FiX, FiLoader, FiClock, FiLayers, FiAlertTriangle } from "react-icons/fi";
 import { MdDoneAll } from "react-icons/md";
 import { Button } from "@heroui/react";
-import { formatBytes } from "../../../../utils/uploadUtils";
 import { useBridgeProgress, type AssetGroup } from "../../../../hooks/useBridgeProgress";
 
 const FileProgressItem: React.FC<{
   file: FileProgress;
   displayPct: number;
 }> = ({ file, displayPct }) => {
-  const displayLoaded = file.status === "pending" ? 0 : Math.min(file.loaded, file.size);
   const statusConfig = {
     pending: {
       icon: <FiClock className="text-gray-400" size={12} />,
@@ -70,6 +68,7 @@ const FileProgressItem: React.FC<{
           {file.filename}
         </span>
         <div className="flex items-center gap-2 ml-auto">
+          {/* Byte-based progress display disabled for now.
           <span className="text-gray-400 whitespace-nowrap text-[11px]">
             {file.status === "skipped"
               ? "Existing"
@@ -77,6 +76,7 @@ const FileProgressItem: React.FC<{
                 ? (file.size > 0 ? `${formatBytes(displayLoaded)} / ${formatBytes(file.size)}` : "Processing...")
                 : (file.size > 0 ? formatBytes(file.size) : "Processing...")}
           </span>
+          */}
           {isActive && (
             <span className={`${statusConfig.textColor} font-semibold w-9 text-right`}>{displayPct}%</span>
           )}
@@ -107,7 +107,6 @@ const AssetProgressItem: React.FC<{
 }> = ({ asset, displayPctByFile, onCancel }) => {
   const [expanded, setExpanded] = React.useState(asset.files.length > 1);
   const { displayPct } = asset;
-  const displayLoaded = asset.status === "pending" ? 0 : Math.min(asset.loaded, asset.size);
   const failedOrStopped = asset.files.filter((f) => ["failed", "cancelled", "action_required"].includes(f.status)).length;
   const canExpand = asset.files.length > 1;
   const isTerminal = ["completed", "skipped", "cancelled", "action_required", "failed"].includes(asset.status);
@@ -134,7 +133,6 @@ const AssetProgressItem: React.FC<{
                   aria-label={`Cancel ${asset.label}`}
                 >
                   <FiX size={13} />
-                  <span>Cancel</span>
                 </button>
               )}
             </div>
@@ -144,6 +142,7 @@ const AssetProgressItem: React.FC<{
                 {failedOrStopped > 0 ? `, ${failedOrStopped} stopped` : ""}
               </span>
               <div className="flex items-center gap-2">
+                {/* Byte-based progress display disabled for now.
                 <span className="tabular-nums">
                   {asset.status === "skipped"
                     ? "Existing"
@@ -151,6 +150,7 @@ const AssetProgressItem: React.FC<{
                       ? (asset.size > 0 ? `${formatBytes(displayLoaded)} / ${formatBytes(asset.size)}` : "Processing...")
                       : (asset.size > 0 ? formatBytes(asset.size) : "Processing...")}
                 </span>
+                */}
                 {canExpand && (
                   <button
                     type="button"
@@ -246,6 +246,10 @@ export interface UploadProgressProps {
   processingPct: number;
   phase: UploadPhase;
   fileProgresses: FileProgress[];
+  uploadTimeWarning?: {
+    kind: string;
+    count: number;
+  } | null;
   taskProgresses?: Record<string, number>;
   taskStatuses?: Record<string, string>;
   taskMeta?: Record<string, { assetId?: string; name?: string }>;
@@ -261,6 +265,7 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
   processingPct,
   phase,
   fileProgresses = [],
+  uploadTimeWarning = null,
   taskProgresses = {},
   taskStatuses = {},
   taskMeta = {},
@@ -358,6 +363,18 @@ export const UploadProgress: React.FC<UploadProgressProps> = ({
             />
           </div>
         </>
+      )}
+
+      {uploadTimeWarning && (isUploading || isProcessing) && (
+        <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 shadow-sm">
+          <FiClock className="mt-0.5 flex-shrink-0 text-amber-600" size={14} />
+          <p className="text-[11px] leading-relaxed text-amber-800">
+            <span className="font-semibold">
+              {uploadTimeWarning.count === 1 ? "This file is large." : "These files are large."}
+            </span>{" "}
+            <span className="text-amber-700">Upload may take a while.</span>
+          </p>
+        </div>
       )}
 
       {/* Per-Asset Cards */}

@@ -14,9 +14,12 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, processingPhase, streamConn
   const isResuming = processingPhase === "resuming";
   const isTaskComplete = processingPhase === "task_complete";
 
-  const isAiTask = ["run_python", "custom_ai_script"].includes(parent.name.toLowerCase());
-  const taskLabel = isAiTask ? "Analyzing data..." : "Executing task...";
+  const taskLabel = "Prompt execution in progress...";
   const isBatchJob = parent.executor === "batch";
+  const allocatedMemMib = parent.allocated_mem_mib ?? 0;
+  const isHeavyJob = allocatedMemMib >= 24 * 1024; // 24GB in MiB
+
+  const showWaitWarning = (isBatchJob || isHeavyJob) && !isTaskComplete && !isResuming;
 
   // Phase-mapped display percent:
   // PENDING=5%, PROGRESS(no real percent)=15%, real percent maps 0-100 → 15-90%, task_complete/resuming=100%
@@ -72,8 +75,8 @@ const TaskCard: React.FC<TaskCardProps> = ({ parent, processingPhase, streamConn
             </div>
           )}
 
-          {/* Batch job notice — heavy compute, long wait expected */}
-          {isBatchJob && !isTaskComplete && !isResuming && (
+          {/* Batch job or Heavy job notice — heavy compute, long wait expected */}
+          {showWaitWarning && (
             <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
               <FaClock className="flex-shrink-0" size={12} />
               <span>This may take several minutes. Feel free to wait or check back later.</span>

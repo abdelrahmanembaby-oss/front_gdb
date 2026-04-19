@@ -1,7 +1,6 @@
 import React from "react";
 import { Button } from "@heroui/react";
 import { FiAlertCircle, FiHardDrive } from "react-icons/fi";
-import { formatBytes } from "../../../../utils/uploadUtils";
 import type { FormatConfig } from "../../../../types/upload.types";
 import { FileInput } from "./FileInput";
 import { FileList } from "./FileList";
