@@ -258,6 +258,11 @@ export type TaskDetails = {
   details?: Record<string, unknown> | string | null;
   external_id?: string | null;
   executor?: string | null;
+  allocated_cpu?: number | null;
+  allocated_mem_mib?: number | null;
+  job_name?: string | null;
+  machine_type?: string | null;
+  provisioning_model?: string | null;
   progress_message?: string | null;
   progress_percent?: number | null;
   toolcall_id?: string;

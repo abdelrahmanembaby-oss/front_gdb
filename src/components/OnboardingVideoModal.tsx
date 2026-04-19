@@ -96,23 +96,14 @@ const OnboardingVideoModal: React.FC<OnboardingVideoModalProps> = ({
               </div>
             </ModalBody>
             <ModalFooter className="justify-end items-center">
-              <div className="flex gap-3">
-                <Button
-                  variant="light"
-                  onPress={onClose}
-                  className="font-bold text-slate-500 hover:text-[#2C798C] transition-all rounded-xl"
-                >
-                  Skip Intro
-                </Button>
-                <Button
-                  color="primary"
-                  onPress={onClose}
-                  startContent={<IoPlayCircle className="text-lg" />}
-                  className="font-bold px-6 bg-[#2C798C] text-white rounded-xl shadow-lg shadow-[#2C798C]/20 hover:-translate-y-0.5 transition-all"
-                >
-                  Get Started
-                </Button>
-              </div>
+              <Button
+                color="primary"
+                onPress={onClose}
+                startContent={<IoPlayCircle className="text-lg" />}
+                className="font-bold px-6 bg-[#2C798C] text-white rounded-xl shadow-lg shadow-[#2C798C]/20 hover:-translate-y-0.5 transition-all"
+              >
+                Get Started
+              </Button>
             </ModalFooter>
           </>
         )}
