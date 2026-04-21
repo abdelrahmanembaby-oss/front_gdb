@@ -24,6 +24,54 @@ const buildJoinDataQueryKey = (mapConfig: NonNullable<MapLayer["mapConfig"]>) =>
   mapConfig.normalize_by || mapConfig.legend?.normalize_by || null,
 ] as const;
 
+const MISSING_NUMERIC_VALUE = -999999999;
+const MISSING_CATEGORICAL_VALUE = "__griidai_missing__";
+const THEMATIC_FALLBACK_COLOR = "#d1d5db";
+
+const getColorKeyForLayerType = (layerType: string) => {
+  if (layerType === "fill") return "fill-color";
+  if (layerType === "line") return "line-color";
+  if (layerType === "circle") return "circle-color";
+  return null;
+};
+
+const sanitizeFeatureStateExpression = (value: any, mapType: string): any => {
+  if (!Array.isArray(value)) return value;
+
+  if (value[0] === "feature-state" && value[1] === "value" && value.length === 2) {
+    return mapType === "categorical"
+      ? ["coalesce", value, MISSING_CATEGORICAL_VALUE]
+      : ["coalesce", ["to-number", value], MISSING_NUMERIC_VALUE];
+  }
+
+  return value.map((entry) => sanitizeFeatureStateExpression(entry, mapType));
+};
+
+const buildSafePaint = (
+  paint: Record<string, any> | undefined,
+  layerType: string,
+  mapType: string
+) => {
+  const nextPaint = Object.fromEntries(
+    Object.entries(paint || {}).map(([key, value]) => [
+      key,
+      sanitizeFeatureStateExpression(value, mapType),
+    ])
+  );
+
+  const colorKey = getColorKeyForLayerType(layerType);
+  if (colorKey && nextPaint[colorKey] !== undefined) {
+    nextPaint[colorKey] = [
+      "case",
+      ["!=", ["feature-state", "value"], null],
+      nextPaint[colorKey],
+      THEMATIC_FALLBACK_COLOR,
+    ];
+  }
+
+  return nextPaint;
+};
+
 const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   const { mapConfig } = layer;
   const { id: sessionId } = useParams<{ id: string }>();
@@ -32,7 +80,6 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   const appliedStateRef = useRef<Map<string | number, string | number>>(new Map());
   const prevSelectedByLayerRef = useRef<Record<string, Set<string>>>({});
   const appliedScopeRef = useRef<{ sourceId: string; sourceLayer: string } | null>(null);
-  const [isApplying, setIsApplying] = useState(false);
   const [styleTick, setStyleTick] = useState(0);
   const selectedFeatureFidsByAsset = useSelector(selectSelectedFeatureFidsByAsset);
 
@@ -72,7 +119,7 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   }, [sourceUrl, token]);
 
   // 2. Fetch Analytical Data for Join (if using Feature State)
-  const { data: joinData, isLoading: loadingData, dataUpdatedAt } = useQuery({
+  const { data: joinData, dataUpdatedAt } = useQuery({
     queryKey: joinDataQueryKey,
     queryFn: async ({ signal }) => {
       if (!data_url) return null;
@@ -209,30 +256,25 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
         return;
       }
 
-      setIsApplying(true);
-      try {
-        removals.forEach((featureId) => {
-          map.removeFeatureState({ source: sourceId, sourceLayer, id: featureId });
+      removals.forEach((featureId) => {
+        map.removeFeatureState({ source: sourceId, sourceLayer, id: featureId });
+      });
+
+      const batchSize = 2000;
+      for (let i = 0; i < updates.length; i += batchSize) {
+        if (cancelled) return;
+        const batch = updates.slice(i, i + batchSize);
+        batch.forEach(([featureId, value]) => {
+          map.setFeatureState({ source: sourceId, sourceLayer, id: featureId }, { value });
         });
-
-        const batchSize = 2000;
-        for (let i = 0; i < updates.length; i += batchSize) {
-          if (cancelled) return;
-          const batch = updates.slice(i, i + batchSize);
-          batch.forEach(([featureId, value]) => {
-            map.setFeatureState({ source: sourceId, sourceLayer, id: featureId }, { value });
-          });
-          if (i + batchSize < updates.length) {
-            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-          }
+        if (i + batchSize < updates.length) {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         }
-
-        appliedStateRef.current = next;
-        appliedScopeRef.current = { sourceId, sourceLayer };
-        appliedRef.current = applyKey;
-      } finally {
-        if (!cancelled) setIsApplying(false);
       }
+
+      appliedStateRef.current = next;
+      appliedScopeRef.current = { sourceId, sourceLayer };
+      appliedRef.current = applyKey;
     };
 
     const ensureSourceAndApply = () => {
@@ -261,6 +303,8 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
   }, [map, joinData, dataUpdatedAt, id, sourceUrl, maplibre, mapConfig, styleTick]);
 
   if (loadingTiles || !sourceUrl) return null;
+
+  const safeMapType = (mapConfig?.map_type || mapConfig?.legend?.type || "binned").toLowerCase();
 
   return (
     <Source id={id} type="vector" url={sourceUrl} scheme="xyz" promoteId={join_field}>
@@ -326,7 +370,8 @@ const ThematicLayer: React.FC<ThematicLayerProps> = ({ layer }) => {
             type={mlLayer.type}
             source={id}
             source-layer={mlLayer["source-layer"]}
-            paint={mlLayer.paint}
+            paint={buildSafePaint(mlLayer.paint, mlLayer.type, safeMapType)}
+            layout={mlLayer.layout || {}}
           />
         );
 
