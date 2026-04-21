@@ -8,8 +8,7 @@ import {
   ModalHeader, 
   ModalBody, 
   useDisclosure,
-  Image,
-  Tooltip
+  Image
 } from "@heroui/react";
 
 interface Video {
@@ -21,16 +20,17 @@ interface Video {
   thumbnail: string;
 }
 
-const DEFAULT_SAMPLE_YOUTUBE_ID = "oqEjFsKi3vI";
+const ORIGINAL_DEMO_YOUTUBE_ID = "oqEjFsKi3vI";
+const NEW_DEMO_YOUTUBE_ID = "JJchro0OvSE";
 
 const DUMMY_VIDEOS: Video[] = [
   {
     id: "1",
-    title: "GriidAi Demo",
-    description: "A quick overview of the GriidAi platform and its capabilities.",
+    title: "Demo Video",
+    description: "Additional demo walkthrough for the GriidAi platform.",
     duration: "0:19",
-    youtubeId: "oqEjFsKi3vI",
-    thumbnail: "https://img.youtube.com/vi/oqEjFsKi3vI/hq2.jpg",
+    youtubeId: NEW_DEMO_YOUTUBE_ID,
+    thumbnail: `https://img.youtube.com/vi/${NEW_DEMO_YOUTUBE_ID}/hq2.jpg`,
   },
   {
     id: "2",
@@ -47,6 +47,14 @@ const DUMMY_VIDEOS: Video[] = [
     duration: "2:45",
     youtubeId: "4MtxLrV1Ci0",
     thumbnail: "https://img.youtube.com/vi/4MtxLrV1Ci0/hq2.jpg",
+  },
+  {
+    id: "4",
+    title: "GriidAi Demo",
+    description: "A quick overview of the GriidAi platform and its capabilities.",
+    duration: "0:19",
+    youtubeId: ORIGINAL_DEMO_YOUTUBE_ID,
+    thumbnail: `https://img.youtube.com/vi/${ORIGINAL_DEMO_YOUTUBE_ID}/hq2.jpg`,
   }
 ];
 

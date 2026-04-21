@@ -16,7 +16,7 @@ interface OnboardingVideoModalProps {
   title?: string;
 }
 
-const DEFAULT_VIDEO_URL = "https://www.youtube.com/embed/oqEjFsKi3vI"; // Sample demo video
+const DEFAULT_VIDEO_URL = "https://www.youtube.com/embed/JJchro0OvSE";
 
 const OnboardingVideoModal: React.FC<OnboardingVideoModalProps> = ({
   isOpen,
