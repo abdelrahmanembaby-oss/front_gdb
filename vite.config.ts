@@ -22,6 +22,14 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    host: true,
+    proxy: {
+      "/tiles-proxy": {
+        target: "https://devvtiles.griidai.com",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/tiles-proxy/, ""),
+      },
+    },
   },
   resolve: {
     alias: {

@@ -38,6 +38,8 @@ const Profile = lazy(() => import("./pages/Profile"));
 // const Referrals = lazy(() => import("./pages/Referrals"));
 const Signup = lazy(() => import("./pages/Signup"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+const EarthExplorer = lazy(() => import("./pages/EarthExplorer"));
+const OsmDownloader = lazy(() => import("./pages/OsmDownloader"));
 
 const App = () => {
   // 🚀 Global Referral & OAuth Capture
@@ -84,6 +86,22 @@ const App = () => {
             element={
               <ProtectedRoute>
                 <Session />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/earth-explorer"
+            element={
+              <ProtectedRoute>
+                <EarthExplorer />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/osm-explorer"
+            element={
+              <ProtectedRoute>
+                <OsmDownloader />
               </ProtectedRoute>
             }
           />
