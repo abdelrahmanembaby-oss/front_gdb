@@ -12,7 +12,7 @@ export interface ImageryResult {
   };
   sensor: string;
   dataset: string;
-  provider: string;   // "usgs" | "copernicus" | "gcs"
+  provider: string;   // "usgs" | "aws"
 }
 
 export interface SearchFilters {
@@ -26,8 +26,10 @@ export interface SearchFilters {
   dataset?: string;
   maxResults?: number;
   startingNumber?: number;
-  provider?: string;      // "usgs" | "copernicus" | "gcs"
-  collection?: string;    // Copernicus collection name e.g. "SENTINEL-2"
+  provider?: string;      // "usgs" | "aws"
+  collection?: string;    // Optional collection identifier (used by AWS STAC flow)
+  sensor?: string;        // "landsat" | "sentinel"
+  satellite?: string;     // legacy alias
 }
 
 export interface USGSSearchResponse {

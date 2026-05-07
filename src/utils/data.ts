@@ -5,7 +5,6 @@ import { FaMap } from "react-icons/fa";
 import { AiOutlineFile } from "react-icons/ai";
 import { FiTable } from "react-icons/fi";
 import type { IconType } from "react-icons";
-import { config } from "@/config/config";
 
 export const toolCallArgsToHide = ["session_id", "toolcall_id", "user_id"];
 
@@ -70,29 +69,34 @@ export const basemaps: BasemapOption[] = [
   {
     id: "streets",
     name: "Streets",
-    styleUrl: "mapbox://styles/mapbox/streets-v12",
+    styleUrl: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
   },
   {
-    id: "mapbox_satellite",
+    id: "dark",
+    name: "Dark",
+    styleUrl: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+  },
+  {
+    id: "satellite",
     name: "Satellite",
     styleUrl: JSON.stringify({
       version: 8,
       sources: {
-        "mapbox-satellite": {
+        "esri-satellite": {
           type: "raster",
           tiles: [
-            `https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/{z}/{x}/{y}?access_token=${config.mapboxApiKey}`,
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
           ],
           tileSize: 256,
           maxzoom: 19,
-          attribution: "© Mapbox © OpenStreetMap",
+          attribution: "© Esri © OpenStreetMap Contributors",
         },
       },
       layers: [
         {
-          id: "mapbox-satellite",
+          id: "esri-satellite",
           type: "raster",
-          source: "mapbox-satellite",
+          source: "esri-satellite",
           minzoom: 0,
         },
       ],

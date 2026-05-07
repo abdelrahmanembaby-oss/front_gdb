@@ -1,4 +1,4 @@
-import api from '../axios/axios';
+import api from '../axios/Axios';
 import type { SearchFilters, USGSSearchResponse } from '@/types/imagery';
 
 export async function searchImagery(filters: SearchFilters): Promise<USGSSearchResponse> {
@@ -10,7 +10,7 @@ export interface DownloadItem {
   url: string;
   productName: string;
   filesize?: number;
-  headers?: Record<string, string>;   // auth headers for Copernicus
+  headers?: Record<string, string>;
 }
 
 export interface DownloadResponse {
@@ -27,43 +27,26 @@ export async function downloadScene(
   return res.data;
 }
 
-export interface CopernicusBandInfo {
+export interface AwsBandInfo {
   name: string;
   fullName: string;
   resolution: string;
-  nodePath: string;
+  s3Key: string;   // used by backend proxy: GET /imagery/s3/download?s3_key=...
   size: number;
 }
 
-export interface CopernicusBandsResponse {
+export interface AwsBandsResponse {
+  sceneId: string;
   productId: string;
-  productName: string;
-  bands: CopernicusBandInfo[];
-  error?: string;
+  bands: AwsBandInfo[];
 }
 
-export async function fetchCopernicusBands(productId: string): Promise<CopernicusBandsResponse> {
-  const res = await api.get(`/imagery/copernicus/bands/${productId}`);
+export async function fetchAwsLandsatBands(sceneId: string): Promise<AwsBandsResponse> {
+  const res = await api.get(`/imagery/aws/bands/${sceneId}`);
   return res.data;
 }
 
-export interface GcsBandInfo {
-  name: string;
-  fullName: string;
-  resolution: string;
-  downloadUrl: string;
-  size: number;
-  gcsPath: string;
-}
-
-export interface GcsBandsResponse {
-  sceneId: string;
-  productId: string;
-  baseUrl: string;
-  bands: GcsBandInfo[];
-}
-
-export async function fetchGcsLandsatBands(sceneId: string): Promise<GcsBandsResponse> {
-  const res = await api.get(`/imagery/gcs/bands/${sceneId}`);
+export async function fetchAwsSentinelBands(sceneId: string): Promise<AwsBandsResponse> {
+  const res = await api.get(`/imagery/aws/sentinel-bands/${sceneId}`);
   return res.data;
 }

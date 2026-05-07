@@ -3,6 +3,7 @@ import type { SessionFile } from "../../../../types/session.types";
 import type { MapConfig } from "@/types/map.types";
 import { FileList } from "./FileList";
 import { Skeleton } from "@heroui/react";
+import type { FormatConfig } from "@/types/upload.types";
 
 interface FileSectionProps {
   title: string;
@@ -10,7 +11,7 @@ interface FileSectionProps {
   mapConfigs: MapConfig[];
   isLoading: boolean;
   searchQuery: string;
-  supportedFormats: Record<string, string[]>;
+  supportedFormats: Record<string, FormatConfig>;
   selectedLayerKeys: Set<string>;
 }
 

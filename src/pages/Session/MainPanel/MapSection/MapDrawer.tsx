@@ -16,7 +16,8 @@ import {
   isKnownTileServer, 
   getAuthHeaderForUrl 
 } from "@/utils/mapUrl";
-import React, { useCallback, useMemo } from "react";
+import { Protocol } from "pmtiles";
+import React, { useCallback, useEffect, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import BasemapToggle from "./BasemapToggle";
@@ -37,6 +38,23 @@ interface MapDrawerProps {
 const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
   const dispatch = useDispatch();
   const { id: sessionId } = useParams<{ id: string }>();
+  
+  // Register PMTiles protocol once on mount
+  useEffect(() => {
+    const protocol = new Protocol();
+    try {
+      maplibregl.addProtocol("pmtiles", protocol.tile);
+    } catch (e) {
+      console.warn("PMTiles protocol already registered");
+    }
+    return () => {
+      try {
+        maplibregl.removeProtocol("pmtiles");
+      } catch (e) {
+        // ignore
+      }
+    };
+  }, []);
   
   // Selectors
   const persistedViewState = useSelector(selectViewState);
@@ -110,6 +128,12 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
 
     // Authentication Injection
     const headers = getAuthHeaderForUrl(url, host);
+
+    // DEV: Proxy devvtiles requests to avoid CORS
+    if (config.appEnv === "development" && url.includes("devvtiles.griidai.com")) {
+      url = url.replace("https://devvtiles.griidai.com", "/tiles-proxy");
+    }
+
     return headers ? { url, headers } : { url };
   }, [trackUsage, hosts.vector, hosts.raster]);
 
@@ -125,7 +149,7 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         initialViewState={initialViewState}
         onMoveEnd={handleMoveEnd}
         style={mapStyle}
-        mapStyle="mapbox://styles/mapbox/streets-v12"
+        mapStyle="https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json"
         onClick={handleFeatureClick}
         validateStyle={false}
         transformRequest={transformRequest}
@@ -133,7 +157,6 @@ const MapDrawer = React.memo<MapDrawerProps>(({ isExpanded }) => {
         trackResize={false}
         fadeDuration={100}
         maxTileCacheSize={200}
-        antialias={false}
       >
         <MapEffects isExpanded={isExpanded} />
         <MapLoadingSpinner 

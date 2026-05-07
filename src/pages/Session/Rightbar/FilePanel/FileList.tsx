@@ -1,14 +1,14 @@
 import React, { useMemo } from "react";
 import type { SessionFile } from "../../../../types/session.types";
 import { FileItem } from "./FileItem";
-import type { FileType } from "@/utils/files";
 import type { MapConfig } from "../../../../types/map.types";
 import { MapConfigItem } from "./MapConfigItem";
+import type { FormatConfig } from "@/types/upload.types";
 
 interface FileListProps {
   files: SessionFile[];
   mapConfigs: MapConfig[];
-  supportedFormats: Record<string, string[]>;
+  supportedFormats: Record<string, FormatConfig>;
   selectedLayerKeys: Set<string>;
 }
 
@@ -55,7 +55,7 @@ export const FileList: React.FC<FileListProps> = ({
           <FileItem
             key={file.asset_id}
             file={file}
-            supportedFormats={supportedFormats[file.kind as FileType] || []}
+            supportedFormats={supportedFormats}
             isSelected={selectedLayerKeys.has(file.asset_id)}
           />
         );

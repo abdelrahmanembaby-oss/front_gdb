@@ -47,3 +47,23 @@ export async function ingestImagery(
   });
   return data;
 }
+
+export interface IngestStatusResult {
+  asset_id: string;
+  ingest_status: string;
+  asset_status: string;
+  progress: number;
+}
+
+/**
+ * Poll the ingest status of an asset. Returns progress (0-100) and
+ * human-readable status message for the UI progress bar.
+ */
+export async function pollIngestStatus(
+  assetId: string
+): Promise<IngestStatusResult> {
+  const { data } = await api.get<IngestStatusResult>(
+    `/imagery/ingest/status/${assetId}`
+  );
+  return data;
+}

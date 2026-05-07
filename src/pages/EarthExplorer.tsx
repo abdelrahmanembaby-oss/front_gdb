@@ -1,11 +1,10 @@
 import { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { useImagerySearch } from '@/hooks/useImagerySearch';
-import { config } from '@/config/config';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/utils/queryKeys';
-import { fetchCopernicusBands, fetchGcsLandsatBands, type CopernicusBandInfo } from '@/services/usgs';
-import { ingestImagery } from '@/services/imageryIngestApi';
+import { fetchAwsLandsatBands, fetchAwsSentinelBands } from '@/services/usgs';
+import { ingestImagery, pollIngestStatus, type IngestStatusResult } from '@/services/imageryIngestApi';
 import {
   Search, MapPin, Calendar, Cloud, Satellite, Loader2,
   ChevronDown, ChevronLeft, ChevronRight, X, AlertCircle, ImageIcon, Map as MapIcon, ArrowLeft, Upload
@@ -15,28 +14,52 @@ import type { BBox } from '@/components/MapSelector';
 
 const MapSelector = lazy(() => import('@/components/MapSelector'));
 const APP_LOGO_SRC = '/logo.png';
+import './EarthExplorer.css';
 
 /* ── Provider + Dataset config ── */
-type Provider = 'usgs' | 'copernicus' | 'gcs';
+type Provider = 'usgs' | 'aws';
+type SensorType = 'landsat' | 'sentinel';
+type IngestBandInfo = {
+  name: string;
+  fullName: string;
+  resolution: string;
+  nodePath: string;
+  size: number;
+};
 
-const SATELLITE_OPTIONS = [
-  // Copernicus - Sentinel
-  { value: 'SENTINEL-2', label: 'Copernicus Sentinel-2 (MSI)', provider: 'copernicus' as Provider },
-  { value: 'SENTINEL-1', label: 'Copernicus Sentinel-1 (SAR)', provider: 'copernicus' as Provider },
-  //{ value: 'SENTINEL-3', label: 'Copernicus Sentinel-3 (OLCI/SLSTR)', provider: 'copernicus' as Provider },
-  //{ value: 'SENTINEL-5P', label: 'Copernicus Sentinel-5P (TROPOMI)', provider: 'copernicus' as Provider },
-
-  // GCS / STAC - Landsat Collection 2
-  { value: 'LANDSAT-9', label: 'Landsat 9 (C2 L2)', provider: 'gcs' as Provider },
-  { value: 'LANDSAT-8', label: 'Landsat 8 (C2 L2)', provider: 'gcs' as Provider },
-  { value: 'LANDSAT-7', label: 'Landsat 7 (C2 L2)', provider: 'gcs' as Provider },
-  { value: 'LANDSAT-5', label: 'Landsat 5 (C2 L2)', provider: 'gcs' as Provider },
-  { value: 'LANDSAT-4', label: 'Landsat 4 (C2 L2)', provider: 'gcs' as Provider },
+const SATELLITE_OPTIONS: Array<{
+  value: string;
+  label: string;
+  provider: Provider;
+  sensor: SensorType;
+  dataset: string;
+  collection?: string;
+}> = [
+  // AWS / STAC - Sentinel-2
+  {
+    value: 'SENTINEL-2',
+    label: 'Sentinel-2 (AWS COG L2A)',
+    provider: 'aws',
+    sensor: 'sentinel',
+    dataset: 'sentinel-2-l2a',
+    collection: 'sentinel-2-l2a',
+  },
+  // AWS / STAC - Landsat Collection 2
+  { value: 'LANDSAT-9', label: 'USGS Landsat 9 (C2 L2)', provider: 'aws', sensor: 'landsat', dataset: 'LANDSAT-9' },
+  { value: 'LANDSAT-8', label: 'USGS Landsat 8 (C2 L2)', provider: 'aws', sensor: 'landsat', dataset: 'LANDSAT-8' },
+  { value: 'LANDSAT-7', label: 'USGS Landsat 7 (C2 L2)', provider: 'aws', sensor: 'landsat', dataset: 'LANDSAT-7' },
+  { value: 'LANDSAT-5', label: 'USGS Landsat 5 (C2 L2)', provider: 'aws', sensor: 'landsat', dataset: 'LANDSAT-5' },
+  { value: 'LANDSAT-4', label: 'USGS Landsat 4 (C2 L2)', provider: 'aws', sensor: 'landsat', dataset: 'LANDSAT-4' },
 ];
 
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const DAYS_SHORT = ["Su","Mo","Tu","We","Th","Fr","Sa"];
-const YEAR_RANGE = Array.from({ length: 30 }, (_, i) => 2010 + i);
+const MIN_IMAGERY_YEAR = 1982;
+const CURRENT_YEAR = new Date().getFullYear();
+const YEAR_RANGE = Array.from(
+  { length: CURRENT_YEAR - MIN_IMAGERY_YEAR + 1 },
+  (_, i) => MIN_IMAGERY_YEAR + i
+);
 
 const UI = {
   tealDark: "#1a7a6e",
@@ -391,11 +414,51 @@ export default function EarthExplorerPage() {
   const [ingestingId, setIngestingId] = useState<string | null>(null);
   const [ingestSuccessMap, setIngestSuccessMap] = useState<Record<string, string | undefined>>({});
   const [ingestErrorMap, setIngestErrorMap] = useState<Record<string, string | undefined>>({});
+
+  // Live ingest progress tracking: entityId → { assetIds, status per asset }
+  const [ingestProgressMap, setIngestProgressMap] = useState<Record<string, {
+    assetIds: string[];
+    statuses: Record<string, IngestStatusResult>;
+  }>>({});
+
+  // Polling effect for active ingests
+  useEffect(() => {
+    const activeEntities = Object.entries(ingestProgressMap).filter(
+      ([, v]) => v.assetIds.some(id => {
+        const s = v.statuses[id];
+        return !s || (s.progress < 100);
+      })
+    );
+    if (activeEntities.length === 0) return;
+
+    const interval = setInterval(async () => {
+      for (const [entityId, tracker] of activeEntities) {
+        for (const assetId of tracker.assetIds) {
+          const current = tracker.statuses[assetId];
+          if (current && current.progress >= 100) continue;
+          try {
+            const result = await pollIngestStatus(assetId);
+            setIngestProgressMap(prev => ({
+              ...prev,
+              [entityId]: {
+                ...prev[entityId],
+                statuses: { ...prev[entityId].statuses, [assetId]: result },
+              },
+            }));
+          } catch {
+            // Ignore polling errors silently
+          }
+        }
+      }
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [ingestProgressMap]);
   const queryClient = useQueryClient();
 
-  // Copernicus Bands State
-  const [activeBandsCardKey, setActiveBandsCardKey] = useState<string | null>(null);
-  const [bandInfos, setBandInfos] = useState<CopernicusBandInfo[]>([]);
+  // Bands State
+  const [activeBandsCardIndex, setActiveBandsCardIndex] = useState<number | null>(null);
+  const [bandInfos, setBandInfos] = useState<IngestBandInfo[]>([]);
   const [isFetchingBands, setIsFetchingBands] = useState(false);
   const [selectedBands, setSelectedBands] = useState<Set<string>>(new Set());
 
@@ -461,14 +524,16 @@ export default function EarthExplorerPage() {
     const selectedOpt = SATELLITE_OPTIONS.find(o => o.value === selectedSatellite);
     const currentProvider = selectedOpt?.provider || 'usgs';
 
-    if (currentProvider === 'copernicus' || currentProvider === 'gcs') {
+    if (currentProvider === 'aws') {
       await handleSearch({
         startDate: toApiDate(startDate),
         endDate: toApiDate(endDate),
         maxCloudCover,
-        dataset: selectedSatellite,
+        dataset: selectedOpt?.dataset || selectedSatellite,
         provider: currentProvider,
-        collection: selectedSatellite,
+        collection: selectedOpt?.collection || '',
+        sensor: selectedOpt?.sensor || 'landsat',
+        satellite: selectedOpt?.sensor || 'landsat',
       });
     } else {
       await handleSearch({
@@ -608,7 +673,7 @@ export default function EarthExplorerPage() {
               value={maxCloudCover}
               step={1}
               onChange={(e) => setMaxCloudCover(Number(e.target.value))}
-              className="ee-cloud-slider"
+              className="explorer-slider"
               style={{ minWidth: 72, background: `linear-gradient(to right, ${UI.tealMid} ${maxCloudCover}%, ${UI.border} ${maxCloudCover}%)` }}
             />
             <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, fontWeight: 700, color: UI.tealDark, width: 34, textAlign: "right", flexShrink: 0 }}>{maxCloudCover}%</span>
@@ -750,7 +815,7 @@ export default function EarthExplorerPage() {
           <div className="explorer-grid">
             {imageryResults.map((img, idx) => {
               const cardKey = `${img.entityId}-${idx}`;
-              const isCardOpen = activeBandsCardKey === cardKey;
+              const isCardOpen = activeBandsCardIndex === idx;
               return (
               <div key={cardKey} className="explorer-card">
                 <div className="explorer-card-img">
@@ -782,9 +847,9 @@ export default function EarthExplorerPage() {
                     padding: '2px 8px', borderRadius: '6px',
                     textTransform: 'uppercase', letterSpacing: '0.5px',
                   }}>
-                    {img.provider === 'copernicus'
-                      ? (img.dataset?.startsWith('LANDSAT') ? 'Landsat' : 'Sentinel')
-                      : img.provider === 'gcs' ? 'Landsat GCS' : 'Landsat'}
+                    {img.provider === 'aws'
+                      ? (img.sensor?.toUpperCase().includes('SENTINEL') ? 'Sentinel AWS' : 'Landsat AWS')
+                      : 'Landsat'}
                   </span>
                 </div>
                 <div className="explorer-card-body">
@@ -800,155 +865,158 @@ export default function EarthExplorerPage() {
                     W {img.spatialBounds.west.toFixed(2)}°
                   </div>
                   {/* Ingest Options Toggle */}
-                  {(img.provider === 'copernicus' || img.provider === 'gcs') && (
-                    <button
-                      className="explorer-download-btn"
-                      onClick={async () => {
-                        if (isCardOpen) {
-                          setActiveBandsCardKey(null);
-                        } else {
-                          setActiveBandsCardKey(cardKey);
-                          setSelectedBands(new Set());
-                          setIsFetchingBands(true);
-                          setBandInfos([]);
-                          try {
-                            if (img.provider === 'gcs') {
-                              const result = await fetchGcsLandsatBands(img.entityId);
+                  {img.provider === 'aws' && (
+                    <div style={{ position: 'relative' }}>
+                      <button
+                        className="explorer-download-btn"
+                        onClick={async () => {
+                          if (isCardOpen) {
+                            setActiveBandsCardIndex(null);
+                          } else {
+                            setActiveBandsCardIndex(idx);
+                            setSelectedBands(new Set());
+                            setIsFetchingBands(true);
+                            setBandInfos([]);
+                            try {
+                              const isSentinel = img.sensor?.toUpperCase().includes('SENTINEL') || img.dataset?.includes('sentinel');
+                              const result = isSentinel
+                                ? await fetchAwsSentinelBands(img.entityId)
+                                : await fetchAwsLandsatBands(img.entityId);
                               if (result.bands) {
                                 setBandInfos(result.bands.map(b => ({
                                   name: b.name,
                                   fullName: b.fullName,
                                   resolution: b.resolution,
-                                  nodePath: b.gcsPath,
+                                  nodePath: b.s3Key,   // s3Key used by ingest task (Requester Pays)
                                   size: b.size
                                 })));
                               }
-                            } else {
-                              const result = await fetchCopernicusBands(img.entityId);
-                              if (result.bands) setBandInfos(result.bands);
+                            } catch (e) {
+                              console.error(e);
+                            } finally {
+                              setIsFetchingBands(false);
                             }
-                          } catch (e) {
-                            console.error(e);
-                          } finally {
-                            setIsFetchingBands(false);
                           }
+                        }}
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: '6px',
+                          width: '100%', marginTop: '8px', padding: '8px 12px',
+                          border: 'none', borderRadius: '8px', cursor: 'pointer',
+                          background: 'linear-gradient(135deg, #0d9488, #14b8a6)',
+                          color: '#fff', fontSize: '12px', fontWeight: 600,
+                          transition: 'all 0.2s',
+                        }}
+                      >
+                        {isFetchingBands && isCardOpen
+                          ? <Loader2 size={14} className="explorer-spin" />
+                          : <ChevronDown size={14} style={{ transform: isCardOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
                         }
-                      }}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: '6px',
-                        width: '100%', marginTop: '8px', padding: '8px 12px',
-                        border: 'none', borderRadius: '8px', cursor: 'pointer',
-                        background: 'linear-gradient(135deg, #0d9488, #14b8a6)',
-                        color: '#fff', fontSize: '12px', fontWeight: 600,
-                        transition: 'all 0.2s',
-                      }}
-                    >
-                      {isFetchingBands && isCardOpen
-                        ? <Loader2 size={14} className="explorer-spin" />
-                        : <ChevronDown size={14} style={{ transform: isCardOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
-                      }
-                      <span>{isCardOpen ? 'Hide Ingest Options' : 'View Ingest Options'}</span>
-                    </button>
+                        <span>{isCardOpen ? 'Hide Ingest Options' : 'View Ingest Options'}</span>
+                      </button>
+
+                      {sessionId && isCardOpen && (
+                        <div style={{
+                          marginTop: '8px',
+                          padding: '10px',
+                          background: '#f8fafc',
+                          borderRadius: '8px',
+                          border: '1px solid #e2e8f0',
+                          width: '100%',
+                          boxShadow: '0 4px 12px rgba(15, 23, 42, 0.08)',
+                        }}>
+                          <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: '8px' }}>Select files to ingest:</div>
+
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '180px', overflowY: 'auto', paddingRight: '4px', marginBottom: '12px' }}>
+                            {isFetchingBands ? (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#64748b', padding: '4px' }}>
+                                <Loader2 size={12} className="explorer-spin" /> Fetching available bands...
+                              </div>
+                            ) : bandInfos.map((b, i) => (
+                              <label key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', cursor: 'pointer', background: '#fff', padding: '4px 6px', border: '1px solid #e2e8f0', borderRadius: '4px' }}>
+                                <input
+                                  type="checkbox"
+                                  checked={selectedBands.has(b.nodePath)}
+                                  onChange={(e) => {
+                                    const next = new Set(selectedBands);
+                                    if (e.target.checked) next.add(b.nodePath);
+                                    else next.delete(b.nodePath);
+                                    setSelectedBands(next);
+                                  }}
+                                />
+                                <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+                                  <span style={{ fontWeight: 500, color: '#334155' }}>{b.name} <span style={{ color: '#64748b', fontWeight: 400 }}>({b.resolution})</span></span>
+                                  {b.size > 0 && <span style={{ color: '#64748b' }}>{(b.size / 1024 / 1024).toFixed(1)} MB</span>}
+                                </div>
+                              </label>
+                            ))}
+                          </div>
+
+                          <button
+                            disabled={ingestingId === img.entityId || selectedBands.size === 0}
+                            onClick={async () => {
+                              setIngestingId(img.entityId);
+                              setIngestErrorMap(prev => ({ ...prev, [img.entityId]: undefined }));
+                              setIngestSuccessMap(prev => ({ ...prev, [img.entityId]: undefined }));
+                              try {
+                                const bandsPayload = Array.from(selectedBands).map(path => {
+                                  if (path === 'full') return { nodePath: 'full', bandName: 'Full Product' };
+                                  const bandInfo = bandInfos.find(b => b.nodePath === path);
+                                  return { nodePath: path, bandName: `${img.displayId} - ${bandInfo?.name || 'Band'}` };
+                                });
+
+                                const res = await ingestImagery({
+                                  sessionId: sessionId!,
+                                  productId: img.entityId,
+                                  productName: img.displayId,
+                                  dataset: img.dataset,
+                                  provider: img.provider,
+                                  mode: 'batch',
+                                  bands: bandsPayload,
+                                });
+                                queryClient.invalidateQueries({ queryKey: queryKeys.catalogFiles(sessionId!) });
+                                queryClient.invalidateQueries({ queryKey: queryKeys.allFiles(sessionId!) });
+                                // Start polling for progress on submitted assets
+                                const ids = res.asset_ids || (res.asset_id ? [res.asset_id] : []);
+                                if (ids.length > 0) {
+                                  setIngestProgressMap(prev => ({
+                                    ...prev,
+                                    [img.entityId]: {
+                                      assetIds: ids,
+                                      statuses: Object.fromEntries(ids.map(id => [id, { asset_id: id, ingest_status: 'Starting...', asset_status: 'pending_ingest', progress: 5 }])),
+                                    },
+                                  }));
+                                }
+                                setIngestSuccessMap(prev => ({ ...prev, [img.entityId]: res.message }));
+                                setActiveBandsCardIndex(null);
+                              } catch (e: any) {
+                                setIngestErrorMap(prev => ({ ...prev, [img.entityId]: e?.response?.data?.detail || e.message }));
+                              } finally {
+                                setIngestingId(null);
+                              }
+                            }}
+                            style={{
+                              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                              width: '100%', padding: '8px 12px',
+                              border: 'none', borderRadius: '6px', cursor: selectedBands.size > 0 ? 'pointer' : 'not-allowed',
+                              background: selectedBands.size > 0 ? 'linear-gradient(135deg, #0d9488, #14b8a6)' : '#cbd5e1',
+                              color: '#fff', fontSize: '12px', fontWeight: 600,
+                              transition: 'all 0.2s', opacity: ingestingId === img.entityId ? 0.7 : 1,
+                            }}
+                          >
+                            {ingestingId === img.entityId
+                              ? <Loader2 size={14} className="explorer-spin" />
+                              : <Upload size={14} />}
+                            <span>{ingestingId === img.entityId ? 'Sending Batch…' : `Use in GriidAi (${selectedBands.size} selected)`}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {/* ══ Use in GriidAi UI ══ */}
                   {sessionId && (
                     <>
-                      {(img.provider === 'copernicus' || img.provider === 'gcs') ? (
-                        isCardOpen && (
-                          <div style={{ marginTop: '8px', padding: '10px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', width: '100%' }}>
-                            <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155', marginBottom: '8px' }}>Select files to ingest:</div>
-                            
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '180px', overflowY: 'auto', paddingRight: '4px', marginBottom: '12px' }}>
-                              {img.provider === 'copernicus' && (
-                                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', cursor: 'pointer', background: '#fff', padding: '6px', border: '1px solid #cbd5e1', borderRadius: '4px' }}>
-                                  <input 
-                                    type="checkbox" 
-                                    checked={selectedBands.has('full')}
-                                    onChange={(e) => {
-                                      const next = new Set(selectedBands);
-                                      if (e.target.checked) next.add('full');
-                                      else next.delete('full');
-                                      setSelectedBands(next);
-                                    }}
-                                  />
-                                  <span style={{ fontWeight: 600, color: '#0f172a' }}>📦 Full Product (ZIP)</span>
-                                </label>
-                              )}
-
-                              {isFetchingBands ? (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#64748b', padding: '4px' }}>
-                                  <Loader2 size={12} className="explorer-spin" /> Fetching available bands...
-                                </div>
-                              ) : bandInfos.map((b, i) => (
-                                <label key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '11px', cursor: 'pointer', background: '#fff', padding: '4px 6px', border: '1px solid #e2e8f0', borderRadius: '4px' }}>
-                                  <input 
-                                    type="checkbox" 
-                                    checked={selectedBands.has(b.nodePath)}
-                                    onChange={(e) => {
-                                      const next = new Set(selectedBands);
-                                      if (e.target.checked) next.add(b.nodePath);
-                                      else next.delete(b.nodePath);
-                                      setSelectedBands(next);
-                                    }}
-                                  />
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                                    <span style={{ fontWeight: 500, color: '#334155' }}>{b.name} <span style={{ color: '#64748b', fontWeight: 400 }}>({b.resolution})</span></span>
-                                    {b.size > 0 && <span style={{ color: '#64748b' }}>{(b.size / 1024 / 1024).toFixed(1)} MB</span>}
-                                  </div>
-                                </label>
-                              ))}
-                            </div>
-
-                            <button
-                              disabled={ingestingId === img.entityId || selectedBands.size === 0}
-                              onClick={async () => {
-                                setIngestingId(img.entityId);
-                                setIngestErrorMap(prev => ({ ...prev, [img.entityId]: undefined }));
-                                setIngestSuccessMap(prev => ({ ...prev, [img.entityId]: undefined }));
-                                try {
-                                  const bandsPayload = Array.from(selectedBands).map(path => {
-                                    if (path === 'full') return { nodePath: 'full', bandName: 'Full Product' };
-                                    const bandInfo = bandInfos.find(b => b.nodePath === path);
-                                    return { nodePath: path, bandName: `${img.displayId} - ${bandInfo?.name || 'Band'}` };
-                                  });
-
-                                  const res = await ingestImagery({
-                                    sessionId: sessionId!,
-                                    productId: img.entityId,
-                                    productName: img.displayId,
-                                    dataset: img.dataset,
-                                    provider: img.provider,
-                                    mode: 'batch',
-                                    bands: bandsPayload,
-                                  });
-                                  queryClient.invalidateQueries({ queryKey: queryKeys.catalogFiles(sessionId!) });
-                                  queryClient.invalidateQueries({ queryKey: queryKeys.allFiles(sessionId!) });
-                                  setIngestSuccessMap(prev => ({ ...prev, [img.entityId]: res.message }));
-                                  setActiveBandsCardKey(null);
-                                } catch (e: any) {
-                                  setIngestErrorMap(prev => ({ ...prev, [img.entityId]: e?.response?.data?.detail || e.message }));
-                                } finally {
-                                  setIngestingId(null);
-                                }
-                              }}
-                              style={{
-                                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                                width: '100%', padding: '8px 12px',
-                                border: 'none', borderRadius: '6px', cursor: selectedBands.size > 0 ? 'pointer' : 'not-allowed',
-                                background: selectedBands.size > 0 ? 'linear-gradient(135deg, #0d9488, #14b8a6)' : '#cbd5e1',
-                                color: '#fff', fontSize: '12px', fontWeight: 600,
-                                transition: 'all 0.2s', opacity: ingestingId === img.entityId ? 0.7 : 1,
-                              }}
-                            >
-                              {ingestingId === img.entityId
-                                ? <Loader2 size={14} className="explorer-spin" />
-                                : <Upload size={14} />}
-                              <span>{ingestingId === img.entityId ? 'Sending Batch…' : `Use in GriidAi (${selectedBands.size} selected)`}</span>
-                            </button>
-                          </div>
-                        )
-                      ) : (
+                      {img.provider === 'aws' ? null : (
                         /* USGS: ingest full product directly (USGS does not have bands currently in our system) */
                         <button
                           disabled={ingestingId === img.entityId}
@@ -990,7 +1058,63 @@ export default function EarthExplorerPage() {
                         </button>
                       )}
 
-                      {ingestSuccessMap[img.entityId] && ingestingId !== img.entityId && (
+                      {/* ── Live Ingest Progress Bar ── */}
+                      {ingestProgressMap[img.entityId] && (() => {
+                        const tracker = ingestProgressMap[img.entityId];
+                        const allStatuses = Object.values(tracker.statuses);
+                        const avgProgress = allStatuses.length > 0
+                          ? Math.round(allStatuses.reduce((sum, s) => sum + s.progress, 0) / allStatuses.length)
+                          : 0;
+                        const latestStatus = allStatuses.length > 0
+                          ? allStatuses.reduce((a, b) => a.progress <= b.progress ? a : b).ingest_status
+                          : 'Starting...';
+                        const isDone = avgProgress >= 100;
+                        const isFailed = allStatuses.some(s => s.asset_status === 'failed');
+
+                        return (
+                          <div style={{
+                            marginTop: '8px', padding: '10px 12px',
+                            background: isFailed ? '#fef2f2' : isDone ? '#f0fdf4' : '#f0f9ff',
+                            borderRadius: '8px',
+                            border: `1px solid ${isFailed ? '#fecaca' : isDone ? '#bbf7d0' : '#bae6fd'}`,
+                          }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                              <span style={{
+                                fontSize: '11px', fontWeight: 600,
+                                color: isFailed ? '#dc2626' : isDone ? '#16a34a' : '#0369a1',
+                              }}>
+                                {isFailed ? '❌ Failed' : isDone ? '✅ Complete' : `⏳ ${latestStatus}`}
+                              </span>
+                              <span style={{ fontSize: '10px', fontWeight: 700, color: '#64748b' }}>
+                                {avgProgress}%
+                              </span>
+                            </div>
+                            <div style={{
+                              width: '100%', height: '6px',
+                              background: '#e2e8f0', borderRadius: '3px', overflow: 'hidden',
+                            }}>
+                              <div style={{
+                                width: `${avgProgress}%`,
+                                height: '100%',
+                                borderRadius: '3px',
+                                background: isFailed
+                                  ? 'linear-gradient(90deg, #ef4444, #dc2626)'
+                                  : isDone
+                                    ? 'linear-gradient(90deg, #22c55e, #16a34a)'
+                                    : 'linear-gradient(90deg, #0ea5e9, #0284c7)',
+                                transition: 'width 0.5s ease-in-out',
+                              }} />
+                            </div>
+                            {allStatuses.length > 1 && (
+                              <div style={{ fontSize: '10px', color: '#64748b', marginTop: '4px' }}>
+                                {allStatuses.filter(s => s.progress >= 100).length}/{allStatuses.length} bands complete
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {ingestSuccessMap[img.entityId] && ingestingId !== img.entityId && !ingestProgressMap[img.entityId] && (
                         <p style={{ color: '#16a34a', fontSize: '11px', marginTop: '8px', fontWeight: 500 }}>✅ {ingestSuccessMap[img.entityId]}</p>
                       )}
                       {ingestErrorMap[img.entityId] && ingestingId !== img.entityId && (

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import { addLayer, removeLayer, selectLayerProgress, setIsExpanded } from "@/redux/slices/mapSlice";
@@ -17,10 +17,12 @@ import { classifyFile } from "@/utils/files";
 import { queryKeys } from "@/utils/queryKeys";
 import { FileItemActions } from "./FileItemActions";
 import { AssetStatusBadge } from "./AssetStatusBadge";
+import { pollIngestStatus } from "@/services/imageryIngestApi";
+import type { FormatConfig } from "@/types/upload.types";
 
 interface FileItemProps {
   file: SessionFile;
-  supportedFormats: string[];
+  supportedFormats: Record<string, FormatConfig>;
   isSelected: boolean;
 }
 
@@ -182,15 +184,20 @@ const FileItemComponent: React.FC<FileItemProps> = ({
               <span>{getTypeText()}</span>
             </div>
             {isProcessing && (
-              <div className="mt-1 text-[10px] leading-relaxed text-blue-700">
-                {isAssigningCrs
-                  ? "Assigning coordinate system..."
-                  : file.status === "pending_ingest"
-                    ? "Verifying upload..."
-                    : file.status === "scouting"
-                      ? "Reading metadata..."
-                      : "Processing..."}
-              </div>
+              (() => {
+                if (isAssigningCrs) {
+                  return <div className="mt-1 text-[10px] leading-relaxed text-blue-700">Assigning coordinate system...</div>;
+                }
+                if (file.status === "pending_ingest") {
+                  // Show live ingest progress bar — falls back to generic text if not imagery ingest
+                  return <IngestProgressBar assetId={file.asset_id} />;
+                }
+                return (
+                  <div className="mt-1 text-[10px] leading-relaxed text-blue-700">
+                    {file.status === "scouting" ? "Reading metadata..." : "Processing..."}
+                  </div>
+                );
+              })()
             )}
           </div>
         </div>
@@ -217,3 +224,65 @@ const areFileItemPropsEqual = (prev: FileItemProps, next: FileItemProps) => {
 export const FileItem = React.memo(FileItemComponent, areFileItemPropsEqual);
 
 FileItem.displayName = "FileItem";
+
+/**
+ * Mini progress bar component for imagery ingest tracking.
+ * Polls the backend every 3s and shows live status + progress.
+ */
+function IngestProgressBar({ assetId }: { assetId: string }) {
+  const [progress, setProgress] = useState(5);
+  const [statusText, setStatusText] = useState("Starting...");
+  const [isDone, setIsDone] = useState(false);
+  const [isFailed, setIsFailed] = useState(false);
+  const [isNotImagery, setIsNotImagery] = useState(false);  // 404 = not an imagery asset
+
+  useEffect(() => {
+    if (isDone || isFailed || isNotImagery) return;
+
+    const poll = async () => {
+      try {
+        const result = await pollIngestStatus(assetId);
+        setProgress(result.progress);
+        setStatusText(result.ingest_status);
+        if (result.progress >= 100) {
+          if (result.asset_status === "failed") {
+            setIsFailed(true);
+          } else {
+            setIsDone(true);
+          }
+        }
+      } catch (err: any) {
+        if (err?.response?.status === 404) {
+          setIsNotImagery(true);  // not an imagery ingest — show generic text
+        }
+        // ignore other polling errors (network glitch etc.)
+      }
+    };
+
+    poll();
+    const interval = setInterval(poll, 3000);
+    return () => clearInterval(interval);
+  }, [assetId, isDone, isFailed, isNotImagery]);
+
+  // Fallback for non-imagery assets
+  if (isNotImagery) {
+    return <div className="mt-1 text-[10px] leading-relaxed text-blue-700">Verifying upload...</div>;
+  }
+
+  const barColor = isFailed ? "bg-red-500" : isDone ? "bg-green-500" : "bg-blue-500";
+  const textColor = isFailed ? "text-red-600" : isDone ? "text-green-600" : "text-blue-700";
+
+  return (
+    <div className="mt-1.5 w-full">
+      <div className={`text-[10px] leading-relaxed ${textColor} mb-0.5 truncate`}>
+        {statusText}
+      </div>
+      <div className="w-full h-1 bg-gray-200 rounded-full overflow-hidden">
+        <div
+          className={`h-full rounded-full transition-all duration-500 ease-in-out ${barColor}`}
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+    </div>
+  );
+}

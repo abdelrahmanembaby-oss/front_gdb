@@ -78,11 +78,18 @@ const FilePanel = () => {
     queryFn: async () => {
       if (!sessionId) return [];
       const res = await api.get("/files", {
-        params: { session_id: sessionId, include_action_required: true },
+        params: { session_id: sessionId, include_action_required: true, include_processing: true },
       });
       return res.data.files || [];
     },
     enabled: isAuthenticated && !!sessionId,
+    // Auto-refresh while any file is still being processed
+    refetchInterval: (query) => {
+      const files: SessionFile[] = query.state.data ?? [];
+      const processingStatuses = new Set(["processing", "pending_ingest", "scouting"]);
+      const hasProcessing = files.some(f => processingStatuses.has(f.status ?? ""));
+      return hasProcessing ? 4000 : false;
+    },
   });
 
   const {
@@ -161,8 +168,8 @@ const FilePanel = () => {
   const selectedLayerKeys = useMemo(() => {
     return new Set(
       selectedLayers
-        .filter(l => l.layerType !== LayerType.THEMATIC)
-        .map(l => l.assetId)
+        .filter(l => l.layerType !== LayerType.THEMATIC && l.assetId)
+        .map(l => l.assetId as string)
     );
   }, [selectedLayers]);
 

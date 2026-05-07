@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { geocodeRegion } from '@/services/geocoding';
+import { osmGeocodeRegion } from '@/services/geocoding';
 import { searchImagery } from '@/services/usgs';
 import type { ImageryResult, GeocodingResult } from '@/types/imagery';
 
@@ -19,7 +19,13 @@ export function useImagerySearch() {
     setIsGeocoding(true);
     setError(null);
     try {
-      const results = await geocodeRegion(query);
+      const rawResults = await osmGeocodeRegion(query);
+      const results: GeocodingResult[] = rawResults.map(r => ({
+        displayName: r.displayName,
+        lat: r.latitude,
+        lon: r.longitude,
+        boundingBox: r.boundingBox,
+      }));
       setGeocodingResults(results);
       if (results.length === 1) setSelectedLocation(results[0]);
     } catch (e: any) {
@@ -42,6 +48,8 @@ export function useImagerySearch() {
       dataset: string;
       provider?: string;
       collection?: string;
+      sensor?: string;
+      satellite?: string;
     }) => {
       if (!selectedLocation) {
         setError('Select a location first');
