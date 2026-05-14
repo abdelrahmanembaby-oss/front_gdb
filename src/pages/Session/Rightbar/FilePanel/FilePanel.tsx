@@ -346,9 +346,7 @@ const FilePanel = () => {
               title=""
               files={filteredFiles}
               mapConfigs={filteredMapConfigs}
-              isLoading={
-                isLoading || isFetching || isLoadingMaps || isFetchingMaps
-              }
+              isLoading={isLoading || isLoadingMaps}
               searchQuery={searchQuery}
               supportedFormats={supportedFormats}
               selectedLayerKeys={selectedLayerKeys}
