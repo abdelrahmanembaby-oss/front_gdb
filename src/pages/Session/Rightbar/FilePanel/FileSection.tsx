@@ -77,6 +77,7 @@ export const FileSection: React.FC<FileSectionProps> = ({
         mapConfigs={mapConfigs}
         supportedFormats={supportedFormats}
         selectedLayerKeys={selectedLayerKeys}
+        searchQuery={searchQuery}
       />
     </div>
   );
