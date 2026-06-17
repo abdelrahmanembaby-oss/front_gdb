@@ -8,6 +8,7 @@ interface SearchResultsPopupProps {
   selectedIndex: number;
   onSelect: (item: string) => void;
   onClose: () => void;
+  title?: string;
   bottomOffset?: string;
   getItemIcon?: (item: string) => string;
 }
@@ -17,6 +18,7 @@ export const SearchResultsPopup: React.FC<SearchResultsPopupProps> = ({
   selectedIndex,
   onSelect,
   onClose,
+  title = "Suggestions",
   bottomOffset = "bottom-20",
   getItemIcon,
 }) => {
@@ -44,7 +46,7 @@ export const SearchResultsPopup: React.FC<SearchResultsPopupProps> = ({
         <div className="px-4 py-2 bg-gray-50/80 border-b border-gray-100">
           <div className="flex items-center justify-between gap-4">
             <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">
-              Suggestions ({suggestions.length})
+              {title} ({suggestions.length})
             </span>
             <button
               onClick={onClose}

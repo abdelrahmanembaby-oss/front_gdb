@@ -17,11 +17,21 @@ import { BehindThePromptToggle } from "./components/BehindThePromptToggle";
 import { InputBarActions } from "./components/InputBarActions";
 import { SuggestionsPopups } from "./components/SuggestionsPopups";
 import { config } from "@/config/config";
+import type { SessionFile } from "@/types/session.types";
+import { FaFileAlt, FaTimes } from "react-icons/fa";
+import {
+  buildCatalogFileReference,
+  CATALOG_FILE_DRAG_MIME,
+  getCatalogFileLabel,
+  isCatalogFileReferenceable,
+  parseCatalogFileReferencePayload,
+} from "@/utils/catalogReferences";
 
-export interface SessionFile {
-  name: string;
-  url: string;
-}
+type AttachedCatalogFile = {
+  key: string;
+  label: string;
+  reference: string;
+};
 
 const InputBar = React.memo(() => {
   const {
@@ -84,26 +94,68 @@ const InputBar = React.memo(() => {
     queryKey: queryKeys.allFiles(sessionId!),
     queryFn: async () => {
       if (!sessionId) return [];
-      const res = await api.get("/files", { params: { session_id: sessionId } });
+      const res = await api.get("/files", {
+        params: { session_id: sessionId, include_action_required: true },
+      });
       return res.data.files || [];
     },
     enabled: isAuthenticated && !!sessionId,
   });
 
+  const [attachedCatalogFiles, setAttachedCatalogFiles] = useState<AttachedCatalogFile[]>([]);
+
+  const mentionableFiles = useMemo(() => {
+    return uploadedFiles.filter(isCatalogFileReferenceable);
+  }, [uploadedFiles]);
+
+  const addAttachedCatalogFile = useCallback((
+    file: Pick<SessionFile, "name" | "display_name" | "asset_id"> | { name: string; display_name?: string; asset_id?: string }
+  ) => {
+    const label = getCatalogFileLabel(file).trim();
+    if (!label) return;
+
+    const reference = buildCatalogFileReference(label);
+    const key = file.asset_id || reference.toLowerCase();
+
+    setAttachedCatalogFiles((current) => {
+      const exists = current.some(
+        (item) =>
+          item.key === key ||
+          item.reference.toLowerCase() === reference.toLowerCase()
+      );
+      if (exists) return current;
+      return [...current, { key, label, reference }];
+    });
+  }, []);
+
+  const handleFileReferenceSelect = useCallback((label: string) => {
+    const matchedFile = mentionableFiles.find(
+      (file) => getCatalogFileLabel(file).toLowerCase() === label.toLowerCase()
+    );
+
+    addAttachedCatalogFile(matchedFile || { name: label });
+  }, [addAttachedCatalogFile, mentionableFiles]);
+
+  const removeAttachedCatalogFile = useCallback((key: string) => {
+    setAttachedCatalogFiles((current) => current.filter((item) => item.key !== key));
+  }, []);
+
   const {
     fileSuggestions,
     showFileSuggestions,
     fileSelectedIndex,
+    fileSuggestionTrigger,
     setShowFileSuggestions,
     handleInputChange,
     handleSuggestionSelect,
     handleKeyDown: handleSuggestionKeyDown,
     getFileIcon,
   } = useSuggestions({
-    uploadedFiles,
+    uploadedFiles: mentionableFiles,
     text,
     setText,
     textareaRef,
+    onFileReferenceSelect: handleFileReferenceSelect,
   });
 
   const activeTasks = useMemo(
@@ -112,6 +164,11 @@ const InputBar = React.memo(() => {
   );
 
   const hasActiveTasks = activeTasks?.length > 0;
+  const hasAttachedCatalogFiles = attachedCatalogFiles.length > 0;
+  const promptToSend = useMemo(() => {
+    const fileReferences = attachedCatalogFiles.map((file) => file.reference).join(" ");
+    return [fileReferences, text.trim()].filter(Boolean).join("\n\n");
+  }, [attachedCatalogFiles, text]);
 
   const stopTasksMutation = useMutation({
     mutationFn: async () => {
@@ -121,7 +178,7 @@ const InputBar = React.memo(() => {
   });
 
   const handleSendClick = useCallback(() => {
-    if (!text.trim()) return;
+    if (!promptToSend.trim()) return;
 
     /* 
     if (guardResult.action === "block") {
@@ -158,9 +215,10 @@ const InputBar = React.memo(() => {
     }
     */
 
-    onSend(text);
+    onSend(promptToSend);
     setText("");
-  }, [text, onSend, storageFull, guardResult]);
+    setAttachedCatalogFiles([]);
+  }, [promptToSend, onSend, storageFull, guardResult]);
 
   const disableSendButton = useMemo(
     () =>
@@ -168,14 +226,58 @@ const InputBar = React.memo(() => {
       isLoading ||
       isStreaming ||
       (streamStatus === "disconnected" && !!sessionId) ||
-      (!text && !hasActiveTasks),
-    [storageFull, isLoading, isStreaming, streamStatus, sessionId, text, hasActiveTasks]
+      (!promptToSend && !hasActiveTasks),
+    [storageFull, isLoading, isStreaming, streamStatus, sessionId, promptToSend, hasActiveTasks]
   );
 
   const disableInputBar = useMemo(
     () => storageFull || isLoading || isStreaming || hasActiveTasks,
     [storageFull, isLoading, isStreaming, hasActiveTasks]
   );
+
+  const [isCatalogDragOver, setIsCatalogDragOver] = useState(false);
+  const dragDepthRef = useRef(0);
+
+  const isCatalogFileDrag = useCallback((event: React.DragEvent<HTMLElement>) => {
+    return Array.from(event.dataTransfer.types || []).includes(CATALOG_FILE_DRAG_MIME);
+  }, []);
+
+  const handleCatalogDragEnter = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!isCatalogFileDrag(event) || disableInputBar) return;
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setIsCatalogDragOver(true);
+  }, [disableInputBar, isCatalogFileDrag]);
+
+  const handleCatalogDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!isCatalogFileDrag(event) || disableInputBar) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    setIsCatalogDragOver(true);
+  }, [disableInputBar, isCatalogFileDrag]);
+
+  const handleCatalogDragLeave = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!isCatalogFileDrag(event)) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsCatalogDragOver(false);
+    }
+  }, [isCatalogFileDrag]);
+
+  const handleCatalogDrop = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!isCatalogFileDrag(event) || disableInputBar) return;
+    event.preventDefault();
+    dragDepthRef.current = 0;
+    setIsCatalogDragOver(false);
+
+    const payload = parseCatalogFileReferencePayload(
+      event.dataTransfer.getData(CATALOG_FILE_DRAG_MIME)
+    );
+    if (!payload) return;
+
+    addAttachedCatalogFile(payload);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, [addAttachedCatalogFile, disableInputBar, isCatalogFileDrag]);
 
   const onKeyDown: React.KeyboardEventHandler<HTMLElement> = (e) => {
     const handled = handleSuggestionKeyDown(e as any);
@@ -193,6 +295,7 @@ const InputBar = React.memo(() => {
     () => text.includes("\n") || text.length > 120,
     [text]
   );
+  const isStackedInput = isMultiLine || hasAttachedCatalogFiles;
 
   return (
     <div
@@ -218,14 +321,47 @@ const InputBar = React.memo(() => {
         )}
 
         <div
-          className={`border border-gray-200 shadow-sm rounded-2xl p-2 flex ${isMultiLine ? "flex-col gap-1" : "flex-row items-center gap-2"
+          className={`border shadow-sm rounded-2xl p-2 flex transition-colors ${
+            isCatalogDragOver
+              ? "border-[#2C798C] bg-[#2C798C]/5 ring-2 ring-[#2C798C]/15"
+              : "border-gray-200"
+          } ${isStackedInput ? "flex-col gap-1" : "flex-row items-center gap-2"
             }`}
+          onDragEnter={handleCatalogDragEnter}
+          onDragOver={handleCatalogDragOver}
+          onDragLeave={handleCatalogDragLeave}
+          onDrop={handleCatalogDrop}
         >
-          {!isMultiLine && isDevelopment && (
+          {!isStackedInput && isDevelopment && (
             <BehindThePromptToggle
               showToolCalls={showToolCalls}
               setShowToolCalls={setShowToolCalls}
             />
+          )}
+
+          {hasAttachedCatalogFiles && (
+            <div className="flex flex-wrap items-center gap-1.5 px-1 pb-1">
+              {attachedCatalogFiles.map((file) => (
+                <span
+                  key={file.key}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[#2C798C]/30 bg-white px-2.5 py-1 text-xs font-medium text-[#2C798C] shadow-sm shadow-[#2C798C]/20"
+                  title={file.reference}
+                >
+                  <span className="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded bg-[#2C798C]/10">
+                    <FaFileAlt size={9} className="text-[#2C798C]" />
+                  </span>
+                  <span className="max-w-[240px] truncate">{file.label}</span>
+                  <button
+                    type="button"
+                    className="ml-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full text-[#2C798C]/70 transition-colors hover:bg-[#2C798C]/10 hover:text-[#2C798C]"
+                    aria-label={`Remove ${file.label}`}
+                    onClick={() => removeAttachedCatalogFile(file.key)}
+                  >
+                    <FaTimes size={8} />
+                  </button>
+                </span>
+              ))}
+            </div>
           )}
 
           <div className="flex-1 min-w-0">
@@ -238,19 +374,19 @@ const InputBar = React.memo(() => {
               minRows={1}
               maxRows={10}
               maxLength={maxChars}
-              placeholder={`Enter your prompt ${!!sessionId ? "(type 'file:' to search)" : ""
+              placeholder={`Enter your prompt ${!!sessionId ? "(type @, 'file:', or drag a catalog file here)" : ""
                 }`}
               isDisabled={disableInputBar}
               className="w-full"
               classNames={{
                 input: "resize-none",
-                inputWrapper: `bg-transparent shadow-none border-none min-h-unit-8 ${isMultiLine ? "mb-1" : ""
+                inputWrapper: `bg-transparent shadow-none border-none min-h-unit-8 ${isStackedInput ? "mb-1" : ""
                   }`,
               }}
             />
           </div>
 
-          {isMultiLine ? (
+          {isStackedInput ? (
             <div className="flex items-center justify-between px-1 pb-1">
               {isDevelopment && (
                 <BehindThePromptToggle
@@ -292,6 +428,7 @@ const InputBar = React.memo(() => {
           fileSelectedIndex={fileSelectedIndex}
           handleSuggestionSelect={handleSuggestionSelect}
           setShowFileSuggestions={setShowFileSuggestions}
+          fileSuggestionTrigger={fileSuggestionTrigger}
           getFileIcon={getFileIcon}
         />
 

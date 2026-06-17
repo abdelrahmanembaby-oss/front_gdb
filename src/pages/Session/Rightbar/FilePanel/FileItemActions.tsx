@@ -9,6 +9,8 @@ import {
   FaCrosshairs,
   FaDownload,
   FaEllipsisH,
+  FaFileExport,
+  FaArchive,
   FaInfoCircle,
   FaPen,
   FaLocationArrow,
@@ -35,12 +37,29 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
     onViewTable,
     onViewMetadata,
     onDownload,
+    onExport,
+    onRebuildContainer,
     onRename,
     onDelete,
     onAssignCrs,
   } = useFilePanelContext();
 
   const isUsable = file.status === "ready";
+  const isMetadataOnly = file.metadata?.processing_capability === "metadata_only";
+  const isContainer =
+    file.asset_role === "container" ||
+    Boolean(file.metadata?.container_type && !file.container_asset_id);
+  const isFileGdbContainer =
+    isContainer &&
+    (String(file.file_format || "").toLowerCase() === "filegdb" ||
+      String(file.metadata?.container_type || "").toLowerCase() === "filegdb");
+  const hasAttachmentDownload = file.metadata?.attachment_download_available === true;
+  const canDownload = isUsable && (!isMetadataOnly || hasAttachmentDownload);
+  const canExport =
+    isUsable &&
+    !isMetadataOnly &&
+    !isContainer &&
+    (file.kind === "vector" || file.kind === "raster" || file.kind === "tabular");
   const needsCrs =
     file.status === "action_required" &&
     (file.blocking_issues || []).some((issue) => issue.code === "missing_crs");
@@ -101,13 +120,33 @@ export const FileItemActions: React.FC<FileItemActionsProps> = ({
           Rename
         </DropdownItem>
 
-        {isUsable && (
+        {canExport && (
+          <DropdownItem
+            key={`${file.name}-export`}
+            startContent={<FaFileExport />}
+            onPress={() => onExport(file)}
+          >
+            Export
+          </DropdownItem>
+        )}
+
+        {isFileGdbContainer && isUsable && (
+          <DropdownItem
+            key={`${file.name}-rebuild-gdb`}
+            startContent={<FaArchive />}
+            onPress={() => onRebuildContainer(file)}
+          >
+            Build updated GDB
+          </DropdownItem>
+        )}
+
+        {canDownload && (
           <DropdownItem
             key={`${file.name}-download`}
             startContent={<FaDownload />}
             onPress={() => onDownload(file)}
           >
-            Download
+            {isFileGdbContainer ? "Download original GDB" : hasAttachmentDownload ? "Download attachments" : "Download"}
           </DropdownItem>
         )}
 

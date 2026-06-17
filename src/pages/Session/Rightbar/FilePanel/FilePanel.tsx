@@ -6,13 +6,15 @@ import {
   ModalContent,
   ModalFooter,
   ModalHeader,
-  Tooltip
+  Tooltip,
+  addToast
 } from "@heroui/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useModalState } from "../../../../hooks/useModalState";
 import { queryKeys } from "../../../../utils/queryKeys";
-import { FiSearch, FiX, FiFolder, FiGrid, FiLayers, FiTable, FiDatabase, FiMap } from "react-icons/fi";
+import { FiSearch, FiX, FiFolder, FiGrid, FiLayers, FiTable, FiDatabase, FiMap, FiArchive } from "react-icons/fi";
+import { FaExclamationTriangle, FaFileExport } from "react-icons/fa";
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import api from "../../../../axios/Axios";
@@ -22,6 +24,7 @@ import { selectActiveTableAssetId, selectSelectedLayers } from "../../../../redu
 import { setActivePanel } from "../../../../redux/slices/sessionSlice";
 import type { MapConfig } from "../../../../types/map.types";
 import type { SessionFile } from "../../../../types/session.types";
+import type { RootState } from "../../../../redux/store";
 import { classifyFile, filterToPrimaryFiles, getBasename } from "../../../../utils/files";
 import { useSupportedFormats } from "../../../../hooks/useSupportedFormats";
 import { LayerType } from "../../../../constants/layerTypes";
@@ -31,13 +34,29 @@ import { useFileOperations } from "./hooks/useFileOperations";
 import MetadataPanel from "./MetadataModal";
 import { AssignCrsModal } from "./AssignCrsModal";
 import { FilePanelProvider } from "./FilePanelContext";
+import { InlineExportPanel } from "./InlineExportPanel";
+import { ExportsSection } from "./ExportsSection";
+import ExportService from "../../../../services/ExportService";
+import { EMPTY_EXPORTS, selectSessionExports, upsertExport } from "../../../../redux/slices/exportSlice";
 
 import { openTable } from "../../../../redux/slices/mapSlice";
+
+const isFileGdbContainer = (file: SessionFile) => {
+  const containerType = String(file.metadata?.container_type || "").toLowerCase();
+  const fileFormat = String(file.file_format || "").toLowerCase();
+  return (
+    (file.asset_role === "container" || Boolean(containerType && !file.container_asset_id)) &&
+    (fileFormat === "filegdb" || containerType === "filegdb")
+  );
+};
 
 const FilePanel = () => {
   const { id: sessionId } = useParams<{ id: string }>();
   const selectedLayers = useSelector(selectSelectedLayers);
   const activeTableAssetId = useSelector(selectActiveTableAssetId);
+  const sessionExports = useSelector((state: RootState) =>
+    sessionId ? selectSessionExports(sessionId)(state) : EMPTY_EXPORTS
+  );
 
   const dispatch = useDispatch();
   const { isAuthenticated } = useAuth();
@@ -53,6 +72,8 @@ const FilePanel = () => {
   const downloadModal = useModalState<SessionFile>();
   const assignCrsModal = useModalState<SessionFile>();
   const [renameValue, setRenameValue] = useState("");
+  const [pendingExportFile, setPendingExportFile] = useState<SessionFile | null>(null);
+  const [isExportSubmitting, setIsExportSubmitting] = useState(false);
 
   // 🔹 Filter state
   const [activeFilter, setActiveFilter] = useState<string>("all");
@@ -128,6 +149,17 @@ const FilePanel = () => {
     if (activeFilter === "thematic") {
       kindFiles = [];
       kindMaps = allMapConfigs;
+    } else if (activeFilter === "gdb") {
+      const gdbContainerIds = new Set(
+        allFiles
+          .filter(isFileGdbContainer)
+          .map((file) => file.asset_id)
+      );
+      kindFiles = allFiles.filter((file) =>
+        gdbContainerIds.has(file.asset_id) ||
+        Boolean(file.container_asset_id && gdbContainerIds.has(file.container_asset_id))
+      );
+      kindMaps = [];
     } else if (activeFilter !== "all" && FILTER_MAP[activeFilter]) {
       kindFiles = allFiles.filter(f => {
         const c = classifyFile(f.name, {
@@ -147,12 +179,26 @@ const FilePanel = () => {
     // 🚀 Pass dynamic formats to filter logic
     const primaryOnly = filterToPrimaryFiles(kindFiles, supportedFormats);
     
-    const fFiles = query 
-      ? primaryOnly.filter(f =>
-          f.name.toLowerCase().includes(query) ||
-          (f.display_name || "").toLowerCase().includes(query) ||
-          getBasename(f.name).toLowerCase().includes(query)
-        )
+    const matchesFileSearch = (f: SessionFile) =>
+      f.name.toLowerCase().includes(query) ||
+      (f.display_name || "").toLowerCase().includes(query) ||
+      getBasename(f.name).toLowerCase().includes(query) ||
+      String(f.metadata?.source_layer_name || "").toLowerCase().includes(query) ||
+      String(f.metadata?.source_group_path || "").toLowerCase().includes(query);
+
+    const fFiles = query
+      ? (() => {
+          const matched = primaryOnly.filter(matchesFileSearch);
+          const parentIdsToInclude = new Set(
+            matched
+              .map((f) => f.container_asset_id)
+              .filter((id): id is string => Boolean(id))
+          );
+          const byId = new Map<string, SessionFile>();
+          [...matched, ...primaryOnly.filter((f) => parentIdsToInclude.has(f.asset_id))]
+            .forEach((f) => byId.set(f.asset_id, f));
+          return Array.from(byId.values());
+        })()
       : primaryOnly;
 
     const fMaps = query
@@ -234,6 +280,113 @@ const FilePanel = () => {
     downloadModal.close();
   };
 
+  const handleExport = useCallback((file: SessionFile) => {
+    setPendingExportFile(file);
+    setActiveFilter("exports");
+  }, []);
+
+  const handleRebuildContainer = useCallback(
+    async (file: SessionFile) => {
+      if (!sessionId) return;
+
+      const duplicate = sessionExports.find((exp) => {
+        const isSameRequest = exp.asset_id === file.asset_id && exp.requested_format === "filegdb";
+        const isStillUseful = ["pending", "processing", "ready"].includes(exp.status);
+        return isSameRequest && isStillUseful;
+      });
+
+      if (duplicate) {
+        addToast({
+          title: duplicate.status === "ready" ? "Updated GDB already ready" : "Updated GDB already building",
+          description: "You can find it in the Exports tab.",
+          color: duplicate.status === "ready" ? "success" : "primary",
+        });
+        setActiveFilter("exports");
+        return;
+      }
+
+      try {
+        await api.post(
+          "/files/rebuild-container",
+          {
+            asset_id: file.asset_id,
+            include_derived_outputs: false,
+          },
+          { params: { session_id: sessionId } }
+        );
+        queryClient.invalidateQueries({ queryKey: ["exports", sessionId] });
+        setActiveFilter("exports");
+        addToast({
+          title: "Updated GDB queued",
+          description: "The rebuilt package will appear in the Exports tab.",
+          color: "success",
+        });
+      } catch (err: any) {
+        addToast({
+          title: "Could not build updated GDB",
+          description: err?.response?.data?.detail || err?.message || "The rebuild request failed.",
+          color: "danger",
+        });
+      }
+    },
+    [queryClient, sessionExports, sessionId]
+  );
+
+  const confirmExport = useCallback(
+    async (file: SessionFile, format: string, targetCrs: string | null) => {
+      if (!sessionId) return;
+
+      const duplicate = sessionExports.find((exp) => {
+        const isSameRequest =
+          exp.asset_id === file.asset_id &&
+          exp.requested_format === format &&
+          (exp.target_crs || null) === (targetCrs || null);
+        const isStillUseful = ["pending", "processing", "ready"].includes(exp.status);
+        return isSameRequest && isStillUseful;
+      });
+
+      if (duplicate) {
+        addToast({
+          title: duplicate.status === "ready" ? "Export already ready" : "Export already running",
+          description: "You can find it in the Exports tab.",
+          color: duplicate.status === "ready" ? "success" : "primary",
+        });
+        setPendingExportFile(null);
+        setActiveFilter("exports");
+        return;
+      }
+
+      setIsExportSubmitting(true);
+      try {
+        const exp = await ExportService.createExport({
+          asset_id: file.asset_id,
+          session_id: sessionId,
+          requested_format: format,
+          target_crs: targetCrs ?? undefined,
+        });
+
+        dispatch(upsertExport({ sessionId, export: exp }));
+        queryClient.invalidateQueries({ queryKey: ["exports", sessionId] });
+        setPendingExportFile(null);
+        setActiveFilter("exports");
+        addToast({
+          title: "Export queued",
+          description: "The export will appear here when it is ready.",
+          color: "success",
+        });
+      } catch (err) {
+        addToast({
+          title: "Export failed",
+          description: err instanceof Error ? err.message : "Could not start the export.",
+          color: "danger",
+        });
+      } finally {
+        setIsExportSubmitting(false);
+      }
+    },
+    [dispatch, queryClient, sessionExports, sessionId]
+  );
+
   const handleViewTable = (file: SessionFile) => {
     dispatch(openTable(file));
   };
@@ -258,6 +411,8 @@ const FilePanel = () => {
     onViewTableForMap: handleViewTableForMap,
     onViewMetadata: handleViewMetadata,
     onDownload: downloadModal.open,
+    onExport: handleExport,
+    onRebuildContainer: handleRebuildContainer,
     onRename: openRenameModal,
     onRenameMap: openRenameMapModal,
     onDelete: deleteModal.open,
@@ -267,6 +422,8 @@ const FilePanel = () => {
     handleViewTableForMap,
     handleViewMetadata,
     downloadModal.open,
+    handleExport,
+    handleRebuildContainer,
     openRenameModal,
     openRenameMapModal,
     deleteModal.open,
@@ -274,11 +431,13 @@ const FilePanel = () => {
   ]);
 
   const filterOptions = [
-    { id: "all", label: "All Types", icon: FiDatabase },
+    { id: "all", label: "All Types", icon: FiArchive },
+    { id: "gdb", label: "File Geodatabases", icon: FiDatabase },
     { id: "thematic", label: "Thematic Maps", icon: FiMap },
     { id: "vector", label: "Vector Layers", icon: FiLayers },
     { id: "raster", label: "Raster Imagery", icon: FiGrid },
     { id: "tabular", label: "Tabular Data", icon: FiTable },
+    { id: "exports", label: "Exports", icon: FaFileExport },
   ];
   return (
     <>
@@ -341,17 +500,37 @@ const FilePanel = () => {
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 pb-4 border-t border-gray-50 pt-2">
-          <FilePanelProvider value={contextValue}>
-            <FileSection
-              title=""
-              files={filteredFiles}
-              mapConfigs={filteredMapConfigs}
-              isLoading={isLoading || isLoadingMaps}
-              searchQuery={searchQuery}
-              supportedFormats={supportedFormats}
-              selectedLayerKeys={selectedLayerKeys}
-            />
-          </FilePanelProvider>
+          {activeFilter === "exports" ? (
+            <>
+              <div className="mb-3 flex items-start gap-2 rounded-lg border border-amber-100 bg-amber-50 px-2.5 py-2 text-[10px] leading-relaxed text-amber-700">
+                <FaExclamationTriangle className="mt-0.5 shrink-0" size={11} />
+                <span>
+                  Exports are generated in the background and may expire after they are ready.
+                </span>
+              </div>
+              {pendingExportFile && (
+                <InlineExportPanel
+                  file={pendingExportFile}
+                  isSubmitting={isExportSubmitting}
+                  onConfirm={confirmExport}
+                  onCancel={() => setPendingExportFile(null)}
+                />
+              )}
+              {sessionId && <ExportsSection sessionId={sessionId} />}
+            </>
+          ) : (
+            <FilePanelProvider value={contextValue}>
+              <FileSection
+                title=""
+                files={filteredFiles}
+                mapConfigs={filteredMapConfigs}
+                isLoading={isLoading || isLoadingMaps}
+                searchQuery={searchQuery}
+                supportedFormats={supportedFormats}
+                selectedLayerKeys={selectedLayerKeys}
+              />
+            </FilePanelProvider>
+          )}
         </div>
 
         <MetadataPanel
@@ -413,19 +592,22 @@ const FilePanel = () => {
             <h3 className="text-md font-semibold">Download File</h3>
           </ModalHeader>
           <ModalBody className="space-y-4">
-            {downloadModal.item?.kind === "raster" ? (
+            {downloadModal.item?.asset_role === "container" || downloadModal.item?.metadata?.processing_capability === "container" ? (
+              <p className="text-sm text-slate-600 leading-relaxed">
+                This container will be downloaded as the original uploaded package. Updated full-container
+                rebuilds are handled separately from individual layer exports.
+              </p>
+            ) : downloadModal.item?.kind === "raster" ? (
               <p className="text-sm text-slate-600 leading-relaxed">
                 This raster file will be downloaded in Cloud Optimized GeoTIFF (.tif) format.
-                This format is optimized for web-based geospatial analysis. Custom format exports
-                (e.g., GeoTIFF, NetCDF, PNG, JPEG, etc.) are currently under development and will be
-                available in the next release as a separate export utility.
+                This format is optimized for web-based geospatial analysis. Use the Export action
+                for additional formats when they are available for this raster.
               </p>
             ) : (
               <p className="text-sm text-slate-600 leading-relaxed">
                 This vector dataset will be downloaded in GeoParquet (.parquet) format. This ensures
-                high-performance data storage and metadata preservation. Custom format exports
-                (e.g., Shapefile, GeoJSON, KML, etc.) are currently under development and will be
-                available in the next release as a separate export utility.
+                high-performance data storage and metadata preservation. Use the Export action for
+                formats such as Shapefile, GeoJSON, KML, and FlatGeobuf.
               </p>
             )}
           </ModalBody>

@@ -16,12 +16,14 @@ type SessionStreamingState = {
   currentMessageId: string | null;
   currentMessageHasTools: boolean;
   pendingToolCalls: Set<string>;
+  messageMetadata: Record<string, any>;
 };
 
 const createSessionStreamingState = (): SessionStreamingState => ({
   currentMessageId: null,
   currentMessageHasTools: false,
   pendingToolCalls: new Set<string>(),
+  messageMetadata: {},
 });
 
 const phaseFlags = (phase: MessagePhase) => ({
@@ -114,15 +116,22 @@ export const useStreaming = ({
   );
 
   const createBaseMessage = useCallback(
-    (overrides: Partial<Message> = {}, eventTime?: string): Message => ({
-      id: crypto.randomUUID(),
-      type: "ai",
-      content: "",
-      ...phaseFlags("thinking"),
-      tool_calls: [],
-      additional_kwargs: { created_at: eventTime },
-      ...overrides,
-    }),
+    (overrides: Partial<Message> = {}, eventTime?: string): Message => {
+      const mergedAdditionalKwargs = {
+        created_at: eventTime,
+        ...(overrides.additional_kwargs || {}),
+      };
+
+      return {
+        id: crypto.randomUUID(),
+        type: "ai",
+        content: "",
+        ...phaseFlags("thinking"),
+        tool_calls: [],
+        ...overrides,
+        additional_kwargs: mergedAdditionalKwargs,
+      };
+    },
     []
   );
 
@@ -141,6 +150,7 @@ export const useStreaming = ({
       state.currentMessageId = null;
       state.currentMessageHasTools = false;
       state.pendingToolCalls.clear();
+      state.messageMetadata = {};
 
       markAllStreamingMessagesDone(sessionId, true);
       setSessionStreaming(sessionId, false);
@@ -187,6 +197,10 @@ export const useStreaming = ({
 
       if (!targetId) {
         const msg = createBaseMessage(overrides, eventTime);
+        msg.additional_kwargs = {
+          ...state.messageMetadata,
+          ...(msg.additional_kwargs || {}),
+        };
         updateSessionMessages(sessionId, (prev) => [...prev, msg]);
         state.currentMessageId = msg.id;
         state.currentMessageHasTools = false;
@@ -200,6 +214,7 @@ export const useStreaming = ({
                 ...m,
                 ...overrides,
                 additional_kwargs: {
+                  ...state.messageMetadata,
                   ...m.additional_kwargs,
                   ...overrides.additional_kwargs,
                   created_at: eventTime || m.additional_kwargs?.created_at,
@@ -277,7 +292,15 @@ export const useStreaming = ({
                       ...msg,
                       content: `${event.data.message}`,
                       ...phaseFlags("error"),
-                      additional_kwargs: { isError: true },
+                      additional_kwargs: {
+                        ...state.messageMetadata,
+                        ...(msg.additional_kwargs || {}),
+                        isError: true,
+                        created_at:
+                          event.data.created_at ||
+                          msg.additional_kwargs?.created_at ||
+                          new Date().toISOString(),
+                      },
                     }
                   : msg.type === "ai"
                     ? { ...msg, ...phaseFlags("error") }
@@ -289,6 +312,7 @@ export const useStreaming = ({
             state.currentMessageId = null;
             state.currentMessageHasTools = false;
             state.pendingToolCalls.clear();
+            state.messageMetadata = {};
             return;
           }
 
@@ -410,6 +434,7 @@ export const useStreaming = ({
                 tool_call_id: toolCallId,
                 name: event.data?.name,
                 additional_kwargs: {
+                  ...state.messageMetadata,
                   created_at: event.data.created_at || new Date().toISOString(),
                 },
               };
@@ -535,7 +560,8 @@ export const useStreaming = ({
     async (
       query: string,
       existingPlaceholderId?: string,
-      targetSessionId?: string
+      targetSessionId?: string,
+      options?: { messageMetadata?: Record<string, any> }
     ) => {
       const sessionId = targetSessionId || getCurrentSessionId();
       if (!sessionId) return;
@@ -546,14 +572,39 @@ export const useStreaming = ({
 
       const state = getSessionState(sessionId);
       state.pendingToolCalls.clear();
+      state.messageMetadata = { ...(options?.messageMetadata || {}) };
       setSessionStreaming(sessionId, true);
 
       // Show a thinking placeholder immediately so there's no dead time
       // before the first SSE event arrives.
       if (existingPlaceholderId) {
         state.currentMessageId = existingPlaceholderId;
+        if (options?.messageMetadata) {
+          updateSessionMessages(sessionId, (prev) =>
+            prev.map((msg) =>
+              msg.id === existingPlaceholderId
+                ? {
+                    ...msg,
+                    additional_kwargs: {
+                      ...msg.additional_kwargs,
+                      ...options.messageMetadata,
+                    },
+                  }
+                : msg
+            )
+          );
+        }
       } else {
-        const initialMsg = createBaseMessage({}, new Date().toISOString());
+        const createdAt = new Date().toISOString();
+        const initialMsg = createBaseMessage(
+          {
+            additional_kwargs: {
+              created_at: createdAt,
+              ...options?.messageMetadata,
+            },
+          },
+          createdAt
+        );
         updateSessionMessages(sessionId, (prev) => [...prev, initialMsg]);
         state.currentMessageId = initialMsg.id;
       }

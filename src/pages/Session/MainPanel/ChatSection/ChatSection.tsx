@@ -97,7 +97,13 @@ const ChatSection = React.memo<ChatSectionProps>(({
   }, [forceScrollToken]);
 
   const filteredMessages = useMemo(
-    () => messages.filter((msg) => !msg.additional_kwargs?.is_task_update),
+    () =>
+      messages.filter(
+        (msg) =>
+          !msg.additional_kwargs?.is_task_update &&
+          msg.additional_kwargs?.source !== "table_chat" &&
+          !msg.additional_kwargs?.table_chat_id
+      ),
     [messages]
   );
 
@@ -106,7 +112,7 @@ const ChatSection = React.memo<ChatSectionProps>(({
       ref={scrollContainerRef}
       className="overflow-y-auto px-4 sm:px-10 pt-16 pb-6 bg-white flex-1"
     >
-      {messages.length === 0 || !sessionId ? (
+      {filteredMessages.length === 0 || !sessionId ? (
         <Disclaimer 
           onCreateSession={onCreateSession}
           isCreatingSession={isCreatingSession}

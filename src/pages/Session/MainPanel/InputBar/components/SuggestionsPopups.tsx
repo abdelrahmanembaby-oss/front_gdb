@@ -6,6 +6,7 @@ interface SuggestionsPopupsProps {
   showFileSuggestions: boolean;
   fileSuggestions: string[];
   fileSelectedIndex: number;
+  fileSuggestionTrigger: "file" | "mention";
   handleSuggestionSelect: (item: string, type: "file") => void;
   setShowFileSuggestions: (show: boolean) => void;
   getFileIcon: (filename: string) => string;
@@ -15,6 +16,7 @@ export const SuggestionsPopups: React.FC<SuggestionsPopupsProps> = ({
   showFileSuggestions,
   fileSuggestions,
   fileSelectedIndex,
+  fileSuggestionTrigger,
   handleSuggestionSelect,
   setShowFileSuggestions,
   getFileIcon,
@@ -26,6 +28,7 @@ export const SuggestionsPopups: React.FC<SuggestionsPopupsProps> = ({
           key="file-suggestions"
           suggestions={fileSuggestions}
           selectedIndex={fileSelectedIndex}
+          title={fileSuggestionTrigger === "mention" ? "Mention a file" : "Files"}
           onSelect={(item) => handleSuggestionSelect(item, "file")}
           onClose={() => setShowFileSuggestions(false)}
           getItemIcon={getFileIcon}
